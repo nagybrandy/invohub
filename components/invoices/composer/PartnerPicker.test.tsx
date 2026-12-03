@@ -201,6 +201,13 @@ describe("PartnerPicker (INV-18)", () => {
 });
 
 describe("PartnerPicker — combobox semantics", () => {
+  it("turns off browser autofill so Chrome's saved-address popup never covers the partner list", () => {
+    const { tree } = render({ clients: makeClients(2) });
+    const input = findByTestId(tree.root, "composer-partner-search");
+    expect(input.props.autoComplete).toBe("off");
+    expect(input.props.importantForAutofill).toBe("no");
+  });
+
   it("exposes the result list as a listbox of options", () => {
     const clients = makeClients(3);
     const { tree } = render({ clients, value: "Partner" });
