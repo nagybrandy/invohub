@@ -1327,7 +1327,7 @@ Remaining for the launch gate:
       Gluestack `Text` with the web-safe equivalent (or gate it behind
       `Platform.OS !== 'web'`) across both occurrences in this file.
       Closed 2026-11-08 as obsolete: components/ui/text/index.web.tsx consumes `selectable` (becomes the select-text class) and no longer forwards it to the DOM.
-- [ ] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
+- [x] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
       2026-09-18)** — vacuous assertion in
       `components/receipts/ReceiptNavCard.test.tsx` never exercises anything.
       Line ~47: `expect(json).not.toContain(">missing_exchange_rate<")` where
