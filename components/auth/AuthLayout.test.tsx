@@ -35,7 +35,7 @@ jest.mock("@/components/marketing/BrandLogo", () => ({
     return <RNText testID={`logo-${tone}`}>logo</RNText>;
   },
 }));
-jest.mock("@/components/marketing/BrandTexture", () => ({ BrandTexture: () => null }));
+jest.mock("@/components/marketing/BrandRibbons", () => ({ BrandRibbons: () => null }));
 jest.mock("@/components/i18n/LanguageSwitcher", () => ({
   LanguageSwitcher: ({ tone }: { tone?: string }) => {
     const { Text: RNText } = require("react-native");
