@@ -537,8 +537,11 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     const [saveDraft] = findByTestID(tree, "composer-save-draft");
     await act(async () => {
       saveDraft.props.onPress?.();
-      await Promise.resolve();
-      await Promise.resolve();
+      // save() awaits a few async steps before addOrUpdate; a fixed number of
+      // microtask ticks was flaky under CI load, so wait on real macrotasks.
+      for (let i = 0; i < 5 && mockAddOrUpdate.mock.calls.length === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
     });
 
     expect(mockAddOrUpdate).toHaveBeenCalledTimes(1);
