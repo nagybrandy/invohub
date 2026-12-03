@@ -568,6 +568,9 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     });
     expect(payload.lineItems).toEqual(invoice.lineItems);
     // nothing about sending or NAV is called for a draft
-    expect(mockApiFetch).not.toHaveBeenCalled();
+    // (the partner field's debounced registry search may fire on a slow runner; it is unrelated)
+    expect(
+      mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
+    ).toEqual([]);
   });
 });
