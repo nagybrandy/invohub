@@ -188,7 +188,7 @@ export default function DashboardScreen() {
                 {vatCard}
               </VStack>
               <Box className="min-w-0" style={{ flex: 1.15 }} testID="dashboard-col-next-steps">
-                {nextActions}
+                {React.cloneElement(nextActions, { showTitle: false })}
               </Box>
             </HStack>
           ) : breakpoint === "wide" ? (

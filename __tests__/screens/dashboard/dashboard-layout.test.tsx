@@ -90,9 +90,9 @@ jest.mock("@/hooks/useDashboardSummary", () => ({
 
 jest.mock("@/components/dashboard/M2mDemoCard", () => ({ M2mDemoCard: () => null }));
 jest.mock("@/components/dashboard/NextActionsCard", () => ({
-  NextActionsCard: () => {
+  NextActionsCard: (props: { showTitle?: boolean }) => {
     const { View } = require("react-native");
-    return <View testID="dashboard-next-steps" />;
+    return <View testID="dashboard-next-steps" showTitle={props.showTitle ?? true} />;
   },
 }));
 jest.mock("@/components/dashboard/RecentInvoices", () => ({ RecentInvoices: () => null }));
@@ -169,6 +169,20 @@ describe("Főoldal top row layout", () => {
     const grid = renderer.root.findAll((n) => n.props.testID === "dashboard-grid")[0];
     expect(grid.props.className).toContain("items-start");
     expect(grid.props.className).not.toContain("items-stretch");
+  });
+
+  it("container >= 1100: next steps drops its title row so all three cards start level", () => {
+    const renderer = render();
+    measure(renderer, 1110);
+    const section = renderer.root.findAll((n) => n.props.testID === "dashboard-next-steps")[0];
+    expect(section.props.showTitle).toBe(false);
+  });
+
+  it("container < 1100: next steps keeps its title row", () => {
+    const renderer = render();
+    measure(renderer, 1099);
+    const section = renderer.root.findAll((n) => n.props.testID === "dashboard-next-steps")[0];
+    expect(section.props.showTitle).toBe(true);
   });
 
   it("container < 1100: next steps stays outside the top grid, as before", () => {
