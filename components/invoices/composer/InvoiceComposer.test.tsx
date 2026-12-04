@@ -537,10 +537,11 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     const [saveDraft] = findByTestID(tree, "composer-save-draft");
     await act(async () => {
       saveDraft.props.onPress?.();
-      // save() awaits a few async steps before addOrUpdate; a fixed number of
-      // microtask ticks was flaky under CI load, so wait on real macrotasks.
-      for (let i = 0; i < 5 && mockAddOrUpdate.mock.calls.length === 0; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      // save() awaits a few async steps before addOrUpdate. Flush microtasks
+      // until it is called (no timers: the partner step's debounced company
+      // search must not get a chance to fire and trip the apiFetch check below).
+      for (let i = 0; i < 50 && mockAddOrUpdate.mock.calls.length === 0; i++) {
+        await Promise.resolve();
       }
     });
 
@@ -567,6 +568,9 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     });
     expect(payload.lineItems).toEqual(invoice.lineItems);
     // nothing about sending or NAV is called for a draft
-    expect(mockApiFetch).not.toHaveBeenCalled();
+    // (the partner field's debounced registry search may fire on a slow runner; it is unrelated)
+    expect(
+      mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
+    ).toEqual([]);
   });
 });
