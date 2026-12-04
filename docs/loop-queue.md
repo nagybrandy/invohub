@@ -262,6 +262,14 @@ before or alongside Phase 1 items that depend on it.
 
 ### Prioritás (owner, 2026-09-14) — feature-first order for the dev-loop
 
+- [~] needs sign-off (PR #PRNUM) **Végszámla (final invoice) that deducts
+  előlegszámla(s).** `slice/final-invoice-advance-deduction` branch
+  `feat/final-invoice-advance-deduction`: deduction lines linked to the
+  advance (`invoice_line_item.advance_*`, migration 0016), double-deduction
+  block, NAV `advanceData/advancePaymentData`, document totals, composer offer.
+  **NAV/tax-gated** — owner must confirm the NAV 3.0 element usage and the
+  Áfa tv. assumptions listed in the PR before merge.
+
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
 

@@ -24,6 +24,8 @@ import {
   isCompactWidth,
   lineItemLayoutForWidth,
 } from "@/components/invoices/composer/grid-columns";
+import { summarizeFinalInvoice } from "@/lib/invoices/advance-deduction";
+import type { OpenAdvanceOffer } from "@/lib/invoices/advance-offer";
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { InvoiceCurrency, InvoiceLineItem } from "@/lib/invoices/types";
 import type { UnitPriceMode } from "@/lib/invoices/unit-price";
@@ -42,6 +44,8 @@ export function StepLineItems({
   error,
   focusField,
   onFocusHandled,
+  openAdvances = [],
+  onAddAdvances,
   t,
 }: {
   lineItems: InvoiceLineItem[];
@@ -62,9 +66,13 @@ export function StepLineItems({
   /** The composer's focusField; "lineItem-0-description" focuses the first description. */
   focusField?: string | null;
   onFocusHandled?: () => void;
+  /** Végszámla: the partner's open előlegszámlák, offered as "Előleg levonása". */
+  openAdvances?: OpenAdvanceOffer[];
+  onAddAdvances?: (advanceIds: string[]) => void;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
   const totals = calculateInvoiceTotals(lineItems);
+  const finalSummary = summarizeFinalInvoice(lineItems);
   const vatRows = groupVatRows(lineItems);
   const [priceMode, setPriceMode] = React.useState<UnitPriceMode>("net");
   const { width, onLayout } = useMeasuredWidth();
@@ -178,7 +186,53 @@ export function StepLineItems({
           ) : null}
         </Box>
 
+        {openAdvances.length > 0 && onAddAdvances ? (
+          <Box
+            className="mt-3 rounded-control border border-line-strong bg-neutral-wash px-3 py-3"
+            testID="composer-advance-offer"
+          >
+            <Text className="mb-2 text-sm font-semibold text-ink">
+              {t("invoices.finalInvoice.offerTitle", { count: openAdvances.length })}
+            </Text>
+            <Box className="flex-row flex-wrap items-center gap-2">
+              {openAdvances.map((offer) => (
+                <Button
+                  key={offer.id}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => onAddAdvances([offer.id])}
+                  testID={`composer-advance-add-${offer.id}`}
+                >
+                  <ButtonText>{t("invoices.finalInvoice.offerAdd", { number: offer.invoiceNumber })}</ButtonText>
+                </Button>
+              ))}
+              {openAdvances.length > 1 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => onAddAdvances(openAdvances.map((offer) => offer.id))}
+                  testID="composer-advance-add-all"
+                >
+                  <ButtonText>{t("invoices.finalInvoice.offerAddAll")}</ButtonText>
+                </Button>
+              ) : null}
+            </Box>
+          </Box>
+        ) : null}
+
         <ComposerTotals
+          leadRows={
+            finalSummary
+              ? [
+                  { key: "advance-full", label: t("invoices.finalInvoice.fullAmount"), amount: finalSummary.fullGross },
+                  ...finalSummary.deductions.map((d) => ({
+                    key: `advance-${d.advanceInvoiceId}`,
+                    label: t("invoices.finalInvoice.deduction", { number: d.advanceInvoiceNumber }),
+                    amount: d.gross,
+                  })),
+                ]
+              : undefined
+          }
           netLabel={t("invoices.totals.netTotal")}
           net={totals.subtotal}
           vatRows={
@@ -190,7 +244,7 @@ export function StepLineItems({
                 }))
               : [{ key: "empty", label: t("invoices.composer.vatRowEmpty"), amount: 0 }]
           }
-          grossLabel={t("invoices.totals.grossTotal")}
+          grossLabel={t(finalSummary ? "invoices.finalInvoice.payable" : "invoices.totals.grossTotal")}
           gross={totals.totalAmount}
           currency={currency}
         />

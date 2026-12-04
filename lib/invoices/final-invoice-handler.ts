@@ -8,7 +8,8 @@ import { buildDeductionLines, buildFinalInvoiceDraft, checkAdvanceDeductible, su
 import { AdvanceDeductionError } from "@/lib/invoices/advance-guard";
 import { findDeductedAdvanceIds, listOpenAdvances } from "@/lib/invoices/advance-store";
 import { getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
-import type { Invoice, InvoiceLineItem } from "@/lib/invoices/types";
+import type { OpenAdvanceOffer } from "@/lib/invoices/advance-offer";
+import type { Invoice } from "@/lib/invoices/types";
 
 export type PerformCreateFinalInvoiceResult =
   | { ok: true; invoice: Invoice }
@@ -63,16 +64,7 @@ export async function performCreateFinalInvoice(
   }
 }
 
-export type OpenAdvanceOffer = {
-  id: string;
-  invoiceNumber: string;
-  issueDate: string;
-  currency: string;
-  /** Gross of the advance — what a deduction takes off the payable amount. */
-  gross: number;
-  /** Ready-made, linked deduction lines for the composer to append. */
-  deductionLines: InvoiceLineItem[];
-};
+export type { OpenAdvanceOffer };
 
 export async function listOpenAdvanceOffers(
   userId: string,
