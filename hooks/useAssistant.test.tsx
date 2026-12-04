@@ -73,3 +73,35 @@ describe("useAssistant", () => {
     expect(h.current.messages[1]).toEqual({ role: "assistant", content: "Kész", cards: [card] });
   });
 });
+
+describe("useAssistant confirm / cancel", () => {
+  it("confirm posts the pending id (no model involved) and records the result", async () => {
+    mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "issue_invoice", result: { invoiceNumber: "2026-7" } });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    expect(mockApiFetch.mock.calls[0][0]).toBe("/api/assistant/confirm");
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body)).toEqual({ pendingId: "p1" });
+    expect(h.current.actions.p1).toMatchObject({ status: "done", result: { invoiceNumber: "2026-7" } });
+  });
+
+  it("confirm surfaces the server's error code", async () => {
+    mockApiFetch.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 409, code: "changed_since" }));
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    expect(h.current.actions.p1).toMatchObject({ status: "error", code: "changed_since" });
+  });
+
+  it("cancel posts decision:cancel and marks the card cancelled", async () => {
+    mockApiFetch.mockResolvedValueOnce({ ok: true });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.cancel("p1");
+    });
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body)).toEqual({ pendingId: "p1", decision: "cancel" });
+    expect(h.current.actions.p1.status).toBe("cancelled");
+  });
+});

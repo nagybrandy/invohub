@@ -45,7 +45,7 @@ function savedInvoice(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockGetCompany.mockResolvedValue({ vatExempt: false });
+  mockGetCompany.mockResolvedValue({ vatExempt: false, defaultPaymentTermDays: 8 });
   mockListClients.mockResolvedValue([digital]);
   mockGetClient.mockResolvedValue(digital);
   mockCreate.mockResolvedValue(savedInvoice());
@@ -96,7 +96,7 @@ describe("create_invoice_draft: asks back instead of guessing", () => {
   });
 
   it("does not ask for VAT when the company is VAT exempt (the service picks AAM)", async () => {
-    mockGetCompany.mockResolvedValue({ vatExempt: true });
+    mockGetCompany.mockResolvedValue({ vatExempt: true, defaultPaymentTermDays: 8 });
     const out = (await create().execute({ clientId: "c1", lineItems: [{ description: "x", quantity: 1, unitPrice: 10 }] }, ctx)) as any;
     expect(out.status).toBe("created");
   });
@@ -125,6 +125,50 @@ describe("create_invoice_draft: asks back instead of guessing", () => {
     mockGetClient.mockResolvedValue({ id: "n1", name: "Nagy" });
     const out = (await create().execute({ clientName: "nagy", lineItems: [line] }, ctx)) as any;
     expect(out.status).toBe("created");
+  });
+});
+
+describe("create_invoice_draft: due date is asked, not assumed", () => {
+  it("asks for the due date when no dueDate, no dueInDays and no company default exist", async () => {
+    mockGetCompany.mockResolvedValue({ vatExempt: false });
+    const out = (await create().execute({ clientId: "c1", lineItems: [line] }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", missing: ["dueDate"] });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("uses the company's own default payment term when set", async () => {
+    await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04" }, ctx);
+    expect(mockCreate.mock.calls[0][1].dueDate).toBe("2026-12-12");
+  });
+
+  it("an explicit dueDate or dueInDays wins over the company default", async () => {
+    await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04", dueDate: "2026-12-30" }, ctx);
+    await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04", dueInDays: 3 }, ctx);
+    expect(mockCreate.mock.calls.map((c) => c[1].dueDate)).toEqual(["2026-12-30", "2026-12-07"]);
+  });
+});
+
+describe("get_invoice", () => {
+  it("is read-level, scoped to the account, and returns lines, partner and status", async () => {
+    const tool = getTool("get_invoice")!;
+    expect(tool.level).toBe("read");
+    mockGetInvoice.mockResolvedValue({
+      ...savedInvoice({ invoiceNumber: "2026-7", status: "unpaid", clientTaxNumber: "12345678-1-23", notes: "private note" }),
+      clientCity: "Budapest",
+    });
+    const out = (await tool.execute({ id: "inv-1" }, ctx)) as any;
+    expect(mockGetInvoice).toHaveBeenCalledWith("acc-1", "inv-1");
+    expect(out.invoice).toMatchObject({
+      id: "inv-1", invoiceNumber: "2026-7", status: "unpaid", clientName: "DigitalConto Kft.", gross: 63500, currency: "HUF",
+      lineItems: [{ description: "Könyvelési díj", quantity: 1, unitPrice: 50000, vatRate: 27 }],
+    });
+    expect(JSON.stringify(out)).not.toContain("private note");
+  });
+
+  it("answers not_found for another account's id, and rejects extra fields", async () => {
+    mockGetInvoice.mockResolvedValue(null);
+    expect(((await getTool("get_invoice")!.execute({ id: "x" }, ctx)) as any).status).toBe("not_found");
+    expect(getTool("get_invoice")!.parse({ id: "x", userId: "y" }).ok).toBe(false);
   });
 });
 

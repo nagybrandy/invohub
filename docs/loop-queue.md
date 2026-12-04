@@ -283,6 +283,19 @@ before or alongside Phase 1 items that depend on it.
       Not done: nyugta draft (receipts have no draft state, only
       `createReceipt` = issued) and partner creation (no draft state; a
       write-level action, slice 4).
+- [x] AI assistant, slice 3 "Megerősítéses műveletek" (branch
+      `feat/assistant-confirm`, stacked on slice 2) — **NAV-gated: needs
+      owner sign-off before merge.** Confirm-level tools `issue_invoice`,
+      `send_invoice_email`, `storno_invoice`, `mark_invoice_paid`,
+      `create_receipt` only PREPARE an `assistant_pending_action` (resolved
+      input + content hash over input and the target's state, 10 min expiry)
+      and return a confirm card; `POST /api/assistant/confirm` (the user's
+      click) re-checks ownership/expiry/hash, claims atomically (single use)
+      and runs the existing service (finalizeInvoice + auto-submit,
+      sendInvoiceNotificationEmail, performStorno, markInvoicePaid,
+      createReceipt). No new NAV path; no NAV production in tests. Also:
+      `get_invoice` read tool, 3 draft + 3 confirm calls per turn, and the
+      draft tool now asks for a missing due date. No migration.
 
 ## Phase 1 — Core invoicing, NAV-compliant
 

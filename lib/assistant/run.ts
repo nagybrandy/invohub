@@ -1,7 +1,9 @@
 // lib/assistant/run.ts
-// Agent loop: model <-> tools, max 8 rounds. Slice 2 executes READ and DRAFT tools only.
+// Agent loop: model <-> tools, max 8 rounds. Slice 3: read, draft and confirm(prepare) tools.
 // Safety is structural (plan §2): the executable set is filtered to
-// level read|draft up front, so a model that has been talked into calling any
+// level read|draft|confirm up front, and a confirm-level tool is only ever
+// PREPARED here (its `execute` stores a pending action); the commit step is
+// invoked by lib/assistant/confirm.ts on the user's click and nowhere in this file, so a model that has been talked into calling any
 // other name (e.g. via text hidden in a partner name) gets "unknown tool" and
 // nothing runs. Every call is audited via `logAction`.
 import { chatCompletion, type ChatMessage, type CompletionRequest, type CompletionResult } from "@/lib/assistant/openai-client";
@@ -10,6 +12,9 @@ import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
 import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
 
 export const MAX_ROUNDS = 8;
+/** Per user message: at most this many draft-level and confirm-level calls (bounds junk drafts/pending cards). */
+export const MAX_DRAFT_CALLS_PER_TURN = 3;
+export const MAX_CONFIRM_CALLS_PER_TURN = 3;
 
 export type ActionLogEntry = {
   conversationId?: string;
@@ -20,6 +25,8 @@ export type ActionLogEntry = {
   input: unknown;
   outcome: "ok" | "error" | "invalid_input";
   result?: unknown;
+  /** Set when the call ran because a human confirmed this pending action. */
+  pendingActionId?: string;
 };
 
 export type RunInput = {
@@ -52,8 +59,10 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   const logAction = deps.logAction ?? (() => undefined);
   const maxRounds = deps.maxRounds ?? MAX_ROUNDS;
   // The only tools that can ever execute: registered AND read- or draft-level.
-  const executable = (deps.tools ?? toolRegistry).filter((t) => t.level === "read" || t.level === "draft");
+  const executable = (deps.tools ?? toolRegistry).filter((t) => t.level === "read" || t.level === "draft" || t.level === "confirm");
   const cards: AssistantCard[] = [];
+  const used = { draft: 0, confirm: 0 };
+  const toolCtx = { ...input.ctx, conversationId: input.conversationId };
   const definitions = openAiToolDefinitions(executable);
 
   const newMessages: ChatMessage[] = [{ role: "user", content: input.userMessage }];
@@ -92,9 +101,16 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
         if (!parsed.ok) {
           content = wrapToolResult(name, { error: parsed.error });
           await log({ tool: name, level: tool.level, input: raw, outcome: "invalid_input", result: { error: parsed.error } });
+        } else if (
+          (tool.level === "draft" || tool.level === "confirm") &&
+          used[tool.level] >= (tool.level === "draft" ? MAX_DRAFT_CALLS_PER_TURN : MAX_CONFIRM_CALLS_PER_TURN)
+        ) {
+          content = wrapToolResult(name, { error: "Per-message limit reached for this kind of action. Tell the user and stop." });
+          await log({ tool: name, level: tool.level, input: parsed.value, outcome: "error", result: { error: "limit" } });
         } else {
+          if (tool.level === "draft" || tool.level === "confirm") used[tool.level] += 1;
           try {
-            const rawOutput = await tool.execute(parsed.value, input.ctx);
+            const rawOutput = await tool.execute(parsed.value, toolCtx);
             // `card` is for the UI only: lift it out so it is not part of what the model reads.
             let output = rawOutput;
             if (rawOutput && typeof rawOutput === "object" && "card" in rawOutput) {

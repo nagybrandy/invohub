@@ -21,9 +21,12 @@ jest.mock("@/components/ui/input", () => {
 });
 
 const mockSend = jest.fn();
+const mockConfirm = jest.fn();
+const mockCancel = jest.fn();
+let mockActions: Record<string, unknown> = {};
 let mockState: { messages: any[]; sending: boolean; error: string | null } = { messages: [], sending: false, error: null };
 jest.mock("@/hooks/useAssistant", () => ({
-  useAssistant: () => ({ ...mockState, send: mockSend, reset: jest.fn() }),
+  useAssistant: () => ({ ...mockState, actions: mockActions, confirm: mockConfirm, cancel: mockCancel, send: mockSend, reset: jest.fn() }),
 }));
 
 function render(props = {}) {
@@ -104,5 +107,26 @@ describe("AssistantPanel", () => {
     const r2 = render();
     act(() => byId(r2, "assistant-choice-n1")[0].props.onPress?.());
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("renders a confirm card and wires its buttons to the confirm endpoint, not to the model", () => {
+    mockActions = {};
+    mockState = {
+      messages: [
+        {
+          role: "assistant",
+          content: "Kattints.",
+          cards: [{ type: "confirm", pendingId: "p1", action: "issue", expiresAt: "2026-12-04T10:10:00.000Z", summary: { clientName: "X", gross: 1, currency: "HUF", willSubmitToNav: false } }],
+        },
+      ],
+      sending: false,
+      error: null,
+    };
+    const r = render();
+    act(() => byId(r, "assistant-confirm-primary")[0].props.onPress());
+    expect(mockConfirm).toHaveBeenCalledWith("p1");
+    expect(mockSend).not.toHaveBeenCalled();
+    act(() => byId(r, "assistant-confirm-cancel")[0].props.onPress());
+    expect(mockCancel).toHaveBeenCalledWith("p1");
   });
 });

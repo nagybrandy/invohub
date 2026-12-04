@@ -13,6 +13,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
+import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
 import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
 import { useAssistant } from "@/hooks/useAssistant";
 import type { AssistantCard, ChoiceOption } from "@/lib/assistant/cards";
@@ -29,7 +30,7 @@ export type AssistantPanelProps = {
 
 export function AssistantPanel({ seed, onNavigate }: AssistantPanelProps) {
   const { t } = useTranslation();
-  const { messages, sending, error, send } = useAssistant();
+  const { messages, sending, error, send, actions, confirm, cancel } = useAssistant();
   const [draft, setDraft] = React.useState("");
   const seeded = React.useRef(false);
 
@@ -61,6 +62,20 @@ export function AssistantPanel({ seed, onNavigate }: AssistantPanelProps) {
 
   function renderCard(card: AssistantCard, key: string, isLatest: boolean) {
     if (card.type === "draft") return <InvoiceDraftCard key={key} card={card} onOpen={openDraft} />;
+    if (card.type === "confirm") {
+      const state = actions[card.pendingId];
+      return (
+        <ConfirmCard
+          key={key}
+          card={card}
+          status={state?.status ?? "idle"}
+          result={state?.result}
+          errorCode={state?.code}
+          onConfirm={(id) => void confirm(id)}
+          onCancel={(id) => void cancel(id)}
+        />
+      );
+    }
     // Only the latest choice is still answerable; older ones are history.
     return (
       <ChoiceCard

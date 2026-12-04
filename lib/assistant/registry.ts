@@ -1,8 +1,18 @@
 // lib/assistant/registry.ts
-// The ONLY list of things the assistant may do. Slice 2: read tools plus
-// draft tools (create/update a DRAFT only). There is deliberately no
-// write/confirm tool, and run.ts refuses anything that is not "read" or "draft".
+// The ONLY list of things the assistant may do. Slice 3: read tools, draft
+// tools (create/update a DRAFT only) and confirm tools that only PREPARE an
+// action (a pending action + confirm card; the user's click runs it via
+// lib/assistant/confirm.ts). There is no direct "write" level, and run.ts
+// refuses anything that is not read, draft or confirm.
 import type { OpenAiToolDefinition } from "@/lib/assistant/openai-client";
+import {
+  createReceiptTool,
+  issueInvoiceTool,
+  markInvoicePaidTool,
+  sendInvoiceEmailTool,
+  stornoInvoiceTool,
+} from "@/lib/assistant/tools/confirm-tools";
+import { getInvoiceTool } from "@/lib/assistant/tools/get-invoice";
 import { createInvoiceDraftTool } from "@/lib/assistant/tools/create-invoice-draft";
 import { findProductTool } from "@/lib/assistant/tools/find-product";
 import { updateInvoiceDraftTool } from "@/lib/assistant/tools/update-invoice-draft";
@@ -22,6 +32,12 @@ export const toolRegistry: AssistantTool<any>[] = [
   findProductTool,
   createInvoiceDraftTool,
   updateInvoiceDraftTool,
+  getInvoiceTool,
+  issueInvoiceTool,
+  sendInvoiceEmailTool,
+  stornoInvoiceTool,
+  markInvoicePaidTool,
+  createReceiptTool,
 ];
 
 export function getTool(name: string): AssistantTool<any> | undefined {

@@ -92,6 +92,7 @@ export async function logAction(entry: ActionLogEntry): Promise<void> {
       input: (entry.input ?? null) as never,
       outcome: entry.outcome,
       result: (entry.result ?? null) as never,
+      pendingActionId: entry.pendingActionId ?? null,
     });
   } catch (error) {
     // Auditing must not break a read-only answer, but a failure must be loud.

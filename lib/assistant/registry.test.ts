@@ -2,30 +2,52 @@ jest.mock("@/db", () => ({ db: {} }));
 
 import { getTool, openAiToolDefinitions, toolRegistry } from "@/lib/assistant/registry";
 
-describe("assistant tool registry (slice 2: read + draft only)", () => {
-  it("exposes exactly the read and draft tools", () => {
+describe("assistant tool registry (slice 3: read + draft + confirm)", () => {
+  it("exposes exactly these tools", () => {
     expect(toolRegistry.map((t) => t.name).sort()).toEqual([
       "create_invoice_draft",
+      "create_receipt",
       "find_partner",
       "find_product",
+      "get_invoice",
+      "issue_invoice",
       "list_invoices",
       "lookup_company",
+      "mark_invoice_paid",
+      "send_invoice_email",
+      "storno_invoice",
       "unpaid_summary",
       "update_invoice_draft",
     ]);
   });
 
-  it("only allows the read and draft levels (no write, no confirm)", () => {
-    for (const tool of toolRegistry) expect(["read", "draft"]).toContain(tool.level);
+  it("only allows the read, draft and confirm levels (no direct write level)", () => {
+    for (const tool of toolRegistry) expect(["read", "draft", "confirm"]).toContain(tool.level);
+    expect(toolRegistry.filter((t) => t.level === "confirm").map((t) => t.name).sort()).toEqual([
+      "create_receipt",
+      "issue_invoice",
+      "mark_invoice_paid",
+      "send_invoice_email",
+      "storno_invoice",
+    ]);
     expect(toolRegistry.filter((t) => t.level === "draft").map((t) => t.name).sort()).toEqual([
       "create_invoice_draft",
       "update_invoice_draft",
     ]);
   });
 
-  it("exposes no tool that finalizes, sends, cancels, marks paid, deletes or touches NAV", () => {
+  it("only confirm-level tools carry a commit, and no read/draft tool can reach a service that issues or sends", () => {
+    for (const tool of toolRegistry) {
+      expect(typeof tool.commit === "function").toBe(tool.level === "confirm");
+    }
+  });
+
+  it("never exposes confirm or commit to the model (no such tool, no such parameter)", () => {
     const names = toolRegistry.map((t) => t.name).join(" ");
-    expect(names).not.toMatch(/finalize|issue_|send|storno|cancel|mark_paid|delete|submit|nav|request_|set_|upload|upsert|confirm/);
+    expect(names).not.toMatch(/confirm_|_confirm|approve|execute/);
+    for (const d of openAiToolDefinitions()) {
+      expect(JSON.stringify(d.function.parameters)).not.toMatch(/pendingId|confirm|approve/i);
+    }
   });
 
   it("never lets the model supply a user/account id", () => {

@@ -94,6 +94,9 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
 
     // 2) Items (never invented; a VAT rate is not defaulted for a VAT-registered company).
     missing.push(...missingLineFacts(input.lineItems, vatExempt));
+    // 3) The payment deadline: explicit > relative > the company's own default term. Otherwise ask.
+    const termDays = input.dueInDays ?? company?.defaultPaymentTermDays ?? undefined;
+    if (input.dueDate === undefined && (termDays === undefined || termDays === null)) missing.push("dueDate");
     if (missing.length > 0) {
       return {
         status: "needs_info",
@@ -101,14 +104,14 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
         hint:
           missing[0] === "clientTaxNumber"
             ? "That partner is not saved. Ask for the adószám (or use lookup_company)."
-            : "Ask the user for the first missing item only.",
+            : missing[0] === "dueDate"
+              ? "Ask the user for the payment deadline (e.g. how many days), do not assume one."
+              : "Ask the user for the first missing item only.",
       };
     }
 
-    // 3) Dates: explicit > relative > the company's own default term > service default.
     const issueDate = input.issueDate ?? today();
-    const termDays = input.dueInDays ?? company?.defaultPaymentTermDays ?? undefined;
-    const dueDate = input.dueDate ?? (termDays !== undefined && termDays !== null ? addDays(issueDate, termDays) : undefined);
+    const dueDate = input.dueDate ?? addDays(issueDate, termDays as number);
 
     try {
       const invoice = await createInvoiceFromPayload(ctx.userId, {
