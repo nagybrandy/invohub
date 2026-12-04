@@ -1327,7 +1327,7 @@ Remaining for the launch gate:
       Gluestack `Text` with the web-safe equivalent (or gate it behind
       `Platform.OS !== 'web'`) across both occurrences in this file.
       Closed 2026-11-08 as obsolete: components/ui/text/index.web.tsx consumes `selectable` (becomes the select-text class) and no longer forwards it to the DOM.
-- [ ] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
+- [x] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
       2026-09-18)** — vacuous assertion in
       `components/receipts/ReceiptNavCard.test.tsx` never exercises anything.
       Line ~47: `expect(json).not.toContain(">missing_exchange_rate<")` where
@@ -1884,7 +1884,7 @@ Remaining for the launch gate:
       navigation target.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       ux)
-- [ ] `InvoiceListRow`'s converted badge (`components/invoices/InvoiceListRow.tsx`
+- [x] `InvoiceListRow`'s converted badge (`components/invoices/InvoiceListRow.tsx`
       ~56-65) is not gated on `documentType`, unlike `InvoiceCard.tsx`
       (~106: `invoice.documentType === "proforma" && converted`) — it
       renders whenever the `converted` prop is true, with no proforma
@@ -1898,6 +1898,9 @@ Remaining for the launch gate:
       `documentType` guard inside `InvoiceListRow` for defense-in-depth, or
       add a test asserting a non-proforma invoice with `converted=true`
       does not render the badge.
+      Done: the component moved to `components/lists/InvoiceList.tsx`
+      (`InvoiceNumberCell`); the badge is now gated on
+      `documentType === "proforma"` and covered by a test.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       ux)
 - [ ] The branch this shipped from was 2 commits stale behind `main`
@@ -1948,7 +1951,7 @@ Remaining for the launch gate:
       `#8a90a6` (3.17:1) / `#666666`. Colour-only; no i18n keys, no
       `db/schema.ts` change, no rendered string change.
       (2026-09-21 slice/pdf-footer-attribution-contrast)
-- [ ] AC6 unit test cannot actually exercise a real listener leak — the two
+- [x] AC6 unit test cannot actually exercise a real listener leak — the two
       "notes continuation listener cleanup (AC6)" tests in
       `lib/invoices/generate-pdf.test.ts` (lines 740-756) assert
       `mockDocs[0].listenerCount('pageAdded')` is 0 after
