@@ -98,6 +98,8 @@ module.exports = {
         "neutral-wash": rgb("neutral-wash"),
         wash2: rgb("wash2"),
         navy: rgb("navy"),
+        // 2026-12 brand accent ("Hub" in the wordmark, ribbon highlights).
+        cornflower: "#6495ED",
         "navy-ink": rgb("navy-ink"),
         "seg-track": rgb("seg-track"),
         "seg-active": rgb("seg-active"),

@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { BrandLogo } from "@/components/marketing/BrandLogo";
-import { BrandTexture } from "@/components/marketing/BrandTexture";
+import { BrandRibbons } from "@/components/marketing/BrandRibbons";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -56,15 +56,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             testID="auth-hero-panel"
             className="on-navy relative w-[44%] min-w-[480px] shrink-0 justify-between overflow-hidden bg-navy px-12 py-12"
           >
-            <BrandTexture
-              variant="mark"
-              tone="onDark"
-              size={420}
-              rotate={12}
-              opacity={0.07}
-              className="-bottom-24 -right-24"
-              testID="auth-hero-texture"
-            />
+            <BrandRibbons id="auth-hero" testID="auth-hero-texture" />
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={t("landing.nav.home")}
