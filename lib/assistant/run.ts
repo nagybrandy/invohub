@@ -1,0 +1,123 @@
+// lib/assistant/run.ts
+// Agent loop: model <-> tools, max 8 rounds. Slice 1 executes READ tools only.
+// Safety is structural (plan §2): the executable set is filtered to
+// level === "read" up front, so a model that has been talked into calling any
+// other name (e.g. via text hidden in a partner name) gets "unknown tool" and
+// nothing runs. Every call is audited via `logAction`.
+import { chatCompletion, type ChatMessage, type CompletionRequest, type CompletionResult } from "@/lib/assistant/openai-client";
+import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
+import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
+
+export const MAX_ROUNDS = 8;
+
+export type ActionLogEntry = {
+  conversationId?: string;
+  userId: string;
+  actorId?: string;
+  tool: string;
+  level: string;
+  input: unknown;
+  outcome: "ok" | "error" | "invalid_input";
+  result?: unknown;
+};
+
+export type RunInput = {
+  history: ChatMessage[];
+  userMessage: string;
+  ctx: ToolContext;
+  conversationId?: string;
+};
+
+export type RunDeps = {
+  complete?: (request: CompletionRequest) => Promise<CompletionResult>;
+  tools?: AssistantTool<any>[];
+  logAction?: (entry: ActionLogEntry) => Promise<void> | void;
+  maxRounds?: number;
+};
+
+export type RunResult = {
+  reply: string;
+  toolsUsed: string[];
+  truncated: boolean;
+  usage: { promptTokens: number; completionTokens: number };
+  /** Messages produced this turn (user, assistant, tool) for persistence. */
+  newMessages: ChatMessage[];
+};
+
+export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise<RunResult> {
+  const complete = deps.complete ?? ((req: CompletionRequest) => chatCompletion(req));
+  const logAction = deps.logAction ?? (() => undefined);
+  const maxRounds = deps.maxRounds ?? MAX_ROUNDS;
+  // The only tools that can ever execute: registered AND read-level.
+  const executable = (deps.tools ?? toolRegistry).filter((t) => t.level === "read");
+  const definitions = openAiToolDefinitions(executable);
+
+  const newMessages: ChatMessage[] = [{ role: "user", content: input.userMessage }];
+  const toolsUsed: string[] = [];
+  const usage = { promptTokens: 0, completionTokens: 0 };
+
+  const log = (entry: Omit<ActionLogEntry, "userId" | "actorId" | "conversationId">) =>
+    logAction({ ...entry, userId: input.ctx.userId, actorId: input.ctx.actorId, conversationId: input.conversationId });
+
+  for (let round = 0; round < maxRounds; round++) {
+    const result = await complete({
+      messages: [{ role: "system", content: buildSystemPrompt() }, ...input.history, ...newMessages],
+      tools: definitions,
+    });
+    usage.promptTokens += result.usage.promptTokens;
+    usage.completionTokens += result.usage.completionTokens;
+    const message = result.message;
+    newMessages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls });
+
+    const calls = message.tool_calls ?? [];
+    if (calls.length === 0) {
+      return { reply: message.content ?? "", toolsUsed, truncated: false, usage, newMessages };
+    }
+
+    for (const call of calls) {
+      const name = call.function.name;
+      const tool = executable.find((t) => t.name === name);
+      let content: string;
+
+      if (!tool) {
+        content = wrapToolResult(name, { error: "Error: unknown tool. This tool does not exist or is not available." });
+        await log({ tool: name, level: "unknown", input: safeJson(call.function.arguments), outcome: "error", result: { error: "unknown tool" } });
+      } else {
+        const raw = safeJson(call.function.arguments);
+        const parsed = tool.parse(raw);
+        if (!parsed.ok) {
+          content = wrapToolResult(name, { error: parsed.error });
+          await log({ tool: name, level: tool.level, input: raw, outcome: "invalid_input", result: { error: parsed.error } });
+        } else {
+          try {
+            const output = await tool.execute(parsed.value, input.ctx);
+            toolsUsed.push(name);
+            content = wrapToolResult(name, output);
+            await log({ tool: name, level: tool.level, input: parsed.value, outcome: "ok", result: summarize(output) });
+          } catch (error) {
+            console.error("[assistant tool]", name, error);
+            content = wrapToolResult(name, { error: "The tool failed." });
+            await log({ tool: name, level: tool.level, input: parsed.value, outcome: "error", result: { error: "tool failed" } });
+          }
+        }
+      }
+      newMessages.push({ role: "tool", tool_call_id: call.id, content });
+    }
+  }
+
+  return { reply: "", toolsUsed, truncated: true, usage, newMessages };
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text || "{}");
+  } catch {
+    return null;
+  }
+}
+
+/** Audit rows keep a bounded summary, not the full payload. */
+function summarize(output: unknown): unknown {
+  const text = JSON.stringify(output ?? null);
+  return text.length <= 2000 ? output : { truncated: true, bytes: text.length };
+}

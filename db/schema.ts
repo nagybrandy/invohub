@@ -782,3 +782,100 @@ export const companyDirectory = pgTable("company_directory", {
   country: text("country").notNull().default("HU"),
   fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// AI assistant (docs/plans/2026-12-03-ai-assistant-and-company-data.md).
+// Additive only. `userId` is always the ACTIVE BILLING ACCOUNT the assistant
+// ran in (session.user.id after requireSession), never a model-supplied value.
+// ---------------------------------------------------------------------------
+
+export const assistantConversation = pgTable(
+  "assistant_conversation",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The person who actually typed (differs from userId when working in another billing account). */
+    actorId: text("actor_id"),
+    title: text("title"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    /** Conversations are the user's own history and are purged after this (retention: plan §3, lawyer to confirm). */
+    expiresAt: timestamp("expires_at"),
+  },
+  (table) => [index("assistant_conversation_user_idx").on(table.userId, table.updatedAt)],
+);
+
+export const assistantMessage = pgTable(
+  "assistant_message",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => assistantConversation.id, { onDelete: "cascade" }),
+    /** "user" | "assistant" | "tool" */
+    role: text("role").notNull(),
+    content: text("content").notNull().default(""),
+    /** Tool calls requested by the model on an assistant message (jsonb), if any. */
+    toolCalls: jsonb("tool_calls"),
+    promptTokens: integer("prompt_tokens"),
+    completionTokens: integer("completion_tokens"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_message_conversation_idx").on(table.conversationId, table.createdAt)],
+);
+
+/**
+ * Irreversible actions the assistant PREPARED and a human must click to run
+ * (slice 3). The table exists from slice 1 so the schema lands once; nothing
+ * writes to it yet.
+ */
+export const assistantPendingAction = pgTable(
+  "assistant_pending_action",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => assistantConversation.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    input: jsonb("input").notNull(),
+    /** Hash of the exact content the user was shown; a mismatch at confirm time forces re-confirmation. */
+    contentHash: text("content_hash").notNull(),
+    /** "pending" | "confirmed" | "cancelled" | "expired" */
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+  },
+  (table) => [index("assistant_pending_action_user_idx").on(table.userId, table.status)],
+);
+
+/** Audit log: every tool call (name, validated input, result summary, who, when). */
+export const assistantAction = pgTable(
+  "assistant_action",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id").references(() => assistantConversation.id, {
+      onDelete: "set null",
+    }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    actorId: text("actor_id"),
+    tool: text("tool").notNull(),
+    /** "read" | "draft" | "write" | "confirm" */
+    level: text("level").notNull(),
+    input: jsonb("input"),
+    /** "ok" | "error" | "invalid_input" */
+    outcome: text("outcome").notNull(),
+    result: jsonb("result"),
+    /** Set when the action ran because a human confirmed an assistant_pending_action. */
+    pendingActionId: text("pending_action_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_action_user_idx").on(table.userId, table.createdAt)],
+);

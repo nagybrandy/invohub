@@ -257,6 +257,21 @@ before or alongside Phase 1 items that depend on it.
       screenshot. Give review worktrees a non-production/test DB (seeded,
       throwaway) so `ux-reviewer`/`continuous-audit` can capture real
       screenshots without touching prod credentials.
+- [x] AI assistant, slice 1 "Alapok" (owner request 2026-12-03; plan
+      `docs/plans/2026-12-03-ai-assistant-and-company-data.md` on
+      `origin/docs/ai-assistant-plan`) — additive tables
+      (`assistant_conversation|message|pending_action|action`, migration
+      `0016`), `lib/assistant/openai-client.ts` (fetch, `store:false`,
+      timeout, token cap), read-only tool registry (`list_invoices`,
+      `unpaid_summary`, `find_partner`, `lookup_company`), `POST/GET
+      /api/assistant/chat` (single JSON response; session, per-account rate
+      limit, daily token budget, `ASSISTANT_ENABLED` +
+      `ASSISTANT_ALLOWED_ACCOUNTS`, off when unset), and the Főoldal
+      "Mit szeretnél csinálni?" bar + panel, rendered only when enabled.
+      Registry has no write/draft/confirm tool; a test proves injected
+      tool output cannot trigger one. **Not live until the owner sets the
+      env vars and a lawyer/DPO signs off the OpenAI data-processor step
+      (plan §3).** Next: slice 2 (drafts).
 
 ## Phase 1 — Core invoicing, NAV-compliant
 

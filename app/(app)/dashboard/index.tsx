@@ -14,6 +14,7 @@ import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { AssistantBar } from "@/components/assistant/AssistantBar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardStatCard } from "@/components/dashboard/DashboardStatCard";
 import { M2mDemoCard } from "@/components/dashboard/M2mDemoCard";
@@ -174,6 +175,8 @@ export default function DashboardScreen() {
       }
     >
       <VStack space="lg">
+        {/* Renders nothing unless ASSISTANT_ENABLED + the allow-list include this user. */}
+        <AssistantBar />
         <Box onLayout={onRowLayout} className="w-full" testID="dashboard-top-row">
           {threeColumns ? (
             // Container >= 1100: Kintlévőség | received + VAT | next steps.

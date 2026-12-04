@@ -1,0 +1,157 @@
+// __tests__/api/assistant-chat.test.ts
+// The assistant endpoint: session-gated, flag-gated, rate-limited, budgeted.
+// Every collaborator (DB store, OpenAI loop) is mocked; no network, no key.
+jest.mock("@/lib/api/session", () => ({
+  requireSession: jest.fn(),
+  unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
+  jsonResponse: (data: unknown, status = 200) => Response.json(data, { status }),
+}));
+jest.mock("@/lib/assistant/run", () => ({ runAssistant: jest.fn() }));
+jest.mock("@/lib/assistant/store", () => ({
+  loadHistory: jest.fn(),
+  createConversation: jest.fn(),
+  appendMessages: jest.fn(),
+  logAction: jest.fn(),
+  tokensUsedToday: jest.fn(),
+}));
+
+import { GET, POST } from "@/app/api/assistant/chat+api";
+import { requireSession } from "@/lib/api/session";
+import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
+import { runAssistant } from "@/lib/assistant/run";
+import * as store from "@/lib/assistant/store";
+
+const mockSession = requireSession as jest.Mock;
+const mockRun = runAssistant as jest.Mock;
+const mockStore = store as jest.Mocked<typeof store>;
+
+const ENV_KEYS = ["ASSISTANT_ENABLED", "ASSISTANT_ALLOWED_ACCOUNTS", "ASSISTANT_DAILY_TOKEN_BUDGET", "ASSISTANT_RATE_LIMIT_PER_MINUTE"];
+const saved: Record<string, string | undefined> = {};
+
+function post(body: unknown) {
+  return POST(new Request("http://localhost/api/assistant/chat", { method: "POST", body: JSON.stringify(body) }));
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetRateLimitsForTests();
+  for (const k of ENV_KEYS) saved[k] = process.env[k];
+  process.env.ASSISTANT_ENABLED = "true";
+  process.env.ASSISTANT_ALLOWED_ACCOUNTS = "acc-1";
+  delete process.env.ASSISTANT_DAILY_TOKEN_BUDGET;
+  delete process.env.ASSISTANT_RATE_LIMIT_PER_MINUTE;
+  mockSession.mockResolvedValue({ user: { id: "acc-1", email: "a@b.hu" } });
+  mockStore.tokensUsedToday.mockResolvedValue(0);
+  mockStore.createConversation.mockResolvedValue("conv-1");
+  mockStore.loadHistory.mockResolvedValue([]);
+  mockRun.mockResolvedValue({
+    reply: "Szia!",
+    toolsUsed: [],
+    truncated: false,
+    usage: { promptTokens: 3, completionTokens: 2 },
+    newMessages: [{ role: "user", content: "hi" }, { role: "assistant", content: "Szia!" }],
+  });
+});
+
+afterEach(() => {
+  for (const k of ENV_KEYS) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+});
+
+describe("GET /api/assistant/chat (availability)", () => {
+  it("401 without a session", async () => {
+    mockSession.mockResolvedValue(null);
+    expect((await GET(new Request("http://localhost/api/assistant/chat"))).status).toBe(401);
+  });
+
+  it("reports enabled:false when the flag is unset", async () => {
+    delete process.env.ASSISTANT_ENABLED;
+    const res = await GET(new Request("http://localhost/api/assistant/chat"));
+    expect(await res.json()).toEqual({ enabled: false });
+  });
+
+  it("reports enabled:false for an account that is not allow-listed", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-9" } });
+    expect(await (await GET(new Request("http://localhost/api/assistant/chat"))).json()).toEqual({ enabled: false });
+  });
+
+  it("reports enabled:true for an allow-listed account", async () => {
+    expect(await (await GET(new Request("http://localhost/api/assistant/chat"))).json()).toEqual({ enabled: true });
+  });
+});
+
+describe("POST /api/assistant/chat", () => {
+  it("401 without a session", async () => {
+    mockSession.mockResolvedValue(null);
+    expect((await post({ message: "hi" })).status).toBe(401);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("404 and no model call when the kill switch is off", async () => {
+    delete process.env.ASSISTANT_ENABLED;
+    const res = await post({ message: "hi" });
+    expect(res.status).toBe(404);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("404 for an account outside the allow-list", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-9" } });
+    expect((await post({ message: "hi" })).status).toBe(404);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("400 on an empty, missing or oversized message", async () => {
+    expect((await post({ message: "   " })).status).toBe(400);
+    expect((await post({})).status).toBe(400);
+    expect((await post({ message: "x".repeat(4001) })).status).toBe(400);
+  });
+
+  it("runs the loop scoped to the session account, persists, and returns the reply", async () => {
+    const res = await post({ message: "mennyi a kintlévőség?" });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({ conversationId: "conv-1", reply: "Szia!" });
+    expect(mockRun.mock.calls[0][0].ctx).toMatchObject({ userId: "acc-1" });
+    expect(mockStore.createConversation).toHaveBeenCalledWith("acc-1", undefined);
+    expect(mockStore.appendMessages).toHaveBeenCalled();
+  });
+
+  it("never trusts a userId in the body", async () => {
+    await post({ message: "hi", userId: "victim", accountId: "victim" });
+    expect(mockRun.mock.calls[0][0].ctx.userId).toBe("acc-1");
+  });
+
+  it("404 when the conversation belongs to someone else", async () => {
+    mockStore.loadHistory.mockResolvedValue(null);
+    const res = await post({ message: "hi", conversationId: "conv-other" });
+    expect(res.status).toBe(404);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("429 once the per-user rate limit is hit", async () => {
+    process.env.ASSISTANT_RATE_LIMIT_PER_MINUTE = "2";
+    expect((await post({ message: "1" })).status).toBe(200);
+    expect((await post({ message: "2" })).status).toBe(200);
+    const third = await post({ message: "3" });
+    expect(third.status).toBe(429);
+    expect(third.headers.get("Retry-After")).toBeTruthy();
+  });
+
+  it("429 once the daily token budget is spent", async () => {
+    process.env.ASSISTANT_DAILY_TOKEN_BUDGET = "1000";
+    mockStore.tokensUsedToday.mockResolvedValue(1000);
+    const res = await post({ message: "hi" });
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe("token_budget");
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("502 with a generic message (no provider detail) when the model call fails", async () => {
+    mockRun.mockRejectedValue(new Error("OpenAI 500 sk-secret"));
+    const res = await post({ message: "hi" });
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(await res.json())).not.toContain("sk-secret");
+  });
+});
