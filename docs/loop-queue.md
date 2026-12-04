@@ -472,7 +472,7 @@ bugs:
   repeats the column header + draws the folytatás caption on its
   continuation page. Plan:
   `docs/plans/2026-09-16-pdf-broken-pagination-blank-page.md`.
-- [ ] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
+- [x] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
   2026-09-16)** — `lib/invoices/generate-pdf.test.ts` line 489 claims the
   empty-`footerText` centred-lockup branch (`drawFooterOnCurrentPage`,
   align:"center") "is covered elsewhere," but no such test exists anywhere
@@ -1866,7 +1866,7 @@ Remaining for the launch gate:
       rule that Ship (not the implementer) records merges.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       acceptance)
-- [ ] AC14's screen-level wiring (`menuItemsFor`/`handleOpenExisting` swap
+- [x] AC14's screen-level wiring (`menuItemsFor`/`handleOpenExisting` swap
       in `app/(app)/invoices/index.tsx`) has no dedicated test with a
       non-empty `convertedProformaIds` map — the only test touching that
       screen (`__tests__/screens/app-pages.smoke.test.tsx`) adds
@@ -1990,7 +1990,7 @@ Remaining for the launch gate:
       sign-off before merge.
 ### Redesign 2026-11 follow-ups (shipped 2026-11-04, PR #96)
 
-- [ ] **Desktop deep link / reload of a Beállítások subpage lands on Céges
+- [x] **Desktop deep link / reload of a Beállítások subpage lands on Céges
       profil.** Reproduced in dev (`expo start --web`, 1440 wide): loading
       `/settings/billing` or `/settings/pdf` directly is replaced by
       `/settings` (a navigation-state change, `onStateChange` → `replace`),
@@ -2076,7 +2076,7 @@ Order = execution order (bugs first).
       `GET /api/clients/suggestions?q=`) scoped to the active billing
       account. Tests: endpoint scoping + ranking, prefill mapping, hook,
       composer interaction.
-- [ ] **Developer API documentation.** A public, readable page for
+- [x] **Developer API documentation.** A public, readable page for
       integrators (e.g. `/developers`, in the public-page design) generated
       from or kept in sync with `docs/external-api.md`: authentication with
       API keys (where to create them: Beállítások → API kulcsok), base URL,
@@ -2089,6 +2089,9 @@ Order = execution order (bugs first).
       Link it from the API kulcsok settings page and the landing footer.
       hu + en. Tests: route + navigation tests, a test that every
       documented endpoint path exists under `app/api/v1`.
+      _Shipped: public `/developers` page (`components/marketing/DeveloperDocs.tsx`,
+      data in `lib/developers/api-reference.ts`, drift test against `app/api/v1/**`),
+      linked from the API kulcsok settings page and the landing footer._
 
 ### Owner spec 2026-10-21 — remaining items (checked against main 2026-11-03)
 
