@@ -280,3 +280,77 @@ describe("buildNavInvoiceXml — advance (előleg) invoice", () => {
     expect(buildNavInvoiceXml(makeInvoice(), company)).not.toContain("advanceData");
   });
 });
+
+describe("buildNavInvoiceXml — végszámla (final invoice deducting an advance)", () => {
+  const deduction = {
+    advanceInvoiceId: "adv-1",
+    advanceInvoiceNumber: "ELO-2026-00001",
+    advancePaymentDate: "2026-03-05",
+    advanceExchangeRate: 1,
+  };
+
+  function finalInvoice(over: Record<string, unknown> = {}) {
+    return makeInvoice({
+      documentType: "invoice",
+      lineItems: [
+        makeLineItem({ id: "full", description: "Teljes munka", quantity: 1, unitPrice: 1000000 }),
+        makeLineItem({
+          id: "ded",
+          description: "Előleg levonása – ELO-2026-00001",
+          quantity: 1,
+          unitPrice: -100000,
+          advanceDeduction: deduction,
+        }),
+      ],
+      ...over,
+    });
+  }
+
+  it("emits advanceData with advancePaymentData only on the deducting line, in schema order", () => {
+    const root = parseNavXml(buildNavInvoiceXml(finalInvoice(), company));
+    const [full, ded] = allElements(root, "line");
+    for (const line of [full, ded]) expectSequence(childNames(line), LINE_SEQUENCE);
+    expect(firstElement(full, "advanceData")).toBeNull();
+    const advanceData = firstElement(ded, "advanceData")!;
+    expectSequence(childNames(advanceData), ["advanceIndicator", "advancePaymentData"]);
+    expect(firstElement(advanceData, "advanceIndicator")!.textContent).toBe("true");
+    const payment = firstElement(advanceData, "advancePaymentData")!;
+    expect(childNames(payment)).toEqual(["advanceOriginalInvoice", "advancePaymentDate", "advanceExchangeRate"]);
+    expect(firstElement(payment, "advanceOriginalInvoice")!.textContent).toBe("ELO-2026-00001");
+    expect(firstElement(payment, "advancePaymentDate")!.textContent).toBe("2026-03-05");
+    expect(firstElement(payment, "advanceExchangeRate")!.textContent).toBe("1");
+  });
+
+  it("reports the deducting line with negative amounts and the summary after deduction", () => {
+    const root = parseNavXml(buildNavInvoiceXml(finalInvoice(), company));
+    const ded = allElements(root, "line")[1];
+    expect(firstElement(ded, "lineNetAmount")!.textContent).toBe("-100000.00");
+    expect(firstElement(ded, "lineVatAmount")!.textContent).toBe("-27000.00");
+    expect(firstElement(root, "invoiceNetAmount")!.textContent).toBe("900000.00");
+    expect(firstElement(root, "invoiceGrossAmount")!.textContent).toBe("1143000.00");
+  });
+
+  it("converts the deduction to HUF at the advance's own rate, not the final invoice's", () => {
+    const invoice = finalInvoice({
+      currency: "EUR",
+      exchangeRate: 400,
+      lineItems: [
+        makeLineItem({ id: "full", quantity: 1, unitPrice: 1000 }),
+        makeLineItem({
+          id: "ded",
+          quantity: 1,
+          unitPrice: -100,
+          advanceDeduction: { ...deduction, advanceExchangeRate: 380 },
+        }),
+      ],
+    });
+    const root = parseNavXml(buildNavInvoiceXml(invoice, company));
+    const [full, ded] = allElements(root, "line");
+    expect(firstElement(full, "lineNetAmountHUF")!.textContent).toBe("400000.00");
+    expect(firstElement(ded, "lineNetAmountHUF")!.textContent).toBe("-38000.00");
+    expect(firstElement(ded, "lineVatAmountHUF")!.textContent).toBe("-10260.00");
+    expect(firstElement(root, "advanceExchangeRate")!.textContent).toBe("380");
+    expect(firstElement(root, "invoiceNetAmountHUF")!.textContent).toBe("362000.00");
+    expect(firstElement(root, "invoiceVatAmountHUF")!.textContent).toBe("97740.00");
+  });
+});

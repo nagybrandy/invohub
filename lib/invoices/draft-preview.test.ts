@@ -16,6 +16,27 @@ describe("parseDraftPreviewInvoice", () => {
     expect(result.invoice.lineItems).toHaveLength(1);
   });
 
+  it("keeps the advance-deduction snapshot of a végszámla line and drops a malformed one", () => {
+    const deduction = {
+      advanceInvoiceId: "adv-1",
+      advanceInvoiceNumber: "ELO-2026-00001",
+      advancePaymentDate: "2026-03-05",
+      advanceExchangeRate: 380,
+    };
+    const result = parseDraftPreviewInvoice({
+      invoice: makeInvoice({
+        lineItems: [
+          makeLineItem({ id: "a", unitPrice: -100, advanceDeduction: deduction }),
+          makeLineItem({ id: "b", advanceDeduction: { advanceInvoiceNumber: 5 } as never }),
+        ],
+      }),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.invoice.lineItems[0].advanceDeduction).toEqual(deduction);
+    expect(result.invoice.lineItems[1].advanceDeduction).toBeUndefined();
+  });
+
   it("allows an empty line-item list so the header and parties preview before any line exists", () => {
     const result = parseDraftPreviewInvoice({ invoice: makeInvoice({ lineItems: [] }) });
     expect(result.ok).toBe(true);

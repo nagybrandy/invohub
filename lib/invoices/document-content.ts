@@ -9,6 +9,7 @@
 // (lib/invoices/paper/render-paper.ts) only lays this content out. The
 // legacy renderer is frozen and does not consume this module; the
 // mandatory-content matrix test keeps the two printing the same strings.
+import { advanceDeductionLabel, summarizeFinalInvoice } from "@/lib/invoices/advance-deduction";
 import {
   calculateInvoiceTotals,
   lineItemGrossTotal,
@@ -193,7 +194,11 @@ export function buildDocumentContent(
       : null;
 
   const rows: DocumentContentRow[] = invoice.lineItems.map((item) => ({
-    description: item.description,
+    // A deducting line prints the localized "Előleg levonása – ELO-…" whatever
+    // description text was stored with it.
+    description: item.advanceDeduction
+      ? advanceDeductionLabel(item.advanceDeduction.advanceInvoiceNumber, locale)
+      : item.description,
     note: item.comment?.trim() || undefined,
     quantity: formatDocumentQuantity(item.quantity, item.unit, locale),
     unitPrice: money(item.unitPrice),
@@ -202,15 +207,29 @@ export function buildDocumentContent(
     total: money(lineItemGrossTotal(item)),
   }));
 
+  // Végszámla: the full consideration, each deducted advance, then (below) the
+  // net/VAT after the deduction and the payable remainder.
+  const finalSummary = summarizeFinalInvoice(invoice.lineItems);
   const totalsRows: LabelledValue[] = [
+    ...(finalSummary
+      ? [
+          { label: labels.advanceFullAmount, value: money(finalSummary.fullGross) },
+          ...finalSummary.deductions.map((d) => ({
+            label: advanceDeductionLabel(d.advanceInvoiceNumber, locale),
+            value: money(d.gross),
+          })),
+        ]
+      : []),
     { label: labels.netTotal, value: money(totals.subtotal) },
     { label: labels.vatTotal, value: money(totals.vatTotal) },
   ];
   // A non-HUF invoice also shows the VAT amount in forint — same rule as the
-  // NAV XML builder: convert per line, then sum the rounded HUF values.
+  // NAV XML builder: convert per line, then sum the rounded HUF values (a
+  // deducting line at its advance's own rate).
   if (rateResolution?.ok) {
     const vatTotalHuf = invoice.lineItems.reduce(
-      (sum, item) => sum + toHufAmount(lineItemVatAmount(item), rateResolution.rate),
+      (sum, item) =>
+        sum + toHufAmount(lineItemVatAmount(item), item.advanceDeduction?.advanceExchangeRate ?? rateResolution.rate),
       0
     );
     totalsRows.push({ label: labels.vatInHuf, value: formatDocumentAmount(vatTotalHuf, "HUF", locale) });
@@ -218,7 +237,7 @@ export function buildDocumentContent(
   // A net-negative correction/storno is money owed TO the buyer.
   const isRefund = totals.totalAmount < 0;
   const due = {
-    label: isRefund ? labels.refundTotal : labels.grossTotal,
+    label: isRefund ? labels.refundTotal : finalSummary ? labels.advancePayable : labels.grossTotal,
     value: money(totals.totalAmount),
     isRefund,
   };

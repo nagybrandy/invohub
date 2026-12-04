@@ -61,6 +61,24 @@ export interface InvoiceLineItem {
   unit?: string;
   /** Per-line remark ("megjegyzés") printed under the description on the PDF. Not sent to NAV. */
   comment?: string;
+  /**
+   * Set on a végszámla line that deducts an előlegszámla (negative amounts).
+   * Snapshot of the advance as of deduction, so the issued document and its
+   * NAV report never depend on a later read of the advance. See
+   * lib/invoices/advance-deduction.ts.
+   */
+  advanceDeduction?: AdvanceDeduction;
+}
+
+export interface AdvanceDeduction {
+  /** The deducted advance invoice (never altered by the deduction). */
+  advanceInvoiceId: string;
+  /** Its sorszám — NAV <advanceOriginalInvoice>. */
+  advanceInvoiceNumber: string;
+  /** ISO YYYY-MM-DD — NAV <advancePaymentDate>. */
+  advancePaymentDate: string;
+  /** HUF rate of the ADVANCE itself (1 for HUF) — NAV <advanceExchangeRate>. */
+  advanceExchangeRate: number;
 }
 
 export interface Invoice {

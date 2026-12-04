@@ -83,6 +83,12 @@ function todayIso(): string {
 const ERROR_CODE_I18N_KEY: Record<string, string> = {
   notProforma: "invoices.convert.notProforma",
   cancelled: "invoices.convert.cancelledSource",
+  // final-invoice+api.ts: the advance was already deducted / cannot be deducted.
+  advanceAlreadyDeducted: "invoices.finalInvoice.alreadyDeducted",
+  notAdvance: "invoices.finalInvoice.notDeductible",
+  notIssued: "invoices.finalInvoice.notDeductible",
+  currencyMismatch: "invoices.finalInvoice.notDeductible",
+  partnerMismatch: "invoices.finalInvoice.notDeductible",
   proformaNotStornoable: "invoices.errors.proformaNotStornoable",
   // Defense in depth: the overflow menu already hides Revolut/Barion when
   // isPaymentProviderAvailable() is false (see lib/payments/availability.ts),
@@ -280,6 +286,17 @@ export default function InvoiceDetailScreen() {
     });
   }
 
+  async function handleFinalInvoice() {
+    if (!id) return;
+    await runAction("finalInvoice", async () => {
+      const data = await apiFetch<{ invoice: Invoice }>(`/api/invoices/${id}/final-invoice`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      router.push(routes.invoiceEdit(data.invoice.id));
+    });
+  }
+
   async function handleCorrection() {
     if (!id) return;
     const confirmed = await confirmAsync({
@@ -375,6 +392,10 @@ export default function InvoiceDetailScreen() {
     primaryLabel = t("invoices.list.duplicateAction");
     primaryOnPress = () => void handleDuplicate();
   }
+
+  // Only an issued (numbered, not cancelled) előlegszámla can be settled by a végszámla.
+  const canCreateFinalInvoice =
+    invoice.documentType === "advance" && invoice.status !== "draft" && invoice.status !== "cancelled";
 
   const markPaidDisabled = invoice.status === "draft" || invoice.status === "cancelled" || invoice.status === "paid";
 
@@ -529,6 +550,18 @@ export default function InvoiceDetailScreen() {
             </AnchoredPopover>
           }
         />
+
+        {canCreateFinalInvoice ? (
+          <Button
+            variant="outline"
+            className={`self-start ${TAP_TARGET_MIN_H}`}
+            disabled={busy === "finalInvoice"}
+            onPress={() => void handleFinalInvoice()}
+            testID="invoice-detail-final-invoice"
+          >
+            <ButtonText>{t("invoices.finalInvoice.action")}</ButtonText>
+          </Button>
+        ) : null}
 
         {isMissingExchangeRate(invoice) ? (
           <Card className="border-err-line bg-err-wash p-4" testID="exchange-rate-fix-detail-card">

@@ -517,6 +517,63 @@ describe("InvoiceDetailScreen", () => {
     expect(messages).not.toContain("invoices.detail.actionFailed");
   });
 
+  describe("végszámla (final invoice) action on an előlegszámla", () => {
+    function mockInvoiceFetch(invoice: ReturnType<typeof makeInvoice>, finalInvoice?: () => unknown) {
+      mockApiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path.includes("/links")) {
+          return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [], convertedFromInvoice: null, convertedToInvoices: [] };
+        }
+        if (path.includes("/api/nav/status")) return { submissions: [] };
+        if (path.includes("/final-invoice")) {
+          expect(init?.method).toBe("POST");
+          return finalInvoice ? finalInvoice() : { invoice: makeInvoice({ id: "final-1", documentType: "invoice", status: "draft" }) };
+        }
+        return { invoice };
+      });
+    }
+
+    it("offers 'Végszámla készítése' on an issued advance and opens the prefilled draft in the composer", async () => {
+      mockInvoiceFetch(makeInvoice({ id: "inv-1", documentType: "advance", status: "paid", invoiceNumber: "ELO-2026-00001" }));
+      const tree = await renderScreen();
+      const button = findPressableWithText(tree.root, "invoices.finalInvoice.action");
+      expect(button).toBeTruthy();
+
+      await act(async () => {
+        button?.props.onPress?.();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(mockApiFetch.mock.calls.some(([path]) => (path as string).includes("/api/invoices/inv-1/final-invoice"))).toBe(true);
+      expect(mockPush).toHaveBeenCalledWith("/invoices/final-1/edit");
+    });
+
+    it.each([
+      ["a draft advance", { documentType: "advance", status: "draft", invoiceNumber: "" }],
+      ["a cancelled advance", { documentType: "advance", status: "cancelled" }],
+      ["an ordinary invoice", { documentType: "invoice", status: "unpaid" }],
+      ["a proforma", { documentType: "proforma", status: "proforma" }],
+    ] as const)("does not offer it on %s", async (_label, over) => {
+      mockInvoiceFetch(makeInvoice({ id: "inv-1", ...over }));
+      const tree = await renderScreen();
+      expect(findPressableWithText(tree.root, "invoices.finalInvoice.action")).toBeFalsy();
+    });
+
+    it("explains a 409 (already deducted) with the translated copy", async () => {
+      mockInvoiceFetch(makeInvoice({ id: "inv-1", documentType: "advance", status: "unpaid", invoiceNumber: "ELO-1" }), () => {
+        throw new ApiError("Conflict", 409, "advanceAlreadyDeducted", { code: "advanceAlreadyDeducted" });
+      });
+      const tree = await renderScreen();
+      await act(async () => {
+        findPressableWithText(tree.root, "invoices.finalInvoice.action")?.props.onPress?.();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(textUnder(tree.root)).toContain("invoices.finalInvoice.alreadyDeducted");
+      expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining("/edit"));
+    });
+  });
+
   it("on a 400 'notProforma' from /convert, shows the translated invoices.convert.notProforma copy instead of a raw/blank message", async () => {
     mockApiFetch.mockImplementation(async (path: string) => {
       if (path.includes("/links")) {

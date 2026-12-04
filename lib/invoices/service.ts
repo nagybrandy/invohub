@@ -1,6 +1,9 @@
 // lib/invoices/service.ts
 // Server-side invoice CRUD against Neon via Drizzle.
 import { and, count, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { hasAdvanceDeductions } from "@/lib/invoices/advance-deduction";
+import { resolveAdvanceDeductions } from "@/lib/invoices/advance-guard";
+import { findDeductedAdvanceIds } from "@/lib/invoices/advance-store";
 import { isIssuedDocument } from "@/lib/invoices/issued";
 import { monthIssueDateRange } from "@/lib/invoices/list-query";
 import { loadLatestNavStatusByInvoice } from "@/lib/nav/latest-submission-store";
@@ -432,10 +435,33 @@ async function writeInvoiceRows(
  */
 export async function upsertInvoice(
   userId: string,
-  data: Invoice
+  input: Invoice
 ): Promise<Invoice> {
   const now = new Date();
-  const existing = await getInvoiceById(userId, data.id);
+  const existing = await getInvoiceById(userId, input.id);
+
+  // Végszámla: while the content can still change (new or draft), every
+  // advance-deduction line is re-derived from the stored advance and checked
+  // (same account, issued, same partner/currency, not already deducted) —
+  // the composer's lines are never trusted. Throws AdvanceDeductionError.
+  // An issued invoice keeps its lines, so mark-paid etc. never re-verify.
+  let data = input;
+  // A storno / helyesbítő mirrors the lines of an already verified final
+  // invoice, so it is exempt.
+  const mirrorsFinalInvoice = input.documentType === "storno" || input.documentType === "modify";
+  if (
+    !mirrorsFinalInvoice &&
+    hasAdvanceDeductions(input.lineItems) &&
+    (!existing || existing.status === "draft")
+  ) {
+    data = {
+      ...input,
+      lineItems: await resolveAdvanceDeductions(input, {
+        loadAdvance: (id) => getInvoiceById(userId, id),
+        findDeducted: (ids, except) => findDeductedAdvanceIds(userId, ids, except),
+      }),
+    };
+  }
 
   if (!needsNumberAssignment(data)) {
     await writeInvoiceRows(db, userId, data, existing, now);
@@ -583,10 +609,15 @@ export function duplicateInvoice(source: Invoice): Invoice {
     paymentMethod: undefined,
     paidAt: undefined,
     paidAmount: undefined,
-    lineItems: source.lineItems.map((item) => ({
-      ...item,
-      id: createId(),
-    })),
+    // A copy never inherits the deduction lines: the advances stay deducted by
+    // the source (and a second deduction is refused) — the composer re-offers
+    // whichever advances are open.
+    lineItems: source.lineItems
+      .filter((item) => !item.advanceDeduction)
+      .map((item) => ({
+        ...item,
+        id: createId(),
+      })),
     createdAt: now,
     updatedAt: now,
   };

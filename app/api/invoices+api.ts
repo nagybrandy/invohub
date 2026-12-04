@@ -4,6 +4,7 @@ import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { AdvanceDeductionError, advanceDeductionErrorResponse } from "@/lib/invoices/advance-guard";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { createId } from "@/lib/id";
@@ -184,6 +185,10 @@ export async function POST(request: Request) {
         },
         409
       );
+    }
+    if (error instanceof AdvanceDeductionError) {
+      const { status, body } = advanceDeductionErrorResponse(error);
+      return jsonResponse(body, status);
     }
     throw error;
   }

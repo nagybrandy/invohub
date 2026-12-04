@@ -146,6 +146,13 @@ jest.mock("@/lib/companies/service", () => ({
   }),
 }));
 
+// The advance-deduction conflict query is exercised in advance-store.test.ts;
+// here the service only needs to be seen calling it with the right scope.
+const mockFindDeducted = jest.fn();
+jest.mock("@/lib/invoices/advance-store", () => ({
+  findDeductedAdvanceIds: (...args: unknown[]) => mockFindDeducted(...args),
+}));
+
 import { db } from "@/db";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
@@ -164,6 +171,7 @@ import {
   listInvoicesInDateRange,
   markInvoicePaid,
   getInvoiceStats,
+  upsertInvoice,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
 
@@ -955,5 +963,99 @@ describe("getInvoiceStats — 'E hónapban kiállítva' means issued, not everyt
     expect(stats.count).toBe(3);
     expect(stats.thisMonthCount).toBe(1);
     expect(stats.monthlyTotal).toBe(127_000);
+  });
+});
+
+describe("upsertInvoice — végszámla advance deductions", () => {
+  const deduction = {
+    advanceInvoiceId: "adv-1",
+    advanceInvoiceNumber: "ELO-2026-00001",
+    advancePaymentDate: "2026-03-05",
+    advanceExchangeRate: 1,
+  };
+  const finalDraft = () =>
+    makeInvoice({
+      id: "fin-1",
+      invoiceNumber: "",
+      status: "draft",
+      currency: "HUF",
+      lineItems: [
+        makeLineItem({ id: "full", quantity: 1, unitPrice: 1000000 }),
+        makeLineItem({ id: "ded", quantity: 1, unitPrice: -100000, advanceDeduction: deduction }),
+      ],
+    });
+  const advanceRows = () => [
+    [
+      dbInvoiceRow({
+        id: "adv-1",
+        invoiceNumber: "ELO-2026-00001",
+        documentType: "advance",
+        status: "paid",
+        currency: "HUF",
+      }),
+    ],
+    [dbLineItemRow({ id: "al", invoiceId: "adv-1", unitPrice: "100000", quantity: "1" })],
+  ];
+
+  beforeEach(() => {
+    mockFindDeducted.mockReset();
+  });
+
+  it("verifies the deducted advance for the saving user and saves the draft", async () => {
+    mockFindDeducted.mockResolvedValue(new Set());
+    mockSelectQueue = [
+      [], // getInvoiceById(fin-1): not yet saved
+      ...advanceRows(), // loadAdvance -> getInvoiceById("adv-1") for the SAME user
+      [dbInvoiceRow({ id: "fin-1", invoiceNumber: "", documentType: "invoice", status: "draft" })],
+      [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
+    ];
+    await upsertInvoice("user-1", finalDraft());
+    expect(mockFindDeducted).toHaveBeenCalledWith("user-1", ["adv-1"], "fin-1");
+    expect(mockDb.insert).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a second deduction and writes nothing", async () => {
+    mockFindDeducted.mockResolvedValue(new Set(["adv-1"]));
+    mockSelectQueue = [[], ...advanceRows()];
+    await expect(upsertInvoice("user-1", finalDraft())).rejects.toMatchObject({
+      code: "advanceAlreadyDeducted",
+    });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("refuses an advance that is not the user's own (not found for this account)", async () => {
+    mockFindDeducted.mockResolvedValue(new Set());
+    mockSelectQueue = [[], []]; // existing: none; advance lookup scoped to user-2: no row
+    await expect(upsertInvoice("user-2", finalDraft())).rejects.toMatchObject({ code: "advanceNotFound" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("does not re-verify an already issued final invoice (mark-paid etc. must keep working)", async () => {
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "fin-1", invoiceNumber: "INV-2026-009", documentType: "invoice", status: "unpaid" })],
+      [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
+      [dbInvoiceRow({ id: "fin-1", invoiceNumber: "INV-2026-009", documentType: "invoice", status: "paid" })],
+      [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
+    ];
+    await upsertInvoice("user-1", { ...finalDraft(), invoiceNumber: "INV-2026-009", status: "paid" });
+    expect(mockFindDeducted).not.toHaveBeenCalled();
+  });
+
+  it("lets a storno / helyesbítő of a final invoice mirror its deduction lines without re-verifying", async () => {
+    for (const documentType of ["storno", "modify"] as const) {
+      mockSelectQueue = [
+        [],
+        [dbInvoiceRow({ id: "fin-1", invoiceNumber: "", documentType, status: "draft" })],
+        [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
+      ];
+      await upsertInvoice("user-1", { ...finalDraft(), documentType });
+    }
+    expect(mockFindDeducted).not.toHaveBeenCalled();
+  });
+
+  it("a duplicate of a final invoice drops the deduction lines (they must be re-offered, not copied)", () => {
+    const copy = duplicateInvoice(finalDraft());
+    expect(copy.lineItems).toHaveLength(1);
+    expect(copy.lineItems.some((l) => l.advanceDeduction)).toBe(false);
   });
 });
