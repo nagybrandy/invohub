@@ -18,14 +18,16 @@ function buildReceiptHtml(receipt: {
   issuedAt: string;
   qrUrl: string;
   clientName?: string;
-}, companyName: string): string {
+}, companyName: string, stornoOfNumber?: string): string {
+  const title = stornoOfNumber ? "Sztornó nyugta" : "Nyugta";
   const formattedAmount = formatCurrency(receipt.totalAmount, receipt.currency as any);
   const date = new Date(receipt.issuedAt).toLocaleDateString("hu-HU");
 
   return `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
-      <h2 style="color: #1f305e; margin-bottom: 8px;">${companyName} — Nyugta</h2>
-      <p style="color: #666; margin-bottom: 24px;">Nyugta szám: <strong>${receipt.receiptNumber}</strong></p>
+      <h2 style="color: #1f305e; margin-bottom: 8px;">${companyName} — ${title}</h2>
+      <p style="color: #666; margin-bottom: ${stornoOfNumber ? "8px" : "24px"};">Nyugta szám: <strong>${receipt.receiptNumber}</strong></p>
+      ${stornoOfNumber ? `<p style="color: #b42318; margin-bottom: 24px;">Ez a nyugta a(z) <strong>${stornoOfNumber}</strong> számú nyugtát sztornózza.</p>` : ""}
       
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
         <tr>
@@ -74,8 +76,16 @@ export async function sendReceiptEmail(
   const companyName = company?.name ?? "InvoHub";
   const sender = await resolveSenderIdentity(userId, company);
 
-  const html = buildReceiptHtml(receipt, companyName);
-  const subject = `Nyugta: ${receipt.receiptNumber} — ${companyName}`;
+  let stornoOfNumber: string | undefined;
+  if (receipt.stornoOfReceiptId) {
+    const original = await getReceiptById(userId, receipt.stornoOfReceiptId);
+    stornoOfNumber = original?.receiptNumber;
+  }
+
+  const html = buildReceiptHtml(receipt, companyName, stornoOfNumber);
+  const subject = stornoOfNumber
+    ? `Sztornó nyugta: ${receipt.receiptNumber} (${stornoOfNumber}) — ${companyName}`
+    : `Nyugta: ${receipt.receiptNumber} — ${companyName}`;
 
   const result = await sendEmail({
     to: toList,

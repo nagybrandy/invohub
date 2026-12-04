@@ -54,6 +54,12 @@ export type ReceiptRecord = {
   qrToken: string;
   qrUrl: string;
   navSubmitted: boolean;
+  /** On a sztornó receipt: id of the receipt it cancels. */
+  stornoOfReceiptId: string | null;
+  /** On a cancelled receipt: when it was cancelled. */
+  cancelledAt: string | null;
+  /** On a cancelled receipt: id of the sztornó receipt that cancels it. */
+  cancelledByReceiptId: string | null;
   lineItems: ReceiptLineItemRecord[];
   issuedAt: string;
   createdAt: string;
@@ -76,6 +82,9 @@ function mapRow(
     qrToken: row.qrToken,
     qrUrl: buildReceiptQrUrl(row.qrToken),
     navSubmitted: row.navSubmitted,
+    stornoOfReceiptId: row.stornoOfReceiptId ?? null,
+    cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,
+    cancelledByReceiptId: row.cancelledByReceiptId ?? null,
     lineItems: items.map((li) => ({
       id: li.id,
       receiptId: li.receiptId,
@@ -400,4 +409,101 @@ export async function markReceiptsSubmittedForRange(
     .update(receipt)
     .set({ navSubmitted: true, updatedAt: new Date() })
     .where(and(...conditions));
+}
+
+export type StornoReceiptResult =
+  | { ok: true; receipt: ReceiptRecord; original: ReceiptRecord }
+  | { ok: false; reason: "not_found" | "already_cancelled" | "is_storno" };
+
+function isUniqueViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "23505";
+}
+
+/**
+ * Cancels an issued receipt (nyugta sztornó): inserts a NEW receipt with its
+ * own number from the same strict sequence, whose lines are negated copies of
+ * the original's (so the two net to zero), then flags the original cancelled.
+ * The original is never deleted or renumbered. A receipt can be cancelled
+ * once (also enforced by a unique index on storno_of_receipt_id), and a
+ * sztornó cannot itself be cancelled. Scoped to `userId` like every receipt
+ * read — another account's receipt is "not_found".
+ */
+export async function stornoReceipt(
+  userId: string,
+  receiptId: string
+): Promise<StornoReceiptResult> {
+  const original = await getReceiptById(userId, receiptId);
+  if (!original) return { ok: false, reason: "not_found" };
+  if (original.stornoOfReceiptId) return { ok: false, reason: "is_storno" };
+  if (original.cancelledAt || original.cancelledByReceiptId) {
+    return { ok: false, reason: "already_cancelled" };
+  }
+
+  const existing = await listReceipts(userId);
+  const receiptNum = generateReceiptNumber(existing);
+
+  const now = new Date();
+  const id = createId();
+  const totalAmount = -original.totalAmount;
+
+  let row: typeof receipt.$inferSelect;
+  try {
+    [row] = await db
+      .insert(receipt)
+      .values({
+        id,
+        userId,
+        receiptNumber: receiptNum,
+        clientName: original.clientName ?? null,
+        totalAmount: String(totalAmount),
+        currency: original.currency,
+        paymentMethod: original.paymentMethod,
+        language: original.language ?? null,
+        qrToken: createSecureToken(),
+        stornoOfReceiptId: original.id,
+        issuedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+  } catch (e) {
+    if (isUniqueViolation(e)) return { ok: false, reason: "already_cancelled" };
+    throw e;
+  }
+
+  let items: (typeof receiptLineItem.$inferSelect)[] = [];
+  if (original.lineItems.length > 0) {
+    items = await db
+      .insert(receiptLineItem)
+      .values(
+        original.lineItems.map((li, idx) => ({
+          id: createId(),
+          receiptId: id,
+          description: li.description,
+          quantity: String(-li.quantity),
+          unitPrice: String(li.unitPrice),
+          vatRate: li.vatRate,
+          unit: li.unit,
+          sortOrder: idx,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      .returning();
+  }
+
+  await db
+    .update(receipt)
+    .set({ cancelledAt: now, cancelledByReceiptId: id, updatedAt: now })
+    .where(and(eq(receipt.id, original.id), eq(receipt.userId, userId)));
+
+  return {
+    ok: true,
+    receipt: mapRow(row, items),
+    original: {
+      ...original,
+      cancelledAt: now.toISOString(),
+      cancelledByReceiptId: id,
+    },
+  };
 }
