@@ -79,7 +79,7 @@ import {
 import { navLineUnitOf, toNavUnitOfMeasure } from "@/lib/nav/unit-of-measure";
 import { formatNavBankAccountNumber } from "@/lib/nav/bank-account";
 
-const NS_DATA = "http://schemas.nav.gov.hu/OSA/3.0/data";
+export const NS_DATA ="http://schemas.nav.gov.hu/OSA/3.0/data";
 const NS_BASE = "http://schemas.nav.gov.hu/OSA/3.0/base";
 
 export type NavVatExemption = {

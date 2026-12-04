@@ -172,7 +172,8 @@ describe("NavStatusCard", () => {
   it("offers only a status refresh (no resubmit) for an in-progress or DONE submission", async () => {
     mockApiFetch.mockResolvedValueOnce({ submissions: [row({ status: "done" })] });
     const tree = await render();
-    expect(testIds(tree)).toEqual(["nav-status-refresh"]);
+    // DONE on a non-demo mode additionally offers the NAV read-back.
+    expect(testIds(tree)).toEqual(["nav-status-refresh", "nav-status-readback"]);
   });
 
   it("shows the submit button when nothing was submitted yet", async () => {
@@ -261,5 +262,89 @@ describe("NavStatusCard — server errors are translated, not echoed", () => {
 
     expect(texts).toContain("invoices.nav.submitFailed");
     expect(texts.join(" ")).not.toContain("Something new");
+  });
+
+  describe("NAV read-back", () => {
+    function row(overrides: Record<string, unknown> = {}) {
+      return {
+        id: "s1",
+        status: "sent",
+        mode: "test",
+        transactionId: "TX-1",
+        messages: null,
+        errorMessage: null,
+        submittedAt: null,
+        checkedAt: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        ...overrides,
+      };
+    }
+    function testIds(tree: TestRenderer.ReactTestRenderer) {
+      return Array.from(
+        new Set(
+          tree.root
+            .findAll((node) => typeof node.props?.onPress === "function" && node.props?.testID)
+            .map((node) => node.props.testID)
+        )
+      );
+    }
+    function texts(tree: TestRenderer.ReactTestRenderer) {
+      return tree.root
+        .findAll((n) => typeof n.props?.children === "string")
+        .map((n) => n.props.children as string);
+    }
+
+    it("shows the stored 'match' verdict and a read-back button for a DONE non-demo submission", async () => {
+      mockApiFetch.mockResolvedValueOnce({
+        submissions: [row({ status: "done", readbackStatus: "match", readbackAt: "2026-01-02T00:00:00.000Z" })],
+      });
+      const tree = await render();
+      expect(texts(tree)).toContain("invoices.nav.readbackMatch");
+      expect(testIds(tree)).toContain("nav-status-readback");
+    });
+
+    it("shows the mismatch verdict", async () => {
+      mockApiFetch.mockResolvedValueOnce({
+        submissions: [
+          row({
+            status: "done",
+            readbackStatus: "mismatch",
+            readbackDiff: JSON.stringify([{ field: "grossAmount", expected: "254.00", actual: "300.00" }]),
+          }),
+        ],
+      });
+      const tree = await render();
+      expect(texts(tree)).toContain("invoices.nav.readbackMismatch");
+    });
+
+    it("offers no read-back for demo or not-yet-DONE submissions", async () => {
+      mockApiFetch.mockResolvedValueOnce({ submissions: [row({ status: "done", mode: "demo" })] });
+      expect(testIds(await render())).not.toContain("nav-status-readback");
+      mockApiFetch.mockResolvedValueOnce({ submissions: [row({ status: "processing" })] });
+      expect(testIds(await render())).not.toContain("nav-status-readback");
+    });
+
+    it("POSTs /api/nav/readback and reloads; shows a translated error when it fails", async () => {
+      mockApiFetch
+        .mockResolvedValueOnce({ submissions: [row({ status: "done" })] })
+        .mockResolvedValueOnce({ status: "match", diffs: [] })
+        .mockResolvedValueOnce({ submissions: [row({ status: "done", readbackStatus: "match" })] });
+      const tree = await render();
+      await act(async () => {
+        await tree.root.findAllByProps({ testID: "nav-status-readback" })[0].props.onPress?.();
+      });
+      expect(mockApiFetch).toHaveBeenCalledWith("/api/nav/readback", {
+        method: "POST",
+        body: JSON.stringify({ invoiceId: "inv-1" }),
+      });
+      expect(texts(tree)).toContain("invoices.nav.readbackMatch");
+
+      mockApiFetch
+        .mockRejectedValueOnce(new ApiError("NAV down", 502, "readbackFailed"));
+      await act(async () => {
+        await tree.root.findAllByProps({ testID: "nav-status-readback" })[0].props.onPress?.();
+      });
+      expect(texts(tree)).toContain("invoices.nav.readbackFailed");
+    });
   });
 });
