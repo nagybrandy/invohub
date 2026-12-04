@@ -262,7 +262,7 @@ before or alongside Phase 1 items that depend on it.
 
 ### Prioritás (owner, 2026-09-14) — feature-first order for the dev-loop
 
-- [~] needs sign-off (PR #PRNUM) **Végszámla (final invoice) that deducts
+- [~] needs sign-off (PR #129) **Végszámla (final invoice) that deducts
   előlegszámla(s).** `slice/final-invoice-advance-deduction` branch
   `feat/final-invoice-advance-deduction`: deduction lines linked to the
   advance (`invoice_line_item.advance_*`, migration 0016), double-deduction
