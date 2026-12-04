@@ -2222,6 +2222,15 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       ux)
       Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
 
+- [~] needs sign-off (PR #PRNUM) **NAV `queryInvoiceData` read-back + invoice XML
+  pre-validation seam** (NAV-gated). `lib/nav/readback*.ts` reads back what
+  NAV stored for a DONE outbound submission and diffs key fields (number,
+  date, tax numbers, currency, net/VAT/gross, line count) — stored in
+  nullable `nav_submission.readback_*` columns (migration 0016, additive),
+  shown on the NAV card. `lib/nav/xsd-validate.ts` `validateInvoiceXml`
+  runs structural checks before submission; vendoring the official XSDs
+  needs owner approval (see `lib/nav/xsd/README.md`).
+
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
 CSV / camt.053 import ships **before** any live bank/PSD2 connection.
