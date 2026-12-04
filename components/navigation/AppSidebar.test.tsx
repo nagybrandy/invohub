@@ -77,13 +77,14 @@ describe("AppSidebar", () => {
     const { tree, row, onToggleCollapsed } = render();
     // the real brand lockup (mark + wordmark), not the blue placeholder square
     expect(tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ children: "InvoHub" }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: "sidebar-logo-invo" }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: "sidebar-logo-hub" }).length).toBeGreaterThan(0);
     expect(row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.collapseSidebar");
     act(() => row("sidebar-collapse-toggle").props.onPress());
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
     const rail = render({ collapsed: true });
     expect(rail.row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.expandSidebar");
-    expect(rail.tree.root.findAllByProps({ children: "InvoHub" })).toHaveLength(0);
+    expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-invo" })).toHaveLength(0);
     expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
   });
 
