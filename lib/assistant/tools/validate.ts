@@ -5,9 +5,12 @@
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 type FieldSpec =
-  | { type: "string"; required?: boolean; min?: number; max?: number }
+  | { type: "string"; required?: boolean; min?: number; max?: number; pattern?: RegExp }
   | { type: "integer"; required?: boolean; min?: number; max?: number }
-  | { type: "enum"; required?: boolean; values: readonly string[] };
+  | { type: "number"; required?: boolean; min?: number; max?: number; oneOf?: readonly number[] }
+  | { type: "enum"; required?: boolean; values: readonly string[] }
+  | { type: "date"; required?: boolean }
+  | { type: "array"; required?: boolean; max: number; item: Record<string, FieldSpec> };
 
 export function parseStrictObject<T>(raw: unknown, spec: Record<string, FieldSpec>): ParseResult<T> {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
@@ -29,12 +32,34 @@ export function parseStrictObject<T>(raw: unknown, spec: Record<string, FieldSpe
       const trimmed = value.trim();
       if (field.required && trimmed.length < (field.min ?? 1)) return { ok: false, error: `${key} is too short.` };
       if (field.max !== undefined && trimmed.length > field.max) return { ok: false, error: `${key} is too long.` };
+      if (field.pattern && !field.pattern.test(trimmed)) return { ok: false, error: `${key} has an invalid format.` };
       out[key] = trimmed;
     } else if (field.type === "integer") {
       if (typeof value !== "number" || !Number.isInteger(value)) return { ok: false, error: `${key} must be an integer.` };
       if (field.min !== undefined && value < field.min) return { ok: false, error: `${key} is too small.` };
       if (field.max !== undefined && value > field.max) return { ok: false, error: `${key} is too large.` };
       out[key] = value;
+    } else if (field.type === "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) return { ok: false, error: `${key} must be a number.` };
+      if (field.min !== undefined && value < field.min) return { ok: false, error: `${key} is too small.` };
+      if (field.max !== undefined && value > field.max) return { ok: false, error: `${key} is too large.` };
+      if (field.oneOf && !field.oneOf.includes(value)) return { ok: false, error: `${key} must be one of: ${field.oneOf.join(", ")}.` };
+      out[key] = value;
+    } else if (field.type === "date") {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+        return { ok: false, error: `${key} must be a YYYY-MM-DD date.` };
+      }
+      out[key] = value;
+    } else if (field.type === "array") {
+      if (!Array.isArray(value)) return { ok: false, error: `${key} must be an array.` };
+      if (value.length > field.max) return { ok: false, error: `${key} has too many entries.` };
+      const items: unknown[] = [];
+      for (const [i, entry] of value.entries()) {
+        const parsed = parseStrictObject<unknown>(entry, field.item);
+        if (!parsed.ok) return { ok: false, error: `${key}[${i}]: ${parsed.error}` };
+        items.push(parsed.value);
+      }
+      out[key] = items;
     } else {
       if (typeof value !== "string" || !field.values.includes(value)) {
         return { ok: false, error: `${key} must be one of: ${field.values.join(", ")}.` };

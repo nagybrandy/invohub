@@ -86,11 +86,28 @@ export default {
     inputPlaceholder: "Kérdezz a számláidról…",
     send: "Küldés",
     thinking: "Dolgozom rajta…",
-    readOnlyNote: "Egyelőre csak kérdezni tudsz tőle: nem állít ki és nem módosít semmit.",
+    readOnlyNote: "Kérdezhetsz tőle, és piszkozatot készíttethetsz vele. Nem állít ki és nem küld el semmit: a piszkozatot te nyitod meg és állítod ki.",
     suggestions: {
       unpaid: "Ki nem fizetett?",
       overdue: "Mennyi a kintlévőség?",
       latest: "Legutóbbi számláim",
+    },
+    choice: {
+      partner: "Melyik partnerre gondoltál?",
+      product: "Melyik terméket szeretnéd?",
+      partnerMessage: "A(z) {{name}} partnert választom (id: {{id}}).",
+      productMessage: "A(z) {{name}} terméket választom (id: {{id}}).",
+    },
+    draft: {
+      type: {
+        invoice: "Számla piszkozat",
+        proforma: "Díjbekérő piszkozat",
+        advance: "Előlegszámla piszkozat",
+      },
+      due: "Határidő: {{date}}",
+      lines_one: "{{count}} tétel",
+      lines_other: "{{count}} tétel",
+      open: "Megnyitás a szerkesztőben",
     },
     errors: {
       generic: "Most nem tudok válaszolni. Próbáld újra egy kicsit később.",

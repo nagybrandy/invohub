@@ -1,13 +1,20 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) => (opts ? `${key}:${JSON.stringify(opts)}` : key),
+  }),
+}));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/hstack", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/text", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/pressable", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/vstack", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/button", () => require("@/__tests__/mocks/gluestack-ui"));
+jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ primary: "#000", muted: "#666" }) }));
 jest.mock("@/components/ui/input", () => {
   const { View, TextInput } = require("react-native");
   return { Input: View, InputField: TextInput };
@@ -62,5 +69,40 @@ describe("AssistantPanel", () => {
     expect(byId(r, "assistant-message-user").length).toBeGreaterThan(0);
     expect(byId(r, "assistant-message-assistant").length).toBeGreaterThan(0);
     expect(JSON.stringify(r.toJSON())).toContain("assistant.errors.token_budget");
+  });
+
+  it("renders a draft card whose button opens the draft in the composer and closes the sheet", () => {
+    const onNavigate = jest.fn();
+    mockState = {
+      messages: [
+        { role: "assistant", content: "", cards: [{ type: "draft", id: "inv-1", documentType: "invoice", clientName: "DigitalConto Kft.", currency: "HUF", gross: 63500, dueDate: "2026-12-12", lineCount: 1 }] },
+      ],
+      sending: false,
+      error: null,
+    };
+    const r = render({ onNavigate });
+    act(() => byId(r, "assistant-draft-open")[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith("/invoices/inv-1/edit");
+    expect(onNavigate).toHaveBeenCalled();
+  });
+
+  it("sends the server-resolved id when a choice is pressed, only on the latest card", () => {
+    const options = [{ id: "n1", label: "Nagy A" }, { id: "n2", label: "Nagy B" }];
+    mockState = {
+      messages: [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }],
+      sending: false,
+      error: null,
+    };
+    const r = render();
+    act(() => byId(r, "assistant-choice-n2")[0].props.onPress());
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0][0]).toContain('"id":"n2"');
+
+    // Once the conversation has moved on, an old choice card is inert.
+    mockSend.mockClear();
+    mockState = { ...mockState, messages: [...mockState.messages, { role: "user", content: "x" }] };
+    const r2 = render();
+    act(() => byId(r2, "assistant-choice-n1")[0].props.onPress?.());
+    expect(mockSend).not.toHaveBeenCalled();
   });
 });

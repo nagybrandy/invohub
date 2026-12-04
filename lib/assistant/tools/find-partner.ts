@@ -1,16 +1,14 @@
 // lib/assistant/tools/find-partner.ts  (level: read)
 // Accent-insensitive search among the ACCOUNT'S OWN saved partners.
 import { listClients } from "@/lib/clients/service";
+import type { ChoiceCardData } from "@/lib/assistant/cards";
+import { fold, partnerOption } from "@/lib/assistant/tools/match";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool } from "@/lib/assistant/tools/types";
 
 type Input = { query: string };
 
 const MAX_RESULTS = 8;
-
-export function fold(value: string): string {
-  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-}
 
 export const findPartnerTool: AssistantTool<Input> = {
   name: "find_partner",
@@ -31,15 +29,13 @@ export const findPartnerTool: AssistantTool<Input> = {
     const matches = clients.filter(
       (c) => fold(c.name).includes(q) || (digits.length >= 4 && (c.taxNumber ?? "").replace(/\D/g, "").includes(digits)),
     );
-    return {
-      partners: matches.slice(0, MAX_RESULTS).map((c) => ({
-        id: c.id,
-        name: c.name,
-        taxNumber: c.taxNumber,
-        city: c.city,
-        email: c.email,
-      })),
+    const shown = matches.slice(0, MAX_RESULTS);
+    const result = {
+      partners: shown.map((c) => ({ id: c.id, name: c.name, taxNumber: c.taxNumber, city: c.city, email: c.email })),
       truncated: matches.length > MAX_RESULTS,
     };
+    if (shown.length < 2) return result;
+    const card: ChoiceCardData = { type: "choice", kind: "partner", options: shown.map(partnerOption) };
+    return { ...result, hint: "Several partners match. Ask the user which one; the buttons are shown to them.", card };
   },
 };

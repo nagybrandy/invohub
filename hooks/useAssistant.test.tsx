@@ -62,4 +62,14 @@ describe("useAssistant", () => {
     expect(h.current.messages).toEqual([{ role: "user", content: "hello" }]);
     expect(h.current.sending).toBe(false);
   });
+
+  it("keeps the cards the server sent on the assistant message", async () => {
+    const card = { type: "draft", id: "inv-1" };
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "Kész", cards: [card] });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.send("csinálj számlát");
+    });
+    expect(h.current.messages[1]).toEqual({ role: "assistant", content: "Kész", cards: [card] });
+  });
 });

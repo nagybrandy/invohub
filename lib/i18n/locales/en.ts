@@ -86,11 +86,28 @@ export default {
     inputPlaceholder: "Ask about your invoices…",
     send: "Send",
     thinking: "Working on it…",
-    readOnlyNote: "For now you can only ask questions: it does not issue or change anything.",
+    readOnlyNote: "You can ask questions and have it prepare drafts. It does not issue or send anything: you open the draft and issue it yourself.",
     suggestions: {
       unpaid: "Who hasn't paid?",
       overdue: "What is outstanding?",
       latest: "My latest invoices",
+    },
+    choice: {
+      partner: "Which partner do you mean?",
+      product: "Which product do you want?",
+      partnerMessage: "I choose the partner {{name}} (id: {{id}}).",
+      productMessage: "I choose the product {{name}} (id: {{id}}).",
+    },
+    draft: {
+      type: {
+        invoice: "Invoice draft",
+        proforma: "Proforma draft",
+        advance: "Advance invoice draft",
+      },
+      due: "Due: {{date}}",
+      lines_one: "{{count}} line",
+      lines_other: "{{count}} lines",
+      open: "Open in the editor",
     },
     errors: {
       generic: "I can't answer right now. Please try again in a moment.",

@@ -48,6 +48,7 @@ beforeEach(() => {
     reply: "Szia!",
     toolsUsed: [],
     truncated: false,
+    cards: [{ type: "draft", id: "inv-1" }],
     usage: { promptTokens: 3, completionTokens: 2 },
     newMessages: [{ role: "user", content: "hi" }, { role: "assistant", content: "Szia!" }],
   });
@@ -112,7 +113,7 @@ describe("POST /api/assistant/chat", () => {
     const res = await post({ message: "mennyi a kintlévőség?" });
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json).toMatchObject({ conversationId: "conv-1", reply: "Szia!" });
+    expect(json).toMatchObject({ conversationId: "conv-1", reply: "Szia!", cards: [{ type: "draft", id: "inv-1" }] });
     expect(mockRun.mock.calls[0][0].ctx).toMatchObject({ userId: "acc-1" });
     expect(mockStore.createConversation).toHaveBeenCalledWith("acc-1", undefined);
     expect(mockStore.appendMessages).toHaveBeenCalled();

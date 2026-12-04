@@ -1,8 +1,8 @@
 // app/api/assistant/chat+api.ts
-// AI assistant chat. Slice 1: read-only tools, single JSON response (Expo API
+// AI assistant chat. Slices 1-2: read and draft tools, single JSON response (Expo API
 // routes on Vercel make SSE impractical; streaming can follow in a later slice).
 //   GET  -> { enabled } so the Főoldal knows whether to render the bar.
-//   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed }
+//   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed, cards }
 // Gates, in order: session -> kill switch/allow-list -> per-account rate limit ->
 // daily token budget -> input validation. The model never receives or supplies
 // a user id: scope is session.user.id (the active billing account).
@@ -94,6 +94,7 @@ export async function POST(request: Request) {
       conversationId,
       reply: result.reply,
       toolsUsed: result.toolsUsed,
+      cards: result.cards,
       truncated: result.truncated,
     });
   } catch (error) {

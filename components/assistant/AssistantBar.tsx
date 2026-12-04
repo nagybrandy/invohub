@@ -63,7 +63,7 @@ export function AssistantBar() {
         testID="assistant-panel"
       >
         {/* Remounted on every open so a closed conversation starts clean. */}
-        {open ? <AssistantPanel key={seed ?? "free"} seed={seed} /> : <Box />}
+        {open ? <AssistantPanel key={seed ?? "free"} seed={seed} onNavigate={() => setOpen(false)} /> : <Box />}
       </Sheet>
     </VStack>
   );

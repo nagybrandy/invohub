@@ -2,9 +2,10 @@
 // Client for POST/GET /api/assistant/chat. Business data stays server-side:
 // the hook only holds the visible transcript and the conversation id.
 import * as React from "react";
+import type { AssistantCard } from "@/lib/assistant/cards";
 import { apiFetch } from "@/lib/api/client";
 
-export type AssistantMessage = { role: "user" | "assistant"; content: string };
+export type AssistantMessage = { role: "user" | "assistant"; content: string; cards?: AssistantCard[] };
 
 /** True only when the server says the assistant is on for this user (kill switch + allow-list). */
 export function useAssistantAvailable(): boolean {
@@ -38,12 +39,12 @@ export function useAssistant() {
     setSending(true);
     setMessages((prev) => [...prev, { role: "user", content: message }]);
     try {
-      const res = await apiFetch<{ conversationId: string; reply: string }>("/api/assistant/chat", {
+      const res = await apiFetch<{ conversationId: string; reply: string; cards?: AssistantCard[] }>("/api/assistant/chat", {
         method: "POST",
         body: JSON.stringify({ message, conversationId: conversationId.current }),
       });
       conversationId.current = res.conversationId;
-      setMessages((prev) => [...prev, { role: "assistant", content: res.reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: res.reply, ...(res.cards?.length ? { cards: res.cards } : {}) }]);
     } catch (err) {
       setError((err as { code?: string })?.code ?? "generic");
     } finally {

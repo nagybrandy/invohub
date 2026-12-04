@@ -272,6 +272,17 @@ before or alongside Phase 1 items that depend on it.
       tool output cannot trigger one. **Not live until the owner sets the
       env vars and a lawyer/DPO signs off the OpenAI data-processor step
       (plan §3).** Next: slice 2 (drafts).
+- [x] AI assistant, slice 2 "Piszkozatok" (branch `feat/assistant-drafts`,
+      stacked on slice 1) — draft-level tools `create_invoice_draft`
+      (invoice / díjbekérő / előlegszámla) and `update_invoice_draft`, both
+      through `createInvoiceFromPayload` / `updateDraftInvoiceFromPayload`;
+      read tool `find_product`; asks back via `needs_info` / `needs_choice`;
+      server-built `ChoiceCard` and draft card (opens the composer).
+      Registry allows only levels read + draft; tools accept no status,
+      numbering, VAT category, exemption or NAV fields. No migration.
+      Not done: nyugta draft (receipts have no draft state, only
+      `createReceipt` = issued) and partner creation (no draft state; a
+      write-level action, slice 4).
 
 ## Phase 1 — Core invoicing, NAV-compliant
 

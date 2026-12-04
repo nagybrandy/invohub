@@ -3,6 +3,7 @@
 // sheet on phones; the web Sheet supplies the focus trap and Esc). Slice 1 is
 // read-only: bubbles, a working state and a one-line note saying so.
 import * as React from "react";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
@@ -11,16 +12,22 @@ import { Input, InputField } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
+import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
 import { useAssistant } from "@/hooks/useAssistant";
+import type { AssistantCard, ChoiceOption } from "@/lib/assistant/cards";
+import { routes } from "@/lib/navigation";
 
 export const ASSISTANT_SUGGESTION_KEYS = ["unpaid", "overdue", "latest"] as const;
 
 export type AssistantPanelProps = {
   /** Sent once when the panel opens (a suggestion chip pressed on the bar). */
   seed?: string;
+  /** Called after navigating away (e.g. to a draft), so the surrounding sheet can close. */
+  onNavigate?: () => void;
 };
 
-export function AssistantPanel({ seed }: AssistantPanelProps) {
+export function AssistantPanel({ seed, onNavigate }: AssistantPanelProps) {
   const { t } = useTranslation();
   const { messages, sending, error, send } = useAssistant();
   const [draft, setDraft] = React.useState("");
@@ -38,6 +45,32 @@ export function AssistantPanel({ seed }: AssistantPanelProps) {
     if (!value || sending) return;
     setDraft("");
     void send(value);
+  }
+
+  function openDraft(id: string) {
+    router.push(routes.invoiceEdit(id));
+    onNavigate?.();
+  }
+
+  // A choice is sent as a normal user message carrying the server-resolved id;
+  // the id is verified against the account again by the tool that uses it.
+  function choose(kind: "partner" | "product", option: ChoiceOption) {
+    if (sending) return;
+    void send(t(`assistant.choice.${kind}Message`, { name: option.label, id: option.id }));
+  }
+
+  function renderCard(card: AssistantCard, key: string, isLatest: boolean) {
+    if (card.type === "draft") return <InvoiceDraftCard key={key} card={card} onOpen={openDraft} />;
+    // Only the latest choice is still answerable; older ones are history.
+    return (
+      <ChoiceCard
+        key={key}
+        kind={card.kind}
+        options={card.options}
+        disabled={sending || !isLatest}
+        onChoose={(option) => choose(card.kind, option)}
+      />
+    );
   }
 
   return (
@@ -63,19 +96,23 @@ export function AssistantPanel({ seed }: AssistantPanelProps) {
         ) : null}
 
         {messages.map((m, i) => (
-          <Box
-            key={i}
-            testID={`assistant-message-${m.role}`}
-            className={
-              m.role === "user"
-                ? "max-w-[85%] self-end rounded-control bg-primary px-3 py-2"
-                : "max-w-[85%] self-start rounded-control bg-neutral-wash px-3 py-2"
-            }
-          >
-            <Text className={m.role === "user" ? "text-sm text-primary-foreground" : "text-sm text-ink"}>
-              {m.content}
-            </Text>
-          </Box>
+          <VStack key={i} className="gap-2">
+            {m.content.trim() !== "" ? (
+              <Box
+                testID={`assistant-message-${m.role}`}
+                className={
+                  m.role === "user"
+                    ? "max-w-[85%] self-end rounded-control bg-primary px-3 py-2"
+                    : "max-w-[85%] self-start rounded-control bg-neutral-wash px-3 py-2"
+                }
+              >
+                <Text className={m.role === "user" ? "text-sm text-primary-foreground" : "text-sm text-ink"}>
+                  {m.content}
+                </Text>
+              </Box>
+            ) : null}
+            {(m.cards ?? []).map((card, c) => renderCard(card, `${i}-${c}`, i === messages.length - 1))}
+          </VStack>
         ))}
 
         {sending ? <Text className="text-sm text-muted-ink">{t("assistant.thinking")}</Text> : null}
