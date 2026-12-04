@@ -256,6 +256,10 @@ export function PartnerPicker({
         <InputField
           ref={inputRef as never}
           testID="composer-partner-search"
+          // Chrome otherwise offers saved addresses here and its popup covers
+          // our partner list (owner report 2026-12-03).
+          autoComplete="off"
+          importantForAutofill="no"
           accessibilityLabel={t("invoices.fields.partnerNameOrTax")}
           placeholder={t("invoices.composer.partnerSearchPlaceholder")}
           value={value}
