@@ -2,14 +2,23 @@
 // Drizzle + invoice-service wiring for lib/bank/reconcile.ts (server only).
 // Every query filters by user_id; ids from callers are never trusted alone.
 import { and, count, desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/db";
+import { db as realDb } from "@/db";
+import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { bankMatch, bankMatchEvent, bankStatementImport, bankTransaction } from "@/db/schema";
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import { createId } from "@/lib/id";
-import { listAllInvoices, markInvoicePaid, reverseInvoicePayment } from "@/lib/invoices/service";
+import {
+  listAllInvoices,
+  lockInvoicesForUpdate,
+  markInvoicePaid,
+  markInvoicePaidLocked,
+  reverseInvoicePaymentLocked,
+} from "@/lib/invoices/service";
 import { numberToMinor } from "@/lib/bank/money";
+import type { Invoice } from "@/lib/invoices/types";
 import type {
   BankDeps,
+  BankInvoice,
   BankRepo,
   EventRow,
   ImportRow,
@@ -83,7 +92,10 @@ function matchPatchToDb(p: MatchPatch) {
   };
 }
 
-export const drizzleBankRepo: BankRepo = {
+type Exec = typeof realDb;
+
+export function makeBankRepo(db: Exec): BankRepo {
+  return {
   async insertImport(row: ImportRow) {
     await db.insert(bankStatementImport).values(row);
   },
@@ -166,6 +178,14 @@ export const drizzleBankRepo: BankRepo = {
       .set({ ...rest, ...(ignoredAt !== undefined && { ignoredAt: toDate(ignoredAt) }) })
       .where(and(eq(bankTransaction.id, id), eq(bankTransaction.userId, userId)));
   },
+  async claimTransactionStatus(userId, id, from, to) {
+    const changed = await db
+      .update(bankTransaction)
+      .set({ status: to })
+      .where(and(eq(bankTransaction.id, id), eq(bankTransaction.userId, userId), inArray(bankTransaction.status, from)))
+      .returning({ id: bankTransaction.id });
+    return changed.length === 1;
+  },
   async listMatches(userId, filter) {
     const conds = [eq(bankMatch.userId, userId)];
     if (filter?.transactionId) conds.push(eq(bankMatch.transactionId, filter.transactionId));
@@ -209,26 +229,80 @@ export const drizzleBankRepo: BankRepo = {
       createdAt: r.createdAt.toISOString(),
     }));
   },
-};
+  };
+}
+
+export const drizzleBankRepo: BankRepo = makeBankRepo(realDb);
+
+function toBankInvoice(i: Invoice): BankInvoice {
+  return {
+    id: i.id,
+    invoiceNumber: i.invoiceNumber,
+    clientName: i.clientName,
+    documentType: i.documentType,
+    status: i.status,
+    currency: i.currency,
+    issueDate: i.issueDate,
+    dueDate: i.dueDate,
+    totalMinor: numberToMinor(calculateInvoiceTotals(i.lineItems).totalAmount),
+    paidMinor: numberToMinor(i.paidAmount ?? 0),
+    paidAt: i.paidAt ?? null,
+    paymentMethod: i.paymentMethod ?? null,
+  };
+}
+
+/** Deps bound to a runInTransaction `tx`: every write shares that one transaction. */
+function txBankDeps(tx: DbTransaction): BankDeps {
+  const self: BankDeps = {
+    repo: makeBankRepo(tx as unknown as Exec),
+    async loadInvoices(userId) {
+      return (await listAllInvoices(userId)).map(toBankInvoice);
+    },
+    async lockInvoices(userId, ids) {
+      return (await lockInvoicesForUpdate(tx, userId, ids)).map(toBankInvoice);
+    },
+    async markPaid(userId, invoiceId, input) {
+      const [existing] = await lockInvoicesForUpdate(tx, userId, [invoiceId]);
+      if (!existing) return false;
+      await markInvoicePaidLocked(tx, userId, existing, {
+        paidAmount: input.paidAmountMinor / 100,
+        paidAt: input.paidAt,
+      });
+      return true;
+    },
+    async reversePayment(userId, invoiceId, input) {
+      const [existing] = await lockInvoicesForUpdate(tx, userId, [invoiceId]);
+      if (!existing) return { ok: false, reason: "not_found" };
+      const res = await reverseInvoicePaymentLocked(tx, userId, existing, {
+        amount: input.amountMinor / 100,
+        restore: input.restore
+          ? {
+              status: input.restore.status,
+              paidAmount: input.restore.paidAmountMinor / 100,
+              paidAt: input.restore.paidAt,
+              paymentMethod: input.restore.paymentMethod,
+            }
+          : undefined,
+      });
+      return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+    },
+    // Already inside a transaction: nested calls simply join it.
+    transaction: (fn) => fn(self),
+    newId: createId,
+    now: () => new Date(),
+  };
+  return self;
+}
 
 export const defaultBankDeps: BankDeps = {
   repo: drizzleBankRepo,
   async loadInvoices(userId) {
-    const all = await listAllInvoices(userId);
-    return all.map((i) => ({
-      id: i.id,
-      invoiceNumber: i.invoiceNumber,
-      clientName: i.clientName,
-      documentType: i.documentType,
-      status: i.status,
-      currency: i.currency,
-      issueDate: i.issueDate,
-      dueDate: i.dueDate,
-      totalMinor: numberToMinor(calculateInvoiceTotals(i.lineItems).totalAmount),
-      paidMinor: numberToMinor(i.paidAmount ?? 0),
-      paidAt: i.paidAt ?? null,
-      paymentMethod: i.paymentMethod ?? null,
-    }));
+    return (await listAllInvoices(userId)).map(toBankInvoice);
+  },
+  // Outside a transaction there is nothing to hold a lock; the services only
+  // lock inside `transaction`, which hands them txBankDeps.
+  async lockInvoices(userId) {
+    return (await listAllInvoices(userId)).map(toBankInvoice);
   },
   async markPaid(userId, invoiceId, input) {
     const updated = await markInvoicePaid(userId, invoiceId, {
@@ -237,20 +311,10 @@ export const defaultBankDeps: BankDeps = {
     });
     return updated !== null;
   },
-  async reversePayment(userId, invoiceId, input) {
-    const res = await reverseInvoicePayment(userId, invoiceId, {
-      amount: input.amountMinor / 100,
-      restore: input.restore
-        ? {
-            status: input.restore.status,
-            paidAmount: input.restore.paidAmountMinor / 100,
-            paidAt: input.restore.paidAt,
-            paymentMethod: input.restore.paymentMethod,
-          }
-        : undefined,
-    });
-    return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+  async reversePayment() {
+    throw new Error("reversePayment must run inside deps.transaction");
   },
+  transaction: (fn) => runInTransaction((tx) => fn(txBankDeps(tx))),
   newId: createId,
   now: () => new Date(),
 };

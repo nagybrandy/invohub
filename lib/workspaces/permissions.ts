@@ -65,6 +65,8 @@ const ACCOUNTANT_WRITABLE = [
   /^\/api\/notifications(\/|$)/,
   /^\/api\/payments$/,
   /^\/api\/import(\/|$)/,
+  // Bank statement matching: owner decision 2026-12-05, modelled on Számlázz.hu's
+  // matrix (2025-06) where both accountant roles view and edit the bank list.
   /^\/api\/bank(\/|$)/,
   /^\/api\/nav\/(submit|status|incoming)$/,
 ];

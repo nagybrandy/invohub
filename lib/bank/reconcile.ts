@@ -7,8 +7,14 @@
 //  - Only an exact, unambiguous match may auto-confirm (lib/bank-matching/auto-confirm.ts).
 //  - A shortfall is a PARTIAL payment: the invoice stays "partially_paid" with
 //    the remaining debt open. There is no "waive the difference" path.
-//  - Paid date = the transaction's value date, else its booking date.
-//    TODO(owner-decision): confirm value date vs booking date (spec §10.4).
+//  - Paid date = the transaction's booking date (könyvelés napja, what the
+//    accountant reconciles against), falling back to the value date only when
+//    the booking date is missing (owner decision 2026-12-05).
+//  - Every state change that touches an invoice runs inside ONE database
+//    transaction (deps.transaction): claim the bank transaction with a guarded
+//    status UPDATE, lock the invoice rows FOR UPDATE, re-check what is still
+//    open, then write. A failure rolls everything back; the failure itself is
+//    recorded as an event afterwards.
 //  - No MNB exchange-rate suggestion; cross-currency transfers are review-only
 //    and cannot be confirmed in v1 (422 currency mismatch).
 import { decideAutoConfirm, isOpenInvoice, type AutoInvoice, type AutoTx } from "@/lib/bank-matching/auto-confirm";
@@ -44,7 +50,10 @@ const remittanceOf = (t: TxRow) =>
   [t.remittanceUnstructured, t.remittanceStructured].filter(Boolean).join(" ");
 const isOpen = (i: BankInvoice) =>
   isOpenInvoice(toAutoInvoice(i));
-const paidDate = (t: TxRow) => t.valueDate ?? t.bookingDate;
+export function paidDateOf(t: Pick<TxRow, "bookingDate" | "valueDate">): string {
+  return t.bookingDate || t.valueDate || "";
+}
+const paidDate = paidDateOf;
 
 function toAutoInvoice(i: BankInvoice): AutoInvoice {
   return {
@@ -261,15 +270,34 @@ async function runMatching(userId: string, txs: TxRow[], deps: BankDeps) {
   for (const tx of txs) {
     const autoInvoiceId = decisions.get(tx.id);
     if (autoInvoiceId) {
-      const inv = invoices.find((i) => i.id === autoInvoiceId)!;
       try {
-        await applyMatch(userId, tx, inv, txMinor(tx), "auto", { type: "system" }, "full", undefined, deps);
-        await deps.repo.updateTransaction(userId, tx.id, { status: "auto_confirmed" });
+        await deps.transaction(async (d) => {
+          // Claim the transaction first (guarded UPDATE), then lock + re-check the invoice.
+          if (!(await d.repo.claimTransactionStatus(userId, tx.id, ["unmatched"], "auto_confirmed"))) {
+            throw new BankError("conflict", 409, "transaction already handled");
+          }
+          const [fresh] = await d.lockInvoices(userId, [autoInvoiceId]);
+          if (
+            !fresh ||
+            !isOpen(fresh) ||
+            fresh.paidMinor !== 0 ||
+            fresh.currency !== tx.currency ||
+            outstandingMinor(fresh) !== txMinor(tx)
+          ) {
+            throw new BankError("conflict", 409, "invoice changed");
+          }
+          await applyMatch(userId, tx, fresh, txMinor(tx), "auto", { type: "system" }, "full", undefined, d, {
+            remittance: remittanceOf(tx),
+            outstanding: fromMinor(outstandingMinor(fresh)),
+            reasons: ["amount_equal", "invoice_number_in_remittance"],
+            matcherVersion: MATCHER_VERSION,
+          });
+        });
         outcome.autoConfirmed++;
         continue;
       } catch (e) {
         if (!(e instanceof BankError)) throw e;
-        // Payment could not be applied: fall through to the review queue.
+        // Rolled back: the transaction is untouched and goes to the review queue.
       }
     }
 
@@ -386,9 +414,10 @@ function emptyMatch(
 // ---------------------------------------------------------------- apply / confirm
 
 /**
- * Guarded write -> snapshot -> markInvoicePaid -> event. The guarded UPDATE is
- * the idempotency barrier: zero rows changed means someone else decided first.
- * If the payment fails the match is put back exactly as it was.
+ * Must run inside deps.transaction. Guarded match write -> snapshot ->
+ * markInvoicePaid -> event. The guarded UPDATE is the idempotency barrier;
+ * a payment failure throws and the surrounding transaction rolls EVERYTHING
+ * back, so an invoice is never left paid while its match is pending.
  */
 async function applyMatch(
   userId: string,
@@ -399,9 +428,20 @@ async function applyMatch(
   actor: Actor,
   kind: MatchKind,
   existing: MatchRow | undefined,
-  deps: BankDeps
+  deps: BankDeps,
+  audit: Record<string, unknown> = {}
 ): Promise<MatchRow> {
   const nowIso = deps.now().toISOString();
+  // The snapshot of the invoice as it is right now; recorded in the event always,
+  // on the match only the first time (a re-confirm keeps the original snapshot).
+  const current = {
+    prevInvoiceStatus: inv.status,
+    prevPaidAmount: fromMinor(inv.paidMinor),
+    prevPaidAt: inv.paidAt,
+    prevPaymentMethod: inv.paymentMethod,
+  };
+  const priorDecision = existing?.decision;
+  const keepFirst = existing?.prevInvoiceStatus != null;
   const patch = {
     decision,
     decidedByUserId: actor.type === "user" ? actor.userId : null,
@@ -409,21 +449,17 @@ async function applyMatch(
     appliedAmount: fromMinor(appliedMinor),
     appliedCurrency: inv.currency,
     kind,
-    prevInvoiceStatus: inv.status,
-    prevPaidAmount: fromMinor(inv.paidMinor),
-    prevPaidAt: inv.paidAt,
-    prevPaymentMethod: inv.paymentMethod,
+    ...(keepFirst ? {} : current),
     undoneAt: null,
     undoneByUserId: null,
   };
   let match: MatchRow;
-  const revertTo: MatchDecision = existing?.decision ?? "pending";
   if (existing) {
     const ok = await deps.repo.updateMatchGuarded(userId, existing.id, ["pending", "undone", "rejected"], patch);
     if (!ok) throw new BankError("conflict", 409, "already decided");
     match = { ...existing, ...patch };
   } else {
-    match = emptyMatch(deps, userId, tx.id, inv.id, { ...patch, reasons: JSON.stringify(["manual"]) });
+    match = emptyMatch(deps, userId, tx.id, inv.id, { ...patch, ...current, reasons: JSON.stringify(["manual"]) });
     if (decision === "auto") {
       match.confidence = "exact";
       match.score = 85;
@@ -436,13 +472,6 @@ async function applyMatch(
     const ok = await deps.markPaid(userId, inv.id, { paidAmountMinor: appliedMinor, paidAt: paidDate(tx) });
     if (!ok) throw new Error("invoice not found");
   } catch {
-    await deps.repo.updateMatchGuarded(userId, match.id, [decision], {
-      decision: revertTo,
-      decidedByUserId: null,
-      decidedAt: null,
-      appliedAmount: null,
-      kind: existing?.kind ?? null,
-    });
     throw new BankError("payment_failed", 500);
   }
 
@@ -452,7 +481,15 @@ async function applyMatch(
     actor,
     matchId: match.id,
     invoiceId: inv.id,
-    detail: { appliedAmount: patch.appliedAmount, currency: inv.currency, kind, paidAt: paidDate(tx) },
+    detail: {
+      appliedAmount: patch.appliedAmount,
+      currency: inv.currency,
+      kind,
+      paidAt: paidDate(tx),
+      reconfirm: priorDecision === "undone" || priorDecision === "rejected",
+      invoiceBefore: current,
+      ...audit,
+    },
   });
   return match;
 }
@@ -463,6 +500,24 @@ async function loadOwnTx(userId: string, id: string, deps: BankDeps): Promise<Tx
   return tx;
 }
 
+/** A failed (rolled back) attempt leaves a trace OUTSIDE the rolled-back transaction. */
+async function logFailure(
+  userId: string,
+  deps: BankDeps,
+  action: "payment_failed" | "undo_failed",
+  transactionId: string,
+  actor: Actor,
+  e: unknown,
+  extra: Record<string, unknown> = {}
+) {
+  if (!(e instanceof BankError)) return;
+  try {
+    await logEvent(userId, deps, { transactionId, action, actor, detail: { code: e.code, message: e.message, ...extra } });
+  } catch {
+    /* the original error is what the caller must see */
+  }
+}
+
 export async function confirmAllocations(
   userId: string,
   transactionId: string,
@@ -470,63 +525,56 @@ export async function confirmAllocations(
   actor: Actor,
   deps: BankDeps
 ): Promise<{ transaction: TxRow; matches: MatchRow[] }> {
-  const tx = await loadOwnTx(userId, transactionId, deps);
-  if (tx.status !== "needs_review" && tx.status !== "unmatched") throw new BankError("conflict", 409, "already decided");
-  const total = txMinor(tx);
-  if (total <= 0) throw new BankError("invalid", 422, "not a credit");
-  const sum = allocations.reduce((a, x) => a + x.amountMinor, 0);
-  if (sum > total) throw new BankError("invalid", 422, "allocations exceed the transaction amount");
-
-  const invoices = await deps.loadInvoices(userId);
-  const resolved = allocations.map((a) => {
-    const inv = invoices.find((i) => i.id === a.invoiceId);
-    if (!inv || !isOpen(inv)) throw new BankError("invalid", 422, "invoice is not open");
-    if (inv.currency !== tx.currency) throw new BankError("invalid", 422, "currency mismatch");
-    if (a.amountMinor > outstandingMinor(inv)) throw new BankError("invalid", 422, "allocation exceeds the outstanding amount");
-    return { inv, amountMinor: a.amountMinor };
-  });
-
-  const existing = await deps.repo.listMatches(userId, { transactionId });
-  const done: MatchRow[] = [];
   try {
-    for (const r of resolved) {
-      const kind: MatchKind =
-        resolved.length > 1
-          ? "split"
-          : r.amountMinor < outstandingMinor(r.inv)
-            ? "partial"
-            : total > r.amountMinor
-              ? "overpayment"
-              : "full";
-      done.push(
-        await applyMatch(
-          userId,
-          tx,
-          r.inv,
-          r.amountMinor,
-          "confirmed",
-          actor,
-          kind,
-          existing.find((m) => m.invoiceId === r.inv.id),
-          deps
-        )
+    return await deps.transaction(async (d) => {
+      // 1. Claim the transfer. Two parallel confirms cannot both pass this.
+      if (!(await d.repo.claimTransactionStatus(userId, transactionId, ["needs_review", "unmatched"], "confirmed"))) {
+        await loadOwnTx(userId, transactionId, d); // 404 when it is not ours / does not exist
+        throw new BankError("conflict", 409, "already decided");
+      }
+      const tx = await loadOwnTx(userId, transactionId, d);
+      const total = txMinor(tx);
+      if (total <= 0) throw new BankError("invalid", 422, "not a credit");
+      const sum = allocations.reduce((a, x) => a + x.amountMinor, 0);
+      if (sum > total) throw new BankError("invalid", 422, "allocations exceed the transaction amount");
+
+      // 2. Lock the invoices and judge them as they are NOW.
+      const locked = await d.lockInvoices(
+        userId,
+        allocations.map((a) => a.invoiceId)
       );
-    }
+      const resolved = allocations.map((a) => {
+        const inv = locked.find((i) => i.id === a.invoiceId);
+        if (!inv || !isOpen(inv)) throw new BankError("invalid", 422, "invoice is not open");
+        if (inv.currency !== tx.currency) throw new BankError("invalid", 422, "currency mismatch");
+        if (a.amountMinor > outstandingMinor(inv)) throw new BankError("invalid", 422, "allocation exceeds the outstanding amount");
+        return { inv, amountMinor: a.amountMinor };
+      });
+
+      // 3. Apply. Any failure throws and the whole transaction rolls back.
+      const existing = await d.repo.listMatches(userId, { transactionId });
+      const done: MatchRow[] = [];
+      for (const r of resolved) {
+        const kind: MatchKind =
+          resolved.length > 1
+            ? "split"
+            : r.amountMinor < outstandingMinor(r.inv)
+              ? "partial"
+              : total > r.amountMinor
+                ? "overpayment"
+                : "full";
+        done.push(
+          await applyMatch(userId, tx, r.inv, r.amountMinor, "confirmed", actor, kind, existing.find((m) => m.invoiceId === r.inv.id), d)
+        );
+      }
+      const unallocated = total - sum;
+      await d.repo.updateTransaction(userId, tx.id, { unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null });
+      return { transaction: (await d.repo.getTransaction(userId, tx.id))!, matches: done };
+    });
   } catch (e) {
-    // Best-effort rollback of the allocations already applied (split case).
-    for (const m of done) {
-      await deps.reversePayment(userId, m.invoiceId, { amountMinor: toMinor(m.appliedAmount ?? "0") ?? 0 }).catch(() => undefined);
-      await deps.repo.updateMatchGuarded(userId, m.id, ["confirmed"], { decision: "pending", decidedAt: null, decidedByUserId: null });
-    }
+    if (e instanceof BankError && e.code === "payment_failed") await logFailure(userId, deps, "payment_failed", transactionId, actor, e);
     throw e;
   }
-
-  const unallocated = total - sum;
-  await deps.repo.updateTransaction(userId, tx.id, {
-    status: "confirmed",
-    unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null,
-  });
-  return { transaction: (await deps.repo.getTransaction(userId, tx.id))!, matches: done };
 }
 
 async function settleStatus(userId: string, txId: string, deps: BankDeps) {
@@ -544,6 +592,9 @@ export async function rejectCandidate(
   deps: BankDeps
 ): Promise<TxRow> {
   const tx = await loadOwnTx(userId, transactionId, deps);
+  // The invoice must be one of THIS account's; unknown and foreign ids look identical.
+  const invoices = await deps.loadInvoices(userId);
+  if (!invoices.some((i) => i.id === invoiceId)) throw new BankError("not_found", 404);
   if (tx.status !== "needs_review" && tx.status !== "unmatched") throw new BankError("conflict", 409);
   const existing = (await deps.repo.listMatches(userId, { transactionId })).find((m) => m.invoiceId === invoiceId);
   const nowIso = deps.now().toISOString();
@@ -572,16 +623,16 @@ export async function rejectCandidate(
 }
 
 export async function ignoreTransaction(userId: string, transactionId: string, actor: Actor, deps: BankDeps): Promise<TxRow> {
-  const tx = await loadOwnTx(userId, transactionId, deps);
-  if (tx.status !== "needs_review" && tx.status !== "unmatched") throw new BankError("conflict", 409);
-  await deps.repo.updateTransaction(userId, tx.id, {
-    status: "ignored",
+  await loadOwnTx(userId, transactionId, deps);
+  const claimed = await deps.repo.claimTransactionStatus(userId, transactionId, ["needs_review", "unmatched"], "ignored");
+  if (!claimed) throw new BankError("conflict", 409);
+  await deps.repo.updateTransaction(userId, transactionId, {
     ignoreReason: "user",
     ignoredAt: deps.now().toISOString(),
     ignoredByUserId: actor.type === "user" ? actor.userId : null,
   });
   await logEvent(userId, deps, { transactionId, action: "ignored", actor });
-  return (await deps.repo.getTransaction(userId, tx.id))!;
+  return (await deps.repo.getTransaction(userId, transactionId))!;
 }
 
 export async function restoreTransaction(userId: string, transactionId: string, actor: Actor, deps: BankDeps): Promise<TxRow> {
@@ -599,66 +650,74 @@ export async function undoMatch(
   actor: Actor,
   deps: BankDeps
 ): Promise<{ transaction: TxRow; invoice: BankInvoice | null }> {
-  const match = await deps.repo.getMatch(userId, matchId);
-  if (!match) throw new BankError("not_found", 404);
-  if (match.decision !== "confirmed" && match.decision !== "auto") throw new BankError("conflict", 409);
-  const nowIso = deps.now().toISOString();
-  const original = match.decision;
-
-  const ok = await deps.repo.updateMatchGuarded(userId, matchId, [original], {
-    decision: "undone",
-    undoneAt: nowIso,
-    undoneByUserId: actor.type === "user" ? actor.userId : null,
-  });
-  if (!ok) throw new BankError("conflict", 409);
-
-  const amountMinor = toMinor(match.appliedAmount ?? "0") ?? 0;
-  const restore =
-    match.prevInvoiceStatus != null && match.prevPaidAmount != null
-      ? {
-          status: match.prevInvoiceStatus,
-          paidAmountMinor: toMinor(match.prevPaidAmount) ?? 0,
-          paidAt: match.prevPaidAt,
-          paymentMethod: match.prevPaymentMethod,
-        }
-      : undefined;
-  let outcome;
+  let txIdForLog = "";
   try {
-    outcome = await deps.reversePayment(userId, match.invoiceId, { amountMinor, restore });
-  } catch {
-    outcome = { ok: false as const, reason: "not_found" as const };
-  }
-  if (!outcome.ok) {
-    await deps.repo.updateMatchGuarded(userId, matchId, ["undone"], {
-      decision: original,
-      undoneAt: null,
-      undoneByUserId: null,
-    });
-    throw new BankError("invoice_changed", 409, outcome.reason);
-  }
+    return await deps.transaction(async (d) => {
+      const match = await d.repo.getMatch(userId, matchId);
+      if (!match) throw new BankError("not_found", 404);
+      txIdForLog = match.transactionId;
+      if (match.decision !== "confirmed" && match.decision !== "auto") throw new BankError("conflict", 409);
+      const nowIso = d.now().toISOString();
 
-  // Recompute the transaction from its remaining active matches.
-  const tx = await loadOwnTx(userId, match.transactionId, deps);
-  const active = (await deps.repo.listMatches(userId, { transactionId: tx.id })).filter(
-    (m) => m.decision === "auto" || m.decision === "confirmed"
-  );
-  if (active.length === 0) {
-    await deps.repo.updateTransaction(userId, tx.id, { status: "needs_review", unallocatedAmount: null });
-  } else {
-    const applied = active.reduce((a, m) => a + (toMinor(m.appliedAmount ?? "0") ?? 0), 0);
-    const left = txMinor(tx) - applied;
-    await deps.repo.updateTransaction(userId, tx.id, { unallocatedAmount: left > 0 ? fromMinor(left) : null });
+      // Guarded flip first: a second undo (or a racing one) gets zero rows.
+      const ok = await d.repo.updateMatchGuarded(userId, matchId, [match.decision], {
+        decision: "undone",
+        undoneAt: nowIso,
+        undoneByUserId: actor.type === "user" ? actor.userId : null,
+      });
+      if (!ok) throw new BankError("conflict", 409);
+
+      // Lock the invoice, then reverse against its CURRENT state.
+      await d.lockInvoices(userId, [match.invoiceId]);
+      const amountMinor = toMinor(match.appliedAmount ?? "0") ?? 0;
+      const restore =
+        match.prevInvoiceStatus != null && match.prevPaidAmount != null
+          ? {
+              status: match.prevInvoiceStatus,
+              paidAmountMinor: toMinor(match.prevPaidAmount) ?? 0,
+              paidAt: match.prevPaidAt,
+              paymentMethod: match.prevPaymentMethod,
+            }
+          : undefined;
+      let outcome;
+      try {
+        outcome = await d.reversePayment(userId, match.invoiceId, { amountMinor, restore });
+      } catch {
+        outcome = { ok: false as const, reason: "not_found" as const };
+      }
+      if (!outcome.ok) throw new BankError("invoice_changed", 409, outcome.reason);
+
+      // Recompute the transaction from its remaining active matches.
+      const tx = await loadOwnTx(userId, match.transactionId, d);
+      const active = (await d.repo.listMatches(userId, { transactionId: tx.id })).filter(
+        (m) => m.decision === "auto" || m.decision === "confirmed"
+      );
+      if (active.length === 0) {
+        await d.repo.claimTransactionStatus(userId, tx.id, ["confirmed", "auto_confirmed"], "needs_review");
+        await d.repo.updateTransaction(userId, tx.id, { unallocatedAmount: null });
+      } else {
+        const applied = active.reduce((a, m) => a + (toMinor(m.appliedAmount ?? "0") ?? 0), 0);
+        const left = txMinor(tx) - applied;
+        await d.repo.updateTransaction(userId, tx.id, { unallocatedAmount: left > 0 ? fromMinor(left) : null });
+      }
+      await logEvent(userId, d, {
+        transactionId: tx.id,
+        action: "undone",
+        actor,
+        matchId,
+        invoiceId: match.invoiceId,
+        detail: { amount: fromMinor(amountMinor), wasAuto: match.decision === "auto" },
+      });
+      // Read inside the transaction: loadInvoices would not see our uncommitted reversal.
+      const invoice = (await d.lockInvoices(userId, [match.invoiceId]))[0] ?? null;
+      return { transaction: (await d.repo.getTransaction(userId, tx.id))!, invoice };
+    });
+  } catch (e) {
+    if (e instanceof BankError && e.code === "invoice_changed" && txIdForLog) {
+      await logFailure(userId, deps, "undo_failed", txIdForLog, actor, e, { matchId });
+    }
+    throw e;
   }
-  await logEvent(userId, deps, {
-    transactionId: tx.id,
-    action: "undone",
-    actor,
-    matchId,
-    invoiceId: match.invoiceId,
-    detail: { amount: fromMinor(amountMinor) },
-  });
-  const invoice = (await deps.loadInvoices(userId)).find((i) => i.id === match.invoiceId) ?? null;
-  return { transaction: (await deps.repo.getTransaction(userId, tx.id))!, invoice };
 }
 
 // ---------------------------------------------------------------- reads

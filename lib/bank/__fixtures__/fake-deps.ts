@@ -39,6 +39,7 @@ export function makeFake(invoices: BankInvoice[] = [makeInvoice()]) {
     reverseResult: { ok: true } as { ok: true } | { ok: false; reason: "not_found" | "cancelled" | "paid_amount_too_low" },
   };
   let n = 0;
+  let chain: Promise<void> = Promise.resolve();
   const own = <T extends { userId: string }>(rows: T[], userId: string) => rows.filter((r) => r.userId === userId);
 
   const deps: BankDeps = {
@@ -80,6 +81,12 @@ export function makeFake(invoices: BankInvoice[] = [makeInvoice()]) {
       },
       async listImports(userId) {
         return own(state.imports, userId).map((i) => ({ ...i, createdAt: "2026-12-05T10:00:00.000Z" }));
+      },
+      async claimTransactionStatus(userId, id, from, to) {
+        const t = state.txs.find((x) => x.id === id && x.userId === userId);
+        if (!t || !from.includes(t.status)) return false;
+        t.status = to;
+        return true;
       },
       async updateTransaction(userId, id, patch) {
         const t = state.txs.find((x) => x.id === id && x.userId === userId);
@@ -130,6 +137,36 @@ export function makeFake(invoices: BankInvoice[] = [makeInvoice()]) {
       inv.paidMinor = Math.max(0, inv.paidMinor - input.amountMinor);
       if (input.restore && input.restore.paidAmountMinor === inv.paidMinor) inv.status = input.restore.status;
       return { ok: true };
+    },
+    // Serialised like row locks would: transactions run one at a time, and a
+    // throw restores the state from before it started (rollback).
+    async transaction(fn) {
+      const run = async () => {
+        const snap = JSON.stringify({
+          txs: state.txs,
+          matches: state.matches,
+          events: state.events,
+          imports: state.imports,
+          invoices: state.invoices,
+        });
+        try {
+          return await fn(deps);
+        } catch (e) {
+          const back = JSON.parse(snap);
+          state.txs.splice(0, state.txs.length, ...back.txs);
+          state.matches.splice(0, state.matches.length, ...back.matches);
+          state.events.splice(0, state.events.length, ...back.events);
+          state.imports.splice(0, state.imports.length, ...back.imports);
+          state.invoices.splice(0, state.invoices.length, ...back.invoices);
+          throw e;
+        }
+      };
+      const result = chain.then(run, run);
+      chain = result.then(() => undefined, () => undefined);
+      return result;
+    },
+    async lockInvoices(_userId, ids) {
+      return state.invoices.filter((i) => ids.includes(i.id)).map((i) => ({ ...i }));
     },
     newId: () => `id${++n}`,
     now: () => new Date("2026-12-05T10:00:00Z"),

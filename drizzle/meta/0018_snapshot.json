@@ -1,5 +1,5 @@
 {
-  "id": "ffa1cf41-acf2-48f8-8fc4-bc609012eb74",
+  "id": "567ecc27-9210-485f-a0cc-8defe050a351",
   "prevId": "e8910521-ae4a-4f48-ba1f-aeb0577694e5",
   "version": "7",
   "dialect": "postgresql",
@@ -562,19 +562,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "bank_match_event_transaction_id_bank_transaction_id_fk": {
-          "name": "bank_match_event_transaction_id_bank_transaction_id_fk",
-          "tableFrom": "bank_match_event",
-          "tableTo": "bank_transaction",
-          "columnsFrom": [
-            "transaction_id"
           ],
           "columnsTo": [
             "id"

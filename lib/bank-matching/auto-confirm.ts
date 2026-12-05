@@ -6,14 +6,17 @@
 // A pair is auto-confirmed only when ALL hold:
 //  1. credit, same currency, amount === outstanding in minor units (no epsilon)
 //     and the invoice has no earlier partial payment;
-//  2. the invoice number is in the remittance (boundary-safe);
+//  2. the invoice number is in the remittance (boundary-safe) and is a strong
+//     one (>= 4 significant chars incl. a letter prefix);
 //  3. exactly one open invoice number of the user is in the remittance;
 //  4. no other transfer (this run or stored) cites the same invoice;
 //  5. the transaction has no active match yet and the pair was never
 //     rejected / undone by a human.
 // Everything else goes to the review queue. Partial payments, overpayments,
 // FX and multi-invoice transfers are never automatic.
-import { remittanceContainsInvoiceNumber } from "@/lib/bank-matching/normalize";
+import { isStrongInvoiceNumber, remittanceContainsInvoiceNumber } from "@/lib/bank-matching/normalize";
+
+export { isStrongInvoiceNumber };
 
 export type AutoTx = {
   id: string;
@@ -88,6 +91,8 @@ export function decideAutoConfirm(
     const list = cites.get(t.id) ?? [];
     if (list.length !== 1) continue;
     const i = list[0];
+    // Short / digits-only numbers are too easy to collide with: review only.
+    if (!isStrongInvoiceNumber(i.invoiceNumber)) continue;
     if (t.currency !== i.currency) continue;
     if (t.amountMinor !== i.outstandingMinor || i.paidMinor !== 0) continue;
     if (ctx.blockedPairs.has(`${t.id}|${i.id}`)) continue;

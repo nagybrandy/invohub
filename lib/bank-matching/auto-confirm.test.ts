@@ -1,6 +1,7 @@
 import {
   decideAutoConfirm,
   isMatchableInvoiceKind,
+  isStrongInvoiceNumber,
   type AutoConfirmContext,
   type AutoInvoice,
   type AutoTx,
@@ -58,6 +59,15 @@ describe("decideAutoConfirm", () => {
     expect(run([o.tx ?? tx()], [o.invoice ?? inv()]).size).toBe(0);
   });
 
+  it.each(["7", "A1", "2026/14", "0014", "12345"])("short or digits-only invoice number %s never auto-confirms", (n) => {
+    expect(run([tx({ remittance: `szamla ${n}` })], [inv({ invoiceNumber: n })]).size).toBe(0);
+  });
+
+  it("a weak number still counts as cited, so it blocks a strong one in the same remittance", () => {
+    const weak = inv({ id: "w", invoiceNumber: "7" });
+    expect(run([tx({ remittance: "INV-2026-0014 7" })], [inv(), weak]).size).toBe(0);
+  });
+
   it("two open invoice numbers in one remittance -> review", () => {
     const second = inv({ id: "i2", invoiceNumber: "INV-2026-0015" });
     const t = tx({ remittance: "INV-2026-0014 INV-2026-0015" });
@@ -110,7 +120,7 @@ const pick = <T,>(r: () => number, xs: T[]): T => xs[Math.floor(r() * xs.length)
 function gen(seed: number) {
   const r = rng(seed);
   const nInv = 1 + Math.floor(r() * 5);
-  const nums = ["INV-1", "INV-12", "INV-2026-0014", "INV-2026-00147", "A/0001", "A/00011"];
+  const nums = ["INV-1", "INV-12", "INV-2026-0014", "INV-2026-00147", "A/0001", "A/00011", "7", "2026/14", "0014"];
   const invoices: AutoInvoice[] = Array.from({ length: nInv }, (_, k) => ({
     id: `i${k}`,
     invoiceNumber: pick(r, nums) + (r() < 0.5 ? "" : `-${k}`),
@@ -154,6 +164,7 @@ describe("decideAutoConfirm properties (seeded, 800 cases)", () => {
         expect(t.currency).toBe(i.currency);
         expect(i.paidMinor).toBe(0);
         expect(containsNum(t.remittance, i.invoiceNumber)).toBe(true);
+        expect(isStrongInvoiceNumber(i.invoiceNumber)).toBe(true);
         const cited = invoices.filter(
           (o) => isMatchableInvoiceKind(o.documentType, o.status) && o.outstandingMinor > 0 && containsNum(t.remittance, o.invoiceNumber)
         );

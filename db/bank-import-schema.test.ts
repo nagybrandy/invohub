@@ -54,4 +54,10 @@ describe("db/schema bank import tables", () => {
     }
     expect(bankMatchEvent.action.notNull).toBe(true);
   });
+
+  it("keeps audit events when a transaction is deleted (no FK to bank_transaction), cascades on user erasure", () => {
+    const fks = getTableConfig(bankMatchEvent).foreignKeys.map((fk) => fk.reference().foreignTable);
+    expect(fks).toHaveLength(1);
+    expect(getTableConfig(fks[0]).name).toBe("user");
+  });
 });

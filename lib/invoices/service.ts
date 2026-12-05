@@ -8,7 +8,7 @@ import { navIndicatorFor } from "@/lib/nav/nav-indicator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
-import { runInTransaction } from "@/db/transaction";
+import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -813,6 +813,87 @@ export async function reverseInvoicePayment(
     updatedAt: new Date().toISOString(),
   });
   return { ok: true, invoice: saved };
+}
+
+/**
+ * Row-locks (SELECT ... FOR UPDATE, in id order so concurrent callers cannot
+ * deadlock) the user's invoices inside a runInTransaction `tx` and returns
+ * them fresh. Used by the bank reconciliation so that "is it still open?" is
+ * judged on the locked state, not on a stale read.
+ */
+export async function lockInvoicesForUpdate(
+  tx: DbTransaction,
+  userId: string,
+  ids: string[]
+): Promise<Invoice[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select()
+    .from(invoice)
+    .where(and(eq(invoice.userId, userId), inArray(invoice.id, ids)))
+    .orderBy(invoice.id)
+    .for("update");
+  if (rows.length === 0) return [];
+  const items = await tx
+    .select()
+    .from(invoiceLineItem)
+    .where(inArray(invoiceLineItem.invoiceId, rows.map((r) => r.id)));
+  return rows.map((row) =>
+    mapInvoiceFromDb(
+      row,
+      items.filter((i) => i.invoiceId === row.id)
+    )
+  );
+}
+
+/** markInvoicePaid's arithmetic on an invoice that is already locked, written through `tx`. */
+export async function markInvoicePaidLocked(
+  tx: DbTransaction,
+  userId: string,
+  existing: Invoice,
+  input: MarkInvoicePaidInput
+): Promise<Invoice> {
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const paidAt = input.paidAt ?? new Date().toISOString();
+  const alreadyPaid = existing.paidAmount ?? 0;
+  const outstanding = Math.max(0, totals.totalAmount - alreadyPaid);
+  const paidAmount = alreadyPaid + (input.paidAmount ?? outstanding);
+  const updated: Invoice = {
+    ...existing,
+    paymentMethod: input.paymentMethod ?? existing.paymentMethod,
+    paidAt,
+    paidAmount,
+    status: deriveInvoiceStatusFromPayment(totals.totalAmount, paidAmount, existing.dueDate, new Date(paidAt)),
+    updatedAt: new Date().toISOString(),
+  };
+  await writeInvoiceRows(tx, userId, updated, existing, new Date());
+  return updated;
+}
+
+/** reverseInvoicePayment on an invoice that is already locked, written through `tx`. */
+export async function reverseInvoicePaymentLocked(
+  tx: DbTransaction,
+  userId: string,
+  existing: Invoice,
+  input: { amount: number; restore?: PrePaymentSnapshot }
+): Promise<ReverseInvoicePaymentResult> {
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const result = computeReversedPayment(
+    {
+      status: existing.status,
+      paidAmount: existing.paidAmount ?? 0,
+      paidAt: existing.paidAt,
+      paymentMethod: existing.paymentMethod,
+      dueDate: existing.dueDate,
+    },
+    totals.totalAmount,
+    input.amount,
+    input.restore
+  );
+  if (!result.ok) return result;
+  const updated: Invoice = { ...existing, ...result.patch, updatedAt: new Date().toISOString() };
+  await writeInvoiceRows(tx, userId, updated, existing, new Date());
+  return { ok: true, invoice: updated };
 }
 
 /** "Fizetettnek jelölés" — records payment and derives paid/partially_paid/unpaid/overdue. */

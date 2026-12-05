@@ -834,9 +834,10 @@ export const bankMatchEvent = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    transactionId: text("transaction_id")
-      .notNull()
-      .references(() => bankTransaction.id, { onDelete: "cascade" }),
+    // Deliberately NO foreign key to bank_transaction: audit events must survive
+    // the deletion of a transaction. They still vanish with the user (cascade
+    // above) for account erasure.
+    transactionId: text("transaction_id").notNull(),
     matchId: text("match_id"),
     invoiceId: text("invoice_id"),
     /** imported | auto_confirmed | confirmed | rejected | ignored | restored | undone */

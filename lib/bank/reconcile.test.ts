@@ -8,7 +8,8 @@ import {
   restoreTransaction,
   undoMatch,
 } from "@/lib/bank/reconcile";
-import { BankError } from "@/lib/bank/types";
+import { BankError, type TxRow } from "@/lib/bank/types";
+import { paidDateOf } from "@/lib/bank/reconcile";
 import { CSV_OTP, makeFake, makeInvoice } from "@/lib/bank/__fixtures__/fake-deps";
 
 const U = "user-1";
@@ -27,11 +28,11 @@ const row = (over: { date?: string; amount?: string; remit?: string; ref?: strin
 const file = (...rows: string[]) => ({ fileName: "s.csv", content: CSV_OTP(rows), bank: "otp" as const });
 
 describe("importStatement", () => {
-  it("auto-confirms one exact unambiguous match: markInvoicePaid once, value date, one event", async () => {
+  it("auto-confirms one exact unambiguous match: markInvoicePaid once, booking date, one event", async () => {
     const { deps, state } = makeFake();
     const r = await importStatement(U, file(row()), deps);
     expect(r.counts).toMatchObject({ total: 1, new: 1, duplicate: 0, autoConfirmed: 1, needsReview: 0 });
-    expect(state.markPaidCalls).toEqual([{ userId: U, invoiceId: "i1", paidAmountMinor: 12700000, paidAt: "2026-11-04" }]);
+    expect(state.markPaidCalls).toEqual([{ userId: U, invoiceId: "i1", paidAmountMinor: 12700000, paidAt: "2026-11-03" }]);
     expect(state.txs[0].status).toBe("auto_confirmed");
     expect(state.matches[0]).toMatchObject({ decision: "auto", prevInvoiceStatus: "sent", prevPaidAmount: "0.00", kind: "full" });
     expect(state.events.filter((e) => e.action === "auto_confirmed")).toHaveLength(1);
@@ -132,7 +133,7 @@ describe("confirmAllocations", () => {
   it("partial payment: invoice stays partially paid with the rest open; one event", async () => {
     const { deps, state, txId } = await reviewTx("50000");
     const r = await confirmAllocations(U, txId, [{ invoiceId: "i1", amountMinor: 5000000 }], actor, deps);
-    expect(state.markPaidCalls).toEqual([{ userId: U, invoiceId: "i1", paidAmountMinor: 5000000, paidAt: "2026-11-04" }]);
+    expect(state.markPaidCalls).toEqual([{ userId: U, invoiceId: "i1", paidAmountMinor: 5000000, paidAt: "2026-11-03" }]);
     expect(state.invoices[0]).toMatchObject({ status: "partially_paid", paidMinor: 5000000 });
     expect(state.matches[0]).toMatchObject({ decision: "confirmed", kind: "partial", decidedByUserId: U });
     expect(r.transaction.status).toBe("confirmed");
@@ -323,5 +324,148 @@ describe("invariants over mixed runs", () => {
       expect(sum).toBeLessThanOrEqual(Math.round(Number(t.amount) * 100));
       if (active.length) expect(["auto_confirmed", "confirmed"]).toContain(t.status);
     }
+  });
+});
+
+// ---- review round 1: concurrency, atomicity, audit --------------------------
+
+describe("concurrency guards", () => {
+  const reviewRow = (ref: string, amount = "127000") => row({ amount, remit: "atutalas", ref });
+
+  it("two parallel confirms of ONE transfer for different invoices: exactly one wins", async () => {
+    const f = makeFake([makeInvoice(), makeInvoice({ id: "i2", invoiceNumber: "INV-2026-0020" })]);
+    await importStatement(U, file(reviewRow("T1")), f.deps);
+    const txId = f.state.txs[0].id;
+    const results = await Promise.allSettled([
+      confirmAllocations(U, txId, [{ invoiceId: "i1", amountMinor: 12700000 }], actor, f.deps),
+      confirmAllocations(U, txId, [{ invoiceId: "i2", amountMinor: 12700000 }], actor, f.deps),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const lost = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(lost.reason).toMatchObject({ status: 409 });
+    expect(f.state.invoices.filter((i) => i.paidMinor > 0)).toHaveLength(1);
+  });
+
+  it("two transfers confirmed in parallel against one invoice never overpay it", async () => {
+    const f = makeFake();
+    await importStatement(U, file(reviewRow("T1"), reviewRow("T2")), f.deps);
+    const [a, b] = f.state.txs;
+    const results = await Promise.allSettled([
+      confirmAllocations(U, a.id, [{ invoiceId: "i1", amountMinor: 12700000 }], actor, f.deps),
+      confirmAllocations(U, b.id, [{ invoiceId: "i1", amountMinor: 12700000 }], actor, f.deps),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(f.state.invoices[0].paidMinor).toBe(12700000);
+    const loser = f.state.txs.find((t) => t.status !== "confirmed")!;
+    expect(loser.status).toBe("needs_review");
+  });
+
+  it.each(["confirm-first", "undo-first"])("confirm racing undo on one invoice (%s) keeps paid == sum of active matches", async (order) => {
+    const f = makeFake();
+    await importStatement(U, file(row({ ref: "T1" }), reviewRow("T2")), f.deps);
+    const auto = f.state.matches.find((m) => m.decision === "auto")!;
+    const other = f.state.txs.find((t) => t.status === "needs_review")!;
+    const confirm = () => confirmAllocations(U, other.id, [{ invoiceId: "i1", amountMinor: 12700000 }], actor, f.deps);
+    const undo = () => undoMatch(U, auto.id, actor, f.deps);
+    await Promise.allSettled(order === "confirm-first" ? [confirm(), undo()] : [undo(), confirm()]);
+    const active = f.state.matches.filter((m) => m.decision === "auto" || m.decision === "confirmed");
+    const sum = active.reduce((a, m) => a + Math.round(Number(m.appliedAmount) * 100), 0);
+    expect(f.state.invoices[0].paidMinor).toBe(sum);
+    expect(f.state.invoices[0].paidMinor).toBeLessThanOrEqual(12700000);
+  });
+
+  it("a split that fails halfway rolls everything back: no invoice paid, no confirmed match", async () => {
+    const f = makeFake([makeInvoice(), makeInvoice({ id: "i2", invoiceNumber: "INV-2026-0020", totalMinor: 5000000 })]);
+    await importStatement(U, file(reviewRow("T1")), f.deps);
+    const txId = f.state.txs[0].id;
+    let calls = 0;
+    const real = f.deps.markPaid;
+    f.deps.markPaid = async (...a) => {
+      if (++calls === 2) throw new Error("db down");
+      return real(...a);
+    };
+    await expect(
+      confirmAllocations(
+        U,
+        txId,
+        [
+          { invoiceId: "i1", amountMinor: 7700000 },
+          { invoiceId: "i2", amountMinor: 5000000 },
+        ],
+        actor,
+        f.deps
+      )
+    ).rejects.toMatchObject({ code: "payment_failed" });
+    expect(f.state.invoices.every((i) => i.paidMinor === 0)).toBe(true);
+    expect(f.state.matches.some((m) => m.decision === "confirmed")).toBe(false);
+    expect(f.state.txs[0].status).toBe("needs_review");
+    expect(f.state.events.map((e) => e.action)).toContain("payment_failed");
+  });
+});
+
+describe("audit trail", () => {
+  it("auto-confirm events record remittance, outstanding amount, reasons and matcher version", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row()), f.deps);
+    const ev = f.state.events.find((e) => e.action === "auto_confirmed")!;
+    expect(JSON.parse(ev.detail!)).toMatchObject({
+      remittance: "INV-2026-0014",
+      outstanding: "127000.00",
+      matcherVersion: "1",
+      reasons: expect.arrayContaining(["invoice_number_in_remittance"]),
+    });
+  });
+
+  it("re-confirming an undone match keeps the first pre-payment snapshot and adds an event", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row()), f.deps);
+    const m = f.state.matches[0];
+    const first = { s: m.prevInvoiceStatus, a: m.prevPaidAmount };
+    await undoMatch(U, m.id, actor, f.deps);
+    f.state.invoices[0].status = "overdue"; // state changed meanwhile
+    await confirmAllocations(U, f.state.txs[0].id, [{ invoiceId: "i1", amountMinor: 12700000 }], actor, f.deps);
+    expect(f.state.matches[0].prevInvoiceStatus).toBe(first.s);
+    expect(f.state.matches[0].prevPaidAmount).toBe(first.a);
+    const confirmed = f.state.events.filter((e) => e.action === "confirmed");
+    expect(confirmed).toHaveLength(1);
+    expect(JSON.parse(confirmed[0].detail!).reconfirm).toBe(true);
+  });
+
+  it("a refused undo writes an undo_failed event and changes nothing else", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row()), f.deps);
+    f.state.reverseResult = { ok: false, reason: "cancelled" };
+    await expect(undoMatch(U, f.state.matches[0].id, actor, f.deps)).rejects.toMatchObject({ status: 409 });
+    expect(f.state.events.map((e) => e.action)).toContain("undo_failed");
+    expect(f.state.matches[0].decision).toBe("auto");
+  });
+});
+
+describe("reject ownership", () => {
+  it("an unknown or foreign invoice id is a 404 identical to a missing one", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row({ remit: "atutalas" })), f.deps);
+    const txId = f.state.txs[0].id;
+    const a = await rejectCandidate(U, txId, "does-not-exist", actor, f.deps).catch((e) => e);
+    const b = await rejectCandidate(U, txId, "someone-elses-invoice", actor, f.deps).catch((e) => e);
+    expect(a).toMatchObject({ code: "not_found", status: 404 });
+    expect(b).toMatchObject({ code: a.code, status: a.status, message: a.message });
+    expect(f.state.matches.every((m) => m.decision !== "rejected")).toBe(true);
+  });
+});
+
+describe("weak invoice numbers never auto-confirm", () => {
+  it.each(["7", "2026/14", "0014", "A1"])("invoice number %s goes to review", async (num) => {
+    const f = makeFake([makeInvoice({ invoiceNumber: num })]);
+    await importStatement(U, file(row({ remit: `szamla ${num} koszi` })), f.deps);
+    expect(f.state.markPaidCalls).toHaveLength(0);
+    expect(f.state.txs[0].status).toBe("needs_review");
+  });
+});
+
+describe("paid date", () => {
+  it("is the booking date; the value date only when the booking date is missing", () => {
+    expect(paidDateOf({ bookingDate: "2026-11-03", valueDate: "2026-11-04" } as TxRow)).toBe("2026-11-03");
+    expect(paidDateOf({ bookingDate: "", valueDate: "2026-11-04" } as TxRow)).toBe("2026-11-04");
   });
 });

@@ -13,7 +13,10 @@ export type EventAction =
   | "rejected"
   | "ignored"
   | "restored"
-  | "undone";
+  | "undone"
+  /** Written AFTER a rolled-back attempt, outside the rolled-back transaction. */
+  | "payment_failed"
+  | "undo_failed";
 
 export type TxRow = {
   id: string;
@@ -123,6 +126,8 @@ export interface BankRepo {
   countByStatus(userId: string): Promise<Partial<Record<TxStatus, number>>>;
   listImports(userId: string): Promise<(ImportRow & { createdAt: string })[]>;
   updateTransaction(userId: string, id: string, patch: TxPatch): Promise<void>;
+  /** UPDATE ... WHERE id = ? AND user_id = ? AND status IN (from). True when exactly one row changed. */
+  claimTransactionStatus(userId: string, id: string, from: TxStatus[], to: TxStatus): Promise<boolean>;
   listMatches(userId: string, filter?: { transactionId?: string }): Promise<MatchRow[]>;
   getMatch(userId: string, id: string): Promise<MatchRow | null>;
   insertMatch(row: MatchRow): Promise<void>;
@@ -150,6 +155,14 @@ export interface BankDeps {
       restore?: { status: string; paidAmountMinor: number; paidAt: string | null; paymentMethod: string | null };
     }
   ): Promise<ReverseOutcome>;
+  /**
+   * Runs `fn` atomically: everything it writes through the deps it receives
+   * commits together or not at all (a throw rolls it all back). Invoice rows
+   * it locks via lockInvoices stay locked until the end.
+   */
+  transaction<T>(fn: (deps: BankDeps) => Promise<T>): Promise<T>;
+  /** Fresh copies of the invoices, row-locked (FOR UPDATE) when called inside `transaction`. */
+  lockInvoices(userId: string, ids: string[]): Promise<BankInvoice[]>;
   newId(): string;
   now(): Date;
 }
