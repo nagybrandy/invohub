@@ -570,6 +570,8 @@ export default {
       exchangeRateInvalid: "The exchange rate must be a number greater than zero.",
       exchangeRateFetchFailed: "Couldn't fetch the MNB rate — enter it manually.",
       navExchangeRateMissing: "NAV submission cannot start: the invoice has no HUF exchange rate.",
+      advanceDeducted:
+        "A final invoice deducts this advance invoice — cancel the final invoice first, then the advance can be cancelled.",
       proformaNotStornoable:
         "A proforma is not an accounting document — it cannot be cancelled or corrected. Delete it, or convert it into an invoice.",
       navMissingExchangeRate:

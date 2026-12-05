@@ -569,6 +569,8 @@ export default {
       exchangeRateInvalid: "Az árfolyam csak nullánál nagyobb szám lehet.",
       exchangeRateFetchFailed: "Nem sikerült lekérni az MNB árfolyamot — add meg kézzel.",
       navExchangeRateMissing: "A NAV beküldés nem indítható el: hiányzik a számla HUF árfolyama.",
+      advanceDeducted:
+        "Ezt az előlegszámlát egy végszámla levonja — előbb sztornózd a végszámlát, utána az előleg is sztornózható.",
       proformaNotStornoable:
         "A díjbekérő nem adóügyi bizonylat — nem sztornózható és nem helyesbíthető. Töröld, vagy készíts belőle számlát.",
       navMissingExchangeRate:

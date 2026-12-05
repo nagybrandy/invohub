@@ -90,6 +90,7 @@ const ERROR_CODE_I18N_KEY: Record<string, string> = {
   currencyMismatch: "invoices.finalInvoice.notDeductible",
   partnerMismatch: "invoices.finalInvoice.notDeductible",
   proformaNotStornoable: "invoices.errors.proformaNotStornoable",
+  advanceDeducted: "invoices.errors.advanceDeducted",
   // Defense in depth: the overflow menu already hides Revolut/Barion when
   // isPaymentProviderAvailable() is false (see lib/payments/availability.ts),
   // but a stale client could still call /api/payments for one.
