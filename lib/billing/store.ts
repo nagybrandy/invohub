@@ -77,6 +77,7 @@ export function toBillingSubscription(row: SubscriptionRow | null): BillingSubsc
     currentPeriodEnd: row.currentPeriodEnd,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     pastDueSince: row.pastDueSince,
+    interval: row.interval === "monthly" || row.interval === "yearly" ? row.interval : null,
   };
 }
 

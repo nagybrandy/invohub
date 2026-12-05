@@ -24,6 +24,7 @@ export type BillingSubscription = {
   cancelAtPeriodEnd?: boolean;
   /** When the first failed payment of the current dunning round happened. */
   pastDueSince?: Date | null;
+  interval?: "monthly" | "yearly" | null;
 };
 
 export type BillingAccount = {
@@ -55,7 +56,7 @@ const UNLIMITED: PlanLimits = {
   webshopShops: 99,
 };
 
-function isGrandfathered(account: BillingAccount, env: Env): boolean {
+export function isGrandfathered(account: BillingAccount, env: Env): boolean {
   const raw = env.BILLING_GRANDFATHER_UNTIL?.trim();
   if (!raw) return true; // unset: everyone is unlimited
   const until = new Date(raw);
