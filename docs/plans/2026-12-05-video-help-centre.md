@@ -242,7 +242,7 @@ goals, chapters and steps; full English transcripts are PR 2 (see Q3).
 Conventions for every script:
 
 - **Narration is procedural ("így csináld"), never advice ("ekkor ezt kell tenned az
-  adótörvény szerint").** Videos about sztornó, helyesbítő, előleg, devizás számla and NAV
+  adótörvény szerint").** Videos 3, 4, 7, 8, 9, 10 and 11 (NAV, nyugta, sztornó, helyesbítő, díjbekérő, előleg, devizás)
   touch tax/legal territory: their wording needs owner sign-off before recording
   (CLAUDE.md: tax and legal items need explicit human sign-off). Each such video carries the
   on-screen line "Ez használati útmutató, nem adótanácsadás."
@@ -344,11 +344,12 @@ Conventions for every script:
 
 ### 3. NAV Online Számla bekötése (demó és teszt mód) — `nav-online-szamla-bekotese`
 
-- **Goal:** A NAV-kapcsolat kipróbálása demó módban, majd átállítás a NAV teszt környezetére.
-- **Audience:** Vállalkozó, aki szeretné látni, hogyan jut el a számla a NAV-hoz, mielőtt élesben használná.
+- **Goal:** A NAV-kapcsolat kipróbálása demó módban, majd a NAV tesztkörnyezetével — valódi adatszolgáltatás nélkül.
+- **Audience:** Vállalkozó, aki szeretné kipróbálni, hogyan működik a NAV-beküldés az InvoHubban.
 - **Prerequisites:** Kitöltött cégadatok. Teszt módhoz: a közös InvoHub NAV tesztfiók (ha a szerveren be van állítva) vagy saját NAV technikai felhasználó a NAV **teszt** felületéről.
 - **App route:** `/settings/nav` · **Keywords:** NAV, nav, Online Számla, online szamla, OSA, technikai felhasználó, technikai felhasznalo, aláíró kulcs, cserekulcs, XML, beküldés, bekuldes, adatszolgáltatás, demó, teszt, kapcsolat tesztelése
-- **Sign-off:** NAV wording — owner approval before recording. The video must **not** show or describe production mode as available: `productionEnabled` is a server flag and is off.
+- **Sign-off — ellenőrizendő (human sign-off):** every NAV sentence in this script is compliance wording and needs owner approval before recording and before PR 1 merges.
+- **What the code does today (`lib/nav/environment.ts`, `lib/nav/auto-submit.ts`):** `demo` never calls the network (in-process simulator). `test` sends to the NAV Online Számla **test** endpoint (`api-test.onlineszamla.nav.gov.hu`) — that is not real reporting and has no legal effect. `production` is hard-disabled unless the server sets `NAV_PRODUCTION_ENABLED=true`; without it a stored "production" mode silently falls back to demo, and even with it live submission requires the company's **own** technical user (the shared test account never reports live). The video must not show, promise or imply live reporting, and must say plainly that demó/teszt does not fulfil the NAV reporting obligation. Before recording, confirm the switch's actual value on the deployed server.
 
 | Chapter | Start |
 |---|---|
@@ -356,18 +357,20 @@ Conventions for every script:
 | Demó mód kipróbálása | 0:30 |
 | Átállás teszt módra | 1:15 |
 | Kapcsolat tesztelése | 2:10 |
-| Beküldés és állapot egy számlán | 2:40 |
+| Tesztbeküldés és állapot egy számlán | 2:40 |
+| Mi nem valódi adatszolgáltatás? | 3:05 |
 
 | Scene | On screen | Narration (hu) |
 |---|---|---|
-| 0:00 | Beállítások → NAV; „NAV kapcsolat" kártya, demó jelvény. | „Az InvoHub a számláidat a NAV Online Számla rendszerébe küldi. Ebben a videóban két módot mutatunk meg: a demót, ahol semmi nem megy ki a NAV felé, és a tesztet, ami a NAV valódi tesztkörnyezetét használja." |
-| 0:30 | Jelvény: „Demó mód — semmi nem kerül beküldésre a NAV felé". „Kapcsolat tesztelése" → zöld üzenet. | „Új fióknál a demó mód az alapértelmezett. Itt egy beépített szimulátor válaszol a NAV helyett, így nyugodtan kísérletezhetsz — NAV-fiókra sincs szükség." |
-| 1:15 | Módváltó: Teszt. Két lehetőség: „InvoHub közös NAV teszt fiók" / „Saját NAV technikai felhasználó". | „Ha a valódi NAV tesztkörnyezettel is kipróbálnád, válts teszt módra. Ha elérhető a közös InvoHub tesztfiók, nincs mit kitöltened. Ha a sajátodat használnád, add meg a NAV teszt felületén létrehozott technikai felhasználó adatait." |
+| 0:00 | Beállítások → NAV; „NAV kapcsolat" kártya, demó jelvény. | „Ebben a videóban a NAV Online Számla kapcsolat két kipróbálható módját mutatjuk meg. Demó módban semmi nem megy ki a NAV felé. Teszt módban a számla a NAV tesztrendszerébe kerül. Fontos: egyik sem valódi adatszolgáltatás, egyiknek sincs joghatása — demó és teszt módban a NAV felé semmi nem kerül bejelentésre." *(ellenőrizendő)* |
+| 0:30 | Jelvény: „Demó mód — semmi nem kerül beküldésre a NAV felé". „Kapcsolat tesztelése" → zöld üzenet. | „Új fióknál a demó mód az alapértelmezett. Itt egy beépített szimulátor válaszol a NAV helyett, így nyugodtan kísérletezhetsz — NAV-fiókra sincs szükség. A demó módban kiállított számlát a NAV nem kapja meg." *(ellenőrizendő)* |
+| 1:15 | Módváltó: Teszt. Két lehetőség: „InvoHub közös NAV teszt fiók" / „Saját NAV technikai felhasználó". | „Ha a NAV tesztkörnyezetével is kipróbálnád, válts teszt módra. Ez a NAV külön tesztrendszere: az ide küldött adat nem számít adatszolgáltatásnak. Ha elérhető a közös InvoHub tesztfiók, nincs mit kitöltened. Ha a sajátodat használnád, add meg a NAV teszt felületén létrehozott technikai felhasználó adatait." |
 | 1:45 | Technikai felhasználó mezők kitöltése (kitakart értékekkel), Mentés. | „A technikai felhasználó nevét, jelszavát, az aláíró kulcsot és a cserekulcsot a NAV felületéről másolhatod ki. Ezeket titkosítva tároljuk." |
 | 2:10 | „Kapcsolat tesztelése" → „Sikeres kapcsolat a NAV teszt környezettel." | „Mentés után kattints a Kapcsolat tesztelése gombra. Ha zöld visszajelzést kapsz, a kapcsolat működik." |
-| 2:40 | Egy kiállított számla adatlapja, NAV szakasz: „Beküldés a NAV-nak", majd állapot. | „Innentől a kiállított számlák adatlapján látod a NAV-beküldés állapotát, és szükség esetén újra is próbálhatod. Fontos: a díjbekérő nem számla, azt nem küldjük be." |
+| 2:40 | Egy kiállított számla adatlapja, NAV szakasz: „Beküldés a NAV-nak", majd állapot. | „Innentől a kiállított számlák adatlapján látod a tesztbeküldés állapotát, és szükség esetén újra is próbálhatod. A díjbekérő nem számla, azt nem küldjük be." |
+| 3:05 | Felirat: „Demó és teszt mód: nincs valódi NAV-adatszolgáltatás." Az éles mód nem kerül bemutatásra. | „Még egyszer: demó és teszt módban az InvoHub nem teljesíti helyetted a NAV-adatszolgáltatást. Az éles beküldés csak akkor érhető el, ha az üzemeltető a szerveren engedélyezte, és megadtad a saját éles NAV technikai felhasználódat — ebben a videóban ezt nem mutatjuk be." *(ellenőrizendő)* |
 
-**Steps:** 1. Nyisd meg a **Beállítások › NAV** oldalt. 2. Demó módban kattints a **Kapcsolat tesztelése** gombra, és próbálj ki egy beküldést. 3. Válts **teszt** módra. 4. Válaszd a közös InvoHub tesztfiókot, vagy add meg a saját NAV technikai felhasználód adatait. 5. Mentsd, majd kattints a **Kapcsolat tesztelése** gombra. 6. Egy kiállított számla adatlapján ellenőrizd a NAV-beküldés állapotát.
+**Steps:** 1. Nyisd meg a **Beállítások › NAV** oldalt. 2. Demó módban kattints a **Kapcsolat tesztelése** gombra, és próbálj ki egy beküldést. 3. Válts **teszt** módra. 4. Válaszd a közös InvoHub tesztfiókot, vagy add meg a saját NAV technikai felhasználód adatait. 5. Mentsd, majd kattints a **Kapcsolat tesztelése** gombra. 6. Egy kiállított számla adatlapján ellenőrizd a tesztbeküldés állapotát. 7. Ne feledd: demó és teszt módban semmi nem kerül bejelentésre a NAV felé, és egyiknek sincs joghatása *(ellenőrizendő)*.
 
 **Related:** `cegadatok-es-fiok-beallitasa`, `szamla-kiallitasa`, `sztorno-szamla`
 
@@ -379,6 +382,7 @@ Conventions for every script:
 - **Audience:** Vállalkozó, aki magánszemélyeknek ad el, és nem kérnek tőle számlát.
 - **Prerequisites:** Kitöltött cégadatok.
 - **App route:** `/receipts/new` · **Keywords:** nyugta, nyugtakiállítás, nyugtakiallitas, e-nyugta, blokk, receipt, QR-kód, qr kod, készpénz, kártya, magánszemély
+- **Sign-off — ellenőrizendő:** tax wording needs owner approval. The script makes **no** promise about the numbering and **no** claim that a software-issued nyugta replaces an online pénztárgép or satisfies the nyugtaadási kötelezettség; whether it does for a given activity is a tax question (Áfa tv. 165–166. §, ellenőrizendő) and stays out of the narration. The video shows the on-screen line „Ez használati útmutató, nem adótanácsadás."
 
 | Chapter | Start |
 |---|---|
@@ -393,7 +397,7 @@ Conventions for every script:
 | 0:00 | Nyugták lista (üres állapot vagy néhány sor). | „Ha a vevőd nem kér számlát, nyugtát adhatsz neki. Megmutatjuk, hogyan." |
 | 0:15 | Új → Új nyugta. | „Kattints az Új gombra, majd az Új nyugtára. Telefonon ugyanezt az alsó sáv Új gombjával éred el." |
 | 0:40 | Tétel megnevezés + összeg; ügyfél neve üresen („Opcionális"); fizetési mód; pénznem; nyelv. | „Írd be, mit adtál el, és mennyiért. Az ügyfél neve nem kötelező. Válaszd ki a fizetési módot, és ha kell, a nyugta nyelvét és pénznemét." |
-| 1:30 | „Nyugta kiállítása" → kész nyugta QR-kóddal, „Link másolása". | „Kattints a Nyugta kiállítása gombra. A sorszámot a rendszer adja, folyamatosan, kihagyás nélkül. A kész nyugtán QR-kódot találsz: a vevőd ezt beolvasva meg tudja nyitni és ellenőrizni a nyugtát. A linket ki is másolhatod." |
+| 1:30 | „Nyugta kiállítása" → kész nyugta QR-kóddal, „Link másolása". | „Kattints a Nyugta kiállítása gombra. A nyugta a sorszámát kiállításkor, automatikusan kapja meg. A kész nyugtán QR-kódot találsz: a vevőd ezt beolvasva meg tudja nyitni és ellenőrizni a nyugtát. A linket ki is másolhatod." |
 | 2:05 | Nyugták lista, egy sor megnyitása; „Új nyugta". | „A kiállított nyugtákat a Nyugták menüben találod. Ha sorban több vevőt szolgálsz ki, az Új nyugta gombbal rögtön kezdheted a következőt." |
 
 **Steps:** 1. Kattints az **Új** gombra, majd az **Új nyugta** lehetőségre. 2. Add meg a tételt és az összeget. 3. Válaszd ki a fizetési módot (és szükség esetén a nyelvet, pénznemet). 4. Kattints a **Nyugta kiállítása** gombra. 5. Mutasd meg a QR-kódot a vevőnek, vagy másold ki a linket. 6. A korábbi nyugtákat a **Nyugták** menüben találod.
@@ -468,7 +472,7 @@ Conventions for every script:
 - **Audience:** Aki rossz partnernek, rossz összeggel vagy tévedésből állított ki számlát.
 - **Prerequisites:** Egy kiállított (nem piszkozat, nem díjbekérő) számla.
 - **App route:** `/invoices` · **Keywords:** sztornó, sztorno, storno, érvénytelenítés, ervenytelenites, törlés, visszavonás, rontott számla, hibás számla, cancel invoice, void
-- **Sign-off:** legal wording — owner approval before recording.
+- **Sign-off — ellenőrizendő:** legal wording — owner approval before recording. Sztornó lives in the invoice detail's danger zone (`DangerZone` in `app/(app)/invoices/[id]/index.tsx`), not in the „Továbbiak" overflow menu.
 
 | Chapter | Start |
 |---|---|
@@ -480,12 +484,12 @@ Conventions for every script:
 | Scene | On screen | Narration (hu) |
 |---|---|---|
 | 0:00 | Számlalista, egy kiállított számla. | „Kiállított számlát nem lehet törölni vagy átírni. Ha hibás, sztornó számlával érvénytelenítheted. Megmutatjuk, hogyan." |
-| 0:25 | Számla megnyitása; Továbbiak menü; „Visszafordíthatatlan műveletek" rész. | „Nyisd meg a számlát. A sztornót a visszafordíthatatlan műveletek között találod — nem véletlenül: ezt nem lehet visszavonni." |
+| 0:25 | Számla megnyitása; görgetés az adatlap aljára, a „Visszafordíthatatlan műveletek" részhez. | „Nyisd meg a számlát. A sztornót a visszafordíthatatlan műveletek között találod — nem véletlenül: ezt nem lehet visszavonni." |
 | 0:50 | „Sztornó számla létrehozása" párbeszédablak → „Sztornó létrehozása". | „Kattints a sztornó létrehozására, és erősítsd meg. Az InvoHub elkészít egy új bizonylatot, amely az eredeti tételeit negatív előjellel tartalmazza, és saját sorszámot kap." |
 | 1:30 | Visszajelzés: „Sztornó létrehozva: …"; az eredeti számla állapota és a kapcsolt sztornó linkje. | „Az eredeti számlán ezután látod, hogy sztornózva lett, és egy kattintással megnyithatod a sztornó bizonylatot is. Ha kell, most kiállíthatod helyesen az új számlát." |
 | 2:00 | Felirat: „Ez használati útmutató, nem adótanácsadás." | „Ha csak egy-egy adatot kell javítanod, nézd meg a helyesbítő számláról szóló videót. A díjbekérő nem számla, ezért azt nem lehet sztornózni." |
 
-**Steps:** 1. Nyisd meg a hibás számlát a **Számlák** listából. 2. Keresd meg a **Visszafordíthatatlan műveletek** részt (vagy a **Továbbiak** menüt). 3. Válaszd a sztornót, majd a párbeszédablakban kattints a **Sztornó létrehozása** gombra. 4. Ellenőrizd az elkészült sztornó bizonylatot. 5. Ha szükséges, állíts ki új, helyes számlát.
+**Steps:** 1. Nyisd meg a hibás számlát a **Számlák** listából. 2. Görgess az adatlapon a **Visszafordíthatatlan műveletek** részhez. 3. Válaszd a sztornót, majd a párbeszédablakban kattints a **Sztornó létrehozása** gombra. 4. Ellenőrizd az elkészült sztornó bizonylatot. 5. Ha szükséges, állíts ki új, helyes számlát.
 
 **Related:** `helyesbito-szamla`, `szamla-kiallitasa`, `nav-online-szamla-bekotese`
 
@@ -497,24 +501,26 @@ Conventions for every script:
 - **Audience:** Aki egy tételt, mennyiséget vagy árat rontott el egy már kiállított számlán.
 - **Prerequisites:** Egy kiállított számla (díjbekérőre nem készíthető).
 - **App route:** `/invoices` · **Keywords:** helyesbítő, helyesbito, módosító számla, modosito, javítás, korrekció, számla módosítása, correction, modify invoice, különbözet
-- **Sign-off:** legal wording — owner approval before recording. (Owner decision 2026-09-22: helyesbítő uses difference lines.)
+- **Sign-off — ellenőrizendő:** legal wording — owner approval before recording. (Owner decision 2026-09-22: helyesbítő uses difference lines.) Labels from `invoices.correction.*` in `hu.ts`: action „Helyesbítő számla", dialog „Helyesbítő számla létrehozása", confirm **„Piszkozat létrehozása"**.
 
 | Chapter | Start |
 |---|---|
 | Bevezető: sztornó vagy helyesbítő? | 0:00 |
 | Helyesbítő indítása | 0:30 |
-| A módosítás megadása | 1:00 |
+| Piszkozat: ellentételezett sorok és másolatok | 1:00 |
+| Amit helyesbítővel nem lehet: a felek | 1:40 |
 | Kiállítás és kapcsolat az eredetivel | 2:00 |
 
 | Scene | On screen | Narration (hu) |
 |---|---|---|
 | 0:00 | Kiállított számla adatlapja. | „Ha egy kiállított számlán csak egy részlet hibás — például a mennyiség vagy az ár —, helyesbítő számlát készíthetsz. Ilyenkor az eredeti számla érvényben marad, a helyesbítő pedig a különbséget rögzíti." |
-| 0:30 | Adatlap → helyesbítő számla indítása. | „Nyisd meg az érintett számlát, és indítsd el a helyesbítő számlát." |
-| 1:00 | Szerkesztő „Helyesbítő számla" típussal, hivatkozás az eredetire; tétel módosítása; különbözeti sorok. | „A szerkesztő az eredeti számla adataival nyílik meg, és hivatkozik is rá. Írd át, amit javítani kell. Az InvoHub a különbözetet külön sorokban mutatja meg." |
+| 0:30 | Adatlap → „Helyesbítő számla" → „Helyesbítő számla létrehozása" párbeszédablak → „Piszkozat létrehozása". | „Nyisd meg az érintett számlát, válaszd a Helyesbítő számla lehetőséget, majd kattints a Piszkozat létrehozása gombra. Ekkor még semmi nincs kiállítva: egy piszkozat készül." |
+| 1:00 | Piszkozat a szerkesztőben, hivatkozás az eredeti számlára; minden eredeti tétel kétszer: ellentételezve (negatív) és másolatként; egy másolat átírása; egy változatlan pár törlése. | „A piszkozatban az eredeti számla minden tétele kétszer szerepel: egyszer ellentételezve, egyszer másolatként. A másolatokat írd át a helyes értékekre. Ahol nem változott semmi, ott a párt — az ellentételezett sort és a másolatát — törölheted." |
+| 1:40 | A piszkozat partneradatai. | „A helyesbítő számlával a felek nem változtathatók meg. Ha rossz vevőnek állítottad ki a számlát, sztornózd, és állíts ki újat a helyes vevőnek." *(Áfa tv. 170–171. §, ellenőrizendő)* |
 | 2:00 | Előnézet → Kiállítás; az eredeti adatlapján megjelenik a kapcsolt helyesbítő. | „Nézd át az előnézetet, majd állítsd ki. A helyesbítő saját sorszámot kap, és az eredeti számla adatlapján is megjelenik." |
 | 2:35 | Felirat: „Ez használati útmutató, nem adótanácsadás." | „Ha a teljes számla hibás, sztornózd, és állíts ki újat — erről külön videót találsz." |
 
-**Steps:** 1. Nyisd meg az érintett kiállított számlát. 2. Indítsd el a **Helyesbítő számla** készítését. 3. Javítsd a hibás tételt, mennyiséget vagy árat. 4. Ellenőrizd a különbözeti sorokat és az előnézetet. 5. Kattints a **Kiállítás** gombra. 6. Az eredeti számla adatlapján ellenőrizd a kapcsolt helyesbítőt.
+**Steps:** 1. Nyisd meg az érintett kiállított számlát. 2. Indítsd el a **Helyesbítő számla** készítését. 3. A párbeszédablakban kattints a **Piszkozat létrehozása** gombra. 4. A piszkozatban írd át a tételek másolatait a helyes értékekre. 5. Töröld a változatlan párokat (az ellentételezett sort és a másolatát). 6. Ellenőrizd az előnézetet, majd kattints a **Kiállítás** gombra. 7. Az eredeti számla adatlapján ellenőrizd a kapcsolt helyesbítőt. Megjegyzés: a felek nem módosíthatók helyesbítővel — rossz vevő esetén sztornó és új számla kell *(Áfa tv. 170–171. §, ellenőrizendő)*.
 
 **Related:** `sztorno-szamla`, `szamla-kiallitasa`, `email-kuldes-es-emlekeztetok`
 
@@ -525,7 +531,8 @@ Conventions for every script:
 - **Goal:** Fizetés bekérése díjbekérővel, majd egy kattintással számla belőle.
 - **Audience:** Aki előre kér fizetést, és csak a beérkezés után állít ki számlát.
 - **Prerequisites:** Kitöltött cégadatok.
-- **App route:** `/invoices/new` · **Keywords:** díjbekérő, dijbekero, proforma, pro forma, előzetes számla, fizetési felszólítás, átalakítás, számla készítése ebből, convert
+- **App route:** `/invoices/new` · **Keywords:** díjbekérő, dijbekero, proforma, pro forma, átalakítás, számla készítése ebből, convert
+- **Sign-off — ellenőrizendő:** tax wording needs owner approval — in particular the előleg sentence at 1:45 (Áfa tv. 59. §; invoicing deadline 163. §).
 
 | Chapter | Start |
 |---|---|
@@ -540,10 +547,10 @@ Conventions for every script:
 | 0:00 | Szerkesztő, típusválasztó fülek: Számla / Díjbekérő / Előlegszámla. | „A díjbekérővel fizetést kérhetsz be, mielőtt számlát állítanál ki. A díjbekérő nem számla: saját sorszámozása van, és nem megy be a NAV-hoz." |
 | 0:20 | Új → Új számla → Díjbekérő fül; partner, tételek, határidő; Kiállítás. | „Indíts új bizonylatot, és felül válaszd a Díjbekérő típust. A kitöltés ugyanolyan, mint a számlánál: partner, tételek, fizetési határidő." |
 | 1:10 | E-mail küldés. | „A kész díjbekérőt elküldheted e-mailben, ugyanúgy, mint egy számlát." |
-| 1:45 | Díjbekérő adatlapja → „Számla készítése ebből" → „Számla piszkozat elkészült a díjbekérőből." | „Amikor megérkezett a pénz, nyisd meg a díjbekérőt, és kattints a Számla készítése ebből gombra. Az InvoHub számlapiszkozatot készít a díjbekérő adataival." |
+| 1:45 | Díjbekérő adatlapja → „Számla készítése ebből" → „Számla piszkozat elkészült a díjbekérőből." | „Amikor megérkezett a pénz, nyisd meg a díjbekérőt, és kattints a Számla készítése ebből gombra. Az InvoHub számlapiszkozatot készít a díjbekérő adataival. Figyelj: ha a pénz a teljesítés előtt érkezik meg, az előlegnek számít, és arról előlegszámlát kell kiállítani — ezt az Előlegszámla kiállítása videóban mutatjuk meg." *(Áfa tv. 59. §; határidő: 163. §, ellenőrizendő)* |
 | 2:25 | Piszkozat megnyitva, dátumok ellenőrzése, Kiállítás; a díjbekérőn „Számla megnyitása". | „Nézd át a piszkozatot, különösen a dátumokat, majd állítsd ki. A díjbekérőn ezután a Számla megnyitása gombot látod — ugyanabból a díjbekérőből nem készül véletlenül két számla." |
 
-**Steps:** 1. Indíts új bizonylatot, és válaszd a **Díjbekérő** típust. 2. Töltsd ki a partnert, a tételeket és a fizetési határidőt, majd állítsd ki. 3. Küldd el a partnernek e-mailben. 4. Fizetés után nyisd meg a díjbekérőt, és kattints a **Számla készítése ebből** gombra. 5. Ellenőrizd a számlapiszkozatot, és kattints a **Kiállítás** gombra.
+**Steps:** 1. Indíts új bizonylatot, és válaszd a **Díjbekérő** típust. 2. Töltsd ki a partnert, a tételeket és a fizetési határidőt, majd állítsd ki. 3. Küldd el a partnernek e-mailben. 4. Fizetés után nyisd meg a díjbekérőt, és kattints a **Számla készítése ebből** gombra. 5. Ellenőrizd a számlapiszkozatot, és kattints a **Kiállítás** gombra. Megjegyzés: ha a fizetés a teljesítés előtt érkezik, előlegszámla szükséges — lásd a 10. videót, `elolegszamla` *(Áfa tv. 59. §, 163. §, ellenőrizendő)*.
 
 **Related:** `elolegszamla`, `szamla-kiallitasa`, `email-kuldes-es-emlekeztetok`
 
@@ -554,8 +561,8 @@ Conventions for every script:
 - **Goal:** Előlegszámla kiállítása a megkapott előlegről.
 - **Audience:** Aki előleget kap egy megrendelésre.
 - **Prerequisites:** Kitöltött cégadatok.
-- **App route:** `/invoices/new` · **Keywords:** előleg, eloleg, előlegszámla, elolegszamla, foglaló, advance, deposit, részfizetés, végszámla
-- **Sign-off:** tax wording — owner approval before recording. **Scope guard:** only the advance invoice itself is covered. Whether and how a végszámla flow is shown must be verified against the shipped UI before recording; the script does not claim one exists.
+- **App route:** `/invoices/new` · **Keywords:** előleg, eloleg, előlegszámla, elolegszamla, advance, deposit, részfizetés, végszámla
+- **Sign-off — ellenőrizendő:** tax wording — owner approval before recording. „Foglaló" is deliberately not a keyword: it is a different legal concept from előleg (Ptk. 6:185. §). **Scope guard:** only the advance invoice itself is covered. Whether and how a végszámla flow is shown must be verified against the shipped UI before recording; the script does not claim one exists.
 
 | Chapter | Start |
 |---|---|
@@ -571,7 +578,7 @@ Conventions for every script:
 | 0:20 | Új → Új számla → Előlegszámla fül. | „Indíts új bizonylatot, és felül válaszd az Előlegszámla típust." |
 | 0:50 | Partner; tétel megnevezése (pl. „Előleg – weboldal készítése"); összeg, áfakulcs; fizetési mód és dátumok. | „Add meg a partnert, majd tételként az előleget: egy egyértelmű megnevezést és az összeget. Állítsd be a dátumokat és a fizetési módot." |
 | 1:40 | Előnézet → Kiállítás; sorszám megjelenik. | „Ellenőrizd az előnézetet, és állítsd ki. Az előlegszámla külön sorszámtartományból kap sorszámot." |
-| 2:10 | Számlalista típus szerinti szűréssel. Felirat: „Ez használati útmutató, nem adótanácsadás." | „Az előlegszámlákat a Számlák listában találod, típus szerint szűrve is. Ha a díjbekérő és az előlegszámla közti különbségre vagy kíváncsi, nézd meg a díjbekérőről szóló videót." |
+| 2:10 | Számlalista; keresés a partner nevére vagy a sorszámra. Felirat: „Ez használati útmutató, nem adótanácsadás." | „Az előlegszámlákat a Számlák listában találod a többi bizonylat között — a partner nevére vagy a sorszámra keresve gyorsan előkerülnek. Ha a díjbekérő és az előlegszámla közti különbségre vagy kíváncsi, nézd meg a díjbekérőről szóló videót." |
 
 **Steps:** 1. Indíts új bizonylatot, és válaszd az **Előlegszámla** típust. 2. Válaszd ki a partnert. 3. Add meg az előleg megnevezését, összegét és áfakulcsát. 4. Állítsd be a dátumokat és a fizetési módot. 5. Ellenőrizd az előnézetet, majd kattints a **Kiállítás** gombra.
 
@@ -585,7 +592,7 @@ Conventions for every script:
 - **Audience:** Aki külföldi vagy devizában fizető partnernek számláz.
 - **Prerequisites:** Kitöltött cégadatok; ajánlott a partner előzetes felvétele.
 - **App route:** `/invoices/new` · **Keywords:** deviza, devizás, devizas, euró, euro, EUR, USD, árfolyam, arfolyam, MNB, külföldi, kulfoldi, exchange rate, foreign currency, angol nyelvű számla, kétnyelvű
-- **Sign-off:** tax wording — owner approval before recording (exchange-rate rule: owner decision 2026-09-22).
+- **Sign-off — ellenőrizendő:** tax wording — owner approval before recording (exchange-rate rule: owner decision 2026-09-22). Rule stated in the script: the MNB rate valid on the day the tax liability arises, i.e. the teljesítés napja (Áfa tv. 80. §); the app suggests it (`exchangeRateHint`, „MNB árfolyam, {{date}}") and allows a manual override.
 
 | Chapter | Start |
 |---|---|
@@ -599,11 +606,11 @@ Conventions for every script:
 |---|---|---|
 | 0:00 | Szerkesztő, pénznem mező. | „Az InvoHubban nem csak forintban számlázhatsz. Megmutatjuk, hogyan állíts ki számlát euróban, és mire figyelj az árfolyamnál." |
 | 0:20 | Pénznem váltása EUR-ra; a tételek és összegek euróban. | „A számlaszerkesztőben válaszd ki a pénznemet. Innentől az egységárakat és az összegeket ebben a devizában adod meg." |
-| 0:55 | „Árfolyam (HUF-ra)" mező; automatikusan betöltött érték, kézi felülírás lehetősége. | „Devizás számlánál forintra váltott árfolyam is kell, mert az áfát forintban is fel kell tüntetni. Az InvoHub felajánl egy árfolyamot, amit szükség esetén átírhatsz." |
+| 0:55 | „Árfolyam (HUF-ra)" mező; automatikusan betöltött érték, kézi felülírás lehetősége. | „Devizás számlánál forintra váltó árfolyam is kell: áfás számlán az áfa összegét forintban is fel kell tüntetni. Az alkalmazandó árfolyam az adófizetési kötelezettség keletkezésének napján — vagyis a teljesítés napján — érvényes MNB-árfolyam. Az InvoHub ezt az MNB hivatalos árfolyamai közül automatikusan felajánlja, a dátummal együtt; szükség esetén felülírhatod." *(Áfa tv. 80. §, ellenőrizendő)* |
 | 1:45 | A számla nyelvének váltása angolra; előnézet. | „Ha a partnered nem beszél magyarul, a számla nyelvét is átállíthatod. Az előnézetben rögtön látod az eredményt." |
 | 2:15 | Számla adatlapján figyelmeztetés: hiányzó árfolyam → gomb, ami a szerkesztő árfolyam mezőjére visz. Felirat: „Ez használati útmutató, nem adótanácsadás." | „Ha egy devizás számláról hiányzik az árfolyam, az InvoHub figyelmeztet — a NAV-beküldéshez erre szükség van. A figyelmeztetésből egy kattintással a megfelelő mezőhöz jutsz." |
 
-**Steps:** 1. Indíts új számlát, és válaszd ki a pénznemet (például EUR). 2. Add meg a tételeket a választott devizában. 3. Ellenőrizd vagy írd át az **Árfolyam (HUF-ra)** mezőt. 4. Szükség esetén állítsd át a számla nyelvét. 5. Ellenőrizd az előnézetet, majd kattints a **Kiállítás** gombra.
+**Steps:** 1. Indíts új számlát, és válaszd ki a pénznemet (például EUR). 2. Add meg a tételeket a választott devizában. 3. Ellenőrizd az **Árfolyam (HUF-ra)** mezőt: a teljesítés napján érvényes MNB-árfolyamot ajánljuk fel, szükség esetén felülírhatod *(Áfa tv. 80. §, ellenőrizendő)*. 4. Szükség esetén állítsd át a számla nyelvét. 5. Ellenőrizd az előnézetet, majd kattints a **Kiállítás** gombra.
 
 **Related:** `szamla-kiallitasa`, `partnerek-es-termekek`, `nav-online-szamla-bekotese`
 
@@ -614,6 +621,7 @@ Conventions for every script:
 - **Goal:** Egy pillantással látni, ki tartozik, és gyorsan megtalálni bármelyik számlát.
 - **Audience:** Aki már több tucat számlát kiállított.
 - **Prerequisites:** Néhány kiállított számla.
+- **Recording note:** the list on `main` filters by status chips, period (month), NAV-hiba and search (`lib/invoices/list-query.ts`); there is **no** document-type filter — do not show or mention one.
 - **App route:** `/dashboard` · **Keywords:** főoldal, fooldal, dashboard, áttekintés, kimutatás, számlalista, keresés, kereses, szűrés, szures, állapot, lejárt, fizetve, fizetettnek jelölés, kifizetve, hátralék, paid, overdue, search, filter
 
 | Chapter | Start |
@@ -630,11 +638,11 @@ Conventions for every script:
 | 0:00 | Főoldal. | „A főoldalon egy pillantással látod, hogy áll a vállalkozásod számlázása." |
 | 0:15 | Mutatókártyák; kattintás a „Lejárt" kártyára → szűrt számlalista. | „A felső kártyák a kiállított, a kifizetetlen és a lejárt számláidat összegzik. Bármelyikre kattintva a megfelelően szűrt listához jutsz." |
 | 0:50 | „Következő teendők" blokk. | „Alatta a következő teendőidet találod — például a lejárt számlákat, amelyekre érdemes emlékeztetőt küldeni." |
-| 1:25 | Számlák: keresőmező (partner neve, sorszám), állapot- és típusszűrő, „Szűrők törlése". | „A Számlák listában kereshetsz partnerre vagy sorszámra, és szűrhetsz állapot és bizonylattípus szerint. A szűrőket egy kattintással törölheted." |
+| 1:25 | Számlák: keresőmező (partner neve, sorszám), állapotcímkék (pl. Lejárt, Fizetve), időszakválasztó. | „A Számlák listában kereshetsz partnerre vagy sorszámra, az állapotcímkékkel pedig egy kattintással szűrhetsz — például a lejárt számlákra. Az időszakválasztóval egy adott hónapra szűkítheted a listát." |
 | 2:15 | Sor menü → „Fizetettnek jelölés"; állapot „Fizetve"-re vált. | „Ha megérkezett a pénz, jelöld a számlát fizetettnek — a listából vagy a számla adatlapjáról. Így a főoldal mutatói mindig pontosak maradnak." |
 | 2:45 | Felső keresőmező: találatok csoportosítva (számlák, partnerek, termékek). | „A felső keresővel az egész appban kereshetsz egyszerre: számlák, partnerek és termékek között. Ékezet nélkül is megtalálja, amit keresel." |
 
-**Steps:** 1. Nyisd meg a **Főoldalt**, és nézd át a mutatókártyákat. 2. Kattints egy kártyára a szűrt számlalistához. 3. A **Számlák** listában keress partnerre vagy sorszámra. 4. Szűrj állapot és típus szerint. 5. A beérkezett fizetésnél válaszd a **Fizetettnek jelölés** lehetőséget. 6. Bármit megtalálsz a felső keresővel is.
+**Steps:** 1. Nyisd meg a **Főoldalt**, és nézd át a mutatókártyákat. 2. Kattints egy kártyára a szűrt számlalistához. 3. A **Számlák** listában keress partnerre vagy sorszámra. 4. Szűrj az állapotcímkékkel és az időszakválasztóval. 5. A beérkezett fizetésnél válaszd a **Fizetettnek jelölés** lehetőséget. 6. Bármit megtalálsz a felső keresővel is.
 
 **Related:** `email-kuldes-es-emlekeztetok`, `tomeges-feltoltes-es-export`, `szamla-kiallitasa`
 
@@ -1132,9 +1140,9 @@ Frame B (right, 375): **TOC bottom sheet open, with search.**
 ### PR 1 — `feat/help-centre` (one Sonnet builder, TDD, no schema change, no network)
 
 Ships the full centre in placeholder mode. Nothing here is tax/legal/NAV-production gated
-in code, **but the script texts for videos 3, 7, 8, 10 and 11 are compliance wording**:
+in code, **but the script texts for videos 3, 4, 7, 8, 9, 10 and 11 are compliance wording**:
 the PR must be opened for owner sign-off rather than auto-merged (CLAUDE.md workflow
-rules), unless the owner has approved those five texts beforehand (Q4).
+rules), unless the owner has approved those seven texts beforehand (Q4).
 
 **Create**
 
@@ -1227,8 +1235,13 @@ Public `/sugo` (Q5), assistant citing help videos, view analytics, and flipping 
    (recommended, one recording per video), or separate Hungarian and English recordings?
    Human voice or synthetic? Given the expat audience, should English be the *first*
    recording instead?
-4. **Compliance wording sign-off.** Do you approve the narration of videos 3 (NAV), 7
-   (sztornó), 8 (helyesbítő), 10 (előleg) and 11 (devizás) as written, and the standing
+4. **Tax/legal sign-off before PR 1 merges — videos 3, 4, 7, 8, 9, 10 and 11.** These seven
+   scripts contain compliance wording (tagged *ellenőrizendő*, with the Áfa tv. / Ptk.
+   section each leans on): 3 NAV (demó/teszt is not real reporting; éles gated by
+   `NAV_PRODUCTION_ENABLED` + own technical user), 4 nyugta (165–166. §), 7 sztornó, 8
+   helyesbítő (170–171. §), 9 díjbekérő/előleg (59. §, 163. §), 10 előleg, 11 devizás
+   (80. §). PR 1 must not merge until a human has signed off on all seven. Do you approve
+   them as written, and the standing
    on-screen line "Ez használati útmutató, nem adótanácsadás."? Until then PR 1 is a pull
    request for sign-off, not an auto-merge.
 5. **Public version.** Should the same content also be public at `/sugo` for SEO and
