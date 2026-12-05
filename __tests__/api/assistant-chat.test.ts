@@ -13,6 +13,7 @@ jest.mock("@/lib/assistant/store", () => ({
   appendMessages: jest.fn(),
   logAction: jest.fn(),
   tokensUsedToday: jest.fn(),
+  recordUsage: jest.fn(),
 }));
 
 jest.mock("@/lib/assistant/attachments", () => ({ getLiveAttachment: jest.fn() }));
@@ -154,6 +155,11 @@ describe("POST /api/assistant/chat", () => {
     mockSession.mockResolvedValue({ user: { id: "acc-1", email: "a@b.hu" }, scope: { actorId: "actor-1" } });
     await post({ message: "hi", conversationId: "conv-1" });
     expect(mockStore.loadHistory).toHaveBeenCalledWith("conv-1", "acc-1", "actor-1");
+  });
+
+  it("records the turn's tokens in the usage ledger for the session account", async () => {
+    await post({ message: "hi" });
+    expect(mockStore.recordUsage).toHaveBeenCalledWith("acc-1", { promptTokens: 3, completionTokens: 2 });
   });
 
   it("never trusts a userId in the body", async () => {

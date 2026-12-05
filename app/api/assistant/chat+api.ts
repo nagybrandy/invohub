@@ -15,7 +15,7 @@ import {
 } from "@/lib/assistant/config";
 import { getLiveAttachment } from "@/lib/assistant/attachments";
 import { runAssistant, type RunAttachment } from "@/lib/assistant/run";
-import { appendMessages, createConversation, loadHistory, logAction, tokensUsedToday } from "@/lib/assistant/store";
+import { appendMessages, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 import { deriveConversationTitle } from "@/lib/assistant/title";
 
 const MAX_MESSAGE_CHARS = 4000;
@@ -112,6 +112,13 @@ export async function POST(request: Request) {
       attachments,
       tokenBudget: assistantDailyTokenBudget() - usedToday,
     }, { logAction });
+
+    try {
+      // The budget ledger is separate from the messages: deleting a chat must not reset it.
+      await recordUsage(userId, result.usage);
+    } catch (error) {
+      console.error("[POST /api/assistant/chat] usage ledger failed", error);
+    }
 
     try {
       // `ui` is what the client needs to redraw this answer after a reload: cards, tool trail,

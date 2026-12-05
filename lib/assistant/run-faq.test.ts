@@ -138,6 +138,20 @@ describe("refusal", () => {
     expect(out.notice).toBe("noMatch");
   });
 
+  it.each(["Kovács Kft-nek, 100 000 Ft", "Igen, küldd be a NAV-nak", "AAM-es vagyok", "a határidő legyen jövő péntek"])(
+    "does not swallow a clarifying question after %s",
+    async (userMessage) => {
+      const out = await run(userMessage, jest.fn().mockResolvedValue(reply("Melyik ügyfélnek szóljon a számla?")));
+      expect(out.reply).toBe("Melyik ügyfélnek szóljon a számla?");
+      expect(out.notice).toBeUndefined();
+    },
+  );
+
+  it("a question that contains a figure is still treated as a factual claim", async () => {
+    const out = await run("what is the VAT rate for consulting", jest.fn().mockResolvedValue(reply("Is the VAT rate 27 percent?")));
+    expect(out.notice).toBe("noMatch");
+  });
+
   it("leaves non-tax chat untouched", async () => {
     const out = await run("szia", jest.fn().mockResolvedValue(reply("Szia!")));
     expect(out.reply).toBe("Szia!");

@@ -64,6 +64,16 @@ const OWN_SERVICE_IDS = [
 ];
 for (const slug of OWN_SERVICE_IDS) EXCLUDED_ENTRY_IDS[`faq-${slug}`] = "DigitalConto's own fees, services or processes";
 
+// Entries that quote DigitalConto's own prices (reviewer finding, 2026-12-05).
+for (const id of [
+  "faq-kft-matters--kft-on-hold",
+  "faq-when-something-goes-wrong--nav-audit",
+  "faq-when-something-goes-wrong--nav-response-time",
+  "faq-when-something-goes-wrong--missed-filings",
+  "faq-kft-matters--year-end",
+  "faq-pausing-closing--suspension", // states DigitalConto accounting fees
+]) EXCLUDED_ENTRY_IDS[id] = "DigitalConto fee";
+
 /** Null when the entry may be used, otherwise the reason it is excluded. */
 export function exclusionReason(entry: { id: string; section: { id: string } }): string | null {
   const meta = SECTION_META[entry.section.id];

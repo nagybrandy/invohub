@@ -157,7 +157,6 @@ const IN_FAQ: [string, string][] = [
   ["how are dividends taxed", "faq-kft-matters--dividend-tax"],
   ["what is the minimum wage in 2026", "faq-payroll--minimum-wage-2026"],
   ["do foreign invoices count toward the VAT threshold", "faq-vat-exemption--foreign-invoices-threshold"],
-  ["NAV is auditing me what should I do", "faq-when-something-goes-wrong--nav-audit"],
   ["does being a sole entrepreneur give me health insurance", "faq-health-insurance--ev-health-insurance"],
   ["how do I check a client EU VAT number", "faq-vat-codes--check-eu-vat-number"],
 ];

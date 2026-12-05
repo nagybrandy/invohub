@@ -53,6 +53,27 @@ describe("useAssistant saved chats", () => {
     });
   });
 
+  it("open(id) restores confirm cards by their stored status: only a still-pending one keeps live buttons", async () => {
+    const card = (id: string) => ({ type: "confirm", pendingId: id });
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9",
+        title: "T",
+        pending: { p1: "pending", p2: "confirmed", p3: "cancelled", p4: "expired" },
+        messages: [{ role: "assistant", content: "", ui: { cards: ["p1", "p2", "p3", "p4", "p5"].map(card) }, createdAt: "2026-12-05T10:00:00.000Z" }],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.actions.p1).toBeUndefined();
+    expect(h.current.actions.p2).toMatchObject({ status: "done" });
+    expect(h.current.actions.p3).toMatchObject({ status: "cancelled" });
+    expect(h.current.actions.p4).toMatchObject({ status: "error", code: "expired" });
+    expect(h.current.actions.p5).toMatchObject({ status: "error", code: "not_pending" });
+  });
+
   it("a message sent after open(id) continues that conversation", async () => {
     mockApiFetch.mockResolvedValueOnce({ conversation: { id: "c9", title: "T", messages: [] } });
     mockApiFetch.mockResolvedValueOnce({ conversationId: "c9", reply: "ok", sources: [] });

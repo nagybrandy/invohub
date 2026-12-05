@@ -204,11 +204,23 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     lastSent.current = null;
     try {
       const res = await apiFetch<{
-        conversation: { id: string; title: string | null; messages: { role: "user" | "assistant"; content: string; ui: StoredUi | null }[] };
+        conversation: { id: string; title: string | null; pending?: Record<string, string>; messages: { role: "user" | "assistant"; content: string; ui: StoredUi | null }[] };
       }>(`/api/assistant/conversations/${encodeURIComponent(id)}`);
       conversationId.current = res.conversation.id;
       setCurrentId(res.conversation.id);
       setTitle(res.conversation.title ?? undefined);
+      // Confirm cards keep live buttons only while their action is still pending and unexpired.
+      const restored: Record<string, ConfirmState> = {};
+      for (const m of res.conversation.messages) {
+        for (const card of m.ui?.cards ?? []) {
+          if (card.type !== "confirm") continue;
+          const state = res.conversation.pending?.[card.pendingId];
+          if (state === "pending") continue;
+          restored[card.pendingId] =
+            state === "confirmed" ? { status: "done", result: null } : state === "cancelled" ? { status: "cancelled" } : { status: "error", code: state === "expired" ? "expired" : "not_pending" };
+        }
+      }
+      setActions(restored);
       setMessages(res.conversation.messages.map((m) => ({ role: m.role, content: m.content, ...(m.role === "assistant" ? answerExtras(m.ui) : {}) })));
     } catch (err) {
       conversationId.current = undefined;

@@ -35,6 +35,7 @@ export async function GET(request: Request, params?: Params | Promise<Params>) {
       conversation: {
         id: conversation.id,
         title: conversation.title,
+        pending: conversation.pending,
         messages: conversation.messages.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
       },
     });

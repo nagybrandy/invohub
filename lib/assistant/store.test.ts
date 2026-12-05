@@ -1,10 +1,15 @@
 // db is mocked: a chainable select() whose terminal call resolves to queued rows.
 const mockRows: unknown[][] = [];
 const mockInsertValues = jest.fn().mockResolvedValue(undefined);
+const mockFromTables: string[] = [];
 
 jest.mock("@/db", () => {
   const chain: any = {};
-  for (const m of ["from", "where", "orderBy", "innerJoin"]) chain[m] = () => chain;
+  for (const m of ["where", "orderBy", "innerJoin"]) chain[m] = () => chain;
+  chain.from = (table: object) => {
+    mockFromTables.push(require("drizzle-orm").getTableName(table));
+    return chain;
+  };
   chain.limit = () => Promise.resolve(mockRows.shift() ?? []);
   chain.then = (resolve: (v: unknown) => unknown) => resolve(mockRows.shift() ?? []);
   return {
@@ -16,7 +21,7 @@ jest.mock("@/db", () => {
   };
 });
 
-import { appendMessages, createConversation, loadHistory, logAction, tokensUsedToday } from "@/lib/assistant/store";
+import { appendMessages, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 
 beforeEach(() => {
   mockRows.length = 0;
@@ -79,5 +84,22 @@ describe("assistant store", () => {
   it("tokensUsedToday sums the account's tokens since UTC midnight", async () => {
     mockRows.push([{ total: "1234" }]);
     expect(await tokensUsedToday("acc-1")).toBe(1234);
+  });
+
+  it("tokensUsedToday reads the usage ledger, not the messages, so deleting a chat cannot reset the budget", async () => {
+    mockFromTables.length = 0;
+    mockRows.push([{ total: "10" }]);
+    await tokensUsedToday("acc-1");
+    expect(mockFromTables).toEqual(["assistant_usage"]);
+  });
+
+  it("recordUsage writes one ledger row per turn for the account", async () => {
+    await recordUsage("acc-1", { promptTokens: 7, completionTokens: 3 });
+    expect(mockInsertValues.mock.calls[0][0]).toMatchObject({ userId: "acc-1", tokens: 10 });
+  });
+
+  it("recordUsage skips an empty turn", async () => {
+    await recordUsage("acc-1", { promptTokens: 0, completionTokens: 0 });
+    expect(mockInsertValues).not.toHaveBeenCalled();
   });
 });

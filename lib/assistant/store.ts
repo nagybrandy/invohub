@@ -4,7 +4,7 @@
 // account), so one account can never load another's conversation.
 import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assistantAction, assistantAttachment, assistantConversation, assistantMessage } from "@/db/schema";
+import { assistantAction, assistantAttachment, assistantConversation, assistantMessage, assistantPendingAction, assistantUsage } from "@/db/schema";
 import type { ChatMessage } from "@/lib/assistant/openai-client";
 import type { ActionLogEntry } from "@/lib/assistant/run";
 import { createId } from "@/lib/id";
@@ -108,17 +108,21 @@ export async function logAction(entry: ActionLogEntry): Promise<void> {
   }
 }
 
-/** Prompt + completion tokens this account has used since 00:00 UTC. */
+/** Prompt + completion tokens this account has used since 00:00 UTC (from the ledger, which survives chat deletes). */
 export async function tokensUsedToday(userId: string, now: Date = new Date()): Promise<number> {
   const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const [row] = await db
-    .select({
-      total: sql<number>`coalesce(sum(coalesce(${assistantMessage.promptTokens}, 0) + coalesce(${assistantMessage.completionTokens}, 0)), 0)`,
-    })
-    .from(assistantMessage)
-    .innerJoin(assistantConversation, eq(assistantMessage.conversationId, assistantConversation.id))
-    .where(and(eq(assistantConversation.userId, userId), gte(assistantMessage.createdAt, startOfDay)));
+    .select({ total: sql<number>`coalesce(sum(${assistantUsage.tokens}), 0)` })
+    .from(assistantUsage)
+    .where(and(eq(assistantUsage.userId, userId), gte(assistantUsage.createdAt, startOfDay)));
   return Number(row?.total ?? 0);
+}
+
+/** One ledger row per turn. Never touched by deleteConversation. */
+export async function recordUsage(userId: string, usage: { promptTokens: number; completionTokens: number }): Promise<void> {
+  const tokens = usage.promptTokens + usage.completionTokens;
+  if (tokens <= 0) return;
+  await db.insert(assistantUsage).values({ id: createId(), userId, tokens });
 }
 
 // ---------------------------------------------------------------------------
@@ -163,13 +167,15 @@ export async function listConversations(
     .limit(options.limit ?? 200);
 }
 
+export type PendingState = "pending" | "confirmed" | "cancelled" | "expired";
+
 export type StoredMessage = { role: "user" | "assistant"; content: string; ui: Record<string, unknown> | null; createdAt: Date };
 
 export async function getConversation(
   id: string,
   userId: string,
   actorId: string | undefined,
-): Promise<{ id: string; title: string | null; messages: StoredMessage[] } | null> {
+): Promise<{ id: string; title: string | null; messages: StoredMessage[]; pending: Record<string, PendingState> } | null> {
   const [conversation] = await db
     .select({ id: assistantConversation.id, title: assistantConversation.title })
     .from(assistantConversation)
@@ -184,7 +190,18 @@ export async function getConversation(
   const messages = rows
     .filter((r) => (r.role === "user" || r.role === "assistant") && (r.content.trim() !== "" || r.ui))
     .map((r) => ({ role: r.role as "user" | "assistant", content: r.content, ui: (r.ui as Record<string, unknown> | null) ?? null, createdAt: r.createdAt }));
-  return { id: conversation.id, title: conversation.title, messages };
+  // Status of the confirm cards in this chat, so a reopened chat never shows live buttons for an
+  // action that was already resolved or has timed out.
+  const pendingRows = await db
+    .select({ id: assistantPendingAction.id, status: assistantPendingAction.status, expiresAt: assistantPendingAction.expiresAt })
+    .from(assistantPendingAction)
+    .where(and(eq(assistantPendingAction.conversationId, id), eq(assistantPendingAction.userId, userId)));
+  const now = Date.now();
+  const pending: Record<string, PendingState> = {};
+  for (const p of pendingRows) {
+    pending[p.id] = p.status === "pending" ? (p.expiresAt.getTime() <= now ? "expired" : "pending") : (p.status as PendingState);
+  }
+  return { id: conversation.id, title: conversation.title, messages, pending };
 }
 
 export async function renameConversation(

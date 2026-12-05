@@ -65,8 +65,11 @@ export function finalizeFaqReply(reply: string, prep: FaqPrep, toolsUsed: string
   }
 
   // Backstop: an uncited answer to a tax/FAQ-topic question never reaches the user.
+  // A clarifying question (ends with "?" and states no figure) is not a factual claim: normal
+  // invoicing turns ("Melyik ügyfélnek szóljon a számla?") must pass.
+  const clarifying = visible.endsWith("?") && !/\d/.test(visible);
   const knowledgeQuestion = prep.topical || prep.taxLike;
-  if (knowledgeQuestion && toolsUsed.length === 0 && visible !== "") {
+  if (knowledgeQuestion && toolsUsed.length === 0 && visible !== "" && !clarifying) {
     return { reply: "", sources: [], notice: prep.unavailable ? "unavailable" : "noMatch" };
   }
   return { reply: visible, sources: [] };

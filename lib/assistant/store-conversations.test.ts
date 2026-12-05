@@ -100,6 +100,19 @@ describe("conversation store: per-account and per-actor isolation", () => {
     expect(conv?.messages[1].ui).toEqual({ sources: [] });
   });
 
+  it("getConversation reports the stored status of each pending action (pending, confirmed, cancelled, or expired by time)", async () => {
+    mockRows.push([{ id: "c1", title: "T" }]);
+    mockRows.push([]);
+    mockRows.push([
+      { id: "p1", status: "pending", expiresAt: new Date(Date.now() + 60_000) },
+      { id: "p2", status: "pending", expiresAt: new Date(Date.now() - 60_000) },
+      { id: "p3", status: "confirmed", expiresAt: new Date(Date.now() + 60_000) },
+      { id: "p4", status: "cancelled", expiresAt: new Date(Date.now() + 60_000) },
+    ]);
+    const conv = await getConversation("c1", "acc-1", undefined);
+    expect(conv?.pending).toEqual({ p1: "pending", p2: "expired", p3: "confirmed", p4: "cancelled" });
+  });
+
   it("renameConversation scopes the update by user and actor and marks the title as user-set", async () => {
     mockRows.push([{ id: "c1" }]);
     expect(await renameConversation("c1", "acc-1", "actor-9", "  Új név  ")).toBe(true);
@@ -125,6 +138,8 @@ describe("conversation store: per-account and per-actor isolation", () => {
     expect(await deleteConversation("c1", "acc-1", undefined)).toBe(true);
     const ops = calls.map((c) => c.op);
     expect(ops).toEqual(["select", "update", "delete", "delete"]);
+    // The token ledger is never touched by a delete.
+    expect(JSON.stringify(calls)).not.toContain("usage");
     expect(calls[1].values).toEqual({ input: null, result: null });
     expect(flat(calls[1].where)).toContain('"eq":["conversation_id","c1"]');
   });

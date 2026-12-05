@@ -859,6 +859,23 @@ export const assistantPendingAction = pgTable(
 );
 
 /**
+ * Token ledger for the daily assistant budget: one row per turn, never deleted when a chat is
+ * deleted (otherwise deleting a chat would reset the budget). Holds no message text.
+ */
+export const assistantUsage = pgTable(
+  "assistant_usage",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tokens: integer("tokens").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_usage_user_idx").on(table.userId, table.createdAt)],
+);
+
+/**
  * A logo file the user staged in the chat (POST /api/assistant/attachment),
  * waiting for the set_company_logo confirm card. Validated by the same
  * validator as the settings upload; lives 60 minutes, at most 500 KB, at most
