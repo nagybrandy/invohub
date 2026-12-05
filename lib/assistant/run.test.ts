@@ -312,7 +312,8 @@ describe("secrets and attachments in the model's view", () => {
       { complete, tools, logAction: jest.fn() },
     );
     const sent = complete.mock.calls[0][0].messages.filter((m: any) => m.role === "user").pop().content;
-    expect(sent).toBe("ez a logóm\n[attachment id=att-1 kind=logo mime=image/png size=86016]");
+    // The per-turn FAQ block follows the user's text; the attachment line itself is unchanged.
+    expect(sent.startsWith("ez a logóm\n[attachment id=att-1 kind=logo mime=image/png size=86016]\n\n<faq_entries")).toBe(true);
   });
 
   it("redacts secrets in the model reply, the persisted messages and the audit input", async () => {

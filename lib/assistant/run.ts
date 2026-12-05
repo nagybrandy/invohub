@@ -10,6 +10,7 @@ import { chatCompletion, type ChatMessage, type CompletionRequest, type Completi
 import { isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
 import { redactDeep, redactSecrets } from "@/lib/assistant/secret-guard";
 import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
+import { finalizeFaqReply, prepareFaq, type FaqNotice, type FaqSource } from "@/lib/assistant/faq-grounding";
 import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
 
 export const MAX_ROUNDS = 8;
@@ -60,6 +61,12 @@ export type RunResult = {
   cards: AssistantCard[];
   /** Messages produced this turn (user, assistant, tool) for persistence. */
   newMessages: ChatMessage[];
+  /** FAQ entries the answer cites (built from the knowledge file, never from model text). */
+  sources: FaqSource[];
+  /** "tax" when a cited entry is in a tax section: the UI shows the "not tax advice" notice. */
+  disclaimer?: "tax";
+  /** Fixed server-side notice that replaces the reply (no FAQ match / FAQ unavailable). */
+  notice?: FaqNotice;
 };
 
 export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise<RunResult> {
@@ -89,6 +96,8 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   };
 
   const newMessages: ChatMessage[] = [{ role: "user", content: userContent }];
+  // FAQ entries for this turn only: appended to the request, never stored (spec §6.5).
+  const faq = prepareFaq(typed);
   const toolsUsed: string[] = [];
   const usage = { promptTokens: 0, completionTokens: 0 };
 
@@ -97,7 +106,12 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
 
   for (let round = 0; round < maxRounds; round++) {
     const result = await complete({
-      messages: [{ role: "system", content: buildSystemPrompt() }, ...history, ...newMessages],
+      messages: [
+        { role: "system", content: buildSystemPrompt() },
+        ...history,
+        { ...newMessages[0], content: `${userContent}\n\n${faq.block}` } as ChatMessage,
+        ...newMessages.slice(1),
+      ],
       tools: definitions,
     });
     usage.promptTokens += result.usage.promptTokens;
@@ -109,7 +123,10 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
 
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
-      return { reply: safeContent ?? "", toolsUsed, truncated: false, usage, newMessages, cards };
+      const outcome = finalizeFaqReply(safeContent ?? "", faq, toolsUsed);
+      // The stored assistant message carries the visible text (markers stripped), not the raw model output.
+      newMessages[newMessages.length - 1] = { role: "assistant", content: outcome.reply };
+      return { reply: outcome.reply, toolsUsed, truncated: false, usage, newMessages, cards, sources: outcome.sources, disclaimer: outcome.disclaimer, notice: outcome.notice };
     }
 
     for (const [index, call] of calls.entries()) {
@@ -161,7 +178,7 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
     if (input.tokenBudget !== undefined && usage.promptTokens + usage.completionTokens >= input.tokenBudget) break;
   }
 
-  return { reply: "", toolsUsed, truncated: true, usage, newMessages, cards };
+  return { reply: "", toolsUsed, truncated: true, usage, newMessages, cards, sources: [] };
 }
 
 function safeJson(text: string): unknown {

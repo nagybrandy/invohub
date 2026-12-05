@@ -36,11 +36,11 @@ export async function createConversation(userId: string, actorId?: string, title
  * not exist or is not this account's. Stored tool traffic is deliberately NOT
  * replayed to the model: each turn re-reads fresh data through the tools.
  */
-export async function loadHistory(conversationId: string, userId: string): Promise<ChatMessage[] | null> {
+export async function loadHistory(conversationId: string, userId: string, actorId?: string): Promise<ChatMessage[] | null> {
   const [conversation] = await db
     .select({ id: assistantConversation.id })
     .from(assistantConversation)
-    .where(and(eq(assistantConversation.id, conversationId), eq(assistantConversation.userId, userId)))
+    .where(ownedBy(conversationId, userId, actorId))
     .limit(1);
   if (!conversation) return null;
 

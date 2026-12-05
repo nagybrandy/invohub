@@ -2,7 +2,7 @@
 // AI assistant chat. Slices 1-2: read and draft tools, single JSON response (Expo API
 // routes on Vercel make SSE impractical; streaming can follow in a later slice).
 //   GET  -> { enabled } so the Főoldal knows whether to render the bar.
-//   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed, cards }
+//   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed, cards, sources, disclaimer?, notice?, title? }
 // Gates, in order: session -> kill switch/allow-list -> per-account rate limit ->
 // daily token budget -> input validation. The model never receives or supplies
 // a user id: scope is session.user.id (the active billing account).
@@ -16,6 +16,7 @@ import {
 import { getLiveAttachment } from "@/lib/assistant/attachments";
 import { runAssistant, type RunAttachment } from "@/lib/assistant/run";
 import { appendMessages, createConversation, loadHistory, logAction, tokensUsedToday } from "@/lib/assistant/store";
+import { deriveConversationTitle } from "@/lib/assistant/title";
 
 const MAX_MESSAGE_CHARS = 4000;
 
@@ -95,10 +96,13 @@ export async function POST(request: Request) {
 
     let history: Awaited<ReturnType<typeof loadHistory>> = [];
     if (requestedConversation) {
-      history = await loadHistory(requestedConversation, userId);
+      history = await loadHistory(requestedConversation, userId, actorId);
       if (history === null) return jsonResponse({ error: "Conversation not found." }, 404);
     }
-    const conversationId = requestedConversation ?? (await createConversation(userId, actorId));
+    // The first message names the chat (deterministic, no model call; secrets redacted). A choice's
+    // id-bearing text never reaches here as a title because the client sends the same text it shows.
+    const title = requestedConversation ? undefined : (deriveConversationTitle(message) ?? undefined);
+    const conversationId = requestedConversation ?? (await createConversation(userId, actorId, title));
 
     const result = await runAssistant({
       history: history ?? [],
@@ -110,7 +114,16 @@ export async function POST(request: Request) {
     }, { logAction });
 
     try {
-      await appendMessages(conversationId, result.newMessages, result.usage);
+      // `ui` is what the client needs to redraw this answer after a reload: cards, tool trail,
+      // FAQ sources, disclaimer. Nothing the user was not already shown; never replayed to the model.
+      const ui = {
+        ...(result.cards.length ? { cards: result.cards } : {}),
+        ...(result.toolsUsed.length ? { toolsUsed: result.toolsUsed } : {}),
+        ...(result.sources?.length ? { sources: result.sources } : {}),
+        ...(result.disclaimer ? { disclaimer: result.disclaimer } : {}),
+        ...(result.notice ? { notice: result.notice } : {}),
+      };
+      await appendMessages(conversationId, result.newMessages, result.usage, Object.keys(ui).length ? ui : null);
     } catch (error) {
       console.error("[POST /api/assistant/chat] persist failed", error);
     }
@@ -121,6 +134,10 @@ export async function POST(request: Request) {
       toolsUsed: result.toolsUsed,
       cards: result.cards,
       truncated: result.truncated,
+      sources: result.sources ?? [],
+      ...(result.disclaimer ? { disclaimer: result.disclaimer } : {}),
+      ...(result.notice ? { notice: result.notice } : {}),
+      ...(title ? { title } : {}),
     });
   } catch (error) {
     console.error("[POST /api/assistant/chat]", error);

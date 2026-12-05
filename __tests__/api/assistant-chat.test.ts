@@ -118,8 +118,42 @@ describe("POST /api/assistant/chat", () => {
     const json = await res.json();
     expect(json).toMatchObject({ conversationId: "conv-1", reply: "Szia!", cards: [{ type: "draft", id: "inv-1" }] });
     expect(mockRun.mock.calls[0][0].ctx).toMatchObject({ userId: "acc-1" });
-    expect(mockStore.createConversation).toHaveBeenCalledWith("acc-1", undefined);
+    expect(mockStore.createConversation).toHaveBeenCalledWith("acc-1", undefined, "mennyi a kintlévőség?");
     expect(mockStore.appendMessages).toHaveBeenCalled();
+  });
+
+  it("returns the derived title on the first turn only, and persists the UI payload with the answer", async () => {
+    mockRun.mockResolvedValue({
+      reply: "Az MNB árfolyam.",
+      toolsUsed: ["list_invoices"],
+      truncated: false,
+      cards: [],
+      sources: [{ id: "faq-x", question: "Q?", url: "https://digitalconto.hu/hu/gyik/#faq-x", sectionTitle: "S", fetchedAt: "2026-12-05T12:00:00Z" }],
+      disclaimer: "tax",
+      usage: { promptTokens: 1, completionTokens: 1 },
+      newMessages: [{ role: "user", content: "q" }, { role: "assistant", content: "Az MNB árfolyam." }],
+    });
+    const first = await (await post({ message: "melyik árfolyamot kell használni?" })).json();
+    expect(first.title).toBe("melyik árfolyamot kell használni?");
+    expect(first.sources[0].id).toBe("faq-x");
+    expect(first.disclaimer).toBe("tax");
+    const ui = mockStore.appendMessages.mock.calls[0][3];
+    expect(ui).toMatchObject({ toolsUsed: ["list_invoices"], disclaimer: "tax", sources: [{ id: "faq-x" }] });
+    const next = await (await post({ message: "és a második?", conversationId: "conv-1" })).json();
+    expect(next.title).toBeUndefined();
+  });
+
+  it("passes a fixed FAQ notice through as a notice, with the reply empty", async () => {
+    mockRun.mockResolvedValue({ reply: "", toolsUsed: [], truncated: false, cards: [], sources: [], notice: "noMatch", usage: { promptTokens: 1, completionTokens: 1 }, newMessages: [{ role: "user", content: "q" }, { role: "assistant", content: "" }] });
+    const json = await (await post({ message: "mennyi az áfa?" })).json();
+    expect(json).toMatchObject({ reply: "", notice: "noMatch", sources: [] });
+    expect(mockStore.appendMessages.mock.calls[0][3]).toMatchObject({ notice: "noMatch" });
+  });
+
+  it("scopes history to the session actor as well as the account", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1", email: "a@b.hu" }, scope: { actorId: "actor-1" } });
+    await post({ message: "hi", conversationId: "conv-1" });
+    expect(mockStore.loadHistory).toHaveBeenCalledWith("conv-1", "acc-1", "actor-1");
   });
 
   it("never trusts a userId in the body", async () => {
