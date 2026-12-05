@@ -66,7 +66,7 @@ class SettingsPage {
 		$old = (string) get_option( Settings::OPT_API_KEY, '' );
 		$raw = is_string( $input ) ? sanitize_text_field( wp_unslash( $input ) ) : '';
 		$new = Settings::sanitize_api_key( $raw, $old );
-		if ( $new === $old && '' !== $raw && false === strpos( $raw, "\u{2022}" ) ) {
+		if ( function_exists( 'add_settings_error' ) && $new === $old && $raw !== $old && '' !== $raw && false === strpos( $raw, "\u{2022}" ) ) {
 			add_settings_error( Settings::OPT_API_KEY, 'invohub_bad_key', __( 'That does not look like an InvoHub API key. The previous key was kept.', 'invohub-for-woocommerce' ) );
 		}
 		return $new;

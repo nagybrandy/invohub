@@ -48,7 +48,7 @@ if grep -rqE 'ih_pk_[0-9a-f]{32}:ih_sk_' "$STAGE"; then
 fi
 
 # 6. Zip with a single top-level folder (WordPress requires the slug folder).
-(cd "$STAGE" && zip -r -X -q "$ZIP" "$SLUG")
+(cd "$STAGE" && zip -r -X -D -q "$ZIP" "$SLUG")
 rm -rf "$STAGE"
 
 SIZE=$(wc -c < "$ZIP" | tr -d ' ')
