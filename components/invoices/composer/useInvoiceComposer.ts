@@ -27,6 +27,7 @@ import { useCompany } from "@/hooks/useCompany";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useProducts } from "@/hooks/useProducts";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import { isPlanLimitError } from "@/lib/billing/composer-limit";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import { partnerAutoSaveNoticeFor, rememberPartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
 import { productsToRemember } from "@/lib/invoices/remember-entities";
@@ -204,6 +205,8 @@ export function useInvoiceComposer({
   const [saving, setSaving] = React.useState(false);
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  /** Set when the server refused an issue with 402 planLimitReached (race with the page-load usage). */
+  const [planLimitHit, setPlanLimitHit] = React.useState<{ limit: number | null } | null>(null);
   const savedInvoiceIdRef = React.useRef<string>(invoice?.id ?? createId());
 
   function markDirty() {
@@ -702,9 +705,10 @@ export function useInvoiceComposer({
     }
 
     setSaving(true);
+    let payload: Invoice | undefined;
     try {
       const now = new Date().toISOString();
-      const payload: Invoice = {
+      payload = {
         id: savedInvoiceIdRef.current,
         invoiceNumber: invoice?.invoiceNumber ?? "",
         documentType: toInvoiceDocumentType(documentType, invoice?.documentType),
@@ -769,6 +773,21 @@ export function useInvoiceComposer({
       // lib/invoices/send-error-i18n.ts for the full code list). Either
       // way, the user must only ever see translated text — never the raw
       // English `error` string the API sends (AGENTS.md workflow rules).
+      const limitHit = isPlanLimitError(e);
+      if (limitHit && payload) {
+        // Nothing was issued or sent to NAV. Keep the person's work as a draft
+        // (drafts are never limited) so the dialog's "your draft is kept" is true.
+        try {
+          const kept = await addOrUpdate({ ...payload, status: "draft" });
+          savedInvoiceIdRef.current = kept.id;
+          setSavedAt(currentTime());
+          setIsDirty(false);
+        } catch {
+          // best effort: the form itself still holds everything
+        }
+        setPlanLimitHit(limitHit);
+        return undefined;
+      }
       const codeKey = e instanceof ApiError && e.code ? SEND_INVOICE_ERROR_I18N_KEY[e.code] : undefined;
       setSaveError(codeKey ? t(codeKey) : t("invoices.errors.saveFailed"));
       return undefined;
@@ -939,6 +958,8 @@ export function useInvoiceComposer({
     saving,
     savedAt,
     saveError,
+    planLimitHit,
+    dismissPlanLimit: () => setPlanLimitHit(null),
     save,
   };
 }

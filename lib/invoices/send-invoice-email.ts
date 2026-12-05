@@ -1,5 +1,6 @@
 // lib/invoices/send-invoice-email.ts
 // Sends invoice notification email with PDF attachment.
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { getCompanyByUserId, resolveInvoiceEmailRecipients } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
 import { normalizeEmailList } from "@/lib/email/recipients";
@@ -84,6 +85,9 @@ export async function sendInvoiceNotificationEmail(
         updatedAt: new Date().toISOString(),
       });
     } catch (error) {
+      if (error instanceof PlanLimitReachedError) {
+        return { ok: false, error: error.message, code: error.code };
+      }
       if (error instanceof CompanyProfileIncompleteError) {
         return {
           ok: false,

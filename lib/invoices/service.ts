@@ -10,6 +10,8 @@ import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
 import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { autoSavePartnerForInvoice, type PartnerAutoSaveResult } from "@/lib/clients/auto-save";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
+import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -335,6 +337,13 @@ function needsNumberAssignment(data: Invoice): boolean {
   return data.status !== "draft" && !hasInvoiceNumber(data);
 }
 
+/** The document a storno / helyesbítő corrects (plan-limit exemption is verified against it). */
+function referencedDocumentOf(data: Invoice): string | undefined {
+  if (data.documentType === "storno") return data.originalInvoiceId;
+  if (data.documentType === "modify") return data.modifiesInvoiceId;
+  return undefined;
+}
+
 function isIssuedAndNumbered(row: Pick<Invoice, "status" | "invoiceNumber">): boolean {
   return row.status !== "draft" && hasInvoiceNumber(row);
 }
@@ -367,7 +376,9 @@ async function writeInvoiceRows(
   data: Invoice,
   existing: Invoice | null,
   now: Date,
-  pdfTemplateSnapshot?: InvoicePdfTemplate
+  pdfTemplateSnapshot?: InvoicePdfTemplate,
+  /** Server-side moment of issuance; set exactly when this write issues the document. */
+  issuedAt?: Date
 ): Promise<void> {
   const row = {
     ...mapInvoiceToDb(
@@ -379,6 +390,7 @@ async function writeInvoiceRows(
       userId
     ),
     ...(pdfTemplateSnapshot ? { pdfTemplateSnapshot } : {}),
+    ...(issuedAt ? { issuedAt } : {}),
   };
 
   if (existing) {
@@ -440,8 +452,18 @@ export async function upsertInvoice(
   const existing = await getInvoiceById(userId, data.id);
   let partnerAutoSave: PartnerAutoSaveResult | undefined;
 
-  if (!needsNumberAssignment(data)) {
-    await writeInvoiceRows(db, userId, data, existing, now);
+  // A document that leaves draft carrying a client-supplied number is as much
+  // a NEW issuance as one we number ourselves: it must be counted/checked too.
+  const suppliedNumberIssuance =
+    !needsNumberAssignment(data) && data.status !== "draft" && hasInvoiceNumber(data) && !(existing && isIssuedAndNumbered(existing));
+
+  if (suppliedNumberIssuance && billingEnforcementEnabled()) {
+    await runInTransaction(async (tx) => {
+      await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
+      await writeInvoiceRows(tx, userId, data, existing, now, undefined, now);
+    });
+  } else if (!needsNumberAssignment(data)) {
+    await writeInvoiceRows(db, userId, data, existing, now, undefined, suppliedNumberIssuance ? now : undefined);
   } else {
     // --- Validation: everything that can throw, before the transaction. ---
     if (existing && isIssuedAndNumbered(existing)) {
@@ -465,8 +487,12 @@ export async function upsertInvoice(
           throw new InvoiceAlreadyFinalizedError(locked.invoiceNumber);
         }
       }
+      // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED): counted and
+      // checked on this transaction with the account row locked, so
+      // concurrent issues cannot overshoot. Runs before a number is taken.
+      await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
       const invoiceNumber = await generateNextInvoiceNumber(userId, data.documentType, year, tx, issuer.invoicePrefix);
-      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance);
+      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance, now);
     });
 
     // Best effort, strictly AFTER commit: saving the buyer as a partner must

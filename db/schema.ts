@@ -291,6 +291,12 @@ export const invoice = pgTable(
      * before it changes (lib/invoices/pdf-template/service.ts).
      */
     pdfTemplateSnapshot: jsonb("pdf_template_snapshot"),
+    /**
+     * Server-side moment the document was issued (numbered/finalized). The
+     * plan limit counts by this, never by the client-chosen issueDate.
+     * Nullable: rows issued before billing existed fall back to createdAt.
+     */
+    issuedAt: timestamp("issued_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -1134,4 +1140,69 @@ export const assistantAction = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("assistant_action_user_idx").on(table.userId, table.createdAt)],
+);
+
+/**
+ * Stripe subscription of a billing account (one row per account; user.id is
+ * the account, person or workspace). Written ONLY by the Stripe webhook and
+ * the billing routes. No row = free plan. See lib/billing/.
+ */
+export const subscription = pgTable(
+  "subscription",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    /** free | alap | pro | uzlet */
+    plan: text("plan").notNull().default("free"),
+    /** monthly | yearly */
+    interval: text("interval"),
+    /** Stripe status: active | trialing | past_due | canceled | unpaid | incomplete ... */
+    status: text("status").notNull().default("incomplete"),
+    currentPeriodEnd: timestamp("current_period_end"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    /** First failed payment of the current dunning round; starts the 7-day grace period. */
+    pastDueSince: timestamp("past_due_since"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("subscription_user_id_idx").on(table.userId),
+    uniqueIndex("subscription_stripe_customer_idx").on(table.stripeCustomerId),
+    index("subscription_stripe_subscription_idx").on(table.stripeSubscriptionId),
+  ]
+);
+
+/** Stripe webhook events already handled: makes the webhook idempotent. */
+export const stripeEvent = pgTable("stripe_event", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  /** When the event was CLAIMED; a claim never completed within 5 minutes can be reclaimed. */
+  processedAt: timestamp("processed_at").notNull().defaultNow(),
+  /** Set once handling finished. Null = claimed but not (yet) processed. */
+  completedAt: timestamp("completed_at"),
+});
+
+/**
+ * Pending Hungarian invoices for subscription fees (one per paid Stripe
+ * invoice). NOTHING is issued from these rows yet.
+ * TODO(owner-decision + tax sign-off): operator company and tax handling.
+ */
+export const subscriptionInvoiceJob = pgTable(
+  "subscription_invoice_job",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stripeInvoiceId: text("stripe_invoice_id").notNull().unique(),
+    amountPaid: integer("amount_paid").notNull(),
+    currency: text("currency").notNull().default("huf"),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("subscription_invoice_job_user_idx").on(table.userId)]
 );

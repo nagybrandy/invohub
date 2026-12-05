@@ -9,6 +9,7 @@ import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/se
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import {
@@ -138,6 +139,7 @@ export async function PATCH(
     const nav = await autoSubmitToNavOnFinalize(session.user.id, existing, saved);
     return jsonResponse({ invoice: saved, nav });
   } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
     if (error instanceof CompanyProfileIncompleteError) {
       return jsonResponse(
         {

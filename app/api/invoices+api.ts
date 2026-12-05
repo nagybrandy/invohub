@@ -3,6 +3,7 @@
 import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
@@ -164,6 +165,7 @@ export async function POST(request: Request) {
     const nav = await autoSubmitToNavOnFinalize(session.user.id, before, saved);
     return jsonResponse({ invoice: saved, nav }, 201);
   } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
     if (error instanceof CompanyProfileIncompleteError) {
       return jsonResponse(
         {

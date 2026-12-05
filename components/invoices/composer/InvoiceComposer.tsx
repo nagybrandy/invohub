@@ -41,7 +41,11 @@ import {
 } from "@/components/invoices/composer/useInvoiceComposer";
 import type { DocumentType } from "@/components/invoices/DocumentTypeTabs";
 import { InvoicePdfPreview } from "@/components/invoices/InvoicePdfPreview";
+import { PlanLimitNotice, UsageChip } from "@/components/billing/PlanLimitNotice";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useBillingStatus } from "@/hooks/useBillingStatus";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import { composerLimit } from "@/lib/billing/composer-limit";
 import type { Invoice } from "@/lib/invoices/types";
 import { routes } from "@/lib/navigation";
 import { confirmAsync } from "@/lib/ui/confirm";
@@ -73,6 +77,8 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     savedAt,
     saveError,
     save,
+    planLimitHit,
+    dismissPlanLimit,
     recentInvoices,
     focusField,
     clearFocusField,
@@ -141,6 +147,12 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
       composer.companyProfileIncomplete,
     ]
   );
+  // Monthly plan limit (subscription spec E1-E3). Storno/helyesbítő are exempt:
+  // composerLimit never blocks those types.
+  const { status: billingStatus } = useBillingStatus();
+  const limit = composerLimit(billingStatus, invoice?.documentType === "modify" || invoice?.documentType === "storno" ? invoice.documentType : documentType);
+  const issueBlocked = limit.blocked;
+  const openPlans = () => router.push(routes.settingsSubscription);
 
   // INV-1: a real "you'll lose this" warning instead of a fake auto-save —
   // web only, no native equivalent for tab-close.
@@ -383,6 +395,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     )
   ) : undefined;
 
+  const limitNotice = <PlanLimitNotice limit={limit} onCompare={openPlans} />;
   const notices = finalizeBlockedByProfile ? (
     <Box
       className="mb-2 rounded-card border border-err-line bg-err-wash px-4 py-3"
@@ -408,9 +421,18 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     <ComposerPage
       breadcrumb={breadcrumbItems}
       title={title}
-      status={dirtyIndicator}
-      overlay={toastOverlay}
-      notices={notices}
+      status={
+        <>
+          {dirtyIndicator}
+          <UsageChip limit={limit} onPress={openPlans} />
+        </>
+      }
+      notices={
+        <>
+          {limitNotice}
+          {notices}
+        </>
+      }
       headerActions={viewReady ? <ComposerViewSwitch view={view} onChange={setView} /> : null}
       // PDF view: the paper replaces the side preview; the exact PDF opens on
       // demand from the stage toolbar ("Pontos PDF megnyitása").
@@ -467,7 +489,9 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 size="form"
                 className="rounded-r-none phone:flex-1"
                 onPress={() => void handleSave("finalize")}
-                disabled={saving || finalizeBlockedByProfile}
+                disabled={saving || finalizeBlockedByProfile || issueBlocked}
+                accessibilityHint={issueBlocked ? t("subscription.composer.issueDisabled") : undefined}
+                aria-describedby={issueBlocked ? "composer-issue-disabled-reason" : undefined}
                 testID="composer-action-finalize"
               >
                 <ButtonText>{t("invoices.actions.finalize")}</ButtonText>
@@ -476,7 +500,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 size="form"
                 className="rounded-l-none border-l border-white/30 px-3"
                 onPress={() => setFinalizeMenuOpen((v) => !v)}
-                disabled={saving || finalizeBlockedByProfile}
+                disabled={saving || finalizeBlockedByProfile || issueBlocked}
                 accessibilityLabel={t("invoices.actions.finalizeOptions")}
                 aria-expanded={finalizeMenuOpen}
                 testID="composer-finalize-menu-trigger"
@@ -484,7 +508,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 {finalizeMenuOpen ? <ChevronUp size={16} color="white" /> : <ChevronDown size={16} color="white" />}
               </Button>
             </HStack>
-            {finalizeMenuOpen && !finalizeBlockedByProfile ? (
+            {finalizeMenuOpen && !finalizeBlockedByProfile && !issueBlocked ? (
               <Box className="absolute bottom-[50px] right-0 z-30 w-56 rounded-menu border border-line-strong bg-surface p-1.5 shadow-menu">
                 <Pressable
                   onPress={() => void handleSave("finalizeAndSend")}
@@ -497,7 +521,30 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
               </Box>
             ) : null}
           </Box>
+          {issueBlocked ? (
+            <Text className="text-xs text-muted-ink" testID="composer-issue-disabled-reason" nativeID="composer-issue-disabled-reason">
+              {t("subscription.composer.issueDisabled")}
+            </Text>
+          ) : null}
         </ComposerBottomBar>
+      }
+      overlay={
+        <>
+          {toastOverlay}
+          <ConfirmDialog
+            open={planLimitHit !== null}
+            testID="composer-plan-limit-dialog"
+            title={t("subscription.composer.dialog.title")}
+            message={t("subscription.composer.dialog.body", { limit: planLimitHit?.limit ?? limit.limit ?? "" })}
+            confirmLabel={t("subscription.action.compare")}
+            cancelLabel={t("subscription.composer.dialog.back")}
+            onConfirm={() => {
+              dismissPlanLimit();
+              openPlans();
+            }}
+            onCancel={dismissPlanLimit}
+          />
+        </>
       }
     >
       {!viewReady ? null : pdfView ? (

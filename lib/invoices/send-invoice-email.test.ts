@@ -52,6 +52,7 @@ import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
 import { sendInvoiceNotificationEmail } from "@/lib/invoices/send-invoice-email";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
@@ -94,6 +95,19 @@ describe("sendInvoiceNotificationEmail", () => {
     await sendInvoiceNotificationEmail("user-1", "inv-1");
 
     expect(mockAutoSubmit).not.toHaveBeenCalled();
+  });
+
+  it("returns a planLimitReached failure (not a throw) when finalizing a draft hits the plan limit", async () => {
+    const invoice = makeInvoice({ status: "draft", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new PlanLimitReachedError(15));
+
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("planLimitReached");
+    expect(mockBuildPdf).not.toHaveBeenCalled();
   });
 
   it("returns a companyProfileIncomplete failure instead of throwing when finalizing a draft fails", async () => {

@@ -24,6 +24,11 @@ jest.mock("@/lib/routing/route-param", () => ({
   useRouteParam: () => "inv-1",
 }));
 
+let mockBillingStatus: unknown = null;
+jest.mock("@/hooks/useBillingStatus", () => ({
+  useBillingStatus: () => ({ status: mockBillingStatus, loading: false, error: null, refetch: jest.fn(), poll: jest.fn() }),
+}));
+
 const mockApiFetch = jest.fn();
 jest.mock("@/lib/api/client", () => {
   const actual = jest.requireActual("@/lib/api/client");
@@ -119,6 +124,38 @@ function findPressableWithText(root: TestRenderer.ReactTestInstance, text: strin
 describe("InvoiceDetailScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBillingStatus = null;
+  });
+
+  describe("at the monthly plan limit (E5)", () => {
+    const atLimit = { enforcement: true, canManage: true, usage: { documents: { used: 15, limit: 15 } }, periodResetsAt: "2027-01-01T00:00:00.000Z" };
+    const sentInvoice = () =>
+      mockApiFetch.mockImplementation(async (path: string) => {
+        if (path.includes("/links")) return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [] };
+        if (path.includes("/api/nav/status")) return { submissions: [] };
+        return { invoice: makeInvoice({ id: "inv-1", status: "sent" }) };
+      });
+
+    it("disables 'Másolat új számlaként', keeps Helyesbítő enabled, and explains in one line", async () => {
+      mockBillingStatus = atLimit;
+      sentInvoice();
+      const tree = await renderScreen();
+      await act(async () => {
+        tree.root.findByProps({ testID: "overflow-menu-trigger" }).props.onPress?.({});
+      });
+      const dup = findPressableWithText(tree.root, "invoices.list.duplicateAction");
+      const correction = findPressableWithText(tree.root, "invoices.correction.action");
+      expect(dup?.props.disabled || dup?.props.accessibilityState?.disabled).toBeTruthy();
+      expect(correction?.props.disabled || correction?.props.accessibilityState?.disabled).toBeFalsy();
+      expect(tree.root.findAllByProps({ testID: "invoice-detail-limit-note" }).length).toBeGreaterThan(0);
+    });
+
+    it("shows no note and keeps duplicate enabled when below the limit or enforcement is off", async () => {
+      mockBillingStatus = { ...atLimit, enforcement: false };
+      sentInvoice();
+      const tree = await renderScreen();
+      expect(tree.root.findAllByProps({ testID: "invoice-detail-limit-note" })).toHaveLength(0);
+    });
   });
 
   // Generous timeout (jest.config.js's 10s default plus, for just this

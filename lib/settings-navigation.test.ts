@@ -12,7 +12,7 @@ const t = (key: string) =>
   key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], hu) as string;
 
 describe("SETTINGS_NAV_ITEMS", () => {
-  it("lists the nine pages in design order with API kulcsok last, after the divider", () => {
+  it("lists the ten pages in design order with API kulcsok last, after the divider", () => {
     expect(SETTINGS_NAV_ITEMS.map((item) => item.key)).toEqual([
       "company",
       "billing",
@@ -21,6 +21,7 @@ describe("SETTINGS_NAV_ITEMS", () => {
       "reminders",
       "nav",
       "access",
+      "subscription",
       "appearance",
       "apiKeys",
     ]);
