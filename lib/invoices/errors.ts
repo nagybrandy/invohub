@@ -43,13 +43,28 @@ export class InvoiceAlreadyFinalizedError extends Error {
 /**
  * Thrown by upsertInvoice (before a number is allocated) when a line still
  * carries the legacy AHK category. AHK is not a valid NAV vatExemption case;
- * the user must re-select a standard code (KBAET or EUE) — responsibility for
+ * the user must re-select a standard code (e.g. KBAET, EUFAD37 or ATK) — responsibility for
  * that choice sits with the user and their accountant.
  */
 export class LegacyVatCategoryError extends Error {
   readonly code = "legacyVatCategory" as const;
   constructor() {
-    super("A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET or EUE) before finalizing.");
+    super("A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET, EUFAD37 or ATK) before finalizing; if unsure, ask your accountant.");
     this.name = "LegacyVatCategoryError";
+  }
+}
+
+/**
+ * Thrown by upsertInvoice (before a number is allocated) when a line uses
+ * EUFAD37 or KBAET but the buyer has no community VAT number. NAV validation
+ * #69 (EUFAD37 needs customerVatStatus OTHER + communityVatNumber) and the
+ * Számlázz.hu guide (KBAET) — buildNavInvoiceXml enforces the same rule later,
+ * but by then a number would already be taken.
+ */
+export class EuBuyerVatNumberMissingError extends Error {
+  readonly code = "euBuyerVatNumberMissing" as const;
+  constructor() {
+    super("EUFAD37/KBAET lines require the buyer's EU (community) VAT number.");
+    this.name = "EuBuyerVatNumberMissingError";
   }
 }

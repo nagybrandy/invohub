@@ -578,7 +578,7 @@ export default {
       emailSendFailed: "Nem sikerült elküldeni az e-mailt — próbáld újra kicsit később.",
       invoiceAlreadyFinalized: "Ezt a számlát közben már véglegesítették — frissítsd az oldalt.",
       legacyVatCategory:
-        "Válaszd ki a helyes ÁFA-kódot: KBAET (Közösségen belüli adómentes termékértékesítés) vagy EUE (másik tagállamban teljesített ügylet). Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        "Válaszd ki a helyes ÁFA-kódot: KBAET (Közösségen belüli adómentes termékértékesítés), EUFAD37 (EU-s B2B szolgáltatás) vagy ATK (áfa tárgyi hatályán kívüli). Ha bizonytalan vagy, kérdezd a könyvelődet.",
     },
     autoSaved: "Automatikusan mentve piszkozatként",
     autoSavedAt: "Automatikusan mentve piszkozatként {{time}}-kor",
@@ -661,7 +661,7 @@ export default {
         ATK: "Az áfa tárgyi hatályán kívüli ügylet. Ha bizonytalan vagy, kérdezd a könyvelődet.",
       },
       legacyReselect:
-        "Válaszd ki a helyes kódot: KBAET (Közösségen belüli adómentes termékértékesítés) vagy EUE (másik tagállamban teljesített ügylet). Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        "Válaszd ki a helyes kódot: KBAET (Közösségen belüli adómentes termékértékesítés), EUFAD37 (EU-s B2B szolgáltatás) vagy ATK (áfa tárgyi hatályán kívüli). Ha bizonytalan vagy, kérdezd a könyvelődet.",
       buyerCommunityVatMissing:
         "Ehhez a kódhoz a vevőnek közösségi adószám kell (pl. DE123456789), különben a NAV elutasítja a számlát. Add meg a vevő EU-s adószámát.",
       reasonLabel: "Mentesség/fordított adózás indoklása",

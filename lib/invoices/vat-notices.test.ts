@@ -1,4 +1,5 @@
 // lib/invoices/vat-notices.test.ts
+import { LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { vatCategoryHintKey, vatNoticesForLine } from "@/lib/invoices/vat-notices";
 import { VAT_CATEGORIES } from "@/lib/invoices/vat";
 import en from "@/lib/i18n/locales/en";
@@ -44,6 +45,20 @@ describe("vatCategoryHintKey", () => {
       expect(typeof (en.invoices.vat as Record<string, unknown>)[key]).toBe("string");
     }
     expect((hu.invoices.vat as Record<string, string>).legacyReselect).toContain("KBAET");
-    expect((hu.invoices.vat as Record<string, string>).legacyReselect).toContain("EUE");
+    expect((hu.invoices.vat as Record<string, string>).legacyReselect).not.toContain("EUE");
+  });
+
+  it("never suggests EUE (not a VatCategory) in any legacy-AHK copy", () => {
+    const copies = [
+      (hu.invoices.vat as Record<string, string>).legacyReselect,
+      (en.invoices.vat as Record<string, string>).legacyReselect,
+      (hu.invoices.errors as Record<string, string>).legacyVatCategory,
+      (en.invoices.errors as Record<string, string>).legacyVatCategory,
+      new LegacyVatCategoryError().message,
+    ];
+    for (const copy of copies) {
+      expect(copy).not.toContain("EUE");
+      expect(copy).toContain("KBAET");
+    }
   });
 });

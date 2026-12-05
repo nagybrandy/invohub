@@ -102,6 +102,15 @@ describe("POST /api/v1/invoices/[id]/finalize", () => {
     expect(body.missingFields).toEqual(["taxNumber", "address"]);
   });
 
+  it("returns 422 with code euBuyerVatNumberMissing before any number is taken", async () => {
+    authOk();
+    mockFinalize.mockResolvedValue({ ok: false, reason: "eu_buyer_vat_missing" });
+    const response = await POST(req("inv-1"), params("inv-1"));
+    const body = await response.json();
+    expect(response.status).toBe(422);
+    expect(body.code).toBe("euBuyerVatNumberMissing");
+  });
+
   it("returns 422 with code legacyVatCategory when a line still carries AHK", async () => {
     authOk();
     mockFinalize.mockResolvedValue({ ok: false, reason: "legacy_vat_category" });

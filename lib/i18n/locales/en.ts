@@ -579,7 +579,7 @@ export default {
       emailSendFailed: "The e-mail couldn't be sent — try again in a moment.",
       invoiceAlreadyFinalized: "This invoice was already finalized in the meantime — refresh the page.",
       legacyVatCategory:
-        "Choose the correct VAT code: KBAET (intra-EU exempt supply of goods) or EUE (transaction performed in another member state). If unsure, ask your accountant.",
+        "Choose the correct VAT code: KBAET (intra-EU exempt supply of goods), EUFAD37 (EU B2B service) or ATK (outside the scope of VAT). If unsure, ask your accountant.",
     },
     autoSaved: "Auto-saved as draft",
     autoSavedAt: "Auto-saved as draft at {{time}}",
@@ -661,7 +661,7 @@ export default {
         ATK: "A transaction outside the scope of VAT. If unsure, ask your accountant.",
       },
       legacyReselect:
-        "Choose the correct code: KBAET (intra-EU exempt supply of goods) or EUE (transaction performed in another member state). If unsure, ask your accountant.",
+        "Choose the correct code: KBAET (intra-EU exempt supply of goods), EUFAD37 (EU B2B service) or ATK (outside the scope of VAT). If unsure, ask your accountant.",
       buyerCommunityVatMissing:
         "This code needs the buyer's EU VAT number (e.g. DE123456789), otherwise NAV rejects the invoice. Enter the buyer's EU VAT number.",
       reasonLabel: "Exemption/reverse-charge reason",

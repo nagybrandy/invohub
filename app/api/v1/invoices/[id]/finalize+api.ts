@@ -51,11 +51,17 @@ export async function POST(
           },
         };
       }
+      if (result.reason === "eu_buyer_vat_missing") {
+        return {
+          status: 422,
+          body: { error: "EUFAD37/KBAET lines require the buyer's EU VAT number.", code: "euBuyerVatNumberMissing" },
+        };
+      }
       if (result.reason === "legacy_vat_category") {
         return {
           status: 422,
           body: {
-            error: "A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET or EUE).",
+            error: "A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET, EUFAD37 or ATK).",
             code: "legacyVatCategory",
           },
         };

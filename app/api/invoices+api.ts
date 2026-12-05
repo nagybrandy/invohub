@@ -3,7 +3,7 @@
 import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
-import { InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
+import { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { createId } from "@/lib/id";
@@ -173,6 +173,9 @@ export async function POST(request: Request) {
         },
         422
       );
+    }
+    if (error instanceof EuBuyerVatNumberMissingError) {
+      return jsonResponse({ error: error.message, code: error.code }, 422);
     }
     if (error instanceof LegacyVatCategoryError) {
       return jsonResponse({ error: error.message, code: error.code }, 422);

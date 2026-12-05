@@ -9,8 +9,9 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
-import { InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
+import { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { isLegacyVatCategory } from "@/lib/invoices/vat";
+import { vatNoticesForLine } from "@/lib/invoices/vat-notices";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId } from "@/lib/id";
@@ -40,7 +41,7 @@ import type {
 } from "@/lib/invoices/types";
 import { hasBuyerAddress, hasInvoiceNumber } from "@/lib/invoices/types";
 
-export { InvoiceAlreadyFinalizedError, LegacyVatCategoryError };
+export { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError };
 
 export type InvoiceListOptions = {
   limit?: number;
@@ -445,8 +446,29 @@ export async function upsertInvoice(
     if (existing && isIssuedAndNumbered(existing)) {
       throw new InvoiceAlreadyFinalizedError(existing.invoiceNumber);
     }
-    if (data.lineItems.some((line) => isLegacyVatCategory(line.vatCategory))) {
+    // A storno mirrors its (already issued) original line for line, so it may
+    // keep a legacy AHK category; NAV submission stays blocked for it exactly
+    // as for the original (buildNavInvoiceXml refuses AHK).
+    // TODO(needs-human-review): pending NAV/tax sign-off on how a legacy AHK
+    // invoice is to be cancelled/corrected.
+    const isStorno = data.documentType === "storno";
+    if (!isStorno && data.lineItems.some((line) => isLegacyVatCategory(line.vatCategory))) {
       throw new LegacyVatCategoryError();
+    }
+    // EUFAD37/KBAET need the buyer's community VAT number (NAV #69): refuse
+    // before a number is taken. A storno/proforma is not checked here (a storno
+    // mirrors an invoice that already passed; a proforma is not reported).
+    if (
+      !isStorno &&
+      data.documentType !== "proforma" &&
+      data.lineItems.some((line) =>
+        vatNoticesForLine(line.vatCategory, {
+          taxNumber: data.clientTaxNumber,
+          euVatNumber: data.clientEuVatNumber,
+        }).includes("buyerCommunityVatMissing")
+      )
+    ) {
+      throw new EuBuyerVatNumberMissingError();
     }
     const issuer = await assertCompanyProfileComplete(userId);
     // The PDF appearance as of issuance is frozen onto the document in the
@@ -482,6 +504,7 @@ export type FinalizeInvoiceResult =
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "buyer_address_missing" }
   | { ok: false; reason: "legacy_vat_category" }
+  | { ok: false; reason: "eu_buyer_vat_missing" }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
 
 /**
@@ -529,6 +552,9 @@ export async function finalizeInvoice(
     }
     if (error instanceof LegacyVatCategoryError) {
       return { ok: false, reason: "legacy_vat_category" };
+    }
+    if (error instanceof EuBuyerVatNumberMissingError) {
+      return { ok: false, reason: "eu_buyer_vat_missing" };
     }
     // Lost a race against a concurrent finalize of the same draft — the
     // transaction rolled back without taking a number.

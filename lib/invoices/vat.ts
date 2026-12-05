@@ -55,7 +55,7 @@ export function navVatTreatmentFor(category: VatCategory): NavVatTreatment {
       return { kind: "domesticReverseCharge" };
     default:
       // TODO(needs-human-review): legacy AHK ("jövedéki termék") has no
-      // unambiguous NAV equivalent (KBAET? EUE?). Refuse rather than guess.
+      // unambiguous NAV equivalent (KBAET? EUFAD37? ATK?). Refuse rather than guess.
       return { kind: "unsupported" };
   }
 }
