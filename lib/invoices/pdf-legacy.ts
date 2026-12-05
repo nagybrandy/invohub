@@ -235,7 +235,7 @@ export function fitHeaderColumn(
 export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
   const { invoice, company } = ctx;
   // The document is issued in the invoice's own language (Hungarian unless set).
-  const locale = toDocumentLocale(invoice.language, invoice.documentType);
+  const locale = toDocumentLocale(invoice.language);
   const intlLocale = DOCUMENT_INTL_LOCALE[locale];
   const template = localizePdfTemplate(mergePdfTemplate(ctx.template, LEGACY_PDF_TEMPLATE), locale);
   const fonts = pdfFontSizes(template.fontScale);

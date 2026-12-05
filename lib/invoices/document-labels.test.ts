@@ -150,13 +150,6 @@ describe("document language", () => {
     expect(toDocumentLocale("xx")).toBe("en");
   });
 
-  it("forces receipts (nyugta) to Hungarian whatever the language — Áfa tv. 178. § (4)", () => {
-    for (const lang of ["en", "de", "fr", "es", "hu", undefined]) {
-      expect(toDocumentLocale(lang, "receipt")).toBe("hu");
-    }
-    expect(toDocumentLocale("de", "invoice")).toBe("de");
-  });
-
   it("renders German labels for de", () => {
     expect(documentLabels("de").documentNumber).toBe("Rechnungsnummer");
   });

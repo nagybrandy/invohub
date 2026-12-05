@@ -8,7 +8,7 @@
 // Hungarian tax professional / TEDB confirms it for the invoice date. Rates
 // are looked up, never computed. No 2027 data exists; re-check late Dec 2026.
 // Regional rates (Azores, Madeira, Greek islands) are excluded. EL's 17 is
-// listed by the EC as reduced - check whether it is the islands rate.
+// listed by the EC; excluded as an island-only rate (see the EL entry).
 // CZ/DK zero rates are not Art. 98 reduced rates and are omitted from `reduced`.
 
 export type OssRate = {
@@ -55,7 +55,8 @@ export const OSS_RATES: readonly OssRate[] = [
   row("DE", "Germany", 19, [7]),
   row("DK", "Denmark", 25, []),
   row("EE", "Estonia", 24, [9]),
-  row("EL", "Greece", 24, [6, 13, 17], { superReduced: 4 }),
+  // TODO(needs-human-review): the EC table also lists 17 for Greece; it is an island-only rate (regional, excluded). Source: EC Your Europe table, see SOURCE_URL.
+  row("EL", "Greece", 24, [6, 13], { superReduced: 4 }),
   row("ES", "Spain", 21, [10], { superReduced: 4 }),
   row("FI", "Finland", 25.5, [10, 13.5]),
   row("FR", "France", 20, [5.5, 10], { superReduced: 2.1 }),

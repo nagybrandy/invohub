@@ -29,14 +29,11 @@ export const DOCUMENT_INTL_LOCALE: Record<DocumentLocale, string> = {
  * The document locale for an invoice's `language`. Hungarian unless the
  * invoice asks for something else; an unknown language falls back to English
  * rather than silently printing Hungarian on a foreign customer's invoice.
- * A receipt (nyugta) is ALWAYS Hungarian — Áfa tv. 178. § (4): "Nyugta
- * kizárólag magyar nyelven állítható ki."
+ * Receipts (nyugta) are a separate module and always Hungarian (Áfa tv. 178. § (4)).
  */
 export function toDocumentLocale(
-  language: string | null | undefined,
-  documentType?: InvoiceDocumentType | "receipt"
+  language: string | null | undefined
 ): DocumentLocale {
-  if (documentType === "receipt") return "hu";
   if (!language || language === "hu") return "hu";
   if (language === "de" || language === "fr" || language === "es") return language;
   return "en";

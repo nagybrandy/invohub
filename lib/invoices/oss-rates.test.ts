@@ -33,6 +33,7 @@ describe("OSS_RATES data", () => {
     expect(by.HU.standard).toBe(27);
     expect(by.HU.reduced).toEqual([5, 18]);
     expect(by.FR.superReduced).toBe(2.1);
+    expect(by.EL.reduced).toEqual([6, 13]);
   });
 });
 

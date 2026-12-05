@@ -102,7 +102,7 @@ export function buildDocumentContent(
   options: DocumentContentOptions = {}
 ): DocumentContent {
   const { invoice, company, buyer } = ctx;
-  const locale = toDocumentLocale(invoice.language, invoice.documentType);
+  const locale = toDocumentLocale(invoice.language);
   const intlLocale = DOCUMENT_INTL_LOCALE[locale];
   const labels = documentLabels(locale);
   const template = localizePdfTemplate(ctx.template, locale);
