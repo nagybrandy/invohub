@@ -14,7 +14,9 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Text } from "@/components/ui/text";
 import { Textarea, TextareaInput } from "@/components/ui/textarea";
 import type { DocumentType } from "@/components/invoices/DocumentTypeTabs";
+import { DispatchCard } from "@/components/invoices/composer/DispatchCard";
 import { LineItemRow } from "@/components/invoices/composer/LineItemRow";
+import { MoreSettingsCard } from "@/components/invoices/composer/MoreSettingsCard";
 import { StepDatesPayment } from "@/components/invoices/composer/StepDatesPayment";
 import { StepPartner } from "@/components/invoices/composer/StepPartner";
 import type { RegionId } from "@/components/invoices/composer/composer-regions";
@@ -87,6 +89,14 @@ export function RegionEditorBody({ id, composer }: { id: RegionId; composer: Inv
           multiline
         />
       </Textarea>
+    );
+  }
+  if (id === "dispatch") {
+    return (
+      <Box className="gap-4">
+        <DispatchCard {...composer} />
+        <MoreSettingsCard {...composer} />
+      </Box>
     );
   }
   if (id === "docType") {

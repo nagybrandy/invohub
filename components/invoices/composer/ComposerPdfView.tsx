@@ -255,6 +255,16 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
           <Text className="px-2 text-sm font-semibold text-primary">+ {t("composer.region.label.addLine")}</Text>
         </PaperRegion>
 
+        <PaperRegion
+          id="dispatch"
+          label={t("composer.region.label.dispatch")}
+          status="filled"
+          active={openId === "dispatch"}
+          onPress={() => open("dispatch")}
+        >
+          <Text className="px-2 text-sm font-semibold text-primary">{t("composer.region.label.dispatch")}</Text>
+        </PaperRegion>
+
         {railBeside ? null : todo}
       </Box>
 

@@ -34,6 +34,7 @@ export type RegionId =
   | "bankAccount"
   | "notes"
   | "footer"
+  | "dispatch"
   | `line:${string}`;
 
 export type RegionState = { status: RegionStatus; messageKey?: string };
@@ -145,6 +146,7 @@ export function composerRegions(input: ComposerRegionsInput): ComposerRegions {
   quiet("notes", !!company?.defaultNote && input.notes === company.defaultNote);
   if (!create || !company?.defaultNote) regions.notes = { status: "filled" };
   regions.footer = { status: "locked" };
+  regions.dispatch = { status: "filled" };
 
   // Reading order for the checklist: buyer before lines, dates in between.
   const order = (ids: RegionId[]) => {

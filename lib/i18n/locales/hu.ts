@@ -911,6 +911,7 @@ export default {
         bankAccount: "Bankszámlaszám",
         notes: "Megjegyzés",
         footer: "Lábléc",
+        dispatch: "Nyelv és kiküldés",
       },
       done: "Kész",
       editorTitle: "{{field}} szerkesztése",

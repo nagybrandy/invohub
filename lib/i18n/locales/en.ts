@@ -912,6 +912,7 @@ export default {
         bankAccount: "Bank account",
         notes: "Notes",
         footer: "Footer",
+        dispatch: "Language and sending",
       },
       done: "Done",
       editorTitle: "Edit {{field}}",

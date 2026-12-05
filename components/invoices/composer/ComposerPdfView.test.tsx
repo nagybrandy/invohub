@@ -48,6 +48,18 @@ jest.mock("@/components/invoices/composer/LineItemRow", () => ({
     return <View testID="editor-content-line" />;
   },
 }));
+jest.mock("@/components/invoices/composer/DispatchCard", () => ({
+  DispatchCard: () => {
+    const { View } = require("react-native");
+    return <View testID="editor-content-dispatch" />;
+  },
+}));
+jest.mock("@/components/invoices/composer/MoreSettingsCard", () => ({
+  MoreSettingsCard: () => {
+    const { View } = require("react-native");
+    return <View testID="editor-content-more-settings" />;
+  },
+}));
 jest.mock("@/components/ui/sheet", () => ({
   Sheet: ({ open, children, footer, presentation }: { open: boolean; children: React.ReactNode; footer?: React.ReactNode; presentation?: string }) => {
     const { View } = require("react-native");
@@ -331,5 +343,14 @@ describe("ComposerPdfView — foreign currency without a rate", () => {
   it("has no Árfolyam region for HUF", () => {
     const { tree } = render(makeComposer({ description: "Munka" }));
     expect(find(tree, "composer-region-exchangeRate")).toHaveLength(0);
+  });
+});
+
+describe("ComposerPdfView — Nyelv és kiküldés", () => {
+  it("opens the language / e-mail-on-issue cards from its own region", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }));
+    press(tree, "composer-region-dispatch");
+    expect(find(tree, "editor-content-dispatch")).toHaveLength(1);
+    expect(find(tree, "editor-content-more-settings")).toHaveLength(1);
   });
 });
