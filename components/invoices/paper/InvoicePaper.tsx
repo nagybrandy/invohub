@@ -10,8 +10,7 @@
 // read-only. Colours come from the user's template via paperPalette; the
 // paper is white in dark mode, like the PDF.
 import * as React from "react";
-import { Box } from "@/components/ui/box";
-import { Text } from "@/components/ui/text";
+import { View as Box, Text } from "react-native";
 import type { RegionId } from "@/components/invoices/composer/composer-regions";
 import { PAPER_DESIGN_WIDTH } from "@/components/invoices/composer/composer-view";
 import type { DocumentContent } from "@/lib/invoices/document-content";
@@ -89,12 +88,12 @@ export function InvoicePaper({
                       {content.issuer.name}
                     </Text>
                     {content.issuer.address ? (
-                      <Text className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+                      <Text className="text-[9px] text-[#666666]">
                         {content.issuer.address}
                       </Text>
                     ) : null}
                     {content.issuer.taxNumber ? (
-                      <Text className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+                      <Text className="text-[9px] text-[#666666]">
                         {content.issuer.taxNumber}
                       </Text>
                     ) : null}
@@ -111,8 +110,7 @@ export function InvoicePaper({
                   </Text>
                   {content.statusChip ? (
                     <Text
-                      className="rounded px-1.5 py-0.5 text-[8px] font-bold"
-                      style={{ backgroundColor: PAPER_INK.tagBackground, color: PAPER_INK.tagText }}
+                      className="rounded bg-[#EEF0F4] px-1.5 py-0.5 text-[8px] font-bold text-[#555555]"
                     >
                       {content.statusChip}
                     </Text>
@@ -121,7 +119,7 @@ export function InvoicePaper({
               )}
               {renderRegion(
                 "number",
-                <Text className="text-[10px]" style={{ color: PAPER_INK.body }}>
+                <Text className="text-[10px] text-[#222222]">
                   {content.number}
                 </Text>
               )}
@@ -129,7 +127,7 @@ export function InvoicePaper({
           </Box>
 
           {content.referenceText ? (
-            <Text className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+            <Text className="text-[9px] text-[#666666]">
               {content.referenceText}
             </Text>
           ) : null}
@@ -140,10 +138,10 @@ export function InvoicePaper({
               const id = metaRegion(content, cell.label);
               const body = (
                 <Box className="min-w-[96px] pr-3">
-                  <Text className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+                  <Text className="text-[8px] text-[#666666]">
                     {cell.label}
                   </Text>
-                  <Text className="text-[10px] font-semibold" style={{ color: PAPER_INK.body }}>
+                  <Text className="text-[10px] font-semibold text-[#222222]">
                     {cell.value}
                   </Text>
                 </Box>
@@ -159,11 +157,11 @@ export function InvoicePaper({
                 <Text className="text-[8px] font-bold uppercase" style={ink}>
                   {content.seller.title}
                 </Text>
-                <Text className="text-[10px] font-semibold" style={{ color: PAPER_INK.body }}>
+                <Text className="text-[10px] font-semibold text-[#222222]">
                   {content.seller.name}
                 </Text>
                 {content.seller.lines.map((line) => (
-                  <Text key={line} className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+                  <Text key={line} className="text-[9px] text-[#666666]">
                     {line}
                   </Text>
                 ))}
@@ -175,11 +173,11 @@ export function InvoicePaper({
                 <Text className="text-[8px] font-bold uppercase" style={ink}>
                   {content.buyer.title}
                 </Text>
-                <Text className="text-[10px] font-semibold" style={{ color: PAPER_INK.body }}>
+                <Text className="text-[10px] font-semibold text-[#222222]">
                   {content.buyer.name}
                 </Text>
                 {content.buyer.lines.map((line) => (
-                  <Text key={line} className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+                  <Text key={line} className="text-[9px] text-[#666666]">
                     {line}
                   </Text>
                 ))}
@@ -193,8 +191,7 @@ export function InvoicePaper({
               {content.columnLabels.map((label, index) => (
                 <Text
                   key={label}
-                  className={`text-[8px] font-bold ${index === 0 ? "flex-[3]" : "flex-1 text-right"}`}
-                  style={{ color: PAPER_INK.white }}
+                  className={`text-[8px] font-bold text-white ${index === 0 ? "flex-[3]" : "flex-1 text-right"}`}
                 >
                   {label}
                 </Text>
@@ -204,19 +201,19 @@ export function InvoicePaper({
               const id = lineIds[index];
               const cells = [row.quantity, row.unitPrice, row.net, row.vat, row.total];
               const body = (
-                <Box className="flex-row gap-1.5 px-1.5 py-1.5" style={{ borderBottomWidth: 1, borderBottomColor: PAPER_INK.rowRule }}>
+                <Box className="flex-row gap-1.5 border-b border-[#EEEEEE] px-1.5 py-1.5">
                   <Box className="flex-[3]">
-                    <Text className="text-[9px]" style={{ color: PAPER_INK.body }}>
+                    <Text className="text-[9px] text-[#222222]">
                       {row.description || emptyLineLabel || ""}
                     </Text>
                     {row.note ? (
-                      <Text className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+                      <Text className="text-[8px] text-[#666666]">
                         {row.note}
                       </Text>
                     ) : null}
                   </Box>
                   {cells.map((cell, cellIndex) => (
-                    <Text key={cellIndex} className="flex-1 text-right text-[9px]" style={{ color: PAPER_INK.body }}>
+                    <Text key={cellIndex} className="flex-1 text-right text-[9px] text-[#222222]">
                       {cell}
                     </Text>
                   ))}
@@ -234,7 +231,7 @@ export function InvoicePaper({
               </Text>
               <Box className="flex-row gap-1">
                 {content.vatSummary.header.map((h) => (
-                  <Text key={h} className="flex-1 text-[8px]" style={{ color: PAPER_INK.secondary }}>
+                  <Text key={h} className="flex-1 text-[8px] text-[#666666]">
                     {h}
                   </Text>
                 ))}
@@ -242,7 +239,7 @@ export function InvoicePaper({
               {content.vatSummary.rows.map((row, rowIndex) => (
                 <Box key={rowIndex} className="flex-row gap-1">
                   {row.map((cell, cellIndex) => (
-                    <Text key={cellIndex} className="flex-1 text-[9px]" style={{ color: PAPER_INK.body }}>
+                    <Text key={cellIndex} className="flex-1 text-[9px] text-[#222222]">
                       {cell}
                     </Text>
                   ))}
@@ -252,19 +249,19 @@ export function InvoicePaper({
             <Box className="w-[190px] gap-0.5">
               {content.totalsRows.map((r) => (
                 <Box key={r.label} className="flex-row justify-between">
-                  <Text className="text-[9px]" style={{ color: PAPER_INK.totalsLabel }}>
+                  <Text className="text-[9px] text-[#444444]">
                     {r.label}
                   </Text>
-                  <Text className="text-[9px]" style={{ color: PAPER_INK.body }}>
+                  <Text className="text-[9px] text-[#222222]">
                     {r.value}
                   </Text>
                 </Box>
               ))}
               <Box className="mt-1 flex-row justify-between border-t pt-1" style={{ borderTopColor: palette.ink }}>
-                <Text className="text-[10px] font-bold" style={{ color: PAPER_INK.grand }}>
+                <Text className="text-[10px] font-bold text-[#111111]">
                   {content.due.label}
                 </Text>
-                <Text className="text-[11px] font-bold" style={{ color: PAPER_INK.grand }}>
+                <Text className="text-[11px] font-bold text-[#111111]">
                   {content.due.value}
                 </Text>
               </Box>
@@ -281,10 +278,10 @@ export function InvoicePaper({
                 {content.payment.cells.map((cell) => {
                   const body = (
                     <Box className="min-w-[110px] pr-3">
-                      <Text className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+                      <Text className="text-[8px] text-[#666666]">
                         {cell.label}
                       </Text>
-                      <Text className="text-[10px] font-semibold" style={{ color: PAPER_INK.body }}>
+                      <Text className="text-[10px] font-semibold text-[#222222]">
                         {cell.value}
                       </Text>
                     </Box>
@@ -302,7 +299,7 @@ export function InvoicePaper({
           ) : null}
 
           {content.exemptionReasons.map((reason) => (
-            <Text key={reason} className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+            <Text key={reason} className="text-[8px] text-[#666666]">
               {reason}
             </Text>
           ))}
@@ -315,12 +312,12 @@ export function InvoicePaper({
                 <Text className="text-[8px] font-bold uppercase" style={ink}>
                   {content.notesLabel}
                 </Text>
-                <Text className="text-[9px]" style={{ color: PAPER_INK.note }}>
+                <Text className="text-[9px] text-[#333333]">
                   {content.notes}
                 </Text>
               </Box>
             ) : emptyNotesLabel ? (
-              <Text className="text-[9px]" style={{ color: PAPER_INK.secondary }}>
+              <Text className="text-[9px] text-[#666666]">
                 {emptyNotesLabel}
               </Text>
             ) : null
@@ -329,11 +326,11 @@ export function InvoicePaper({
           {/* Footer */}
           {renderRegion(
             "footer",
-            <Box className="flex-row justify-between border-t pt-2" style={{ borderTopColor: PAPER_INK.footerRule }}>
-              <Text className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+            <Box className="flex-row justify-between border-t border-[#E5E6EA] pt-2">
+              <Text className="text-[8px] text-[#666666]">
                 {content.footerText}
               </Text>
-              <Text className="text-[8px]" style={{ color: PAPER_INK.secondary }}>
+              <Text className="text-[8px] text-[#666666]">
                 {content.footerAttribution}
               </Text>
             </Box>
