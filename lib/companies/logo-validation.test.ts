@@ -53,11 +53,30 @@ describe("validateLogoUpload", () => {
     ["css @import", `<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.example/a.css);</style></svg>`],
     ["external url() in style attr", `<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:url(https://evil.example/x)"/></svg>`],
     ["iframe", `<svg xmlns="http://www.w3.org/2000/svg"><iframe src="x"/></svg>`],
+    ["prefixed script element", `<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>`],
+    ["prefixed foreignObject", `<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"><s:foreignObject><div/></s:foreignObject></svg>`],
+    ["element in the XHTML namespace", `<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml"><h:iframe src="x"/></svg>`],
+    ["default namespace switched to XHTML", `<svg xmlns="http://www.w3.org/2000/svg"><div xmlns="http://www.w3.org/1999/xhtml"><b/></div></svg>`],
+    ["undeclared prefix", `<svg xmlns="http://www.w3.org/2000/svg"><x:script>alert(1)</x:script></svg>`],
+    ["css escaped @import", `<svg xmlns="http://www.w3.org/2000/svg"><style>@\\69mport "https://evil.example/a.css";</style></svg>`],
+    ["css escaped url()", `<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:u\\72l(https://evil.example/x)"/></svg>`],
+    ["css escaped url() in <style>", `<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:\\75rl(https://evil.example/x)}</style></svg>`],
+    ["CDATA-hidden script", `<svg xmlns="http://www.w3.org/2000/svg"><style><![CDATA[@import 'https://evil.example/a.css';]]></style></svg>`],
+    ["unknown element", `<svg xmlns="http://www.w3.org/2000/svg"><blink/></svg>`],
+    ["animate element", `<svg xmlns="http://www.w3.org/2000/svg"><a><animate attributeName="href" values="x"/></a></svg>`],
+    ["unknown attribute", `<svg xmlns="http://www.w3.org/2000/svg"><rect formaction="x"/></svg>`],
     ["set to javascript", `<svg xmlns="http://www.w3.org/2000/svg"><a><set attributeName="href" to="javascript:alert(1)"/></a></svg>`],
   ];
 
   it.each(malicious)("rejects malicious SVG: %s", (_name, svg) => {
     expect(validateLogoUpload(Buffer.from(svg))).toEqual({ ok: false, code: "unsafeSvg" });
+  });
+
+  it("accepts a prefixed SVG-namespace document and typical logo markup", () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><s:title>Logo</s:title><s:path d="M0 0L10 10" fill="#123" stroke-width="2"/></svg>`;
+    expect(validateLogoUpload(Buffer.from(svg)).ok).toBe(true);
+    const plain = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient><style>.a{fill:url(#g)}</style></defs><g class="a" transform="scale(2)"><text x="1" y="2" font-family="Arial">Hi</text></g></svg>`;
+    expect(validateLogoUpload(Buffer.from(plain)).ok).toBe(true);
   });
 
   it("allows internal fragment references", () => {
