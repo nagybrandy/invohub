@@ -1,10 +1,26 @@
 // lib/billing/webhook.ts
-// Applies verified Stripe events to the subscription table. Idempotent via
-// stripe_event (claim first; release the claim if handling fails so Stripe's
-// retry is processed). The 7-day grace period is encoded as `pastDueSince`:
-// the entitlement layer keeps the paid plan until PAYMENT_GRACE_DAYS passed.
-import { isBillingInterval, isPaidPlanId, planIdFromStripePrice, type PlanId } from "@/lib/billing/plans";
-import { claimStripeEvent, getSubscriptionByCustomer, releaseStripeEvent, saveSubscription, type SubscriptionPatch } from "@/lib/billing/store";
+// Applies verified Stripe events to the subscription table.
+//
+// - Idempotent via stripe_event: claim first, mark completed after handling;
+//   release the claim if handling fails so Stripe's retry is processed. A claim
+//   that never completed (crash) is reclaimable after 5 minutes (store.ts).
+// - Order-independent: Stripe does not guarantee delivery order, so on every
+//   subscription-affecting event we RE-FETCH the subscription and write its
+//   CURRENT state, never the (possibly stale) event payload. Events about a
+//   subscription that is not the account's stored current live one are ignored.
+// - The 7-day grace period is `pastDueSince`: the entitlement layer keeps the
+//   paid plan until PAYMENT_GRACE_DAYS passed.
+import { isBillingInterval, isPaidPlanId, planIdFromStripePrice } from "@/lib/billing/plans";
+import {
+  claimStripeEvent,
+  completeStripeEvent,
+  getSubscriptionByCustomer,
+  releaseStripeEvent,
+  saveSubscription,
+  type SubscriptionPatch,
+  type SubscriptionRow,
+} from "@/lib/billing/store";
+import { getStripe } from "@/lib/billing/stripe-client";
 import { issueSubscriptionInvoice } from "@/lib/billing/subscription-invoice";
 
 type Env = Record<string, string | undefined>;
@@ -23,16 +39,24 @@ const HANDLED = new Set([
   "invoice.payment_failed",
 ]);
 
+/** Stripe statuses after which a subscription is over for good. */
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+/** A stored subscription in one of these states no longer blocks a different one from taking over. */
+const NOT_LIVE = new Set(["canceled", "incomplete_expired", "incomplete"]);
+
 const idOf = (v: unknown): string | null => (typeof v === "string" ? v : v && typeof (v as Obj).id === "string" ? (v as Obj).id : null);
 const fromUnix = (s: unknown): Date | null => (typeof s === "number" ? new Date(s * 1000) : null);
+
+/** The subscription an invoice belongs to (classic field, or the newer parent block). */
+const invoiceSubscriptionId = (inv: Obj): string | null => idOf(inv.subscription) ?? idOf(inv.parent?.subscription_details?.subscription);
 
 export async function handleStripeEvent(event: StripeEventLike, options: { env?: Env } = {}): Promise<HandleResult> {
   const env = options.env ?? process.env;
   if (!(await claimStripeEvent(event.id, event.type))) return "duplicate";
-  if (!HANDLED.has(event.type)) return "ignored";
   try {
-    await apply(event, env);
-    return "processed";
+    if (HANDLED.has(event.type)) await apply(event, env);
+    await completeStripeEvent(event.id);
+    return HANDLED.has(event.type) ? "processed" : "ignored";
   } catch (error) {
     try {
       await releaseStripeEvent(event.id);
@@ -43,6 +67,36 @@ export async function handleStripeEvent(event: StripeEventLike, options: { env?:
   }
 }
 
+/** Is `subId` allowed to write the account's state, given what is stored? */
+function ownsAccount(existing: SubscriptionRow | null, subId: string): boolean {
+  if (!existing?.stripeSubscriptionId || existing.stripeSubscriptionId === subId) return true;
+  return NOT_LIVE.has(existing.status);
+}
+
+/** Write the CURRENT state of a Stripe subscription onto the account. */
+async function syncFromSubscription(userId: string, customer: string, sub: Obj, existing: SubscriptionRow | null, eventAt: Date, env: Env): Promise<void> {
+  const status: string = sub.status;
+  const ended = ENDED.has(status);
+  const item = sub.items?.data?.[0];
+  const patch: SubscriptionPatch = {
+    stripeSubscriptionId: idOf(sub.id),
+    status,
+    cancelAtPeriodEnd: ended ? false : Boolean(sub.cancel_at_period_end),
+    currentPeriodEnd: fromUnix(item?.current_period_end ?? sub.current_period_end),
+    pastDueSince: status === "past_due" ? (existing?.pastDueSince ?? eventAt) : null,
+  };
+  if (ended) {
+    patch.plan = "free";
+  } else {
+    const mapped = planIdFromStripePrice(item?.price?.id, env);
+    if (mapped) {
+      patch.plan = mapped.plan;
+      patch.interval = mapped.interval;
+    }
+  }
+  await saveSubscription(userId, customer, patch);
+}
+
 async function apply(event: StripeEventLike, env: Env): Promise<void> {
   const obj = event.data.object;
   const eventAt = fromUnix(event.created) ?? new Date();
@@ -51,71 +105,73 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
     case "checkout.session.completed": {
       const userId: string | undefined = obj.client_reference_id || obj.metadata?.userId;
       const customer = idOf(obj.customer);
-      if (!userId || !customer) return;
-      const patch: SubscriptionPatch = { stripeSubscriptionId: idOf(obj.subscription), status: "active", pastDueSince: null };
-      if (isPaidPlanId(obj.metadata?.plan)) patch.plan = obj.metadata.plan;
-      if (isBillingInterval(obj.metadata?.interval)) patch.interval = obj.metadata.interval;
-      await saveSubscription(userId, customer, patch);
+      const subId = idOf(obj.subscription);
+      if (!userId || !customer || !subId) return;
+      const existing = await getSubscriptionByCustomer(customer);
+      if (!ownsAccount(existing, subId)) return;
+      const current = await getStripe().subscriptions.retrieve(subId);
+      await syncFromSubscription(userId, customer, current, existing, eventAt, env);
+      // If the price is not one of ours (env not set), fall back to what the person picked at checkout.
+      const priceKnown = Boolean(planIdFromStripePrice(current.items?.data?.[0]?.price?.id, env));
+      if (!priceKnown && !ENDED.has(current.status) && isPaidPlanId(obj.metadata?.plan)) {
+        await saveSubscription(userId, customer, {
+          plan: obj.metadata.plan,
+          ...(isBillingInterval(obj.metadata?.interval) ? { interval: obj.metadata.interval } : {}),
+        });
+      }
       return;
     }
 
     case "customer.subscription.created":
-    case "customer.subscription.updated":
-    case "customer.subscription.deleted": {
+    case "customer.subscription.updated": {
       const customer = idOf(obj.customer);
-      if (!customer) return;
+      const subId = idOf(obj.id);
+      if (!customer || !subId) return;
       const existing = await getSubscriptionByCustomer(customer);
       const userId: string | undefined = existing?.userId ?? obj.metadata?.userId;
-      if (!userId) return;
-
-      if (event.type === "customer.subscription.deleted") {
-        await saveSubscription(userId, customer, {
-          stripeSubscriptionId: idOf(obj.id),
-          plan: "free" satisfies PlanId,
-          status: "canceled",
-          cancelAtPeriodEnd: false,
-          pastDueSince: null,
-        });
-        return;
-      }
-
-      const item = obj.items?.data?.[0];
-      const status: string = obj.status;
-      const patch: SubscriptionPatch = {
-        stripeSubscriptionId: idOf(obj.id),
-        status,
-        cancelAtPeriodEnd: Boolean(obj.cancel_at_period_end),
-        currentPeriodEnd: fromUnix(item?.current_period_end ?? obj.current_period_end),
-        pastDueSince: status === "past_due" ? (existing?.pastDueSince ?? eventAt) : null,
-      };
-      const mapped = planIdFromStripePrice(item?.price?.id, env);
-      if (mapped) {
-        patch.plan = mapped.plan;
-        patch.interval = mapped.interval;
-      }
-      await saveSubscription(userId, customer, patch);
+      if (!userId || !ownsAccount(existing, subId)) return;
+      const current = await getStripe().subscriptions.retrieve(subId);
+      await syncFromSubscription(userId, customer, current, existing, eventAt, env);
       return;
     }
 
-    case "invoice.paid": {
+    case "customer.subscription.deleted": {
       const customer = idOf(obj.customer);
-      const existing = customer ? await getSubscriptionByCustomer(customer) : null;
-      if (!customer || !existing) return;
-      await saveSubscription(existing.userId, customer, { status: "active", pastDueSince: null });
-      await issueSubscriptionInvoice({
-        userId: existing.userId,
-        stripeInvoiceId: obj.id,
-        amountPaid: Number(obj.amount_paid ?? 0),
-        currency: String(obj.currency ?? "huf"),
+      const subId = idOf(obj.id);
+      if (!customer || !subId) return;
+      const existing = await getSubscriptionByCustomer(customer);
+      const userId: string | undefined = existing?.userId ?? obj.metadata?.userId;
+      // A deletion of some other (older) subscription must not end the current plan.
+      if (!userId || (existing?.stripeSubscriptionId && existing.stripeSubscriptionId !== subId)) return;
+      await saveSubscription(userId, customer, {
+        stripeSubscriptionId: subId,
+        plan: "free",
+        status: "canceled",
+        cancelAtPeriodEnd: false,
+        pastDueSince: null,
       });
       return;
     }
 
+    case "invoice.paid":
     case "invoice.payment_failed": {
       const customer = idOf(obj.customer);
       const existing = customer ? await getSubscriptionByCustomer(customer) : null;
       if (!customer || !existing) return;
-      await saveSubscription(existing.userId, customer, { status: "past_due", pastDueSince: existing.pastDueSince ?? eventAt });
+      const subId = invoiceSubscriptionId(obj);
+      if (subId && ownsAccount(existing, subId)) {
+        const current = await getStripe().subscriptions.retrieve(subId);
+        await syncFromSubscription(existing.userId, customer, current, existing, eventAt, env);
+      }
+      if (event.type === "invoice.paid") {
+        // Money was received whichever subscription it was for: it needs a Hungarian invoice.
+        await issueSubscriptionInvoice({
+          userId: existing.userId,
+          stripeInvoiceId: obj.id,
+          amountPaid: Number(obj.amount_paid ?? 0),
+          currency: String(obj.currency ?? "huf"),
+        });
+      }
       return;
     }
   }

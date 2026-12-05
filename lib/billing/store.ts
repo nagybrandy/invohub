@@ -1,6 +1,7 @@
 // lib/billing/store.ts
 // Drizzle access for billing. Tests mock this module (and @/db), never a real DB.
-import { and, count, eq, gte, lt, ne, notInArray, sql } from "drizzle-orm";
+import { and, count, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { budapestMonthRange } from "@/lib/billing/month";
 import { db } from "@/db";
 import { invoice, receipt, stripeEvent, subscription, subscriptionInvoiceJob, user } from "@/db/schema";
 import type { BillingAccount, BillingSubscription } from "@/lib/billing/entitlements";
@@ -10,8 +11,8 @@ import { isPlanId } from "@/lib/billing/plans";
 export type SubscriptionRow = typeof subscription.$inferSelect;
 export type SubscriptionPatch = Partial<Omit<SubscriptionRow, "id" | "userId" | "createdAt" | "updatedAt">>;
 
-export async function getSubscriptionByUser(userId: string): Promise<SubscriptionRow | null> {
-  const [row] = await db.select().from(subscription).where(eq(subscription.userId, userId));
+export async function getSubscriptionByUser(userId: string, executor: Pick<typeof db, "select"> = db): Promise<SubscriptionRow | null> {
+  const [row] = await executor.select().from(subscription).where(eq(subscription.userId, userId));
   return row ?? null;
 }
 
@@ -32,15 +33,32 @@ export async function saveSubscription(userId: string, customerId: string, patch
     });
 }
 
-/** True when this call is the first to see the event; false = duplicate (no-op). */
-export async function claimStripeEvent(id: string, type: string): Promise<boolean> {
-  const rows = await db.insert(stripeEvent).values({ id, type, processedAt: new Date() }).onConflictDoNothing().returning({ id: stripeEvent.id });
-  return rows.length > 0;
+/** A claimed-but-never-completed event can be taken over after this long (lost event recovery). */
+export const STALE_CLAIM_MS = 5 * 60 * 1000;
+
+/**
+ * True when this call owns the event: first sight, or a previous claim that
+ * never completed and is older than STALE_CLAIM_MS (the handler crashed).
+ * False = already processed or being processed right now (duplicate, no-op).
+ */
+export async function claimStripeEvent(id: string, type: string, now: Date = new Date()): Promise<boolean> {
+  const inserted = await db.insert(stripeEvent).values({ id, type, processedAt: now }).onConflictDoNothing().returning({ id: stripeEvent.id });
+  if (inserted.length > 0) return true;
+  const reclaimed = await db
+    .update(stripeEvent)
+    .set({ processedAt: now })
+    .where(and(eq(stripeEvent.id, id), isNull(stripeEvent.completedAt), lt(stripeEvent.processedAt, new Date(now.getTime() - STALE_CLAIM_MS))))
+    .returning({ id: stripeEvent.id });
+  return reclaimed.length > 0;
 }
 
-/** Give the claim back after a handler failure so Stripe's retry is processed. */
+export async function completeStripeEvent(id: string): Promise<void> {
+  await db.update(stripeEvent).set({ completedAt: new Date() }).where(eq(stripeEvent.id, id));
+}
+
+/** Give the claim back after a handler failure so Stripe's retry is processed at once. */
 export async function releaseStripeEvent(id: string): Promise<void> {
-  await db.delete(stripeEvent).where(eq(stripeEvent.id, id));
+  await db.delete(stripeEvent).where(and(eq(stripeEvent.id, id), isNull(stripeEvent.completedAt)));
 }
 
 /** Records a pending subscription-fee invoice job (idempotent per Stripe invoice). Issues nothing. */
@@ -62,12 +80,19 @@ export function toBillingSubscription(row: SubscriptionRow | null): BillingSubsc
   };
 }
 
-/** Issued invoices (not storno/helyesbítő, not drafts) + receipts of this calendar month. */
-export async function countDocumentsThisMonth(userId: string, now: Date = new Date()): Promise<number> {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const [inv] = await db
+type Executor = Pick<typeof db, "select">;
+
+/**
+ * Documents issued this Budapest calendar month, by the SERVER timestamp
+ * (invoice.issued_at, falling back to created_at for rows from before it
+ * existed), never the client-chosen issue date. Storno/helyesbitő that
+ * reference an original are exempt and not counted; one without a reference
+ * is counted like any other document.
+ */
+export async function countDocumentsThisMonth(userId: string, now: Date = new Date(), executor: Executor = db): Promise<number> {
+  const { start, end } = budapestMonthRange(now);
+  const issuedAt = sql`coalesce(${invoice.issuedAt}, ${invoice.createdAt})`;
+  const [inv] = await executor
     .select({ n: count() })
     .from(invoice)
     .where(
@@ -75,21 +100,40 @@ export async function countDocumentsThisMonth(userId: string, now: Date = new Da
         eq(invoice.userId, userId),
         ne(invoice.status, "draft"),
         sql`${invoice.invoiceNumber} <> ''`,
-        notInArray(invoice.documentType, ["storno", "modify"]),
-        gte(invoice.issueDate, iso(start)),
-        lt(invoice.issueDate, iso(end))
+        sql`not (${invoice.documentType} in ('storno', 'modify') and (${invoice.originalInvoiceId} is not null or ${invoice.modifiesInvoiceId} is not null))`,
+        sql`${issuedAt} >= ${start}`,
+        sql`${issuedAt} < ${end}`
       )
     );
-  const [rec] = await db
+  const [rec] = await executor
     .select({ n: count() })
     .from(receipt)
     .where(and(eq(receipt.userId, userId), gte(receipt.issuedAt, start), lt(receipt.issuedAt, end)));
   return Number(inv?.n ?? 0) + Number(rec?.n ?? 0);
 }
 
-export async function getBillingAccount(userId: string, now: Date = new Date()): Promise<BillingAccount | null> {
-  const [u] = await db.select({ createdAt: user.createdAt }).from(user).where(eq(user.id, userId));
+/** An ISSUED (non-draft, numbered) invoice or receipt of this account: a valid storno/helyesbitő target. */
+export async function referencedDocumentIssued(userId: string, documentId: string, executor: Executor = db): Promise<boolean> {
+  const [inv] = await executor
+    .select({ id: invoice.id })
+    .from(invoice)
+    .where(and(eq(invoice.id, documentId), eq(invoice.userId, userId), ne(invoice.status, "draft"), sql`${invoice.invoiceNumber} <> ''`));
+  if (inv) return true;
+  const [rec] = await executor.select({ id: receipt.id }).from(receipt).where(and(eq(receipt.id, documentId), eq(receipt.userId, userId)));
+  return Boolean(rec);
+}
+
+/**
+ * Account + usage for entitlement checks. Pass `tx` when called inside the
+ * issuing transaction: the account row is then locked (FOR NO KEY UPDATE,
+ * so unrelated FK inserts still proceed) before counting, which serialises
+ * concurrent issues of the same account and stops them overshooting the limit.
+ */
+export async function getBillingAccount(userId: string, now: Date = new Date(), tx?: Executor): Promise<BillingAccount | null> {
+  const executor: Executor = tx ?? db;
+  const userQuery = executor.select({ createdAt: user.createdAt }).from(user).where(eq(user.id, userId));
+  const [u] = await (tx ? userQuery.for("no key update") : userQuery);
   if (!u) return null;
-  const [sub, documentsThisMonth] = await Promise.all([getSubscriptionByUser(userId), countDocumentsThisMonth(userId, now)]);
+  const [sub, documentsThisMonth] = await Promise.all([getSubscriptionByUser(userId, executor), countDocumentsThisMonth(userId, now, executor)]);
   return { createdAt: u.createdAt, subscription: toBillingSubscription(sub), documentsThisMonth };
 }

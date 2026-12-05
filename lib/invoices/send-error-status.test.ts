@@ -10,6 +10,7 @@ describe("statusForSendFailure", () => {
     ["templateNotFound", 500],
     ["pdfFailed", 500],
     ["emailSendFailed", 502],
+    ["planLimitReached", 402],
   ])("maps code %s to status %d", (code, status) => {
     expect(statusForSendFailure({ code, error: "irrelevant" })).toBe(status);
   });

@@ -4,7 +4,7 @@
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { getStripePriceId, isBillingInterval, isPaidPlanId } from "@/lib/billing/plans";
 import { appBaseUrl, canChangeBilling, forbiddenResponse } from "@/lib/billing/route-helpers";
-import { getStripe, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
+import { stripeOrResponse, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
 import { getSubscriptionByUser, saveSubscription } from "@/lib/billing/store";
 
 export async function POST(request: Request) {
@@ -28,10 +28,20 @@ export async function POST(request: Request) {
   if (!price) return notConfiguredResponse();
 
   const userId = session.user.id;
-  const stripe = getStripe();
+  const got = stripeOrResponse();
+  if ("response" in got) return got.response;
+  const stripe = got.stripe;
 
   // Reuse the account's Stripe customer so card, invoices and portal stay in one place.
-  let customerId = (await getSubscriptionByUser(userId))?.stripeCustomerId;
+  const existing = await getSubscriptionByUser(userId);
+  // One live subscription per account: change plans in the Customer Portal.
+  if (existing && (existing.status === "active" || existing.status === "trialing")) {
+    return jsonResponse(
+      { error: "This account already has a subscription. Change it in the billing portal.", code: "alreadySubscribed", portalEndpoint: "/api/billing/portal" },
+      409
+    );
+  }
+  let customerId = existing?.stripeCustomerId;
   if (!customerId) {
     const customer = await stripe.customers.create({ email: session.user.email, name: session.user.name, metadata: { userId } });
     customerId = customer.id;

@@ -3,7 +3,7 @@
 // Owner/admin only.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { appBaseUrl, canChangeBilling, forbiddenResponse } from "@/lib/billing/route-helpers";
-import { getStripe, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
+import { stripeOrResponse, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
 import { getSubscriptionByUser } from "@/lib/billing/store";
 
 export async function POST(request: Request) {
@@ -18,7 +18,9 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "This account has no subscription yet.", code: "noSubscription" }, 404);
   }
 
-  const portal = await getStripe().billingPortal.sessions.create({
+  const got = stripeOrResponse();
+  if ("response" in got) return got.response;
+  const portal = await got.stripe.billingPortal.sessions.create({
     customer: sub.stripeCustomerId,
     return_url: `${appBaseUrl(request)}/`,
   });

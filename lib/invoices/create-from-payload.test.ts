@@ -28,6 +28,7 @@ jest.mock("@/lib/invoices/exchange-rate-autofill", () => ({
   autofillMissingExchangeRate: jest.fn(),
 }));
 
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import {
   BuyerAddressMissingError,
   createInvoiceFromPayload,
@@ -449,6 +450,21 @@ describe("updateDraftInvoiceFromPayload", () => {
     expect(result.invoice.clientName).toBe("Updated Kft.");
     expect(result.invoice.lineItems[0].description).toBe("New line");
     expect(mockUpsertInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces plan_limit_reached instead of throwing when finalizing the draft exceeds the plan", async () => {
+    mockGetInvoiceById.mockResolvedValue(makeInvoice({ id: "inv-1", status: "draft", clientName: "Old Kft." }));
+    mockUpsertInvoice.mockRejectedValue(new PlanLimitReachedError(15));
+
+    const result = await updateDraftInvoiceFromPayload("user-1", "inv-1", {
+      ...validBody,
+      status: "sent",
+      clientZipCode: "1011",
+      clientCity: "Budapest",
+      clientAddress: "Fő utca 1.",
+    });
+
+    expect(result).toEqual({ ok: false, reason: "plan_limit_reached", limit: 15 });
   });
 
   it("surfaces company_profile_incomplete instead of throwing when upsertInvoice refuses to number the draft", async () => {

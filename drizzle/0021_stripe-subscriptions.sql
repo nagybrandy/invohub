@@ -1,7 +1,8 @@
 CREATE TABLE "stripe_event" (
 	"id" text PRIMARY KEY NOT NULL,
 	"type" text NOT NULL,
-	"processed_at" timestamp DEFAULT now() NOT NULL
+	"processed_at" timestamp DEFAULT now() NOT NULL,
+	"completed_at" timestamp
 );
 --> statement-breakpoint
 CREATE TABLE "subscription" (
@@ -30,6 +31,7 @@ CREATE TABLE "subscription_invoice_job" (
 	CONSTRAINT "subscription_invoice_job_stripe_invoice_id_unique" UNIQUE("stripe_invoice_id")
 );
 --> statement-breakpoint
+ALTER TABLE "invoice" ADD COLUMN "issued_at" timestamp;--> statement-breakpoint
 ALTER TABLE "subscription" ADD CONSTRAINT "subscription_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "subscription_invoice_job" ADD CONSTRAINT "subscription_invoice_job_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "subscription_user_id_idx" ON "subscription" USING btree ("user_id");--> statement-breakpoint

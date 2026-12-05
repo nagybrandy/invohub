@@ -1,5 +1,5 @@
 {
-  "id": "bc3c4a52-74b0-4b0f-8353-93bcee1b8370",
+  "id": "ba9b4d8b-0791-46d3-ae04-07bf8fdad405",
   "prevId": "11696b97-67f4-4b97-b85a-313f4fe3561e",
   "version": "7",
   "dialect": "postgresql",
@@ -1363,6 +1363,12 @@
         "pdf_template_snapshot": {
           "name": "pdf_template_snapshot",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },
@@ -2999,6 +3005,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

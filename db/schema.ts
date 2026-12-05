@@ -284,6 +284,12 @@ export const invoice = pgTable(
      * before it changes (lib/invoices/pdf-template/service.ts).
      */
     pdfTemplateSnapshot: jsonb("pdf_template_snapshot"),
+    /**
+     * Server-side moment the document was issued (numbered/finalized). The
+     * plan limit counts by this, never by the client-chosen issueDate.
+     * Nullable: rows issued before billing existed fall back to createdAt.
+     */
+    issuedAt: timestamp("issued_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -821,7 +827,10 @@ export const subscription = pgTable(
 export const stripeEvent = pgTable("stripe_event", {
   id: text("id").primaryKey(),
   type: text("type").notNull(),
+  /** When the event was CLAIMED; a claim never completed within 5 minutes can be reclaimed. */
   processedAt: timestamp("processed_at").notNull().defaultNow(),
+  /** Set once handling finished. Null = claimed but not (yet) processed. */
+  completedAt: timestamp("completed_at"),
 });
 
 /**

@@ -30,11 +30,16 @@ jest.mock("@/lib/receipts/qr-payload", () => ({
     `http://localhost:8081/receipts/view?token=${token}`,
 }));
 
+const mockTx = { insert: jest.fn(), select: jest.fn() };
+jest.mock("@/db/transaction", () => ({
+  runInTransaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(mockTx)),
+}));
 jest.mock("@/lib/billing/enforce", () => ({
   assertCanIssueDocument: jest.fn().mockResolvedValue(undefined),
 }));
 
 import { db } from "@/db";
+import { runInTransaction } from "@/db/transaction";
 import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
@@ -222,6 +227,7 @@ describe("getPublicReceiptByToken", () => {
 describe("createReceipt", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTx.insert.mockImplementation((...a: unknown[]) => mockDb.insert(...a));
     mockDb.select.mockReturnValue(selectChain([]));
     mockDb.insert.mockReturnValue({
       values: jest.fn(() => ({
@@ -245,14 +251,40 @@ describe("createReceipt", () => {
     });
   });
 
-  it("checks the plan limit before inserting, and inserts nothing when refused", async () => {
-    await createReceipt("u1", { totalAmount: 5000 });
-    expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt");
+  describe("plan limit", () => {
+    const ENV_FLAG = process.env.BILLING_ENFORCEMENT_ENABLED;
+    afterEach(() => {
+      if (ENV_FLAG === undefined) delete process.env.BILLING_ENFORCEMENT_ENABLED;
+      else process.env.BILLING_ENFORCEMENT_ENABLED = ENV_FLAG;
+    });
 
-    mockDb.insert.mockClear();
-    (assertCanIssueDocument as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("limit"), { code: "planLimitReached", status: 402 }));
-    await expect(createReceipt("u1", { totalAmount: 5000 })).rejects.toMatchObject({ code: "planLimitReached" });
-    expect(mockDb.insert).not.toHaveBeenCalled();
+    it("with enforcement off: still asks (a no-op) and writes through the plain client, no transaction", async () => {
+      await createReceipt("u1", { totalAmount: 5000 });
+      expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt", expect.anything());
+      expect(runInTransaction).not.toHaveBeenCalled();
+    });
+
+    it("with enforcement on: checks and inserts inside ONE transaction, on the tx handle", async () => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      await createReceipt("u1", { totalAmount: 5000 });
+      expect(runInTransaction).toHaveBeenCalledTimes(1);
+      expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt", expect.objectContaining({ tx: mockTx }));
+      expect(mockTx.insert).toHaveBeenCalled();
+    });
+
+    it("inserts nothing when the limit refuses it", async () => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      (assertCanIssueDocument as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("limit"), { code: "planLimitReached", status: 402 }));
+      await expect(createReceipt("u1", { totalAmount: 5000 })).rejects.toMatchObject({ code: "planLimitReached" });
+      expect(mockTx.insert).not.toHaveBeenCalled();
+      expect(mockDb.insert).not.toHaveBeenCalled();
+    });
+
+    it("a receipt storno passes the storno type and its original, so it is never blocked or counted", async () => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      await createReceipt("u1", { totalAmount: 5000 }, { documentType: "storno", referencedDocumentId: "rcpt-0" });
+      expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "storno", expect.objectContaining({ tx: mockTx, referencedDocumentId: "rcpt-0" }));
+    });
   });
 
   it("creates receipt with generated number", async () => {

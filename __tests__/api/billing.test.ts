@@ -24,9 +24,19 @@ const mockStripe = {
 };
 jest.mock("@/lib/billing/stripe-client", () => ({
   ...jest.requireActual("@/lib/billing/stripe-client"),
-  getStripe: () => mockStripe,
+  getStripe: () => mockGetStripe(),
+  stripeOrResponse: () => {
+    const actual = jest.requireActual("@/lib/billing/stripe-client");
+    try {
+      return { stripe: mockGetStripe() };
+    } catch (e) {
+      if (actual.isBillingNotConfiguredError(e)) return { response: actual.notConfiguredResponse() };
+      throw e;
+    }
+  },
 }));
 
+const mockGetStripe = jest.fn();
 const mockHandle = jest.fn();
 jest.mock("@/lib/billing/webhook", () => ({ handleStripeEvent: (...a: unknown[]) => mockHandle(...a) }));
 
@@ -45,6 +55,7 @@ beforeEach(() => {
   process.env.STRIPE_SECRET_KEY = "sk_test_fake";
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_fake";
   process.env.STRIPE_PRICE_PRO_MONTHLY = "price_fake_pro_m";
+  mockGetStripe.mockReturnValue(mockStripe);
   mockRequireSession.mockResolvedValue(session());
   mockStore.getSubscriptionByUser.mockResolvedValue(null);
   mockStripe.customers.create.mockResolvedValue({ id: "cus_new" });
@@ -105,6 +116,19 @@ describe("POST /api/billing/checkout", () => {
     expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_old" }));
   });
 
+  it.each(["active", "trialing"])("409 alreadySubscribed (pointing to the portal) when a %s subscription exists", async (status) => {
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old", status, plan: "pro" });
+    const res = await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "alreadySubscribed", portalEndpoint: "/api/billing/portal" });
+    expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("allows checkout again once the previous subscription is canceled", async () => {
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old", status: "canceled", plan: "free" });
+    expect((await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }))).status).toBe(200);
+  });
+
   it("400 for the free plan, an unknown plan or a bad interval", async () => {
     for (const body of [{ plan: "free", interval: "monthly" }, { plan: "gold", interval: "monthly" }, { plan: "pro", interval: "weekly" }]) {
       expect((await checkout(req("/api/billing/checkout", body))).status).toBe(400);
@@ -115,6 +139,33 @@ describe("POST /api/billing/checkout", () => {
     const res = await checkout(req("/api/billing/checkout", { plan: "uzlet", interval: "yearly" }));
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ code: "billingNotConfigured" });
+  });
+});
+
+describe("stripe module cannot be loaded", () => {
+  const broken = () => {
+    const { BillingNotConfiguredError } = jest.requireActual("@/lib/billing/stripe-client");
+    mockGetStripe.mockImplementation(() => {
+      throw new BillingNotConfiguredError();
+    });
+  };
+
+  it("checkout answers 503 billingNotConfigured", async () => {
+    broken();
+    const res = await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: "billingNotConfigured" });
+  });
+
+  it("portal answers 503 billingNotConfigured", async () => {
+    broken();
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old" });
+    expect((await portal(req("/api/billing/portal"))).status).toBe(503);
+  });
+
+  it("webhook answers 503 billingNotConfigured", async () => {
+    broken();
+    expect((await webhook(req("/api/stripe/webhook", "{}", { "stripe-signature": "x" }))).status).toBe(503);
   });
 });
 

@@ -1,17 +1,23 @@
 jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/billing/store", () => ({
   claimStripeEvent: jest.fn(),
+  completeStripeEvent: jest.fn(),
   releaseStripeEvent: jest.fn(),
   getSubscriptionByCustomer: jest.fn(),
   saveSubscription: jest.fn(),
 }));
 jest.mock("@/lib/billing/subscription-invoice", () => ({ issueSubscriptionInvoice: jest.fn() }));
+const mockRetrieve = jest.fn();
+jest.mock("@/lib/billing/stripe-client", () => ({
+  getStripe: () => ({ subscriptions: { retrieve: (...a: unknown[]) => mockRetrieve(...a) } }),
+}));
 
 import { handleStripeEvent } from "@/lib/billing/webhook";
-import { claimStripeEvent, getSubscriptionByCustomer, releaseStripeEvent, saveSubscription } from "@/lib/billing/store";
+import { claimStripeEvent, completeStripeEvent, getSubscriptionByCustomer, releaseStripeEvent, saveSubscription } from "@/lib/billing/store";
 import { issueSubscriptionInvoice } from "@/lib/billing/subscription-invoice";
 
 const claim = claimStripeEvent as jest.Mock;
+const complete = completeStripeEvent as jest.Mock;
 const release = releaseStripeEvent as jest.Mock;
 const byCustomer = getSubscriptionByCustomer as jest.Mock;
 const save = saveSubscription as jest.Mock;
@@ -23,6 +29,7 @@ const PERIOD_END = 1798761600; // 2027-01-01T00:00:00Z
 const ev = (type: string, object: Record<string, unknown>, created = 1796000000) =>
   ({ id: `evt_${type}`, type, created, data: { object } }) as never;
 
+/** What Stripe returns when we re-fetch the subscription: the CURRENT truth. */
 const subObject = (over: Record<string, unknown> = {}) => ({
   id: "sub_1",
   customer: "cus_1",
@@ -32,53 +39,49 @@ const subObject = (over: Record<string, unknown> = {}) => ({
   items: { data: [{ price: { id: "price_fake_pro_y" }, current_period_end: PERIOD_END }] },
   ...over,
 });
+const stored = (over: Record<string, unknown> = {}) => ({ userId: "u1", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1", status: "active", pastDueSince: null, ...over });
 
 beforeEach(() => {
   jest.resetAllMocks();
   claim.mockResolvedValue(true);
-  byCustomer.mockResolvedValue({ userId: "u1", stripeCustomerId: "cus_1", pastDueSince: null });
+  byCustomer.mockResolvedValue(stored());
+  mockRetrieve.mockResolvedValue(subObject());
 });
 
-describe("handleStripeEvent", () => {
+describe("claiming and completing", () => {
   it("is a no-op for a duplicate event", async () => {
     claim.mockResolvedValue(false);
-    const result = await handleStripeEvent(ev("customer.subscription.updated", subObject()), { env: ENV });
-    expect(result).toBe("duplicate");
+    expect(await handleStripeEvent(ev("customer.subscription.updated", subObject()), { env: ENV })).toBe("duplicate");
     expect(save).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
   });
 
-  it("ignores event types it does not handle (still claims them)", async () => {
+  it("marks the event completed after handling (so a duplicate is a no-op afterwards)", async () => {
+    await handleStripeEvent(ev("customer.subscription.updated", subObject()), { env: ENV });
+    expect(complete).toHaveBeenCalledWith("evt_customer.subscription.updated");
+  });
+
+  it("ignores (and completes) event types it does not handle", async () => {
     expect(await handleStripeEvent(ev("charge.refunded", {}), { env: ENV })).toBe("ignored");
     expect(save).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalled();
   });
 
-  it("releases the claim and rethrows when processing fails, so Stripe retries", async () => {
+  it("releases the claim and rethrows when processing fails, so Stripe retries; never completes it", async () => {
     save.mockRejectedValue(new Error("db down"));
     await expect(handleStripeEvent(ev("customer.subscription.updated", subObject()), { env: ENV })).rejects.toThrow("db down");
     expect(release).toHaveBeenCalledWith("evt_customer.subscription.updated");
+    expect(complete).not.toHaveBeenCalled();
   });
+});
 
-  it("checkout.session.completed links the customer and subscription to the account", async () => {
-    await handleStripeEvent(
-      ev("checkout.session.completed", {
-        client_reference_id: "u1",
-        customer: "cus_1",
-        subscription: "sub_1",
-        metadata: { userId: "u1", plan: "pro", interval: "yearly" },
-      }),
-      { env: ENV }
-    );
-    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ stripeSubscriptionId: "sub_1", plan: "pro", interval: "yearly", status: "active" }));
-  });
-
-  it("checkout.session.completed without an account reference changes nothing", async () => {
-    await handleStripeEvent(ev("checkout.session.completed", { customer: "cus_1", subscription: "sub_1", metadata: {} }), { env: ENV });
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it.each(["customer.subscription.created", "customer.subscription.updated"])("%s syncs plan, interval, status and period end from the price", async (type) => {
-    await handleStripeEvent(ev(type, subObject({ cancel_at_period_end: true })), { env: ENV });
+describe("state transitions use the CURRENT Stripe state, not the event payload", () => {
+  it.each(["customer.subscription.created", "customer.subscription.updated"])("%s re-fetches the subscription and writes plan, interval, status and period end", async (type) => {
+    mockRetrieve.mockResolvedValue(subObject({ cancel_at_period_end: true }));
+    // the (possibly stale) payload claims something else entirely
+    await handleStripeEvent(ev(type, subObject({ status: "past_due", items: { data: [{ price: { id: "price_fake_alap_m" } }] } })), { env: ENV });
+    expect(mockRetrieve).toHaveBeenCalledWith("sub_1");
     expect(save).toHaveBeenCalledWith(
       "u1",
       "cus_1",
@@ -94,50 +97,121 @@ describe("handleStripeEvent", () => {
     );
   });
 
-  it("subscription.updated to past_due starts the grace clock once", async () => {
-    await handleStripeEvent(ev("customer.subscription.updated", subObject({ status: "past_due" }), 1796000000), { env: ENV });
+  it("a late customer.subscription.updated (active) cannot resurrect a subscription Stripe now reports canceled", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "canceled" }));
+    await handleStripeEvent(ev("customer.subscription.updated", subObject({ status: "active" })), { env: ENV });
+    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ plan: "free", status: "canceled", cancelAtPeriodEnd: false }));
+  });
+
+  it("a late checkout.session.completed does not resurrect a cancelled plan", async () => {
+    byCustomer.mockResolvedValue(stored({ status: "canceled" }));
+    mockRetrieve.mockResolvedValue(subObject({ status: "canceled" }));
+    await handleStripeEvent(
+      ev("checkout.session.completed", { client_reference_id: "u1", customer: "cus_1", subscription: "sub_1", metadata: { userId: "u1", plan: "pro", interval: "yearly" } }),
+      { env: ENV }
+    );
+    expect(mockRetrieve).toHaveBeenCalledWith("sub_1");
+    const patch = save.mock.calls[0][2];
+    expect(patch).toMatchObject({ status: "canceled", plan: "free" });
+  });
+
+  it("checkout.session.completed links customer + subscription and applies the current state", async () => {
+    byCustomer.mockResolvedValue(null);
+    await handleStripeEvent(
+      ev("checkout.session.completed", { client_reference_id: "u1", customer: "cus_1", subscription: "sub_1", metadata: { userId: "u1", plan: "pro", interval: "yearly" } }),
+      { env: ENV }
+    );
+    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ stripeSubscriptionId: "sub_1", plan: "pro", interval: "yearly", status: "active" }));
+  });
+
+  it("checkout.session.completed without an account reference changes nothing", async () => {
+    await handleStripeEvent(ev("checkout.session.completed", { customer: "cus_1", subscription: "sub_1", metadata: {} }), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("an event for a subscription that is not the stored current live one is ignored", async () => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_current", status: "active" }));
+    mockRetrieve.mockResolvedValue(subObject({ id: "sub_old", status: "active" }));
+    await handleStripeEvent(ev("customer.subscription.updated", subObject({ id: "sub_old" })), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("a new subscription is accepted once the stored one has ended", async () => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_old", status: "canceled" }));
+    mockRetrieve.mockResolvedValue(subObject({ id: "sub_new" }));
+    await handleStripeEvent(ev("customer.subscription.created", subObject({ id: "sub_new" })), { env: ENV });
+    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ stripeSubscriptionId: "sub_new", status: "active" }));
+  });
+
+  it("past_due starts the grace clock once and keeps the original start on later events", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "past_due" }));
+    await handleStripeEvent(ev("customer.subscription.updated", subObject(), 1796000000), { env: ENV });
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "past_due", pastDueSince: new Date(1796000000 * 1000) }));
 
     save.mockClear();
     const earlier = new Date("2026-12-01T00:00:00Z");
-    byCustomer.mockResolvedValue({ userId: "u1", stripeCustomerId: "cus_1", pastDueSince: earlier });
-    await handleStripeEvent(ev("customer.subscription.updated", subObject({ status: "past_due" }), 1796000000), { env: ENV });
+    byCustomer.mockResolvedValue(stored({ status: "past_due", pastDueSince: earlier }));
+    await handleStripeEvent(ev("customer.subscription.updated", subObject(), 1796000000), { env: ENV });
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ pastDueSince: earlier }));
   });
 
   it("an unknown price keeps the existing plan rather than guessing", async () => {
-    await handleStripeEvent(ev("customer.subscription.updated", subObject({ items: { data: [{ price: { id: "price_other" }, current_period_end: PERIOD_END }] } })), { env: ENV });
-    const patch = save.mock.calls[0][2];
-    expect(patch).not.toHaveProperty("plan");
+    mockRetrieve.mockResolvedValue(subObject({ items: { data: [{ price: { id: "price_other" }, current_period_end: PERIOD_END }] } }));
+    await handleStripeEvent(ev("customer.subscription.updated", subObject()), { env: ENV });
+    expect(save.mock.calls[0][2]).not.toHaveProperty("plan");
   });
+});
 
-  it("customer.subscription.deleted ends the plan", async () => {
+describe("customer.subscription.deleted", () => {
+  it("ends the plan when it is the stored current subscription", async () => {
     await handleStripeEvent(ev("customer.subscription.deleted", subObject({ status: "canceled" })), { env: ENV });
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ plan: "free", status: "canceled", cancelAtPeriodEnd: false, pastDueSince: null }));
   });
 
-  it("invoice.paid reactivates, clears the grace clock and hands off to the invoice seam", async () => {
-    await handleStripeEvent(ev("invoice.paid", { id: "in_1", customer: "cus_1", amount_paid: 7607, currency: "huf" }), { env: ENV });
+  it("ignores a deleted event of a subscription that is not the stored current one", async () => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_current" }));
+    await handleStripeEvent(ev("customer.subscription.deleted", subObject({ id: "sub_old", status: "canceled" })), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("invoices", () => {
+  it("invoice.paid applies the subscription's current state, clears nothing blindly, and hands off to the invoice seam", async () => {
+    await handleStripeEvent(ev("invoice.paid", { id: "in_1", customer: "cus_1", subscription: "sub_1", amount_paid: 7607, currency: "huf" }), { env: ENV });
+    expect(mockRetrieve).toHaveBeenCalledWith("sub_1");
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "active", pastDueSince: null }));
     expect(issue).toHaveBeenCalledWith({ userId: "u1", stripeInvoiceId: "in_1", amountPaid: 7607, currency: "huf" });
   });
 
-  it("invoice.payment_failed marks past_due and starts the 7-day grace clock", async () => {
-    await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1" }, 1796000000), { env: ENV });
+  it("a late invoice.paid cannot reactivate a subscription Stripe now reports canceled", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "canceled" }));
+    await handleStripeEvent(ev("invoice.paid", { id: "in_1", customer: "cus_1", subscription: "sub_1", amount_paid: 1, currency: "huf" }), { env: ENV });
+    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "canceled", plan: "free" }));
+  });
+
+  it("invoice.paid for an old subscription still records the money received but leaves the account state alone", async () => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_current" }));
+    await handleStripeEvent(ev("invoice.paid", { id: "in_9", customer: "cus_1", subscription: "sub_old", amount_paid: 5, currency: "huf" }), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+    expect(issue).toHaveBeenCalledWith(expect.objectContaining({ stripeInvoiceId: "in_9" }));
+  });
+
+  it("invoice.payment_failed marks past_due (from Stripe's current state) and starts the 7-day grace clock", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "past_due" }));
+    await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1", subscription: "sub_1" }, 1796000000), { env: ENV });
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "past_due", pastDueSince: new Date(1796000000 * 1000) }));
     expect(issue).not.toHaveBeenCalled();
   });
 
-  it("invoice.payment_failed keeps the original grace start on retries", async () => {
-    const earlier = new Date("2026-12-01T00:00:00Z");
-    byCustomer.mockResolvedValue({ userId: "u1", stripeCustomerId: "cus_1", pastDueSince: earlier });
-    await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1" }), { env: ENV });
-    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ pastDueSince: earlier }));
+  it("a stale invoice.payment_failed does not downgrade a subscription that is active again", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "active" }));
+    await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1", subscription: "sub_1" }), { env: ENV });
+    expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "active", pastDueSince: null }));
   });
 
   it("events for an unknown customer are ignored without error", async () => {
     byCustomer.mockResolvedValue(null);
-    await handleStripeEvent(ev("invoice.paid", { id: "in_3", customer: "cus_x", amount_paid: 1 }), { env: ENV });
+    await handleStripeEvent(ev("invoice.paid", { id: "in_3", customer: "cus_x", subscription: "sub_1", amount_paid: 1 }), { env: ENV });
     expect(save).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
   });
