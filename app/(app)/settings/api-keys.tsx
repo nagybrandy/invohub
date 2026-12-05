@@ -182,7 +182,7 @@ export default function ApiKeysSettingsScreen() {
               <Text className={type.meta}>{t("settings.apiKeysScreen.secretHiddenNote")}</Text>
               <Text className={type.meta}>
                 {key.lastUsedAt
-                  ? t("settings.apiKeysScreen.lastUsed", { date: new Date(key.lastUsedAt).toLocaleString() })
+                  ? t("settings.apiKeysScreen.lastUsed", { date: new Date(key.lastUsedAt).toLocaleString(undefined, { numberingSystem: "latn" }) })
                   : t("settings.apiKeysScreen.neverUsed")}
               </Text>
             </Box>

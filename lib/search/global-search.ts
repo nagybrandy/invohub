@@ -6,6 +6,7 @@
 import type { Href } from "expo-router";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { formatDateOnly } from "@/lib/dates/format";
+import { uiLatinDigitsLocale } from "@/lib/i18n/intl-locale";
 import { routes } from "@/lib/navigation";
 import type { Invoice } from "@/lib/invoices/types";
 import type { Client } from "@/lib/clients/service";
@@ -93,7 +94,7 @@ export type SearchResult = {
 export type SearchGroup = { key: SearchGroupKey; results: SearchResult[] };
 
 function dateLocale(locale: string): string {
-  return locale.startsWith("hu") ? "hu-HU" : "en-GB";
+  return uiLatinDigitsLocale(locale);
 }
 
 function joinParts(parts: Array<string | undefined | null>): string {
