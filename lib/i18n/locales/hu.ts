@@ -1255,6 +1255,7 @@ export default {
         dispatch: "Nyelv és kiküldés",
       },
       sellerMissing: "Hiányzó cégadatok",
+      lineDescriptionMissing: "Megnevezés hiányzik – a tétel nem kerül a számlára",
       done: "Kész",
       editorTitle: "{{field}} szerkesztése",
     },

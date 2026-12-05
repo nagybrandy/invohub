@@ -292,8 +292,9 @@ describe("ComposerPdfView — required fields are red, not colour only", () => {
     for (const id of ["buyer", "line:l1"]) {
       expect(find(tree, `composer-region-badge-${id}`)).toHaveLength(1);
       const button = tree.root.findAll((n) => n.props?.testID === `composer-region-${id}` && n.props.accessibilityLabel)[0];
-      expect(button.props.accessibilityLabel).toContain("composer.region.state.missing");
-      expect(find(tree, `composer-region-message-${id}`)).toHaveLength(1);
+      expect(button.props.accessibilityLabel).toMatch(/composer\.region\.state\.(missing|error)/);
+      // the message is not drawn over the printed text (accessibility hint, rail and editor carry it)
+      expect(find(tree, `composer-region-message-${id}`)).toHaveLength(0);
     }
     // a prefilled default is quiet: tag, no badge
     expect(find(tree, "composer-region-badge-issueDate")).toHaveLength(0);
@@ -515,7 +516,14 @@ describe("ComposerPdfView — 375px", () => {
     list.regions = [{ id: "buyer", page: 0, x: 300, y: 400, w: 120, h: 6 }, ...list.regions.filter((r) => r.id === "footer")];
     setLayout({}, list);
     const { tree } = render(makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" }), { width: 375 });
-    expect(find(tree, "composer-region-buyer")[0].props.style.height).toBeGreaterThanOrEqual(43.9);
+    // the rect itself is tiny; a tap 15px below it still reaches it through the page's tap layer
+    const rect = find(tree, "composer-region-buyer")[0].props.style;
+    act(() => {
+      tree.root.findAll((n) => n.props?.testID === "composer-paper-tap-0" && typeof n.props.onPress === "function")[0].props.onPress({
+        nativeEvent: { locationX: rect.left + 5, locationY: rect.top + rect.height + 15 },
+      });
+    });
+    expect(find(tree, "editor-content-buyer")).toHaveLength(1);
   });
 
   it("on a phone the checklist folds into the missing-count chip: the paper starts at the top and gets the whole width", () => {
@@ -547,30 +555,31 @@ describe("ComposerPdfView — round 2 polish", () => {
   it("ALAP is a dotted underline plus a small tag drawn over the paper, never in its flow", () => {
     const { tree } = render(makeComposer());
     const tag = find(tree, "composer-region-default-issueDate")[0];
-    expect(tag.props.className).toContain("absolute");
+    expect(find(tree, "composer-region-defaultbox-issueDate")[0].props.className).toContain("absolute");
     const box = find(tree, "composer-region-box-issueDate")[0];
     expect(box.props.className).toContain("pointer-events-none");
     expect(find(tree, "composer-region-underline-issueDate")[0].props.className).toContain("border-dotted");
+    // web Text drops `style`: the size is a class, the position is a wrapper Box's style
+    expect(JSON.stringify(tag.props.style)).not.toMatch(/fontSize|"top"/);
+    expect(tag.props.className).toMatch(/text-\[\d(\.\d)?px\]/);
   });
 
   it("an incomplete seller shows only a short message and opens Settings, not an editor", () => {
     const { tree } = render(makeComposer({ profileIncomplete: true }));
-    expect(find(tree, "composer-region-message-seller")).toHaveLength(1);
-    expect(text(tree)).toContain("composer.region.sellerMissing");
-    expect(text(tree)).not.toContain("invoices.composer.companyProfileIncomplete");
+    expect(find(tree, "composer-region-message-seller")).toHaveLength(0);
+    expect(find(tree, "composer-region-seller")[0].props.accessibilityHint).toBe("composer.region.sellerMissing");
     press(tree, "composer-region-seller");
     expect(mockPush).toHaveBeenCalledWith(routes.settingsCompany);
     expect(find(tree, "composer-editor-popover")).toHaveLength(0);
   });
 
-  it("an empty red region gets a touch target at least 56px tall and its message under it", () => {
+  it("an empty red region gets a touch target at least 56px tall", () => {
     const list = makeList();
     list.regions = [{ id: "buyer", page: 0, x: 300, y: 400, w: 120, h: 6 }, ...list.regions.filter((r) => r.id === "footer")];
     setLayout({}, list);
     const { tree } = render(makeComposer(), { width: 1440 });
     const target = find(tree, "composer-region-buyer")[0];
     expect(target.props.style.height).toBeGreaterThanOrEqual(55.9);
-    expect(find(tree, "composer-region-message-buyer")).toHaveLength(1);
   });
 });
 
@@ -617,16 +626,29 @@ describe("ComposerPdfView — first load that failed", () => {
 });
 
 describe("ComposerPdfView — touch", () => {
-  it("on a phone every hotspot is at least 44x44 even between close neighbours", () => {
-    const { tree } = render(makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" }), { width: 375 });
-    const spots = tree.root.findAll(
-      (n) => typeof n.type === "string" && typeof n.props?.testID === "string" && /^composer-region-[^-]+$|^composer-region-(line:|seller|dueDate|notes)/.test(n.props.testID) && n.props.style && n.props.style.width !== undefined
-    );
-    expect(spots.length).toBeGreaterThan(8);
-    for (const spot of spots) {
-      expect(spot.props.style.height).toBeGreaterThanOrEqual(43.9);
-      expect(spot.props.style.width).toBeGreaterThanOrEqual(43.9);
-    }
+  const tap = (tree: TestRenderer.ReactTestRenderer, xPt: number, yPt: number, k: number) =>
+    act(() => {
+      tree.root.findAll((n) => n.props?.testID === "composer-paper-tap-0" && typeof n.props.onPress === "function")[0].props.onPress({ nativeEvent: { locationX: xPt * k, locationY: yPt * k } });
+    });
+  const K_PHONE = (375 - 8) / PAGE.w;
+
+  it("on a phone a tap between close neighbours goes to the nearest region (docType vs number)", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }), { width: 375 });
+    tap(tree, 450, 60.4, K_PHONE); // 0.4pt under docType, 1.6pt above number
+    expect(find(tree, "composer-editor-sheet")[0].props.accessibilityHint).toBe("presentation:sheet");
+    expect(find(tree, "editor-content-dates")).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).toContain("composer.region.label.docType");
+  });
+
+  it("a tap far from every region opens nothing", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }), { width: 375 });
+    tap(tree, 5, 700, K_PHONE);
+    expect(find(tree, "composer-editor-sheet")).toHaveLength(0);
+  });
+
+  it("desktop has no tap layer: the per-region slop does the job", () => {
+    const { tree } = render(makeComposer(), { width: 1440 });
+    expect(find(tree, "composer-paper-tap-0")).toHaveLength(0);
   });
 });
 
@@ -645,11 +667,11 @@ describe("ComposerPdfView — overlays stay off the printed text", () => {
   it("the ALAP tag is sized from the scale and sits under the rect, not over its text", () => {
     const phone = render(makeComposer(), { width: 375 });
     const desk = render(makeComposer(), { width: 1440 });
-    const flat = (style: unknown) => Object.assign({}, ...(Array.isArray(style) ? style : [style]).filter(Boolean));
-    const small = flat(find(phone.tree, "composer-region-default-issueDate")[0]!.props.style);
-    const big = flat(find(desk.tree, "composer-region-default-issueDate")[0]!.props.style);
-    expect(small.fontSize).toBeLessThan(big.fontSize);
-    expect(big.top).toBeGreaterThanOrEqual(36 * K_DESKTOP);
+    const sizeOf = (tree: TestRenderer.ReactTestRenderer) =>
+      Number(/text-\[(\d(?:\.\d)?)px\]/.exec(find(tree, "composer-region-default-issueDate")[0]!.props.className)![1]);
+    expect(sizeOf(phone.tree)).toBeLessThanOrEqual(sizeOf(desk.tree));
+    const wrap = find(desk.tree, "composer-region-defaultbox-issueDate")[0]!.props.style;
+    expect(wrap.top).toBeGreaterThanOrEqual(36 * K_DESKTOP);
   });
 });
 
@@ -675,8 +697,45 @@ describe("ComposerPdfView — fonts changing", () => {
     expect(find(tree, "paper-page-box-0")).toHaveLength(1);
     expect(find(tree, "paper-page-box-1")).toHaveLength(0);
     expect(find(tree, "composer-paper-loading")).toHaveLength(0);
+    expect(find(tree, "composer-paper-refreshing")).toHaveLength(1);
     mockFontsReady = true;
     update(makeComposer());
     expect(find(tree, "paper-page-box-1")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — messages live in the rail and the editor, not on the paper", () => {
+  it("the rail names what is needed under each entry", () => {
+    const { tree } = render(makeComposer());
+    expect(find(tree, "composer-todo-message-buyer")).toHaveLength(1);
+    expect(find(tree, "composer-region-message-buyer")).toHaveLength(0);
+  });
+
+  it("the open editor says what is wrong with its region", () => {
+    const { tree } = render(makeComposer());
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-message")).toHaveLength(1);
+  });
+
+  it("a filled region's editor has no message", () => {
+    const { tree } = render(makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" }));
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-message")).toHaveLength(0);
+  });
+});
+
+describe("ComposerPdfView — a line with a price but no description", () => {
+  const orphan = () => {
+    const c = makeComposer();
+    c.lineItems = [makeLineItem({ id: "l1", description: "", unitPrice: 5000, quantity: 2 })];
+    return c;
+  };
+
+  it("is red with the 'not issued' message, not a quiet ALAP", () => {
+    const { tree } = render(orphan());
+    expect(find(tree, "composer-region-badge-line:l1")).toHaveLength(1);
+    expect(find(tree, "composer-region-default-line:l1")).toHaveLength(0);
+    expect(find(tree, "composer-todo-line:l1")).toHaveLength(1);
+    expect(find(tree, "composer-todo-message-line:l1")[0].props.children).toBe("composer.region.lineDescriptionMissing");
   });
 });

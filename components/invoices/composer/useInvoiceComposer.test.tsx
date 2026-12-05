@@ -1237,3 +1237,24 @@ describe("goToNextStep — the wizard refuses to walk past a required field", ()
   });
 });
 
+describe("useInvoiceComposer totals", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    setupApiFetch();
+  });
+
+  it("the bottom bar adds up the lines that will be issued, exactly like the paper", async () => {
+    const ref = await renderComposer({ mode: "create" });
+    const first = ref.current!.lineItems[0]!;
+    await act(async () => {
+      ref.current!.updateLineItem(first.id, { description: "Munka", quantity: 1, unitPrice: 1000, vatRate: 0, vatCategory: "AAM" });
+      ref.current!.addLineItem();
+    });
+    const second = ref.current!.lineItems[1]!;
+    await act(async () => {
+      ref.current!.updateLineItem(second.id, { description: "", quantity: 2, unitPrice: 5000, vatRate: 0, vatCategory: "AAM" });
+    });
+    expect(ref.current!.totals.totalAmount).toBe(1000);
+    expect(ref.current!.draftInvoice.lineItems).toHaveLength(1);
+  });
+});

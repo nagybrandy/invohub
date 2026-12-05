@@ -3,6 +3,7 @@ import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import {
   PAPER_MAX_SCALE,
   hotspotHitSlop,
+  nearestHotspotIndex,
   popoverPosition,
   daysBetween,
   editorPresentation,
@@ -188,5 +189,40 @@ describe("hotspotHitSlop", () => {
     const b = { x: 0, y: 20, w: 100, h: 20 };
     expect(hotspotHitSlop(a, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
     expect(hotspotHitSlop(b, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+  });
+});
+
+describe("nearestHotspotIndex (touch)", () => {
+  // phone paper (k ~ 0.62): the doc type, the number under it, and three meta cells
+  const docType = { x: 247, y: 21, w: 99, h: 16 };
+  const number = { x: 247, y: 38, w: 99, h: 9 };
+  const issue = { x: 21, y: 80, w: 62, h: 22 };
+  const fulfil = { x: 83, y: 80, w: 62, h: 22 };
+  const due = { x: 145, y: 80, w: 62, h: 22 };
+  const all = [docType, number, issue, fulfil, due];
+
+  it("a tap inside a rect is that rect", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 25 }, all)).toBe(0);
+    expect(nearestHotspotIndex({ x: 300, y: 42 }, all)).toBe(1);
+  });
+
+  it("a tap in the gap goes to the closer one", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 37.2 }, all)).toBe(0);
+    expect(nearestHotspotIndex({ x: 300, y: 37.9 }, all)).toBe(1);
+  });
+
+  it("a tap just below a thin rect (finger overshoot) still reaches it, up to 22px", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 47 + 20 }, all)).toBe(1);
+    expect(nearestHotspotIndex({ x: 300, y: 47 + 23 }, all)).toBe(-1);
+  });
+
+  it("between side-by-side meta cells it picks the nearer cell, and far away it picks nothing", () => {
+    expect(nearestHotspotIndex({ x: 80, y: 110 }, all)).toBe(2);
+    expect(nearestHotspotIndex({ x: 86, y: 110 }, all)).toBe(3);
+    expect(nearestHotspotIndex({ x: 10, y: 400 }, all)).toBe(-1);
+  });
+
+  it("overlapping rects: the smaller one wins inside both", () => {
+    expect(nearestHotspotIndex({ x: 5, y: 5 }, [{ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 10, h: 10 }])).toBe(1);
   });
 });

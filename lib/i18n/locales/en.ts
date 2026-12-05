@@ -1256,6 +1256,7 @@ export default {
         dispatch: "Language and sending",
       },
       sellerMissing: "Company details missing",
+      lineDescriptionMissing: "Description missing - this line is not put on the invoice",
       done: "Done",
       editorTitle: "Edit {{field}}",
     },

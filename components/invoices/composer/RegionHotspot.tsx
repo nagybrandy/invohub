@@ -2,8 +2,9 @@
 // One clickable region of the composer's paper (spec §2.3, §7). The paper
 // itself is the real renderer's drawing (PaperCanvas); a hotspot is a real
 // button laid over its rect, so it can never change the paper's layout. The
-// state is never colour only: red outline + a square "!" badge + a visible
-// message naming what is needed + an accessible name carrying the state
+// state is never colour only: red outline + a square "!" badge + an accessible
+// name carrying the state (the message lives in the rail and the editor, never
+// over the printed text; only the in-flow chrome buttons show it)
 // ("Vevő — kötelező, még hiányzik"). A default value is a dotted underline
 // plus an "ALAP" pill; a locked one shows a lock.
 //
@@ -68,7 +69,7 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
   // Overlays sit at the rect's corner / below it, never over its printed text.
   const kk = k / K_REF;
   const badge = Math.round(Math.min(18, Math.max(12, 18 * kk)));
-  const tagFont = Math.round(Math.min(9, Math.max(6, 8 * kk)) * 10) / 10;
+  const tagSmall = kk < 0.8;
   const lockSize = Math.round(Math.min(11, Math.max(7, 9 * kk)));
   const decorations = secondary ? null : (
     <>
@@ -88,13 +89,19 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
         />
       ) : null}
       {status === "default" && defaultTag ? (
-        <Text
-          className="absolute left-0 rounded bg-neutral-wash px-1 font-bold text-muted-ink"
-          style={{ fontSize: tagFont, top: rect ? rect.h + 1 : undefined, bottom: rect ? undefined : -12 }}
-          testID={`composer-region-default-${id}`}
+        // Web `Text` drops `style`: the position is the wrapper Box's, the size a class.
+        <Box
+          className="absolute left-0"
+          style={rect ? { top: rect.h + 1 } : { bottom: -12 }}
+          testID={`composer-region-defaultbox-${id}`}
         >
-          {defaultTag}
-        </Text>
+          <Text
+            className={`rounded bg-neutral-wash px-1 font-bold text-muted-ink ${tagSmall ? "text-[7px]" : "text-[8px]"}`}
+            testID={`composer-region-default-${id}`}
+          >
+            {defaultTag}
+          </Text>
+        </Box>
       ) : null}
       {status === "locked" ? (
         <Box className="absolute" style={{ right: -lockSize - 2, top: 0 }} testID={`composer-region-lock-${id}`}>
@@ -104,7 +111,7 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
     </>
   );
   const messageNode =
-    !secondary && red && message ? (
+    !rect && !secondary && red && message ? (
       <Text className="mt-0.5 rounded bg-[#FEF4F3] px-1 text-[10px] font-semibold text-[#8C1D18]" testID={`composer-region-message-${id}`}>
         {message}
       </Text>
@@ -154,11 +161,6 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
       >
         {decorations}
       </Box>
-      {messageNode ? (
-        <Box className="pointer-events-none absolute max-w-[260px]" style={{ left: slop.left, top: slop.top + rect.h + 2 }}>
-          {messageNode}
-        </Box>
-      ) : null}
     </Pressable>
   );
 });

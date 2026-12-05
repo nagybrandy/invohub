@@ -32,6 +32,7 @@ import {
   PAPER_DESIGN_WIDTH,
   PAPER_MAX_SCALE,
   RAIL_MIN_WIDTH,
+  nearestHotspotIndex,
   editorPresentation,
   hotspotHitSlop,
   paperScaleForWidth,
@@ -211,17 +212,52 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     );
   };
 
-  /** The hotspots over page `index`: touch targets of at least 44px (56 when red), neighbours splitting the gap. */
+  /**
+   * The hotspots over page `index`. Desktop / tablet: touch targets of at least
+   * 44px (56 when red), neighbours splitting the gap. Phone: exact rects plus
+   * one tap layer under them that sends a tap to the nearest rect within 22px
+   * (overlapping slops would leave only a sliver reachable).
+   */
   const overlay = (index: number) => {
     const here = hotspots.filter((spot) => spot.page === index);
-    return here.map((spot) => {
+    const nodes = here.map((spot) => {
       const state = regions.regions[spot.id];
       const red = state?.status === "missing" || state?.status === "error";
-      // Touch: a finger needs the full 44px whatever the neighbours (the larger target wins).
-      const slop = hotspotHitSlop(spot.rect, here.map((o) => o.rect), red ? 56 : 44, { yieldToNeighbours: !phone });
+      const slop = phone ? undefined : hotspotHitSlop(spot.rect, here.map((o) => o.rect), red ? 56 : 44);
       return regionView(spot.id, spot.testID, spot.rect, slop, undefined, spot.testID !== `composer-region-${spot.id}`);
     });
+    if (!phone) return nodes;
+    const onTap = (event: { nativeEvent: { locationX: number; locationY: number } }) => {
+      const hit = nearestHotspotIndex({ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }, here.map((o) => o.rect));
+      const spot = hit >= 0 ? here[hit] : undefined;
+      if (!spot) return;
+      if (spot.id === "seller" && (regions.regions.seller?.status ?? "filled") === "error") router.push(routes.settingsCompany);
+      else open(spot.id as RegionId);
+    };
+    return [
+      <Pressable
+        key="paper-tap"
+        testID={`composer-paper-tap-${index}`}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        className="absolute"
+        style={{ left: 0, top: 0, width: pageW * k, height: pageH * k }}
+        onPress={onTap}
+      />,
+      ...nodes,
+    ];
   };
+
+  /** What is wrong with a region, in words (rail and editor; the paper only carries the "!"). */
+  const messageOf = (id: string): string | undefined => {
+    const state = regions.regions[id];
+    return state && (state.status === "missing" || state.status === "error") && state.messageKey ? t(state.messageKey) : undefined;
+  };
+  const editorMessage = openId && messageOf(openId) ? (
+    <Text className="rounded bg-[#FEF4F3] px-2 py-1 text-[13px] font-semibold text-[#8C1D18]" testID="composer-editor-message">
+      {messageOf(openId)}
+    </Text>
+  ) : null;
 
   const addLineState = regions.regions.addLine?.status ?? "filled";
 
@@ -245,7 +281,14 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
             <Box className="h-[18px] w-[18px] items-center justify-center rounded-sm bg-[#B3261E]">
               <Text className="text-[12px] font-bold text-white">!</Text>
             </Box>
-            <Text className="flex-1 text-[13px] text-ink">{t(labelKeyOf(id))}</Text>
+            <Box className="min-w-0 flex-1">
+              <Text className="text-[13px] text-ink">{t(labelKeyOf(id))}</Text>
+              {messageOf(id) ? (
+                <Text className="text-[12px] text-[#8C1D18]" testID={`composer-todo-message-${id}`}>
+                  {messageOf(id)}
+                </Text>
+              ) : null}
+            </Box>
           </Pressable>
         ))
       )}
@@ -351,6 +394,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
             >
               <Heading className="text-sm font-semibold text-ink">{title}</Heading>
               <ScrollView keyboardShouldPersistTaps="handled" className="max-h-[420px]">
+                {editorMessage}
                 <RegionEditorBody id={openId} composer={composer} />
               </ScrollView>
               <Box className="flex-row justify-end">{done}</Box>
@@ -401,6 +445,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
           footer={done}
           testID="composer-editor-sheet"
         >
+          {editorMessage}
           {openId ? <RegionEditorBody id={openId} composer={composer} /> : null}
         </Sheet>
       ) : null}

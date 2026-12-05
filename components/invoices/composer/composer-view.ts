@@ -166,3 +166,29 @@ export function parseVatSelectValue(value: string): { category: string; rate: nu
   if (value.startsWith("normal:")) return { category: "normal", rate: Number(value.slice(7)) };
   return { category: value, rate: null };
 }
+
+/**
+ * Touch: which rect a tap at `point` (screen px, page coordinates) means.
+ * Overlapping per-region slops would let the later one win and leave the
+ * reachable area small, so the paper resolves the tap itself: the rect the
+ * point is inside (the smaller one when several), else the nearest one within
+ * `maxPx`. -1 when none is close. Pure.
+ */
+export function nearestHotspotIndex(point: { x: number; y: number }, rects: readonly HotspotRect[], maxPx = 22): number {
+  let best = -1;
+  let bestDistance = Infinity;
+  let bestArea = Infinity;
+  rects.forEach((r, index) => {
+    const dx = Math.max(r.x - point.x, 0, point.x - (r.x + r.w));
+    const dy = Math.max(r.y - point.y, 0, point.y - (r.y + r.h));
+    const distance = Math.hypot(dx, dy);
+    if (distance > maxPx) return;
+    const area = r.w * r.h;
+    if (distance < bestDistance - 1e-9 || (Math.abs(distance - bestDistance) <= 1e-9 && area < bestArea)) {
+      best = index;
+      bestDistance = distance;
+      bestArea = area;
+    }
+  });
+  return best;
+}
