@@ -1,0 +1,55 @@
+{
+  "dto": {
+    "id": 1241,
+    "number": "1241",
+    "status": "completed",
+    "created_at": "2026-12-05T09:02:11+00:00",
+    "paid_at": "2026-12-05T09:03:40+00:00",
+    "completed_at": "2026-12-05T10:14:00+00:00",
+    "currency": "HUF",
+    "prices_include_tax": true,
+    "total": "12700.00",
+    "total_tax": "2700.00",
+    "customer_note": "Kérem csomagolják ajándéknak.",
+    "billing": {
+      "first_name": "Márta",
+      "last_name": "Kovács",
+      "company": "",
+      "email": "marta@example.hu",
+      "country": "HU",
+      "postcode": "1117",
+      "city": "Budapest",
+      "address_1": "Fehérvári út 12.",
+      "address_2": ""
+    },
+    "shipping": null,
+    "is_company": false,
+    "tax_number": "",
+    "eu_vat_number": "",
+    "items": [
+      {
+        "type": "product",
+        "name": "Kézműves szappan – levendula",
+        "sku": "SZ-LEV-100",
+        "quantity": 1,
+        "total": "10000.00",
+        "total_tax": "2700.00",
+        "subtotal": "10000.00",
+        "rate_percent": null
+      }
+    ],
+    "coupons": [],
+    "payment_method": "stripe",
+    "payment_method_title": "Bankkártya",
+    "transaction_id": "ch_test_1",
+    "shop_url": "https://minta-bolt.hu"
+  },
+  "settings": {
+    "test_mode": false,
+    "plugin_version": "1.0.0",
+    "card_gateways": [
+      "stripe",
+      "barion"
+    ]
+  }
+}

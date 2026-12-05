@@ -1,0 +1,38 @@
+// Contract test: payloads produced by the WooCommerce plugin's PHP PayloadBuilder
+// (integrations/woocommerce/tests/fixtures/payloads, regenerated with
+// `php integrations/woocommerce/tests/generate-fixtures.php`) must pass the
+// server's request validator, so the PHP and TS sides cannot drift.
+import { readdirSync, readFileSync } from "fs";
+import path from "path";
+
+import { validateWebshopOrder } from "@/lib/webshop/order-schema";
+
+const DIR = path.join(process.cwd(), "integrations/woocommerce/tests/fixtures/payloads");
+const files = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
+
+describe("WooCommerce plugin payload contract", () => {
+  it("ships a meaningful fixture set", () => {
+    expect(files.length).toBeGreaterThanOrEqual(7);
+  });
+
+  it.each(files)("%s validates against validateWebshopOrder", (file) => {
+    const body = JSON.parse(readFileSync(path.join(DIR, file), "utf8"));
+    const result = validateWebshopOrder(body);
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it("keeps the semantic fields the server relies on", () => {
+    const read = (n: string) => JSON.parse(readFileSync(path.join(DIR, `${n}.json`), "utf8"));
+    expect(read("test-mode").mode).toBe("test");
+    expect(read("hu-b2c-gross").mode).toBe("live");
+    const multi = validateWebshopOrder(read("multi-rate-null"));
+    if (!multi.ok) throw new Error("unreachable");
+    expect(multi.order.lines[0].taxRatePercent).toBeNull();
+    const b2b = validateWebshopOrder(read("b2b-taxnumber"));
+    if (!b2b.ok) throw new Error("unreachable");
+    expect(b2b.order.buyer).toMatchObject({ isCompany: true, taxNumber: "12345676-2-41" });
+    const eu = validateWebshopOrder(read("eu-consumer-missing-billing"));
+    if (!eu.ok) throw new Error("unreachable");
+    expect(eu.order.buyer.euVatNumber).toBe("ATU12345678");
+  });
+});
