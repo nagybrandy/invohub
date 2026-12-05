@@ -83,7 +83,7 @@ module.exports = async (req, res) => {
     req.url ?? "/",
     {
       marketingHost: process.env.MARKETING_HOST ?? "invohub.hu",
-      appHost: process.env.APP_HOST ?? "www.invohub.hu",
+      appHost: process.env.APP_HOST ?? "app.invohub.hu",
     },
   );
 

@@ -10,7 +10,7 @@ import { jsonResponse, requireActor, requireSession, unauthorizedResponse } from
 
 const PERSON = { user: { id: "person-1", name: "Kovács Anna", email: "anna@x.hu", role: "entrepreneur" }, session: { id: "s" } };
 const req = (path: string, init: { method?: string; headers?: Record<string, string> } = {}) =>
-  new Request(`https://www.invohub.hu${path}`, { method: init.method ?? "GET", headers: init.headers });
+  new Request(`https://app.invohub.hu${path}`, { method: init.method ?? "GET", headers: init.headers });
 
 describe("api session helpers", () => {
   it("unauthorizedResponse returns 401 JSON", async () => {

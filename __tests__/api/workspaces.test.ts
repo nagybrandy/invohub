@@ -46,7 +46,7 @@ import { InviteLimitError, WorkspaceLimitError } from "@/lib/workspaces/service"
 
 const PERSON = { user: { id: "p1", name: "Kovács Anna", email: "anna@x.hu" } };
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-  new Request(`https://www.invohub.hu${path}`, { method: "POST", body: JSON.stringify(body), headers });
+  new Request(`https://app.invohub.hu${path}`, { method: "POST", body: JSON.stringify(body), headers });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -96,7 +96,7 @@ describe("POST /api/workspaces/invites", () => {
     const res = await invitePost(post("/api/workspaces/invites", { email: "Konyvelo@Pelda.hu", role: "accountant" }));
     expect(res.status).toBe(201);
     const body = await res.json();
-    expect(body.inviteUrl).toBe("https://www.invohub.hu/invite?token=TOKEN123");
+    expect(body.inviteUrl).toBe("https://app.invohub.hu/invite?token=TOKEN123");
     expect(body.emailSent).toBe(true);
     expect(mockService.createInvite).toHaveBeenCalledWith(expect.objectContaining({ accountId: "ws-aaaaaa", role: "accountant", invitedBy: "p1" }));
     expect(mockSendEmail.mock.calls[0][0]).toMatchObject({ to: "konyvelo@pelda.hu" });

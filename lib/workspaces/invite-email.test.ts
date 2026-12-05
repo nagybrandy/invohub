@@ -1,7 +1,7 @@
 import { buildInviteEmail } from "@/lib/workspaces/invite-email";
 
 describe("buildInviteEmail", () => {
-  const base = { url: "https://www.invohub.hu/invite?token=abc", accountName: "Kovács Anna e.v.", inviterName: "Kovács Anna", role: "accountant" as const, expiresInDays: 14 };
+  const base = { url: "https://app.invohub.hu/invite?token=abc", accountName: "Kovács Anna e.v.", inviterName: "Kovács Anna", role: "accountant" as const, expiresInDays: 14 };
 
   it("names the account, the inviter and the role, with the link in both bodies", () => {
     const m = buildInviteEmail(base);
@@ -9,7 +9,7 @@ describe("buildInviteEmail", () => {
     for (const body of [m.text, m.html]) {
       expect(body).toContain("Kovács Anna e.v.");
       expect(body).toContain("könyvelő");
-      expect(body).toContain("https://www.invohub.hu/invite?token=abc");
+      expect(body).toContain("https://app.invohub.hu/invite?token=abc");
       expect(body).toContain("14 napig");
     }
   });
