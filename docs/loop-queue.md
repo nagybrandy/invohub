@@ -2050,6 +2050,17 @@ Remaining for the launch gate:
       - Status filter is single-choice, because the API takes one status.
       - Főoldal has no quarter switcher and no NAV-resend or reminder buttons.
 
+- [x] **Own logo upload on invoices** — PNG/JPEG/SVG up to 500 KB, preview /
+      replace / remove in Settings > Számla testreszabása, drawn on the invoice
+      PDF (the same PDF is the preview and detail view). Stored in the existing
+      `company.logo_url` column as a validated data: URI (no migration).
+      `POST/GET/DELETE /api/company/logo`, magic-byte sniffing, SVG reject
+      list (`lib/companies/logo-validation.ts`). `PUT /api/companies` no longer
+      accepts `logoUrl`; the PDF renderer never fetches a URL. Shipped on
+      `feat/invoice-logo-upload`; the settings block is deliberately minimal
+      (design pass to follow). Open: SVG is not drawn in the PDF (pdfkit; falls
+      back to the monogram) and native has no file picker dependency yet.
+
 ### Owner feedback 2026-11-06 (screenshots of Főoldal and Új számla, desktop)
 
 Planned 2026-11-06; scheduled to start 2026-11-07 afternoon, one item at a
