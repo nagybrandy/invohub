@@ -1307,7 +1307,20 @@ export default {
       queue: { title: "Minden befizetés párosítva", description: "Nincs jóváhagyásra váró tétel." },
       filter: { title: "Nincs ilyen állapotú tétel" },
     },
-    history: { title: "Tétel története" },
+    history: {
+      title: "Tétel története",
+      action: {
+        imported: "Beolvasva",
+        auto_confirmed: "Automatikusan párosítva",
+        confirmed: "Párosítva",
+        rejected: "Elutasítva",
+        ignored: "Figyelmen kívül hagyva",
+        restored: "Visszaállítva",
+        undone: "Párosítás visszavonva",
+        payment_failed: "A fizetés rögzítése nem sikerült",
+        undo_failed: "A visszavonás nem sikerült",
+      },
+    },
   },
   bulk: {
     title: "Tömeges feltöltés",

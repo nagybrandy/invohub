@@ -622,7 +622,13 @@ export async function rejectCandidate(
   return (await deps.repo.getTransaction(userId, transactionId))!;
 }
 
-export async function ignoreTransaction(userId: string, transactionId: string, actor: Actor, deps: BankDeps): Promise<TxRow> {
+export async function ignoreTransaction(
+  userId: string,
+  transactionId: string,
+  actor: Actor,
+  deps: BankDeps,
+  reason?: string
+): Promise<TxRow> {
   await loadOwnTx(userId, transactionId, deps);
   const claimed = await deps.repo.claimTransactionStatus(userId, transactionId, ["needs_review", "unmatched"], "ignored");
   if (!claimed) throw new BankError("conflict", 409);
@@ -631,7 +637,7 @@ export async function ignoreTransaction(userId: string, transactionId: string, a
     ignoredAt: deps.now().toISOString(),
     ignoredByUserId: actor.type === "user" ? actor.userId : null,
   });
-  await logEvent(userId, deps, { transactionId, action: "ignored", actor });
+  await logEvent(userId, deps, { transactionId, action: "ignored", actor, detail: reason ? { reason } : undefined });
   return (await deps.repo.getTransaction(userId, transactionId))!;
 }
 

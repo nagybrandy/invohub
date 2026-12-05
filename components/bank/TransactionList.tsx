@@ -81,13 +81,13 @@ export function TransactionList({ transactions, counts, filter, onFilter, onOpen
             <HStack className="items-start justify-between gap-3">
               <VStack className="min-w-0 flex-1" space="xs">
                 <Text className={type.itemTitle}>{row.counterpartyName || t("bank.list.noName")}</Text>
-                <Text className={type.meta}>
+                <Text className={`break-words ${type.meta}`}>
                   {row.bookingDate}
                   {row.remittanceUnstructured ? ` · ${row.remittanceUnstructured}` : ""}
                 </Text>
                 <BankStatusChip status={row.status} overpaid={Number(row.unallocatedAmount ?? 0) > 0} />
               </VStack>
-              <Text className={`${type.itemTitle} ${type.money}`}>{formatBankAmount(row.amount, row.currency)}</Text>
+              <Text className={`shrink-0 ${type.itemTitle} ${type.money}`}>{formatBankAmount(row.amount, row.currency)}</Text>
             </HStack>
           </Pressable>
         ))}

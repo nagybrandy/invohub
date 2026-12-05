@@ -142,6 +142,15 @@ describe("account scoping", () => {
     expect(mockFake.state.txs[0].status).toBe("needs_review");
   });
 
+  it("ignore stores a valid reason in the audit event and rejects an unknown one", async () => {
+    const txId = await seed();
+    expect((await ignorePost(postJson("/i", { reason: "bogus" }), params(txId))).status).toBe(400);
+    expect(mockFake.state.txs[0].status).toBe("needs_review");
+    expect((await ignorePost(postJson("/i", { reason: "private" }), params(txId))).status).toBe(200);
+    const ev = mockFake.state.events.find((e: { action: string }) => e.action === "ignored");
+    expect(JSON.parse(ev.detail ?? "{}")).toMatchObject({ reason: "private" });
+  });
+
   it("confirm validates the body, then records a partial payment as the real actor", async () => {
     const txId = await seed();
     expect((await confirmPost(postJson("/c", { allocations: [] }), params(txId))).status).toBe(400);

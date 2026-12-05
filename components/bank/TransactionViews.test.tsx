@@ -182,6 +182,13 @@ describe("TransactionDetailPanel", () => {
     expect(ign.has("restore")).toBe(false);
   });
 
+  it("history shows translated action labels, not raw codes", () => {
+    const d = detail("confirmed", []);
+    d.events = [{ id: "e1", action: "auto_confirmed", createdAt: "2026-12-01T10:00:00Z" } as never];
+    const { text } = render(<TransactionDetailPanel detail={d} canWrite busy={false} onUndo={jest.fn()} onRestore={jest.fn()} />);
+    expect(text()).toContain("bank.history.action.auto_confirmed");
+  });
+
   it("restore is offered for a user-ignored item", () => {
     const onRestore = jest.fn();
     const { press } = render(

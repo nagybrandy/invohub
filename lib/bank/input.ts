@@ -36,6 +36,19 @@ export function parseConfirmInput(body: unknown): ConfirmInput {
   return { ok: true, allocations };
 }
 
+export const IGNORE_REASONS = ["notInvoice", "private", "other"] as const;
+export type IgnoreReason = (typeof IGNORE_REASONS)[number];
+
+/** Body is optional; a reason, when sent, must be one of the UI's list. */
+export function parseIgnoreInput(body: unknown): { ok: true; reason?: IgnoreReason } | { ok: false; error: string } {
+  const reason = (body as { reason?: unknown } | null)?.reason;
+  if (reason === undefined || reason === null) return { ok: true };
+  if (typeof reason !== "string" || !(IGNORE_REASONS as readonly string[]).includes(reason)) {
+    return { ok: false, error: "invalid reason" };
+  }
+  return { ok: true, reason: reason as IgnoreReason };
+}
+
 export function parseRejectInput(body: unknown): { ok: true; invoiceId: string } | { ok: false; error: string } {
   const id = (body as { invoiceId?: unknown } | null)?.invoiceId;
   if (typeof id !== "string" || !id.trim()) return { ok: false, error: "invoiceId required" };

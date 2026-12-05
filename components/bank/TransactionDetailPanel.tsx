@@ -37,10 +37,10 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
     <VStack space="md" testID="bank-detail">
       <Card className="gap-2 p-5">
         <HStack className="items-start justify-between gap-3">
-          <Heading className={type.sectionTitle}>{tx.counterpartyName || t("bank.list.noName")}</Heading>
-          <Text className={`${type.itemTitle} ${type.money}`}>{formatBankAmount(tx.amount, tx.currency)}</Text>
+          <Heading className={`min-w-0 flex-1 ${type.sectionTitle}`}>{tx.counterpartyName || t("bank.list.noName")}</Heading>
+          <Text className={`shrink-0 ${type.itemTitle} ${type.money}`}>{formatBankAmount(tx.amount, tx.currency)}</Text>
         </HStack>
-        <Text className={type.meta}>
+        <Text className={`break-words ${type.meta}`}>
           {tx.bookingDate}
           {tx.remittanceUnstructured ? ` · ${tx.remittanceUnstructured}` : ""}
         </Text>
@@ -102,7 +102,7 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
           {detail.events.map((e) => (
             <Box key={e.id}>
               <Text className={type.meta}>
-                {e.createdAt.slice(0, 16).replace("T", " ")} · {e.action}
+                {e.createdAt.slice(0, 16).replace("T", " ")} · {t(`bank.history.action.${e.action}`, { defaultValue: e.action })}
               </Text>
             </Box>
           ))}

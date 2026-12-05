@@ -29,6 +29,8 @@ export default function BankReviewScreen() {
   const total = queue.transactions.length;
   const current = queue.transactions[Math.min(index, Math.max(0, total - 1))];
   const { detail, loading: detailLoading, error: detailError, refresh: refreshDetail } = useBankTransaction(current?.id);
+  // Controls stay disabled for the whole run: the mutation AND the queue refresh.
+  const [running, setRunning] = React.useState(false);
 
   const header = (
     <PageHeader
@@ -40,6 +42,8 @@ export default function BankReviewScreen() {
 
   // Every mutation: call the endpoint, refresh the queue; on failure keep the item and say so.
   const run = async (fn: () => Promise<unknown>, doneNotice?: string) => {
+    if (running) return;
+    setRunning(true);
     setActionError(false);
     try {
       await fn();
@@ -47,8 +51,11 @@ export default function BankReviewScreen() {
     } catch {
       setActionError(true);
     }
-    await queue.refresh();
-    await refreshDetail();
+    try {
+      await queue.refresh();
+    } finally {
+      setRunning(false);
+    }
   };
 
   if (queue.loading && total === 0) {
@@ -89,7 +96,7 @@ export default function BankReviewScreen() {
             key={current.id}
             detail={detail}
             canWrite={canWrite}
-            busy={actions.pending}
+            busy={running || actions.pending}
             position={{ index: Math.min(index, total - 1) + 1, total }}
             onConfirm={(allocations: BankAllocation[]) => void run(() => actions.confirm(current.id, allocations))}
             onReject={(invoiceId) => void run(() => actions.reject(current.id, invoiceId))}

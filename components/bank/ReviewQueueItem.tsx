@@ -14,6 +14,7 @@ import { Input, InputField } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { BankStatusChip } from "@/components/bank/BankStatusChip";
+import { IGNORE_REASONS, type IgnoreReason } from "@/lib/bank/input";
 import type { BankAllocation, BankCandidate, BankTransactionDetail } from "@/lib/bank/client-types";
 import { fromMinor, toMinor } from "@/lib/bank/money";
 import {
@@ -26,8 +27,7 @@ import {
 } from "@/lib/bank/ui";
 import { type } from "@/lib/ui/type";
 
-export const IGNORE_REASONS = ["notInvoice", "private", "other"] as const;
-export type IgnoreReason = (typeof IGNORE_REASONS)[number];
+export { IGNORE_REASONS, type IgnoreReason };
 
 export type ReviewQueueItemProps = {
   detail: BankTransactionDetail;
@@ -78,10 +78,10 @@ export function ReviewQueueItem({ detail, canWrite, busy, position, onConfirm, o
     <Card testID="review-item" className="gap-4 p-5">
       <VStack space="xs">
         <HStack className="items-center justify-between gap-3">
-          <Heading className={type.sectionTitle}>{tx.counterpartyName || t("bank.list.noName")}</Heading>
-          <Text className={`${type.itemTitle} ${type.money}`}>{formatBankAmount(tx.amount, tx.currency)}</Text>
+          <Heading className={`min-w-0 flex-1 ${type.sectionTitle}`}>{tx.counterpartyName || t("bank.list.noName")}</Heading>
+          <Text className={`shrink-0 ${type.itemTitle} ${type.money}`}>{formatBankAmount(tx.amount, tx.currency)}</Text>
         </HStack>
-        <Text className={type.meta}>
+        <Text className={`break-words ${type.meta}`}>
           {tx.bookingDate}
           {tx.remittanceUnstructured ? ` · ${tx.remittanceUnstructured}` : ""}
         </Text>

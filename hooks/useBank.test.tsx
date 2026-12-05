@@ -65,6 +65,32 @@ describe("useBankTransaction", () => {
     expect(ref.current.detail?.transaction.id).toBe("t1");
   });
 
+  it("ignores a slower response for an id that is no longer current", async () => {
+    let resolveOld!: (v: unknown) => void;
+    mockApiFetch.mockImplementation(((path: string) =>
+      path.endsWith("/old")
+        ? new Promise((r) => (resolveOld = r))
+        : Promise.resolve({ transaction: { id: "new" }, candidates: [], whyReview: [], events: [] })) as never);
+    const ref: { current: ReturnType<typeof useBankTransaction> | null } = { current: null };
+    function Host({ id }: { id: string }) {
+      ref.current = useBankTransaction(id);
+      return null;
+    }
+    let r!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = TestRenderer.create(<Host id="old" />);
+    });
+    await act(async () => {
+      r.update(<Host id="new" />);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveOld({ transaction: { id: "old" }, candidates: [], whyReview: [], events: [] });
+      await Promise.resolve();
+    });
+    expect(ref.current?.detail?.transaction.id).toBe("new");
+  });
+
   it("does not fetch without an id", async () => {
     const ref = await renderHook(() => useBankTransaction(undefined));
     expect(mockApiFetch).not.toHaveBeenCalled();

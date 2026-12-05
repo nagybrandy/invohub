@@ -1308,7 +1308,20 @@ export default {
       queue: { title: "All payments are matched", description: "Nothing is waiting for your approval." },
       filter: { title: "No items with this status" },
     },
-    history: { title: "Item history" },
+    history: {
+      title: "Item history",
+      action: {
+        imported: "Imported",
+        auto_confirmed: "Matched automatically",
+        confirmed: "Matched",
+        rejected: "Rejected",
+        ignored: "Ignored",
+        restored: "Restored",
+        undone: "Match undone",
+        payment_failed: "Recording the payment failed",
+        undo_failed: "Undo failed",
+      },
+    },
   },
   bulk: {
     title: "Bulk upload",

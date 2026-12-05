@@ -147,6 +147,7 @@ function detailFor(id: string, status = "needs_review", decision = "pending"): B
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockList.refresh.mockReset().mockResolvedValue(undefined);
   mockRole.current = "owner";
   Object.assign(mockList, { transactions: [], counts: {}, loading: false, error: false });
   Object.assign(mockOne, { detail: null, loading: false, error: false });
@@ -210,6 +211,27 @@ describe("review screen", () => {
     await press("confirm-inv-t1");
     expect(mockActions.confirm).toHaveBeenCalledWith("t1", [{ invoiceId: "inv-t1", amount: "1000.00" }]);
     expect(mockList.refresh).toHaveBeenCalled();
+  });
+
+  it("does not reload the old item's detail and keeps controls disabled until the queue refresh finishes", async () => {
+    let finish!: () => void;
+    mockList.refresh.mockImplementation(() => new Promise<void>((r) => (finish = r)));
+    const { r, press } = render(<BankReviewScreen />);
+    let p!: Promise<void>;
+    act(() => {
+      p = r.root.findAllByProps({ testID: "confirm-inv-t1" })[0].props.onPress();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(r.root.findAllByProps({ testID: "confirm-inv-t1" })[0].props.disabled).toBe(true);
+    await act(async () => {
+      finish();
+      await p;
+    });
+    expect(mockOne.refresh).not.toHaveBeenCalled();
+    expect(r.root.findAllByProps({ testID: "confirm-inv-t1" })[0].props.disabled).toBe(false);
+    void press;
   });
 
   it("reject and ignore call their endpoints", async () => {

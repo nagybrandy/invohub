@@ -71,6 +71,11 @@ export function useBankTransaction(id: string | undefined) {
   const [loading, setLoading] = React.useState(Boolean(id));
   const [error, setError] = React.useState(false);
 
+  // A response for an id that is no longer current must never be shown (it would put the
+  // old item's candidates under the new transaction).
+  const currentId = React.useRef(id);
+  currentId.current = id;
+
   const refresh = React.useCallback(async () => {
     if (!id) {
       setDetail(null);
@@ -79,13 +84,16 @@ export function useBankTransaction(id: string | undefined) {
     }
     setLoading(true);
     try {
-      setDetail(await apiFetch<BankTransactionDetail>(`/api/bank/transactions/${id}`));
+      const data = await apiFetch<BankTransactionDetail>(`/api/bank/transactions/${id}`);
+      if (currentId.current !== id) return;
+      setDetail(data);
       setError(false);
     } catch {
+      if (currentId.current !== id) return;
       setDetail(null);
       setError(true);
     } finally {
-      setLoading(false);
+      if (currentId.current === id) setLoading(false);
     }
   }, [id]);
 
