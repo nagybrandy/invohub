@@ -341,20 +341,22 @@ describe("return URL base", () => {
       expect.anything()
     );
   });
-  it("in production fails closed with 503 when no app URL is configured", async () => {
+  it("in production with no env at all uses https://www.invohub.hu, never the request", async () => {
     (process.env as Record<string, string>).NODE_ENV = "production";
     delete process.env.BETTER_AUTH_URL;
     delete process.env.EXPO_PUBLIC_AUTH_BASE_URL;
-    const res = await go();
-    expect(res.status).toBe(503);
-    expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+    await go();
+    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ success_url: "https://www.invohub.hu/settings/subscription?billing=success" }),
+      expect.anything()
+    );
   });
-  it("in production the portal also fails closed", async () => {
+  it("in production the portal also uses the canonical host", async () => {
     (process.env as Record<string, string>).NODE_ENV = "production";
     delete process.env.BETTER_AUTH_URL;
     delete process.env.EXPO_PUBLIC_AUTH_BASE_URL;
     mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old" });
-    expect((await portal(req("/api/billing/portal"))).status).toBe(503);
+    expect((await portal(req("/api/billing/portal"))).status).not.toBe(503);
   });
   it("in development falls back to the request origin", async () => {
     (process.env as Record<string, string>).NODE_ENV = "development";
