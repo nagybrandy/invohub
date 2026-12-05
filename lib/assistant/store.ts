@@ -2,26 +2,31 @@
 // Persistence for the assistant: conversations, messages, the audit log and the
 // daily token tally. Every read is scoped by `userId` (the active billing
 // account), so one account can never load another's conversation.
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assistantAction, assistantConversation, assistantMessage } from "@/db/schema";
+import { assistantAction, assistantAttachment, assistantConversation, assistantMessage } from "@/db/schema";
 import type { ChatMessage } from "@/lib/assistant/openai-client";
 import type { ActionLogEntry } from "@/lib/assistant/run";
 import { createId } from "@/lib/id";
 
-/** Conversations stay 30 days as the user's own history (plan §3 — lawyer confirms the exact period). */
-export const CONVERSATION_RETENTION_DAYS = 30;
+/**
+ * Chats are kept until the user deletes them (owner decision 2026-12-05: "el legyenek mentve"):
+ * no automatic expiry, `expiresAt` stays null. Deleting is a hard delete of the messages.
+ * The audit log keeps metadata only (no input/result text) for this many days.
+ * TODO(lawyer): confirm the audit-log period and the privacy-notice wording.
+ */
+export const AUDIT_LOG_RETENTION_DAYS = 90;
 const MAX_HISTORY_MESSAGES = 30;
 
 export async function createConversation(userId: string, actorId?: string, title?: string): Promise<string> {
   const id = createId();
-  const now = new Date();
   await db.insert(assistantConversation).values({
     id,
     userId,
     actorId: actorId ?? null,
     title: title?.slice(0, 80) ?? null,
-    expiresAt: new Date(now.getTime() + CONVERSATION_RETENTION_DAYS * 86_400_000),
+    titleSource: "auto",
+    expiresAt: null,
   });
   return id;
 }
@@ -56,6 +61,8 @@ export async function appendMessages(
   conversationId: string,
   messages: ChatMessage[],
   usage?: { promptTokens: number; completionTokens: number },
+  /** What the client redraws for the turn's final assistant message (cards, tools trail, FAQ sources). */
+  ui?: Record<string, unknown> | null,
 ): Promise<void> {
   if (messages.length === 0) return;
   const base = Date.now();
@@ -70,6 +77,7 @@ export async function appendMessages(
       // The turn's token usage is attached once, to its final assistant message.
       promptTokens: usage && i === lastAssistant ? usage.promptTokens : null,
       completionTokens: usage && i === lastAssistant ? usage.completionTokens : null,
+      ui: ui && i === lastAssistant ? ui : null,
       // Distinct, ordered timestamps so history keeps the order of the turn.
       createdAt: new Date(base + i),
     })),
@@ -111,4 +119,110 @@ export async function tokensUsedToday(userId: string, now: Date = new Date()): P
     .innerJoin(assistantConversation, eq(assistantMessage.conversationId, assistantConversation.id))
     .where(and(eq(assistantConversation.userId, userId), gte(assistantMessage.createdAt, startOfDay)));
   return Number(row?.total ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// Saved chats (list / reopen / rename / delete). Every query carries the
+// account (`userId` from the session) AND the actor: a person working in
+// someone else's billing account sees only their own chats, and the owner
+// does not see theirs. A foreign, expired or missing id looks the same: null/false.
+// ---------------------------------------------------------------------------
+
+function actorFilter(actorId: string | undefined) {
+  return actorId ? eq(assistantConversation.actorId, actorId) : isNull(assistantConversation.actorId);
+}
+
+function ownedBy(id: string, userId: string, actorId: string | undefined) {
+  return and(
+    eq(assistantConversation.id, id),
+    eq(assistantConversation.userId, userId),
+    actorFilter(actorId),
+    // Legacy rows may still carry an expiry date; new chats have none.
+    or(isNull(assistantConversation.expiresAt), gt(assistantConversation.expiresAt, new Date())),
+  );
+}
+
+export type ConversationSummary = { id: string; title: string | null; updatedAt: Date };
+
+export async function listConversations(
+  userId: string,
+  actorId: string | undefined,
+  options: { limit?: number } = {},
+): Promise<ConversationSummary[]> {
+  return db
+    .select({ id: assistantConversation.id, title: assistantConversation.title, updatedAt: assistantConversation.updatedAt })
+    .from(assistantConversation)
+    .where(
+      and(
+        eq(assistantConversation.userId, userId),
+        actorFilter(actorId),
+        or(isNull(assistantConversation.expiresAt), gt(assistantConversation.expiresAt, new Date())),
+      ),
+    )
+    .orderBy(desc(assistantConversation.updatedAt))
+    .limit(options.limit ?? 200);
+}
+
+export type StoredMessage = { role: "user" | "assistant"; content: string; ui: Record<string, unknown> | null; createdAt: Date };
+
+export async function getConversation(
+  id: string,
+  userId: string,
+  actorId: string | undefined,
+): Promise<{ id: string; title: string | null; messages: StoredMessage[] } | null> {
+  const [conversation] = await db
+    .select({ id: assistantConversation.id, title: assistantConversation.title })
+    .from(assistantConversation)
+    .where(ownedBy(id, userId, actorId))
+    .limit(1);
+  if (!conversation) return null;
+  const rows = await db
+    .select({ role: assistantMessage.role, content: assistantMessage.content, ui: assistantMessage.ui, createdAt: assistantMessage.createdAt })
+    .from(assistantMessage)
+    .where(eq(assistantMessage.conversationId, id))
+    .orderBy(asc(assistantMessage.createdAt));
+  const messages = rows
+    .filter((r) => (r.role === "user" || r.role === "assistant") && (r.content.trim() !== "" || r.ui))
+    .map((r) => ({ role: r.role as "user" | "assistant", content: r.content, ui: (r.ui as Record<string, unknown> | null) ?? null, createdAt: r.createdAt }));
+  return { id: conversation.id, title: conversation.title, messages };
+}
+
+export async function renameConversation(
+  id: string,
+  userId: string,
+  actorId: string | undefined,
+  title: string,
+): Promise<boolean> {
+  const updated = await db
+    .update(assistantConversation)
+    .set({ title: title.trim(), titleSource: "user" })
+    .where(ownedBy(id, userId, actorId))
+    .returning({ id: assistantConversation.id });
+  return updated.length > 0;
+}
+
+/**
+ * Hard delete. Messages and pending actions go by cascade; staged attachments
+ * are deleted explicitly. The audit log (assistant_action) keeps its rows with
+ * metadata only: input/result text is nulled and conversation_id is cleared by
+ * the FK. The Neon HTTP driver has no interactive transactions, so the steps
+ * run in an order that is safe to retry.
+ */
+export async function deleteConversation(id: string, userId: string, actorId: string | undefined): Promise<boolean> {
+  const [owned] = await db
+    .select({ id: assistantConversation.id })
+    .from(assistantConversation)
+    .where(ownedBy(id, userId, actorId))
+    .limit(1);
+  if (!owned) return false;
+  await db.update(assistantAction).set({ input: null, result: null }).where(eq(assistantAction.conversationId, id));
+  await db.delete(assistantAttachment).where(and(eq(assistantAttachment.conversationId, id), eq(assistantAttachment.userId, userId)));
+  await db.delete(assistantConversation).where(and(eq(assistantConversation.id, id), eq(assistantConversation.userId, userId)));
+  return true;
+}
+
+/** Audit rows are metadata only and live AUDIT_LOG_RETENTION_DAYS. Not scheduled yet. TODO(lawyer): confirm period. */
+export async function purgeOldAuditLog(now: Date = new Date()): Promise<void> {
+  const cutoff = new Date(now.getTime() - AUDIT_LOG_RETENTION_DAYS * 86_400_000);
+  await db.delete(assistantAction).where(lt(assistantAction.createdAt, cutoff));
 }

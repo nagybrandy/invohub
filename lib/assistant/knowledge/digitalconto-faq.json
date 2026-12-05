@@ -1,0 +1,2921 @@
+{
+  "schema_version": 1,
+  "source": "DigitalConto GYIK / FAQ",
+  "fetched_at": "2026-12-05T13:21:07.691Z",
+  "source_modified_at": "2026-09-22T13:51:29+00:00",
+  "content_hash": "sha256:806ab3f757e9eee56eaf5437d7d66d58c846fdd76680f021f08fa1c6283c62d6",
+  "entries": [
+    {
+      "id": "faq-working-with-us--what-we-do",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "What exactly does DigitalConto do?",
+      "answer": "We handle bookkeeping, tax returns and the related administration for sole entrepreneurs, private individuals and companies in Hungary. We work fully in English and completely remotely. Beyond the monthly bookkeeping, we cover registrations, deregistrations, tax scheme changes, payroll, year-end closing and representation before NAV (the National Tax and Customs Administration).",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--what-we-do",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--qualifications",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "Are you actually qualified? Can I check?",
+      "answer": "Yes. Ákos Farkas is a registered bookkeeper (Reg. No. 214027). DigitalConto Kft. (Tax No. 32556074-2-13) is a member of the Hungarian National Association of Accountants (MKOE Membership No. 03811). We carry professional liability insurance at Generali.",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--qualifications",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--fully-online",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "Can everything be done online, or do I have to come to an office?",
+      "answer": "Almost everything is online. There are only a few things that require you in person, and we always flag them in advance:\nobtaining an Ügyfélkapu account at a Kormányablak (government one-stop office) or consulate,\napplying for a TAJ card at a NEAK office,\nand occasionally opening a bank account at a branch.",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--fully-online",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--who-will-i-talk-to",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "Who will I be talking to?",
+      "answer": "For sole entrepreneurs, usually Ákos directly. For companies we assign a dedicated accountant from the team (currently Márió, Napsugár, Anikó or Kata) who becomes your day-to-day contact. All of us share the info@digitalconto.hu address, so writing there always reaches the right person. Please keep both your dedicated accountant and info@ on the thread.",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--who-will-i-talk-to",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--how-often-contact",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "How often will I hear from you?",
+      "answer": "We do the bookkeeping in the background and contact you when something actually needs you — a tax payment, a new rule that affects you, a missing document, or a deadline. You will also receive:\na quarterly or monthly reminder with the exact amounts to pay,\nan annual circular in December about legislative changes for the coming year,\nand a reminder for the local business tax advance (April).",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--how-often-contact",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--contract",
+      "lang": "en",
+      "section": {
+        "id": "working-with-us",
+        "title": "Working with us"
+      },
+      "question": "Is there a contract?",
+      "answer": "For ongoing accounting, yes — we send an engagement agreement for your review and signature. For one-off assignments we usually do not issue a separate engagement letter; the email exchange serves as the agreement.",
+      "url": "https://digitalconto.hu/faq/#faq-working-with-us--contract",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--registration-service",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "What does the registration service include and how long does it take?",
+      "answer": "It includes registering the business, settling your social security status, and registering an invoicing account connected to NAV. Once all documents are ready, the process takes 1–3 working days.",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--registration-service",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--registration-requirements",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "What do you need from me?",
+      "answer": "An authorisation on ONYA (onya.nav.gov.hu) — see the Ügyfélkapu section\nEmail address\nYour Hungarian tax ID (adóazonosító jel)\nTAJ number, if you already have one\nWhether you will be full-time or part-time (are you a student, or do you have another job of at least 36 hours a week?)\nAn address that can serve as the seat of the business\nYour main business activities — it is enough to describe in plain words what you plan to do\nYour chosen tax scheme (KATA, flat-rate/átalányadó, or the general VSZJA scheme)",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--registration-requirements",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--no-tax-id",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "I do not have a Hungarian tax ID yet. Can we start anyway?",
+      "answer": "No. Without a personal tax ID we cannot register a business tax number — this blocks everything else. The same applies to Ügyfélkapu access. Please arrange both first; we can help you with the tax ID application if you are a foreign national.",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--no-tax-id",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-registering-as-ev--student-visa",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "I am an international student on a student visa. Can I be a sole entrepreneur?",
+      "answer": "Generally yes. As an egyéni vállalkozó you carry out an independent business activity, not employment. The immigration rule limiting students to 30 hours per week applies to employment, not to self-employed entrepreneurial activity, so the concept of working hours does not apply in the same way. Immigration rules can change and depend on your specific permit, so please confirm the immigration side with a specialist.",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--student-visa",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-registering-as-ev--already-registered",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "I already registered myself. Can you just take over the monthly work?",
+      "answer": "Yes, that is very common. We will need ONYA authorisation and access to your invoicing account, and we will check that your tax scheme, social security status and activity codes were set up correctly — errors at registration are frequent and cheaper to fix early.",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--already-registered",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--add-activity",
+      "lang": "en",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Registering as a sole entrepreneur (egyéni vállalkozó / EV)"
+      },
+      "question": "Can I add a new activity later?",
+      "answer": "Yes, adding or changing activity codes (TEÁOR) is straightforward. Tell us what you plan to do in plain words and we will select the right codes and register them. Some activities require a permit or qualification, so mention any regulated area (food, transport, health, financial services).",
+      "url": "https://digitalconto.hu/faq/#faq-registering-as-ev--add-activity",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-ugyfelkapu",
+      "lang": "en",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA and authorisations"
+      },
+      "question": "What is Ügyfélkapu and why do I need it?",
+      "answer": "Ügyfélkapu is the Hungarian government’s central electronic identification gateway. Nothing in the tax system works without it. You need to register in person at a Kormányablak (government one-stop office) or at a Hungarian consulate abroad — it cannot be done fully online for a first-time registration.",
+      "url": "https://digitalconto.hu/faq/#faq-ugyfelkapu-onya--what-is-ugyfelkapu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-onya",
+      "lang": "en",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA and authorisations"
+      },
+      "question": "What is ONYA and what am I authorising you to do?",
+      "answer": "ONYA (onya.nav.gov.hu) is NAV’s online form portal. Through it you give us the authorisation to file returns and act on your behalf. There are two kinds:\nStanding authorisation — for ongoing accounting. This is the efficient option.\nSpecific (one-off) authorisation — for a single task, such as one filing or one application.\nWe send you a short step-by-step video guide for each. Please let us know once you have completed it, so we can start.",
+      "url": "https://digitalconto.hu/faq/#faq-ugyfelkapu-onya--what-is-onya",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--ugyfelkapu-login-fails",
+      "lang": "en",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA and authorisations"
+      },
+      "question": "I registered for Ügyfélkapu but cannot log in.",
+      "answer": "This is unfortunately common. The account being activated does not always mean the login works immediately. Check that you are using the correct portal (Ügyfélkapu+ and DÁP have separate flows), and if it still fails, go back to a Kormányablak — they can reset it on the spot. Let us know and we will wait rather than miss a deadline silently.",
+      "url": "https://digitalconto.hu/faq/#faq-ugyfelkapu-onya--ugyfelkapu-login-fails",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--abroad",
+      "lang": "en",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA and authorisations"
+      },
+      "question": "I will be abroad for a while — does that matter?",
+      "answer": "If you do not yet have Ügyfélkapu access, arrange it before you leave; it is far harder to sort out from abroad. Once it is set up, everything else can be handled remotely.",
+      "url": "https://digitalconto.hu/faq/#faq-ugyfelkapu-onya--abroad",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-cegkapu",
+      "lang": "en",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA and authorisations"
+      },
+      "question": "What is Cégkapu?",
+      "answer": "Cégkapu (tarhely.gov.hu) is the company equivalent of Ügyfélkapu, mandatory for a Kft. It is the official mailbox through which authorities send notices. We set it up as part of company onboarding.",
+      "url": "https://digitalconto.hu/faq/#faq-ugyfelkapu-onya--what-is-cegkapu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--scheme-options",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "What are my options as a sole entrepreneur?",
+      "answer": "Three: KATA, átalányadó (flat-rate taxation) and VSZJA (the general entrepreneurial personal income tax regime). For most of our clients the flat-rate scheme is the right answer, which is why we usually recommend it.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--scheme-options",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--when-is-kata",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "When is KATA an option?",
+      "answer": "KATA is now restricted to full-time sole entrepreneurs who invoice private individuals only. The moment you invoice a company — Hungarian or foreign — KATA is no longer available. The flat rate is 50,000 HUF per month. If you work only with private clients, it can be very advantageous.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--when-is-kata",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--how-atalanyado-works",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "How does átalányadó (flat-rate taxation) work?",
+      "answer": "Instead of tracking actual costs, a fixed expense ratio is deducted from your revenue and the remainder is treated as your income. The ratios are:\n45% — the general case; revenue ceiling 38,736,000 HUF\n80% — certain listed activities; revenue ceiling 38,736,000 HUF\n90% — exclusively retail trade; revenue ceiling 193,680,000 HUF\nThere is also a tax-free income allowance of 1,936,800 HUF per year. With the 45% expense ratio, this means no personal income tax until your revenue reaches roughly 3,521,455 HUF.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--how-atalanyado-works",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--kft-vs-ev",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "At what point does a Kft become better than a sole entrepreneurship?",
+      "answer": "As a rough orientation: below roughly 25–30 million HUF annual revenue the flat-rate EV regime is often more advantageous. Above that level a Kft frequently becomes more tax-efficient. This is a guideline, not a rule — payroll costs, whether you take profit out, and your plans all matter, so it is worth a consultation before deciding.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--kft-vs-ev",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--switch-scheme-midyear",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "Can I switch schemes during the year?",
+      "answer": "Generally no. The law is explicit that the tax scheme is chosen for the full year; changes take effect from 1 January. There are narrow exceptions (for example when you breach a threshold and fall out of a scheme automatically), and in that case we tell you immediately.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--switch-scheme-midyear",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--close-and-reopen",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "I want to close my business and reopen it under a better scheme.",
+      "answer": "Be careful: if a flat-rate sole proprietorship was active even for a single day before closing, you cannot choose flat-rate taxation again for two years. You would be left with VSZJA, which is usually worse. In almost all cases suspension is better than termination — see “Pausing, closing and switching”.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--close-and-reopen",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--side-business",
+      "lang": "en",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Choosing a tax scheme"
+      },
+      "question": "I am employed full-time and want a side business. What changes?",
+      "answer": "If you have a job of at least 36 hours per week, your sole proprietorship counts as secondary (mellékállású). This is a significant financial difference: your employer covers your health and social security contributions, so you are not required to pay the standard minimum monthly contributions as a sole proprietor. You keep the business active for side projects without the fixed overhead. If you are part-time, you are also exempt from SZJA, TBJ and SZOCHO up to the tax-free threshold — a full-time sole proprietor is exempt only from SZJA.",
+      "url": "https://digitalconto.hu/faq/#faq-choosing-a-tax-scheme--side-business",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--how-to-invoice",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "How do I issue invoices?",
+      "answer": "We register a Számlázz.hu account for you and connect it to NAV, so it is ready to use immediately. We also send a short guide video. Note that some functions — including invoicing in currencies other than HUF — require a paid subscription. The “#start” package is affordable and is the one we use ourselves.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--how-to-invoice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific instructions"
+    },
+    {
+      "id": "faq-invoicing--invite-accountant",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "Do I have to invite you to my invoicing account?",
+      "answer": "Yes, please invite info@digitalconto.hu as an accountant on your Számlázz.hu account. The email address is the part that matters; the name field is cosmetic.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--invite-accountant",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific instructions"
+    },
+    {
+      "id": "faq-invoicing--which-currency",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "Which currency should I invoice in?",
+      "answer": "Whatever you agreed with your client. If you invoice in a foreign currency, the invoice must also show the HUF value, converted at the official MNB (Hungarian National Bank) rate applicable on the invoice date. Számlázz.hu does this automatically once foreign-currency invoicing is enabled.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--which-currency",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--which-exchange-rate",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "Which exchange rate applies?",
+      "answer": "The official MNB daily rate for the date of the invoice (more precisely, the date determining the tax point). Not the rate on the day the money arrives, and not your bank’s rate.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--which-exchange-rate",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--invoice-every-transaction",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "Do I need to issue an invoice for every single transaction?",
+      "answer": "Yes. Even when payments arrive bundled — a platform payout, a Stripe settlement — an invoice is required for each service provided. The consolidated payout is fine; the invoicing is separate.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--invoice-every-transaction",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--cash-receipts",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "What about cash sales and receipts (nyugta)?",
+      "answer": "If you sell to private individuals for cash, you issue a receipt (nyugta). From 1 September 2026 the new automatic receipt data reporting obligation applies. There is no penalty during 2026, but the obligation itself is live — if you use a receipt-issuing system, let us know so we can check that it reports correctly.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--cash-receipts",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--receipt-notification",
+      "lang": "en",
+      "section": {
+        "id": "invoicing",
+        "title": "Invoicing and Számlázz.hu"
+      },
+      "question": "I received a notification from NAV/Számlázz.hu about receipt data reporting. Do I need to act?",
+      "answer": "If you only issue invoices and no receipts, generally no action is needed and you can keep invoicing as normal. Forward the notification to us and we will confirm for your specific setup.",
+      "url": "https://digitalconto.hu/faq/#faq-invoicing--receipt-notification",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific notification"
+    },
+    {
+      "id": "faq-vat-codes--client-hungarian",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "My client is a Hungarian company or private individual.",
+      "answer": "If you are VAT-exempt (AAM — alanyi adómentes), use the AAM code, 0% VAT. If you are VAT registered, standard Hungarian VAT applies, normally 27%.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--client-hungarian",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--client-eu-vat-number",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "My client is a company in another EU country with an EU VAT number.",
+      "answer": "Use the EUFAD37 code and enter the client’s EU VAT number in the partner section. The system then adds the reverse charge wording automatically — you do not need to type it manually.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--client-eu-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names"
+    },
+    {
+      "id": "faq-vat-codes--client-eu-no-vat-number",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "My client is in the EU but is a sole entrepreneur without an EU VAT number.",
+      "answer": "Treat them the same way as a Hungarian company: AAM, 0% VAT, if you are VAT-exempt.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--client-eu-no-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--client-outside-eu",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "My client is outside the EU (US, UK, Switzerland, Asia…).",
+      "answer": "Use the HO code. You do not need to add reverse charge wording — the transaction is reverse charge in substance, but it falls outside both the Hungarian and EU rules, which is why the wording is not mandatory. With the HO code no VAT is charged to your client.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--client-outside-eu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names"
+    },
+    {
+      "id": "faq-vat-codes--check-eu-vat-number",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "How do I check if a client’s EU VAT number is valid?",
+      "answer": "Use the European Commission’s VIES system. If the number is not valid there, treat the client as though they had no EU VAT number. Keep a screenshot of the check — it is useful evidence in an audit.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--check-eu-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--withholding-tax",
+      "lang": "en",
+      "section": {
+        "id": "vat-codes",
+        "title": "VAT codes, foreign clients and reverse charge"
+      },
+      "question": "My foreign client deducted withholding tax from my payment.",
+      "answer": "This happens with some US platforms (a 30% US withholding tax is typical where earnings are attributed to US sources). Send us the statement. The amount withheld may be creditable under the relevant double taxation treaty, but it usually requires documentation from the payer, and in some cases a treaty claim form submitted to them in advance would have reduced or eliminated it.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-codes--withholding-tax",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--upwork",
+      "lang": "en",
+      "section": {
+        "id": "platform-income",
+        "title": "Platform income — Upwork, Stripe, marketplaces"
+      },
+      "question": "I work through Upwork. Who do I invoice?",
+      "answer": "We obtained an official opinion from NAV on this. For remote services provided through Upwork, Upwork is legally treated as an intermediary under Hungarian law, because it collects all payments before disbursing them to you. Although Upwork’s own documentation reflects a direct relationship with the end client, current Hungarian rules require the invoice to be issued to Upwork:\nClient details: Upwork Global LLC, 530 Lytton Avenue, Suite 301, Palo Alto, CA 94301, USA\nVAT ID: EU528002406\nVAT code: use HO (not AAM)\nUpwork’s own self-invoicing method does not comply with Hungarian rules, so you should invoice through Számlázz.hu or a similar Hungarian system.\nPlease confirm with us before your first Upwork invoice whether the gross (pre-fee) or net (paid-out) amount should be invoiced, and how to treat Upwork’s technical EU VAT number. We have given both readings in the past and are standardising our position — ask and we will give you the current one.",
+      "url": "https://digitalconto.hu/faq/#faq-platform-income--upwork",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names; the entry says DigitalConto's position is still being standardised"
+    },
+    {
+      "id": "faq-platform-income--stripe",
+      "lang": "en",
+      "section": {
+        "id": "platform-income",
+        "title": "Platform income — Upwork, Stripe, marketplaces"
+      },
+      "question": "What about Stripe?",
+      "answer": "Stripe is simply a payment processor, so there is no problem receiving payments through Stripe and transferring the funds to your bank account. It is also fine that the payout is consolidated rather than transaction-by-transaction. However, keep and save a Stripe transaction history that clearly shows the individual payments — in a NAV audit we use it to reconcile payments against invoices. You still need to issue an invoice for each service in Számlázz.hu.",
+      "url": "https://digitalconto.hu/faq/#faq-platform-income--stripe",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--marketplace",
+      "lang": "en",
+      "section": {
+        "id": "platform-income",
+        "title": "Platform income — Upwork, Stripe, marketplaces"
+      },
+      "question": "I sell through a marketplace/platform. Is that a problem?",
+      "answer": "It depends on who collects the money, and it matters enormously under KATA:\nIf the platform collects payment from the customer and then transfers your share, the arrangement may not be KATA-compliant, because the payment flow suggests your income comes from the platform rather than from the private customer.\nIf the customer pays you directly and you then pay the platform a commission or service fee, the structure is generally fine from a KATA perspective.\nSo the key question is always: who actually collects the payment from the customer, and who is your contractual customer?",
+      "url": "https://digitalconto.hu/faq/#faq-platform-income--marketplace",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--wise-revolut-income",
+      "lang": "en",
+      "section": {
+        "id": "platform-income",
+        "title": "Platform income — Upwork, Stripe, marketplaces"
+      },
+      "question": "Can I receive money in Wise or Revolut?",
+      "answer": "Yes. There is no obligation to convert to HUF immediately either. Just make sure we get complete statements — see the Banking section.",
+      "url": "https://digitalconto.hu/faq/#faq-platform-income--wise-revolut-income",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--what-is-aam",
+      "lang": "en",
+      "section": {
+        "id": "vat-exemption",
+        "title": "VAT exemption, thresholds and OSS"
+      },
+      "question": "What is AAM and when do I lose it?",
+      "answer": "AAM (alanyi adómentes) means you are exempt from charging VAT. From 2026 the threshold is 20 million HUF of annual revenue. If you exceed it, you become VAT-registered from that point, and the switch is immediate — this is why we watch your turnover and warn you in advance.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-exemption--what-is-aam",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--foreign-invoices-threshold",
+      "lang": "en",
+      "section": {
+        "id": "vat-exemption",
+        "title": "VAT exemption, thresholds and OSS"
+      },
+      "question": "Do my foreign invoices count toward the threshold?",
+      "answer": "Reverse-charge transactions do not count toward the Hungarian VAT exemption threshold. This is good news for anyone invoicing mostly EU businesses, and it surprises most people, so it is worth checking your real position rather than assuming.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-exemption--foreign-invoices-threshold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--oss",
+      "lang": "en",
+      "section": {
+        "id": "vat-exemption",
+        "title": "VAT exemption, thresholds and OSS"
+      },
+      "question": "Do I need to register for OSS?",
+      "answer": "Probably less often than you think. Before setting up OSS, it is worth reviewing whether it is actually required. OSS is primarily relevant to EU B2C transactions, while B2B transactions follow different VAT rules. The EU SME VAT scheme may also apply and can allow VAT exemption in other Member States up to certain thresholds. In many cases there is a realistic possibility that you do not need OSS at all — ask us before registering.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-exemption--oss",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--eu-purchase",
+      "lang": "en",
+      "section": {
+        "id": "vat-exemption",
+        "title": "VAT exemption, thresholds and OSS"
+      },
+      "question": "I bought goods from another EU country. What do I need?",
+      "answer": "For an intra-Community B2B purchase, the supplier must be able to prove transport to Hungary. Without proof of transport, the supplier must charge their local VAT. Keep the transport documentation.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-exemption--eu-purchase",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--export",
+      "lang": "en",
+      "section": {
+        "id": "vat-exemption",
+        "title": "VAT exemption, thresholds and OSS"
+      },
+      "question": "I export outside the EU.",
+      "answer": "Export can be zero-rated, but you need the customs documentation and export paperwork to support it. Keep it — this is one of the first things an auditor asks for.",
+      "url": "https://digitalconto.hu/faq/#faq-vat-exemption--export",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--what-will-i-owe",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "What will I actually owe as a flat-rate sole entrepreneur?",
+      "answer": "Two types of obligation:\n1. NAV taxes and contributions. The first 3,521,455 HUF of revenue is effectively tax-free (the 1,936,800 HUF income allowance combined with the 45% expense ratio). Above that, 55% of your revenue becomes taxable income, and on that taxable amount you owe 15% SZJA, 18.5% TBJ and 13% SZOCHO.\nAs a full-time sole proprietor you also pay a mandatory monthly minimum contribution of 101,682 HUF (SZOCHO 41,964 + TB 59,718), based on the 2026 monthly minimum wage of 322,800 HUF. This is payable even in months with no revenue.\n2. Local business tax (HIPA/IPA) — see the HIPA section.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--what-will-i-owe",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--deadlines",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "When are the deadlines?",
+      "answer": "Flat-rate taxes are paid quarterly, by the 12th day of the month following the quarter: 12 April, 12 July, 12 October and 12 January. VAT-registered businesses have monthly or quarterly VAT returns in addition.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--deadlines",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--why-amount-differs",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "Why is the amount different every quarter?",
+      "answer": "Because of the tax-free allowance, your tax payments are not evenly distributed over the year. Early in the year you may owe only the minimum contributions; once you pass the threshold, the quarterly amounts jump. This is normal and expected — we calculate the exact figure at the start of each quarter and send it to you, so you never have to work it out yourself.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--why-amount-differs",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--monthly-amount-in-advance",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "Can you tell me the monthly amount in advance?",
+      "answer": "Not precisely, because the contribution calculation is cumulative across the year. We can prepare a tailored projection based on your estimated annual turnover if that helps with planning — just ask.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--monthly-amount-in-advance",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-taxes-and-deadlines--where-do-i-pay",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "Where do I pay?",
+      "answer": "NAV SZJA (personal income tax): 10032000-06056353\nNAV TBJ (social security contribution): 10032000-06055802\nNAV SZOCHO (social contribution tax): 10032000-06055912\nNAV late payment interest: 10032000-01076985\nAlways put your tax ID (adóazonosító jel) or business tax number (adószám) in the payment reference — without it the payment may not be credited to you.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--where-do-i-pay",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--iban-format",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "I bank with Wise/Revolut and cannot enter a Hungarian account number.",
+      "answer": "You need the IBAN format. You can convert any Hungarian account number at iban.hu/calculate-iban — let us know if you would like us to send the IBAN and SWIFT details directly.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--iban-format",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--late-payment",
+      "lang": "en",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Taxes, contributions, deadlines and payments"
+      },
+      "question": "What happens if I pay late?",
+      "answer": "Late payment interest accrues at the central bank base rate plus 5 percentage points (currently 5.5% + 5% = 10.5%), calculated separately for each year, as the rate has changed over time. Being slightly late in exceptional circumstances is generally not catastrophic, but do tell us — if a bank problem is blocking you, pay from another account rather than let it run.",
+      "url": "https://digitalconto.hu/faq/#faq-taxes-and-deadlines--late-payment",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--what-is-hipa",
+      "lang": "en",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Local business tax (HIPA)"
+      },
+      "question": "What is HIPA?",
+      "answer": "The local business tax (helyi iparűzési adó), paid to the municipality where your business is seated, not to NAV. The rate is 2% of revenue (with adjustments), or you can opt for the simplified bracket method for small taxpayers — for revenue under 12 million HUF the bracket is 50,000 HUF; the next bracket is 120,000 HUF.",
+      "url": "https://digitalconto.hu/faq/#faq-hipa-mkik--what-is-hipa",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-due",
+      "lang": "en",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Local business tax (HIPA)"
+      },
+      "question": "When is it due?",
+      "answer": "Advances are due twice a year: by 1 June (or 15 March for companies on the standard schedule) and by 15 September. The annual return is filed with the year-end closing by 31 May. We send you a reminder circular before each deadline with the municipality’s account details and the amount.",
+      "url": "https://digitalconto.hu/faq/#faq-hipa-mkik--hipa-due",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-account",
+      "lang": "en",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Local business tax (HIPA)"
+      },
+      "question": "Which account do I pay to?",
+      "answer": "It depends on your municipality. For Budapest: beneficiary “Budapest Főváros”, account 11784009-15490012-03540000, IBAN HU15117840091549001203540000, BIC OTPVHUHBXXX. Other municipalities have their own accounts — ask us and we will send yours.",
+      "url": "https://digitalconto.hu/faq/#faq-hipa-mkik--hipa-account",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-slow",
+      "lang": "en",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Local business tax (HIPA)"
+      },
+      "question": "Why is the local tax process always slow?",
+      "answer": "Municipalities still process most submitted documents manually, and their systems do not talk to NAV’s. It is genuinely the least modern part of the Hungarian tax system, so please allow extra time and do not be alarmed by delayed confirmations.",
+      "url": "https://digitalconto.hu/faq/#faq-hipa-mkik--hipa-slow",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--what-is-mkik",
+      "lang": "en",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Local business tax (HIPA)"
+      },
+      "question": "What about the MKIK chamber contribution?",
+      "answer": "The annual 5,000 HUF chamber of commerce contribution (MKIK) has been abolished. You no longer need to pay it, and we no longer send a February reminder for it.",
+      "url": "https://digitalconto.hu/faq/#faq-hipa-mkik--what-is-mkik",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-banking--hungarian-bank-account",
+      "lang": "en",
+      "section": {
+        "id": "banking",
+        "title": "Banking"
+      },
+      "question": "Do I need a Hungarian bank account?",
+      "answer": "A sole entrepreneur is generally expected to have a Hungarian business account; a Kft must have one. Wise and Revolut accounts are fine for receiving client payments, but they do not always satisfy the Hungarian account requirement on their own. If NAV notices a missing Hungarian account, the first notice typically arrives only after around 60 days and an actual penalty around 4–6 months later — so there is time, but do not leave it indefinitely.",
+      "url": "https://digitalconto.hu/faq/#faq-banking--hungarian-bank-account",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-banking--which-bank",
+      "lang": "en",
+      "section": {
+        "id": "banking",
+        "title": "Banking"
+      },
+      "question": "Which bank do you recommend?",
+      "answer": "We work regularly with several Hungarian banks and with Revolut Business for companies. For foreign-owned companies, account opening can be the slowest step in the whole setup, and some banks require the director in person. Tell us your situation and we will point you to the smoothest route; we also have a partner (Bilderlings) for cases where Hungarian banks are difficult.",
+      "url": "https://digitalconto.hu/faq/#faq-banking--which-bank",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--bank-statements",
+      "lang": "en",
+      "section": {
+        "id": "banking",
+        "title": "Banking"
+      },
+      "question": "What do you need from my bank?",
+      "answer": "Monthly statements in both PDF and Excel/CSV format. The CSV/XLSX is what lets us import transactions automatically instead of typing them — it genuinely affects how fast (and how accurately) your bookkeeping gets done. For companies, read-only accountant access to the online banking platform is even better.",
+      "url": "https://digitalconto.hu/faq/#faq-banking--bank-statements",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--bank-access",
+      "lang": "en",
+      "section": {
+        "id": "banking",
+        "title": "Banking"
+      },
+      "question": "Do I need to give you access to my bank?",
+      "answer": "Not necessarily, but read-only access saves a lot of back-and-forth for companies. We never need the ability to move money.",
+      "url": "https://digitalconto.hu/faq/#faq-banking--bank-access",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--proof-of-income",
+      "lang": "en",
+      "section": {
+        "id": "banking",
+        "title": "Banking"
+      },
+      "question": "A bank or platform wants proof of my business income.",
+      "answer": "We can request the relevant certificates from NAV on your behalf — it usually takes a few days. Tell us what exactly the bank is asking for (revenue proof, tax compliance certificate, source of funds) and we will get the right document.",
+      "url": "https://digitalconto.hu/faq/#faq-banking--proof-of-income",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--ev-health-insurance",
+      "lang": "en",
+      "section": {
+        "id": "health-insurance",
+        "title": "Health insurance, TAJ and social security"
+      },
+      "question": "Does being a sole entrepreneur give me health insurance?",
+      "answer": "Yes. A full-time sole entrepreneurship creates a social security status, which entitles you to a TAJ number (the Hungarian health insurance ID). You then apply for the card at a NEAK office in person.",
+      "url": "https://digitalconto.hu/faq/#faq-health-insurance--ev-health-insurance",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--taj-card-waiting",
+      "lang": "en",
+      "section": {
+        "id": "health-insurance",
+        "title": "Health insurance, TAJ and social security"
+      },
+      "question": "I applied for a TAJ card and heard nothing.",
+      "answer": "The confirmation usually arrives in your Ügyfélkapu mailbox (tarhely.gov.hu) within roughly 8 days. If it has not arrived after that, go back to the office — and tell us, because a missing TAJ can block other steps.",
+      "url": "https://digitalconto.hu/faq/#faq-health-insurance--taj-card-waiting",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--insurance-when-paused",
+      "lang": "en",
+      "section": {
+        "id": "health-insurance",
+        "title": "Health insurance, TAJ and social security"
+      },
+      "question": "What happens to my health insurance if I pause or close the business?",
+      "answer": "Your social security status is suspended too, unless you have another social security relationship elsewhere (employment, family status, or a voluntary agreement). We always raise this before a suspension, because it is the consequence people most often overlook. If you have no other coverage, you can pay a voluntary health service contribution to stay insured.",
+      "url": "https://digitalconto.hu/faq/#faq-health-insurance--insurance-when-paused",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--family-changes",
+      "lang": "en",
+      "section": {
+        "id": "health-insurance",
+        "title": "Health insurance, TAJ and social security"
+      },
+      "question": "My spouse/child situation changed — does it affect my tax?",
+      "answer": "Possibly. Family tax benefit (családi adókedvezmény) and related allowances can reduce your tax significantly, but they need to be claimed. Tell us about a birth, marriage, or a change in who claims the benefit, and we will check whether a new declaration is needed. A child’s tax number being issued does not automatically update your entitlement.",
+      "url": "https://digitalconto.hu/faq/#faq-health-insurance--family-changes",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--residence-permit-handling",
+      "lang": "en",
+      "section": {
+        "id": "immigration",
+        "title": "Residence permits and immigration — where accounting ends"
+      },
+      "question": "Can you handle my residence permit?",
+      "answer": "No — immigration is outside an accountant’s professional scope and we do not handle these cases ourselves. We work closely with trusted partners and will introduce you (Jerome Boichot, Dr. Dóra Tihanyi, or Juliana, depending on the case). We can, of course, provide everything on the tax and accounting side that your application needs.",
+      "url": "https://digitalconto.hu/faq/#faq-immigration--residence-permit-handling",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-immigration--permit-income-threshold",
+      "lang": "en",
+      "section": {
+        "id": "immigration",
+        "title": "Residence permits and immigration — where accounting ends"
+      },
+      "question": "What income do I need to show for a residence permit?",
+      "answer": "The commonly used threshold is 24× the minimum wage, i.e. 7,747,200 HUF for 2026. Translated into revenue:\nFlat-rate scheme with 45% expense ratio: approximately 14,085,818 HUF of revenue\nUnder the KATA-style 60% income assumption: approximately 12,912,000 HUF of revenue\nImmigration authorities may apply their own calculation, so treat these as orientation and confirm with your immigration lawyer.",
+      "url": "https://digitalconto.hu/faq/#faq-immigration--permit-income-threshold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--oif-quarterly-report",
+      "lang": "en",
+      "section": {
+        "id": "immigration",
+        "title": "Residence permits and immigration — where accounting ends"
+      },
+      "question": "I need to submit a quarterly report for my permit (OIF).",
+      "answer": "Tell us the deadline and what the authority asked for. We can prepare the income certificates and figures; your immigration adviser should confirm the format they expect.",
+      "url": "https://digitalconto.hu/faq/#faq-immigration--oif-quarterly-report",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--single-client",
+      "lang": "en",
+      "section": {
+        "id": "immigration",
+        "title": "Residence permits and immigration — where accounting ends"
+      },
+      "question": "Does having only one client cause a problem?",
+      "answer": "Having a single client is not in itself a problem for a sole trader. What matters is that the relationship is genuinely an independent business relationship rather than disguised employment. In practice, the work should as far as possible be performed independently — on your own schedule, with your own equipment, preferably at your own premises — and both the contract and the actual working arrangements should reflect this. If the arrangement were ever questioned, the liability would fall mostly on the client’s side.",
+      "url": "https://digitalconto.hu/faq/#faq-immigration--single-client",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-monthly-routine--monthly-upload",
+      "lang": "en",
+      "section": {
+        "id": "monthly-routine",
+        "title": "The monthly routine — what we need from you"
+      },
+      "question": "What should I upload each month, and when?",
+      "answer": "Incoming expense invoices (costs, purchases)\nBank statements in both PDF and CSV/XLSX\nA list of cash transactions, if you had any\nPlease upload as early in the month as you can. We send an automated reminder at the start of each month; if you have already uploaded, just ignore it.",
+      "url": "https://digitalconto.hu/faq/#faq-monthly-routine--monthly-upload",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--flat-rate-receipts",
+      "lang": "en",
+      "section": {
+        "id": "monthly-routine",
+        "title": "The monthly routine — what we need from you"
+      },
+      "question": "I am on the flat-rate scheme — do I still need to send expense receipts?",
+      "answer": "No. Under the flat-rate scheme costs are covered by the fixed expense ratio, so we generally do not need your purchase receipts. The bank statement is sufficient. Keep your own records for your own purposes, but do not spend time uploading receipts we will not use.",
+      "url": "https://digitalconto.hu/faq/#faq-monthly-routine--flat-rate-receipts",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--no-revenue-month",
+      "lang": "en",
+      "section": {
+        "id": "monthly-routine",
+        "title": "The monthly routine — what we need from you"
+      },
+      "question": "What if I have no revenue in a given month?",
+      "answer": "Still send the bank statement. The minimum contributions and the monthly filings continue regardless of revenue, and a “nothing happened” month still has to be reported.",
+      "url": "https://digitalconto.hu/faq/#faq-monthly-routine--no-revenue-month",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--how-to-send-documents",
+      "lang": "en",
+      "section": {
+        "id": "monthly-routine",
+        "title": "The monthly routine — what we need from you"
+      },
+      "question": "How do I send documents?",
+      "answer": "Through the shared folder we set up for you. Please avoid sending documents scattered across email threads — they are easy to lose and slow to reconcile.",
+      "url": "https://digitalconto.hu/faq/#faq-monthly-routine--how-to-send-documents",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--filing-confirmation",
+      "lang": "en",
+      "section": {
+        "id": "monthly-routine",
+        "title": "The monthly routine — what we need from you"
+      },
+      "question": "Will you confirm every filing?",
+      "answer": "We file everything by the statutory deadline and tell you about anything that needs action or money from you. A manual written confirmation after every single filing is extra administrative work we can provide as an add-on service; otherwise you can see all submitted returns yourself in your NAV customer portal (ugyfelportal.nav.gov.hu).",
+      "url": "https://digitalconto.hu/faq/#faq-monthly-routine--filing-confirmation",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--payroll-cost",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "What does payroll cost and what does it include?",
+      "answer": "Payroll is 6,000 HUF + VAT per person per month (17 EUR + VAT in euro pricing). It covers the monthly payslip, the contribution calculation, the statutory filings and the reporting of entries and exits. Payroll is not included in the standard monthly accounting fee.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--payroll-cost",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--payroll-monthly-output",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "What will I receive each month?",
+      "answer": "A payslip and a list of payable contributions, with the bank accounts and the exact reference to use. The payslip shows your gross salary under “Alapadatok”, the deducted social security contributions under “Levonások”, the deducted income tax under “SZJA”, and a summary of gross, deductions and net payable at the bottom.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--payroll-monthly-output",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--salary-deadlines",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "When do salaries and contributions have to be paid?",
+      "answer": "Contributions are due by the 12th of the following month. Salary payment dates follow your employment contract.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--salary-deadlines",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--hire-student",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "Can I hire a student part-time?",
+      "answer": "Yes. A student can be employed part-time; the hours you may register depend on their status and, for non-EU students, on their residence permit. They will need a tax ID and a TAJ number, and Ügyfélkapu registration makes everything smoother. Send us the details before their first day — registration must be filed before work starts.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--hire-student",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--annual-leave",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "How much annual leave is an employee entitled to?",
+      "answer": "The base entitlement is 20 days, increasing with age up to a maximum of 30 days, with additional days for children and for reduced working capacity.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--annual-leave",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--minimum-wage-2026",
+      "lang": "en",
+      "section": {
+        "id": "payroll",
+        "title": "Employees and payroll"
+      },
+      "question": "What is the minimum wage in 2026?",
+      "answer": "Gross minimum wage 322,800 HUF per month; guaranteed wage minimum for qualified roles 373,200 HUF.",
+      "url": "https://digitalconto.hu/faq/#faq-payroll--minimum-wage-2026",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--kft-setup",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "How long does it take to set up a Kft, and what does it cost?",
+      "answer": "The registration process generally takes approximately 2–3 weeks once the documents are ready. We offer three packages depending on how much you want handled: an accounting and tax registration package if you use your own lawyer (140 EUR + VAT), company formation plus accounting and tax registration (650 EUR + VAT), and a full-service setup (1,700 EUR + VAT). The legal formation itself is handled by our partner law firm. Any apostille, legalisation, translation or third-party cost is charged separately.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--kft-setup",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-kft-matters--kiva-or-tao",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "KIVA or TAO — which corporate tax scheme?",
+      "answer": "KIVA is generally better if there are high payroll costs and/or if the profit is reinvested in the company rather than taken out as dividends. Which one suits you depends entirely on your plans for the profit. Note also that salary paid under KIVA counts toward the individual annual SZOCHO cap.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--kiva-or-tao",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--dividend-tax",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "How are dividends taxed?",
+      "answer": "15% SZJA plus 13% SZOCHO, with the SZOCHO capped at 1,007,136 HUF per year (24× the minimum wage) per individual across all relevant income.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--dividend-tax",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--md-without-salary",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "Can I run the company as a managing director without a salary?",
+      "answer": "Yes, it is possible to provide managing director activities free of charge if you have another full-time job. Tell us the exact date to switch you to this status; from that point the minimum taxes are no longer payable. The monthly reports still have to be filed.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--md-without-salary",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--kft-on-hold",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "Can I put the company “on hold” like a sole entrepreneurship?",
+      "answer": "No. A company in Hungary cannot be fully suspended. Even with no active business, mandatory obligations continue — monthly tax returns and data reporting. Our accounting fee for such a dormant Kft is 30,000 HUF + VAT (about 85 EUR) per month.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--kft-on-hold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--close-the-kft",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "Should I just close the company then?",
+      "answer": "Terminating a Kft is time-consuming and expensive, so we only recommend it if you are sure you will not use the company in the next 2–3 years. Dormant status is usually the cheaper answer.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--close-the-kft",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--year-end",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "What happens at year-end?",
+      "answer": "We reconcile everything — taxes against the NAV statements, receivables and payables against the bank statements, and year-end foreign currency revaluations — then send you the general ledger and the draft returns for review. We do not file until you approve. The annual report and the corporate tax return are due by 31 May. The year-end closing and annual report are charged as one additional monthly accounting fee.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--year-end",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--foreign-reporting",
+      "lang": "en",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft (limited company) matters"
+      },
+      "question": "Do you handle foreign reporting requirements?",
+      "answer": "We can provide the Hungarian figures, balance sheet, P&L and ledgers that your foreign accountant or auditor needs. We do not file foreign returns, and our confirmation that documents can be given to a foreign auditor is a review of the information presented to us, not an assumption of responsibility for accounting records we did not prepare.",
+      "url": "https://digitalconto.hu/faq/#faq-kft-matters--foreign-reporting",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--suspension",
+      "lang": "en",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Pausing, closing and switching"
+      },
+      "question": "How does suspension (szünetelés) work?",
+      "answer": "Four things to know:\nAll NAV tax and contribution obligations are fully suspended during the suspension, so you owe no minimum contributions — except for the month in which you pause. If we pause today, you still pay the full minimum contribution for this month, but nothing from next month.\nThe minimum period is 1 month (30 days).\nThere are no accounting fees or hidden costs during the suspension. You can also cancel your invoicing subscription.\nYou can reactivate any time after 1 month. The maximum is 36 months, after which the business terminates automatically if not reactivated.\nOne caveat: for local business tax purposes, suspension only becomes “final” after 6 continuous months, while all NAV obligations are suspended immediately.",
+      "url": "https://digitalconto.hu/faq/#faq-pausing-closing--suspension",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-pausing-closing--suspension-notice",
+      "lang": "en",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Pausing, closing and switching"
+      },
+      "question": "When do I have to tell you?",
+      "answer": "Please give us a few days’ notice before the end of the month. A suspension filed on the last day is risky, and one filed a day late costs you a full month of contributions.",
+      "url": "https://digitalconto.hu/faq/#faq-pausing-closing--suspension-notice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--suspension-or-termination",
+      "lang": "en",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Pausing, closing and switching"
+      },
+      "question": "Suspension or termination — which one?",
+      "answer": "Suspension, in almost every case. If you terminate, you cannot choose flat-rate taxation again for two years, and you would have to use the less favourable VSZJA scheme if you started again. Only terminate if you are certain you will not need the business for years.\nRemember the health insurance consequence. Your social security status is also suspended, unless you have other coverage.",
+      "url": "https://digitalconto.hu/faq/#faq-pausing-closing--suspension-or-termination",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-pausing-closing--switch-accountant",
+      "lang": "en",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Pausing, closing and switching"
+      },
+      "question": "I want to switch to you from another accountant. How does that work?",
+      "answer": "Smoothly, usually. We need your ONYA authorisation, access to your invoicing system, and the handover package from your previous accountant (ledgers, opening balances, filed returns). We use the RLB software family, so if your current accountant can provide an RLB export, the handover can be done almost overnight.",
+      "url": "https://digitalconto.hu/faq/#faq-pausing-closing--switch-accountant",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--leaving-us",
+      "lang": "en",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Pausing, closing and switching"
+      },
+      "question": "What if I want to leave?",
+      "answer": "That is fine, and we will hand over a complete package. On timing: a 5-business-day handover period is not realistic. We work to 30 days for a mid-year termination and 90 days for a termination effective at year-end, which allows time to receive your final documents, complete all statutory filings (including the 31 May deadline) and prepare the final accounting package.",
+      "url": "https://digitalconto.hu/faq/#faq-pausing-closing--leaving-us",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--website-prices",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "Are the prices on your website final?",
+      "answer": "They are indicative. Pricing depends on the complexity of your business activities and your specific requirements, so we give a final quote once we understand your business. The quickest route is our short questionnaire: digitalconto.hu/request-a-quote.",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--website-prices",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--price-list",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "Roughly what should I expect?",
+      "answer": "2026 indicative pricing, net of VAT where noted:\nSole entrepreneur registration (full setup): 30,000 HUF / 85 EUR\nEV monthly accounting — flat-rate scheme: from 22,000 HUF / month\nEV monthly accounting — flat-rate, foreign clients: 25,000 HUF / month\nEV monthly accounting — VAT-exempt (AAM): 25,000 HUF / month\nEV monthly accounting — VAT registered: 30,000 HUF + VAT / month\nEV monthly accounting — KATA: 15,000 HUF / month\nKft monthly accounting — domestic clients: from 150 EUR + VAT / month\nKft monthly accounting — foreign clients, multiple currencies: from 175 EUR + VAT / month\nDormant Kft: 30,000 HUF + VAT / month\nPayroll: 6,000 HUF + VAT / person / month\nPersonal income tax return with foreign income: 30,000 HUF / tax year\nBusiness consultation: 36,000 HUF / hour (credited against a later formation fee)",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--price-list",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--not-included",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "What is not included in the monthly fee?",
+      "answer": "This is worth stating plainly, because it is the most common misunderstanding:\nPayroll (charged per person)\nRegistered seat (székhely) services\nApostille, legalisation, translation and other third-party costs\nThe year-end closing and annual report for companies (one extra monthly fee)\nOne-off items such as tax authority representation, installment applications, self-revisions",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--not-included",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--payment-terms",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "When and how do I pay?",
+      "answer": "Registration fees are payable within 8 days; monthly accounting is invoiced with a 15-day payment term, normally retroactively. For company formation packages we require 100% payment in advance.",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--payment-terms",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--fee-change",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "Can the fee change?",
+      "answer": "We may review the accounting fee after the first three months, based on the actual volume of transactions, the complexity of the bookkeeping, and any additional requirements that emerge. If your document volume changes significantly in either direction, we will talk to you rather than surprise you on an invoice.",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--fee-change",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--missing-invoice",
+      "lang": "en",
+      "section": {
+        "id": "our-fees",
+        "title": "Our fees and invoicing"
+      },
+      "question": "I have not received your invoice.",
+      "answer": "Invoices are sent automatically each month from digitalconto@szamlazz.hu — please check your spam folder.",
+      "url": "https://digitalconto.hu/faq/#faq-our-fees--missing-invoice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-when-something-goes-wrong--missed-filings",
+      "lang": "en",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "When something goes wrong — NAV debts, penalties, audits"
+      },
+      "question": "I have missed filings from before I joined you. What now?",
+      "answer": "Tell us, and we will quantify it. Late filings are fixable. NAV does not normally impose serious penalties within the first 2–3 months of a missed return, but if the situation stays unresolved for longer the consequences become much more serious, potentially including cancellation of the company’s tax number. We charge a fixed fee for catching up missing returns.",
+      "url": "https://digitalconto.hu/faq/#faq-when-something-goes-wrong--missed-filings",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--cannot-pay",
+      "lang": "en",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "When something goes wrong — NAV debts, penalties, audits"
+      },
+      "question": "I cannot pay my taxes right now.",
+      "answer": "There are real options, and this is a common situation — no judgement from us. We can file an installment request with NAV on your behalf. Plans run from a minimum of 2 months up to 12 months, and there are no interest charges on approved installment payments. NAV’s automatic installment facility is available only where the total tax debt is under 2 million HUF; above that, a formal request is needed.",
+      "url": "https://digitalconto.hu/faq/#faq-when-something-goes-wrong--cannot-pay",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--pay-off-debt",
+      "lang": "en",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "When something goes wrong — NAV debts, penalties, audits"
+      },
+      "question": "I want to pay off my NAV debt in one go.",
+      "answer": "Transfer to the relevant tax account with your tax ID as the reference. Ask us for the exact current balance first — NAV accounts accrue late payment interest daily, so the figure you saw last month is already out of date. We can monitor your NAV tax account directly and notify you of changes if you would like.",
+      "url": "https://digitalconto.hu/faq/#faq-when-something-goes-wrong--pay-off-debt",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--nav-audit",
+      "lang": "en",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "When something goes wrong — NAV debts, penalties, audits"
+      },
+      "question": "NAV is auditing me.",
+      "answer": "We represent clients in audits at 25,000 HUF + VAT per hour. Do not respond to NAV directly before talking to us — deadlines in audit correspondence are short and the wording of the first response matters.",
+      "url": "https://digitalconto.hu/faq/#faq-when-something-goes-wrong--nav-audit",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--nav-response-time",
+      "lang": "en",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "When something goes wrong — NAV debts, penalties, audits"
+      },
+      "question": "How long does NAV take to answer?",
+      "answer": "For a written official opinion (állásfoglalás), around 30 days. We can request one on your behalf for 100 EUR + VAT where a situation is genuinely unclear — it is the only way to get a binding answer.",
+      "url": "https://digitalconto.hu/faq/#faq-when-something-goes-wrong--nav-response-time",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-what-we-do-not-do--out-of-scope",
+      "lang": "en",
+      "section": {
+        "id": "what-we-do-not-do",
+        "title": "What we do not do"
+      },
+      "question": "Which areas fall outside your scope?",
+      "answer": "We would rather be clear about this up front than leave you waiting for an answer we cannot give:\nImmigration and residence permits — we refer you to specialist lawyers\nCompany law matters (formation documents, changes to articles) — handled by our partner law firm\nInternational tax residency questions — these turn on specific treaty rules between countries and need a specialist\nBusiness advisory beyond accounting — internal financial process reviews, liquidity planning, risk analysis, product portfolio and pricing decisions are business decisions, not bookkeeping\nLegal disputes and contract drafting\nPredicting future legislation — we will tell you what is currently proposed, but not guess\nWhere something falls outside our scope, we will say so and, wherever we can, point you to someone who does handle it.",
+      "url": "https://digitalconto.hu/faq/#faq-what-we-do-not-do--out-of-scope",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-key-figures--key-figures-table",
+      "lang": "en",
+      "section": {
+        "id": "key-figures",
+        "title": "Key figures for 2026"
+      },
+      "question": "What are the key figures for 2026?",
+      "answer": "Gross minimum wage: 322,800 HUF / month\nGuaranteed wage minimum: 373,200 HUF / month\nFull-time sole proprietor mandatory minimum contribution: 101,682 HUF / month\n— of which TB (18.5%): 59,718 HUF\n— of which SZOCHO (13%): 41,964 HUF\nFlat-rate tax-free income allowance: 1,936,800 HUF / year\nFlat-rate SZJA-free revenue (45% expense ratio): 3,521,455 HUF\nFlat-rate revenue ceiling (45% / 80%): 38,736,000 HUF\nFlat-rate revenue ceiling (90%, retail only): 193,680,000 HUF\nKATA monthly flat tax: 50,000 HUF\nVAT exemption (AAM) threshold: 20,000,000 HUF\nStandard VAT rate: 27%\nHIPA rate: 2% of revenue (bracket method available)\nSZOCHO cap on dividends (24× minimum wage): 1,007,136 HUF / year\nResidence permit income threshold (24× minimum wage): 7,747,200 HUF\nLate payment interest: central bank base rate + 5 pp (currently 10.5%)\nAnnual leave: 20 days base, up to 30 with age",
+      "url": "https://digitalconto.hu/faq/#faq-key-figures--key-figures-table",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-tax-year--tax-year-calendar",
+      "lang": "en",
+      "section": {
+        "id": "tax-year",
+        "title": "The tax year at a glance"
+      },
+      "question": "What happens when during the year?",
+      "answer": "Early December: Our circular on next year’s legislative changes\n12 January: Q4 taxes due\n15 March: Company HIPA advance\n12 April: Q1 taxes due\nEnd of April: Our HIPA advance reminder (deadline 1 June)\nMid-May: 1% tax donation reminder\n20 May: Personal income tax return deadline\n31 May / 1 June: Annual report and HIPA\n12 July: Q2 taxes due\n15 September: HIPA advance\n12 October: Q3 taxes due",
+      "url": "https://digitalconto.hu/faq/#faq-tax-year--tax-year-calendar",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-working-with-us--what-we-do",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Mit csinál pontosan a DigitalConto?",
+      "answer": "Könyvelést, adóbevallásokat és a hozzájuk tartozó adminisztrációt intézünk egyéni vállalkozóknak, magánszemélyeknek és cégeknek Magyarországon. Teljes egészében angolul és teljesen távolról dolgozunk. A havi könyvelésen túl foglalkozunk bejelentkezéssel, kijelentkezéssel, adónemváltással, bérszámfejtéssel, év végi zárással, valamint a NAV (Nemzeti Adó- és Vámhivatal) előtti képviselettel.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--what-we-do",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--qualifications",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Van megfelelő képesítésük? Le tudom ellenőrizni?",
+      "answer": "Igen. Farkas Ákos regisztrált mérlegképes könyvelő (reg. szám: 214027). A DigitalConto Kft. (adószám: 32556074-2-13) a Magyar Könyvelők Országos Egyesületének tagja (MKOE tagsági szám: 03811). Szakmai felelősségbiztosítással rendelkezünk a Generalinál.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--qualifications",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--fully-online",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Minden intézhető online, vagy be kell mennem egy irodába?",
+      "answer": "Szinte minden online zajlik. Csak néhány dolog igényli a személyes jelenlétét, és ezeket mindig előre jelezzük:\nÜgyfélkapu-regisztráció kormányablakban vagy konzulátuson,\nTAJ-kártya igénylése a NEAK ügyfélszolgálatán,\nés esetenként bankszámlanyitás bankfiókban.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--fully-online",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--who-will-i-talk-to",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Kivel fogok kapcsolatban állni?",
+      "answer": "Egyéni vállalkozók esetében általában közvetlenül Ákossal. Cégeknél a csapatból dedikált könyvelőt rendelünk Önhöz (jelenleg Márió, Napsugár, Anikó vagy Kata), ő lesz a napi kapcsolattartója. Mindannyian látjuk az info@digitalconto.hu címet, így oda írva mindig a megfelelő kollégához jut el a levele. Kérjük, hogy a dedikált könyvelőjét és az info@ címet is tartsa rajta a levelezésen.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--who-will-i-talk-to",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--how-often-contact",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Milyen gyakran fognak jelentkezni?",
+      "answer": "A könyvelést a háttérben végezzük, és akkor keressük meg, ha tényleg szükség van Önre — adófizetés, Önt érintő új szabály, hiányzó dokumentum vagy határidő miatt. Ezen felül kap:\nnegyedéves vagy havi emlékeztetőt a pontos fizetendő összegekkel,\néves körlevelet decemberben a következő év jogszabályi változásairól,\nvalamint emlékeztetőt az iparűzési adóelőlegről (április).",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--how-often-contact",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-working-with-us--contract",
+      "lang": "hu",
+      "section": {
+        "id": "working-with-us",
+        "title": "Együttműködés velünk"
+      },
+      "question": "Van szerződés?",
+      "answer": "Folyamatos könyvelés esetén igen — megbízási szerződést küldünk átnézésre és aláírásra. Egyszeri megbízásoknál általában nem készítünk külön szerződést; ilyenkor az e-mail-váltás minősül megállapodásnak.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-working-with-us--contract",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--registration-service",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Mit tartalmaz a regisztrációs szolgáltatás, és mennyi ideig tart?",
+      "answer": "Tartalmazza a vállalkozás bejelentését, a társadalombiztosítási jogviszony rendezését, valamint a NAV-hoz kapcsolt számlázófiók regisztrációját. Ha minden dokumentum megvan, a folyamat 1–3 munkanap.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--registration-service",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--registration-requirements",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Mire van szükségük tőlem?",
+      "answer": "ONYA-meghatalmazás (onya.nav.gov.hu) — lásd az Ügyfélkapu szekciót\nE-mail-cím\nAdóazonosító jele\nTAJ-szám, ha már van\nFőállású vagy mellékállású lesz-e (tanul, vagy van legalább heti 36 órás másik munkaviszonya?)\nCím, amely a vállalkozás székhelyeként szolgálhat\nA fő tevékenységei — elég hétköznapi szavakkal leírni, mit tervez csinálni\nA választott adózási forma (KATA, átalányadó vagy az általános VSZJA)",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--registration-requirements",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--no-tax-id",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Még nincs magyar adóazonosító jelem. Elindulhatunk így is?",
+      "answer": "Nem. Adóazonosító jel nélkül nem tudunk adószámot igényelni a vállalkozásnak — ez mindent blokkol. Ugyanez igaz az Ügyfélkapu-hozzáférésre. Kérjük, előbb intézze el mindkettőt; külföldi állampolgárként az adóazonosító igénylésében tudunk segíteni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--no-tax-id",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-registering-as-ev--student-visa",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Nemzetközi hallgató vagyok diákvízummal. Lehetek egyéni vállalkozó?",
+      "answer": "Általában igen. Egyéni vállalkozóként önálló vállalkozási tevékenységet végez, nem munkaviszonyban dolgozik. A hallgatókat heti 30 órára korlátozó idegenrendészeti szabály a munkaviszonyra vonatkozik, nem az önálló vállalkozói tevékenységre, így a munkaóra fogalma itt nem ugyanúgy értelmezendő. Az idegenrendészeti szabályok változhatnak, és az adott engedélytől függenek, ezért ezt az oldalát kérjük, egyeztesse szakemberrel.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--student-visa",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-registering-as-ev--already-registered",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Már magam regisztráltam. Át tudják venni csak a havi munkát?",
+      "answer": "Igen, ez nagyon gyakori. Szükségünk lesz ONYA-meghatalmazásra és a számlázófiókjához való hozzáférésre, és ellenőrizzük, hogy az adózási forma, a biztosítási jogviszony és a tevékenységi körök helyesen lettek-e beállítva — a regisztrációkor elkövetett hibák gyakoriak, és korán olcsóbb javítani őket.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--already-registered",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-registering-as-ev--add-activity",
+      "lang": "hu",
+      "section": {
+        "id": "registering-as-ev",
+        "title": "Egyéni vállalkozói regisztráció (EV)"
+      },
+      "question": "Felvehetek később új tevékenységet?",
+      "answer": "Igen, a tevékenységi kör (TEÁOR) bővítése vagy módosítása egyszerű. Mondja el hétköznapi szavakkal, mit tervez, és mi kiválasztjuk és bejelentjük a megfelelő kódokat. Egyes tevékenységek engedélyhez vagy képesítéshez kötöttek, ezért jelezze, ha szabályozott területről van szó (élelmiszer, fuvarozás, egészségügy, pénzügyi szolgáltatás).",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-registering-as-ev--add-activity",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-ugyfelkapu",
+      "lang": "hu",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA és meghatalmazások"
+      },
+      "question": "Mi az Ügyfélkapu, és miért van rá szükségem?",
+      "answer": "Az Ügyfélkapu a magyar állam központi elektronikus azonosítási rendszere. Az adórendszerben semmi nem működik nélküle. Első alkalommal személyesen kell regisztrálni kormányablakban vagy külföldön magyar konzulátuson — teljesen online nem intézhető.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-ugyfelkapu-onya--what-is-ugyfelkapu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-onya",
+      "lang": "hu",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA és meghatalmazások"
+      },
+      "question": "Mi az ONYA, és mire hatalmazom fel Önöket?",
+      "answer": "Az ONYA (onya.nav.gov.hu) a NAV online nyomtatványkitöltő felülete. Ezen keresztül ad nekünk meghatalmazást arra, hogy bevallásokat nyújtsunk be és eljárjunk Ön helyett. Két fajtája van:\nÁllandó meghatalmazás — folyamatos könyveléshez. Ez a hatékony megoldás.\nEseti meghatalmazás — egyetlen feladatra, például egy bevallásra vagy egy kérelemre.\nMindkettőhöz küldünk rövid, lépésről lépésre videós útmutatót. Kérjük, jelezze, ha elkészült vele, hogy indulhassunk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-ugyfelkapu-onya--what-is-onya",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--ugyfelkapu-login-fails",
+      "lang": "hu",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA és meghatalmazások"
+      },
+      "question": "Regisztráltam Ügyfélkapura, de nem tudok belépni.",
+      "answer": "Sajnos ez gyakori. Attól, hogy a fiók aktiválva van, a belépés nem feltétlenül működik azonnal. Ellenőrizze, hogy a megfelelő felületet használja-e (az Ügyfélkapu+ és a DÁP külön folyamat), és ha továbbra sem megy, menjen vissza egy kormányablakba — ott helyben újra tudják állítani. Szóljon nekünk, és inkább megvárjuk, minthogy csendben lecsússzunk egy határidőről.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-ugyfelkapu-onya--ugyfelkapu-login-fails",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--abroad",
+      "lang": "hu",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA és meghatalmazások"
+      },
+      "question": "Egy ideig külföldön leszek — ez számít?",
+      "answer": "Ha még nincs Ügyfélkapu-hozzáférése, intézze el az elutazás előtt; külföldről sokkal nehezebb rendezni. Ha egyszer megvan, minden más távolról is kezelhető.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-ugyfelkapu-onya--abroad",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-ugyfelkapu-onya--what-is-cegkapu",
+      "lang": "hu",
+      "section": {
+        "id": "ugyfelkapu-onya",
+        "title": "Ügyfélkapu, ONYA és meghatalmazások"
+      },
+      "question": "Mi a Cégkapu?",
+      "answer": "A Cégkapu (tarhely.gov.hu) az Ügyfélkapu céges megfelelője, kft. esetén kötelező. Ez a hivatalos postafiók, amelyen keresztül a hatóságok az értesítéseket küldik. A céges onboarding részeként beállítjuk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-ugyfelkapu-onya--what-is-cegkapu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--scheme-options",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Milyen lehetőségeim vannak egyéni vállalkozóként?",
+      "answer": "Három: KATA, átalányadó és VSZJA (az általános vállalkozói személyi jövedelemadó). Ügyfeleink többségénél az átalányadó a jó válasz, ezért általában ezt javasoljuk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--scheme-options",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--when-is-kata",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Mikor jöhet szóba a KATA?",
+      "answer": "A KATA ma már csak azoknak a főállású egyéni vállalkozóknak érhető el, akik kizárólag magánszemélyeknek számláznak. Amint cégnek számláz — akár magyarnak, akár külföldinek —, a KATA megszűnik. A tételes adó havi 50 000 Ft. Ha csak magánszemélyekkel dolgozik, nagyon kedvező lehet.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--when-is-kata",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--how-atalanyado-works",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Hogyan működik az átalányadó?",
+      "answer": "A tényleges költségek követése helyett a bevételből fix költséghányadot vonnak le, a maradék pedig a jövedelme. A hányadok:\n45% — az általános eset; bevételi plafon 38 736 000 Ft\n80% — meghatározott, nevesített tevékenységek; bevételi plafon 38 736 000 Ft\n90% — kizárólag kiskereskedelem; bevételi plafon 193 680 000 Ft\nEmellett van egy évi 1 936 800 Ft-os adómentes jövedelemkeret is. A 45%-os költséghányaddal ez azt jelenti, hogy nagyjából 3 521 455 Ft bevételig nem keletkezik személyi jövedelemadó.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--how-atalanyado-works",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--kft-vs-ev",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Mikortól éri meg jobban a kft., mint az egyéni vállalkozás?",
+      "answer": "Nagyságrendi tájékozódásként: durván 25–30 millió Ft éves bevétel alatt gyakran az átalányadózó egyéni vállalkozás a kedvezőbb. E fölött a kft. sokszor adóhatékonyabb. Ez iránymutatás, nem szabály — a bérköltség, az, hogy kiveszi-e a nyereséget, és a tervei is számítanak, ezért érdemes döntés előtt konzultálni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--kft-vs-ev",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--switch-scheme-midyear",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Válthatok adózási formát év közben?",
+      "answer": "Általában nem. A jogszabály egyértelmű: az adózási formát a teljes évre választja, a változás január 1-jétől lép hatályba. Vannak szűk kivételek (például ha átlépi a bevételi határt és automatikusan kiesik egy formából), és ilyenkor azonnal szólunk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--switch-scheme-midyear",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--close-and-reopen",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Szeretném megszüntetni a vállalkozásom, és jobb adózási formával újraindítani.",
+      "answer": "Óvatosan: ha az átalányadózó egyéni vállalkozás a megszűnés előtt akár egyetlen napig is működött, két évig nem választhatja újra az átalányadót. A VSZJA maradna, ami általában rosszabb. Szinte minden esetben a szünetelés a jobb megoldás, mint a megszüntetés — lásd a „Szünetelés, megszüntetés, váltás” szekciót.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--close-and-reopen",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-choosing-a-tax-scheme--side-business",
+      "lang": "hu",
+      "section": {
+        "id": "choosing-a-tax-scheme",
+        "title": "Adózási forma választása"
+      },
+      "question": "Főállásban alkalmazott vagyok, és mellékvállalkozást indítanék. Mi változik?",
+      "answer": "Ha van legalább heti 36 órás munkaviszonya, az egyéni vállalkozása mellékállásúnak minősül. Ez jelentős pénzügyi különbség: a munkáltatója fizeti az egészségbiztosítási és társadalombiztosítási járulékokat, így egyéni vállalkozóként nem kell megfizetnie a szokásos havi minimum járulékokat. A vállalkozás így fix teher nélkül marad aktív a mellékprojektekhez. Mellékállásúként az adómentes keretig az SZJA, a TBJ és a SZOCHO alól is mentesül — a főállású egyéni vállalkozó csak az SZJA alól.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-choosing-a-tax-scheme--side-business",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--how-to-invoice",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Hogyan állítok ki számlát?",
+      "answer": "Regisztrálunk Önnek egy Számlázz.hu-fiókot, és összekötjük a NAV-val, így azonnal használható. Rövid videós útmutatót is küldünk. Fontos, hogy néhány funkció — például a forinttól eltérő pénznemben történő számlázás — előfizetést igényel. A „#start” csomag megfizethető, mi magunk is ezt használjuk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--how-to-invoice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific instructions"
+    },
+    {
+      "id": "faq-invoicing--invite-accountant",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Meg kell hívnom Önöket a számlázófiókomba?",
+      "answer": "Igen, kérjük, hívja meg az info@digitalconto.hu címet könyvelőként a Számlázz.hu-fiókjába. Az e-mail-cím a lényeg; a névmező csak formalitás.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--invite-accountant",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific instructions"
+    },
+    {
+      "id": "faq-invoicing--which-currency",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Milyen pénznemben számlázzak?",
+      "answer": "Amiben megállapodott az ügyfelével. Ha devizában számláz, a számlán fel kell tüntetni a forintértéket is, a számla keltén érvényes hivatalos MNB-árfolyamon átszámítva. A Számlázz.hu ezt automatikusan elvégzi, ha a devizás számlázás engedélyezve van.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--which-currency",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--which-exchange-rate",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Melyik árfolyamot kell alkalmazni?",
+      "answer": "A számla keltének (pontosabban a teljesítés időpontjának) napjára vonatkozó hivatalos MNB-árfolyamot. Nem a pénz beérkezésének napján érvényes árfolyamot, és nem a bankja árfolyamát.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--which-exchange-rate",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--invoice-every-transaction",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Minden egyes tranzakcióról kell számlát kiállítanom?",
+      "answer": "Igen. Akkor is, ha a kifizetések összevontan érkeznek — platformkifizetés, Stripe-elszámolás —, minden nyújtott szolgáltatásról számlát kell kiállítani. Az összevont kifizetés rendben van; a számlázás ettől független.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--invoice-every-transaction",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--cash-receipts",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Mi a helyzet a készpénzes értékesítéssel és a nyugtával?",
+      "answer": "Ha magánszemélyeknek értékesít készpénzért, nyugtát állít ki. 2026. szeptember 1-jétől él az új, automatikus nyugtaadat-szolgáltatási kötelezettség. 2026-ban nincs szankció, de a kötelezettség maga már él — ha nyugtaadó rendszert használ, szóljon, hogy ellenőrizni tudjuk a helyes adatszolgáltatást.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--cash-receipts",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-invoicing--receipt-notification",
+      "lang": "hu",
+      "section": {
+        "id": "invoicing",
+        "title": "Számlázás és a Számlázz.hu"
+      },
+      "question": "Értesítést kaptam a NAV-tól / a Számlázz.hu-tól a nyugtaadat-szolgáltatásról. Kell tennem valamit?",
+      "answer": "Ha kizárólag számlát állít ki, nyugtát nem, általában nincs teendő, és számlázhat a megszokott módon. Továbbítsa nekünk az értesítést, és megerősítjük az Ön konkrét beállítására.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-invoicing--receipt-notification",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific notification"
+    },
+    {
+      "id": "faq-vat-codes--client-hungarian",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "Az ügyfelem magyar cég vagy magánszemély.",
+      "answer": "Ha alanyi adómentes (AAM), használja az AAM kódot, 0% áfával. Ha áfakörös, a normál magyar áfa érvényes, jellemzően 27%.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--client-hungarian",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--client-eu-vat-number",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "Az ügyfelem másik EU-tagállamban bejegyzett cég, közösségi adószámmal.",
+      "answer": "Használja az EUFAD37 kódot, és írja be az ügyfél közösségi adószámát a partneradatokhoz. A rendszer ezután automatikusan felteszi a fordított adózásra utaló szöveget — nem kell kézzel beírnia.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--client-eu-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names"
+    },
+    {
+      "id": "faq-vat-codes--client-eu-no-vat-number",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "Az ügyfelem EU-s, de közösségi adószám nélküli egyéni vállalkozó.",
+      "answer": "Kezelje ugyanúgy, mint egy magyar céget: AAM, 0% áfa, ha Ön alanyi adómentes.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--client-eu-no-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--client-outside-eu",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "Az ügyfelem EU-n kívüli (USA, Egyesült Királyság, Svájc, Ázsia…).",
+      "answer": "Használja a HO kódot. Nem kell fordított adózásra utaló szöveget feltüntetnie — az ügylet tartalmilag fordított adózású, de sem a magyar, sem az uniós szabályok hatálya alá nem esik, ezért a szöveg nem kötelező. A HO kóddal nem számít fel áfát az ügyfelének.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--client-outside-eu",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names"
+    },
+    {
+      "id": "faq-vat-codes--check-eu-vat-number",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "Hogyan ellenőrzöm, hogy érvényes-e az ügyfél közösségi adószáma?",
+      "answer": "Az Európai Bizottság VIES rendszerében. Ha ott nem érvényes a szám, kezelje úgy az ügyfelet, mintha nem lenne közösségi adószáma. Készítsen képernyőképet az ellenőrzésről — egy ellenőrzés során jó bizonyíték.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--check-eu-vat-number",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-codes--withholding-tax",
+      "lang": "hu",
+      "section": {
+        "id": "vat-codes",
+        "title": "Áfakódok, külföldi ügyfelek és fordított adózás"
+      },
+      "question": "A külföldi ügyfelem forrásadót vont le a kifizetésemből.",
+      "answer": "Ez néhány amerikai platformnál előfordul (30%-os amerikai forrásadó tipikus, ha a bevétel amerikai forrásból származik). Küldje el nekünk a kimutatást. A levont összeg a vonatkozó kettős adóztatás elkerüléséről szóló egyezmény alapján beszámítható lehet, de ehhez általában a kifizetőtől származó dokumentáció kell, és bizonyos esetekben egy előre benyújtott egyezményi nyilatkozat csökkentette vagy megszüntette volna a levonást.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-codes--withholding-tax",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--upwork",
+      "lang": "hu",
+      "section": {
+        "id": "platform-income",
+        "title": "Platformbevétel — Upwork, Stripe, piacterek"
+      },
+      "question": "Upworkön dolgozom. Kinek számlázzak?",
+      "answer": "Erre hivatalos NAV-állásfoglalást szereztünk. Az Upworkön keresztül nyújtott távoli szolgáltatások esetén a magyar jog szerint az Upwork közvetítőnek minősül, mivel minden kifizetést ő szed be, mielőtt Önnek továbbutalná. Bár az Upwork saját dokumentációja közvetlen kapcsolatot feltételez a végső ügyféllel, a hatályos magyar szabályok szerint a számlát az Upworknek kell kiállítani:\nVevő adatai: Upwork Global LLC, 530 Lytton Avenue, Suite 301, Palo Alto, CA 94301, USA\nAdószám: EU528002406\nÁfakód: HO (nem AAM)\nAz Upwork saját önszámlázási megoldása nem felel meg a magyar szabályoknak, ezért Számlázz.hu-n vagy hasonló magyar rendszerben számlázzon.\nAz első Upwork-számlája előtt kérjük, egyeztessen velünk, hogy a bruttó (jutalék előtti) vagy a nettó (kifizetett) összeget kell-e számlázni, és hogyan kezeljük az Upwork technikai közösségi adószámát. Korábban mindkét értelmezést adtuk, és most egységesítjük az álláspontunkat — kérdezzen, és megadjuk az aktuálisat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-platform-income--upwork",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "Számlázz.hu-specific VAT code names; the entry says DigitalConto's position is still being standardised"
+    },
+    {
+      "id": "faq-platform-income--stripe",
+      "lang": "hu",
+      "section": {
+        "id": "platform-income",
+        "title": "Platformbevétel — Upwork, Stripe, piacterek"
+      },
+      "question": "Mi a helyzet a Stripe-pal?",
+      "answer": "A Stripe egyszerű fizetési szolgáltató, tehát nincs akadálya annak, hogy Stripe-on keresztül fogadjon fizetéseket, és a pénzt a bankszámlájára utalja. Az sem gond, hogy a kifizetés összevontan és nem tranzakciónként érkezik. Mentse és őrizze meg viszont azt a Stripe-tranzakciólistát, amely tételesen mutatja az egyes fizetéseket — egy NAV-ellenőrzésen ezzel párosítjuk a kifizetéseket a számlákhoz. Minden szolgáltatásról továbbra is számlát kell kiállítania a Számlázz.hu-n.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-platform-income--stripe",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--marketplace",
+      "lang": "hu",
+      "section": {
+        "id": "platform-income",
+        "title": "Platformbevétel — Upwork, Stripe, piacterek"
+      },
+      "question": "Piactéren / platformon keresztül értékesítek. Ez probléma?",
+      "answer": "Attól függ, ki szedi be a pénzt, és ez KATA esetén rendkívül fontos:\nHa a platform szedi be a vevőtől a fizetést, és utána utalja tovább az Ön részét, az elrendezés nem biztos, hogy KATA-konform, mert a pénzáramlás alapján a bevétele a platformtól, nem a magánszemély vevőtől származik.\nHa a vevő közvetlenül Önnek fizet, és Ön fizet a platformnak jutalékot vagy szolgáltatási díjat, a felállás KATA-szempontból általában rendben van.\nA kulcskérdés tehát mindig ez: ki szedi be ténylegesen a pénzt a vevőtől, és ki az Ön szerződéses ügyfele?",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-platform-income--marketplace",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-platform-income--wise-revolut-income",
+      "lang": "hu",
+      "section": {
+        "id": "platform-income",
+        "title": "Platformbevétel — Upwork, Stripe, piacterek"
+      },
+      "question": "Fogadhatok pénzt Wise-ra vagy Revolutra?",
+      "answer": "Igen. Arra sincs kötelezettség, hogy azonnal forintra váltsa. Csak arra ügyeljen, hogy teljes körű kivonatokat kapjunk — lásd a Bankolás szekciót.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-platform-income--wise-revolut-income",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--what-is-aam",
+      "lang": "hu",
+      "section": {
+        "id": "vat-exemption",
+        "title": "Alanyi adómentesség, értékhatárok és az OSS"
+      },
+      "question": "Mi az AAM, és mikor veszítem el?",
+      "answer": "Az AAM (alanyi adómentesség) azt jelenti, hogy nem kell áfát felszámítania. 2026-tól az értékhatár 20 millió Ft éves bevétel. Ha átlépi, attól a ponttól áfakörössé válik, és a váltás azonnali — ezért figyeljük a bevételét, és előre szólunk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-exemption--what-is-aam",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--foreign-invoices-threshold",
+      "lang": "hu",
+      "section": {
+        "id": "vat-exemption",
+        "title": "Alanyi adómentesség, értékhatárok és az OSS"
+      },
+      "question": "A külföldi számláim beleszámítanak az értékhatárba?",
+      "answer": "A fordított adózású ügyletek nem számítanak bele a magyar alanyi adómentességi értékhatárba. Ez jó hír mindenkinek, aki főként EU-s cégeknek számláz, és a legtöbbeket meglepi, ezért érdemes a tényleges helyzetét megnézni, nem feltételezésekre hagyatkozni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-exemption--foreign-invoices-threshold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--oss",
+      "lang": "hu",
+      "section": {
+        "id": "vat-exemption",
+        "title": "Alanyi adómentesség, értékhatárok és az OSS"
+      },
+      "question": "Kell OSS-regisztráció?",
+      "answer": "Valószínűleg ritkábban, mint gondolná. Az OSS beállítása előtt érdemes megvizsgálni, hogy egyáltalán szükséges-e. Az OSS elsősorban az EU-s B2C ügyletekre vonatkozik, a B2B ügyletekre más áfaszabályok érvényesek. Az uniós kkv-áfamentességi rendszer is szóba jöhet, amely bizonyos értékhatárig más tagállamokban is adómentességet tesz lehetővé. Sok esetben reális esély van rá, hogy egyáltalán nincs szüksége OSS-re — kérdezzen minket a regisztráció előtt.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-exemption--oss",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--eu-purchase",
+      "lang": "hu",
+      "section": {
+        "id": "vat-exemption",
+        "title": "Alanyi adómentesség, értékhatárok és az OSS"
+      },
+      "question": "Másik EU-tagállamból vásároltam árut. Mire van szükségem?",
+      "answer": "Közösségen belüli B2B beszerzésnél a szállítónak igazolnia kell tudnia a Magyarországra történő fuvarozást. Fuvarigazolás nélkül a szállítónak a saját országa szerinti áfát kell felszámítania. Őrizze meg a fuvarokmányokat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-exemption--eu-purchase",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-vat-exemption--export",
+      "lang": "hu",
+      "section": {
+        "id": "vat-exemption",
+        "title": "Alanyi adómentesség, értékhatárok és az OSS"
+      },
+      "question": "EU-n kívülre exportálok.",
+      "answer": "Az export lehet nulla adókulcsos, de ehhez szükség van a vámokmányokra és az exportdokumentációra. Őrizze meg őket — ellenőrzéskor ez az egyik első kért irat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-vat-exemption--export",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--what-will-i-owe",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Mennyit fogok ténylegesen fizetni átalányadózó egyéni vállalkozóként?",
+      "answer": "Kétféle kötelezettség:\n1. NAV-adók és -járulékok. Az első 3 521 455 Ft bevétel gyakorlatilag adómentes (az 1 936 800 Ft-os jövedelemkeret és a 45%-os költséghányad együttesen). Efölött a bevétel 55%-a válik adóköteles jövedelemmé, és erre az összegre 15% SZJA, 18,5% TBJ és 13% SZOCHO jut.\nFőállású egyéni vállalkozóként emellett kötelező havi minimum járulékot is fizet: 101 682 Ft-ot (SZOCHO 41 964 + TB 59 718), a 2026-os, havi 322 800 Ft-os minimálbér alapján. Ezt a bevétel nélküli hónapokban is meg kell fizetni.\n2. Helyi iparűzési adó (HIPA/IPA) — lásd a HIPA szekciót.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--what-will-i-owe",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--deadlines",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Mik a határidők?",
+      "answer": "Az átalányadó negyedévente, a negyedévet követő hónap 12. napjáig fizetendő: április 12., július 12., október 12. és január 12. Az áfakörös vállalkozásoknak ezen felül havi vagy negyedéves áfabevallásuk is van.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--deadlines",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--why-amount-differs",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Miért más az összeg minden negyedévben?",
+      "answer": "Az adómentes keret miatt az adófizetései nem oszlanak el egyenletesen az évben. Az év elején előfordulhat, hogy csak a minimum járulékokat fizeti; amint átlépi a keretet, a negyedéves összegek megugranak. Ez normális és várható — minden negyedév elején kiszámoljuk a pontos összeget, és elküldjük Önnek, hogy soha ne kelljen magának kiszámolnia.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--why-amount-differs",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--monthly-amount-in-advance",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Meg tudják mondani előre a havi összeget?",
+      "answer": "Pontosan nem, mert a járulékszámítás az év során göngyölített. Ha segít a tervezésben, a becsült éves árbevétele alapján készítünk személyre szabott előrejelzést — csak szóljon.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--monthly-amount-in-advance",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-taxes-and-deadlines--where-do-i-pay",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Hová fizessek?",
+      "answer": "NAV SZJA (személyi jövedelemadó): 10032000-06056353\nNAV TBJ (társadalombiztosítási járulék): 10032000-06055802\nNAV SZOCHO (szociális hozzájárulási adó): 10032000-06055912\nNAV késedelmi pótlék: 10032000-01076985\nA közlemény rovatba mindig írja bele az adóazonosító jelét vagy a vállalkozás adószámát — enélkül előfordulhat, hogy a befizetés nem kerül jóváírásra Önnél.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--where-do-i-pay",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--iban-format",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Wise-t / Revolutot használok, és nem tudok magyar számlaszámot megadni.",
+      "answer": "IBAN formátumra van szüksége. Bármelyik magyar számlaszámot átválthatja itt: iban.hu/calculate-iban — szóljon, ha inkább mi küldjük el az IBAN- és SWIFT-adatokat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--iban-format",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-taxes-and-deadlines--late-payment",
+      "lang": "hu",
+      "section": {
+        "id": "taxes-and-deadlines",
+        "title": "Adók, járulékok, határidők és befizetések"
+      },
+      "question": "Mi történik, ha késve fizetek?",
+      "answer": "Késedelmi pótlék keletkezik, a jegybanki alapkamat plusz 5 százalékpont mértékében (jelenleg 5,5% + 5% = 10,5%), évenként külön számolva, mivel a kamat időben változott. Kivételes esetben egy kis csúszás általában nem katasztrófa, de szóljon nekünk — ha banki probléma akadályozza, inkább fizessen másik számláról, mint hogy csússzon.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-taxes-and-deadlines--late-payment",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--what-is-hipa",
+      "lang": "hu",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Helyi iparűzési adó (HIPA)"
+      },
+      "question": "Mi a HIPA?",
+      "answer": "A helyi iparűzési adó, amelyet a vállalkozás székhelye szerinti önkormányzatnak fizet, nem a NAV-nak. Mértéke a bevétel 2%-a (korrekciókkal), vagy választhatja a kisadózóknak szóló egyszerűsített, sávos módszert — 12 millió Ft alatti bevételnél a sáv szerinti adó 50 000 Ft; a következő sáv 120 000 Ft.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-hipa-mkik--what-is-hipa",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-due",
+      "lang": "hu",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Helyi iparűzési adó (HIPA)"
+      },
+      "question": "Mikor esedékes?",
+      "answer": "Az előlegek évente kétszer esedékesek: június 1-jéig (cégeknél a szokásos ütemezés szerint március 15-ig) és szeptember 15-ig. Az éves bevallás az év végi zárással együtt, május 31-ig kerül benyújtásra. Minden határidő előtt emlékeztető körlevelet küldünk az önkormányzat számlaszámával és az összeggel.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-hipa-mkik--hipa-due",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-account",
+      "lang": "hu",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Helyi iparűzési adó (HIPA)"
+      },
+      "question": "Melyik számlaszámra fizessek?",
+      "answer": "Az önkormányzattól függ. Budapest esetén: kedvezményezett „Budapest Főváros”, számlaszám 11784009-15490012-03540000, IBAN HU15117840091549001203540000, BIC OTPVHUHBXXX. A többi önkormányzatnak saját számlaszáma van — kérdezzen, és elküldjük az Önét.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-hipa-mkik--hipa-account",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--hipa-slow",
+      "lang": "hu",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Helyi iparűzési adó (HIPA)"
+      },
+      "question": "Miért ilyen lassú mindig a helyi adó ügyintézése?",
+      "answer": "Az önkormányzatok a beadott dokumentumok többségét ma is kézzel dolgozzák fel, és a rendszereik nem kommunikálnak a NAV rendszerével. Ez valóban a magyar adórendszer legkevésbé modern része, ezért kérjük, számoljon több idővel, és ne aggódjon a késve érkező visszaigazolások miatt.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-hipa-mkik--hipa-slow",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-hipa-mkik--what-is-mkik",
+      "lang": "hu",
+      "section": {
+        "id": "hipa-mkik",
+        "title": "Helyi iparűzési adó (HIPA)"
+      },
+      "question": "Mi a helyzet az MKIK kamarai hozzájárulással?",
+      "answer": "Az éves 5 000 Ft-os kamarai hozzájárulást (MKIK) eltörölték. Már nem kell fizetni, és februári emlékeztetőt sem küldünk róla.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-hipa-mkik--what-is-mkik",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-banking--hungarian-bank-account",
+      "lang": "hu",
+      "section": {
+        "id": "banking",
+        "title": "Bankolás"
+      },
+      "question": "Kell magyar bankszámla?",
+      "answer": "Egyéni vállalkozótól általában elvárt a magyar vállalkozói számla; kft.-nek kötelező. A Wise- és Revolut-számlák megfelelőek ügyfélfizetések fogadására, de önmagukban nem mindig elégítik ki a magyar számlára vonatkozó követelményt. Ha a NAV észleli a hiányzó magyar számlát, az első értesítés jellemzően csak mintegy 60 nap után érkezik, tényleges bírság pedig 4–6 hónap múlva — tehát van idő, de ne halogassa a végtelenségig.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-banking--hungarian-bank-account",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-banking--which-bank",
+      "lang": "hu",
+      "section": {
+        "id": "banking",
+        "title": "Bankolás"
+      },
+      "question": "Melyik bankot ajánlják?",
+      "answer": "Több magyar bankkal dolgozunk rendszeresen, cégeknél pedig a Revolut Businessszel is. Külföldi tulajdonú cégeknél a számlanyitás lehet a teljes folyamat leglassabb lépése, és néhány bank az ügyvezető személyes megjelenését kéri. Mondja el a helyzetét, és megmutatjuk a legsimább utat; azokra az esetekre, ahol a magyar bankok nehezen mozdulnak, partnerünk is van (Bilderlings).",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-banking--which-bank",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--bank-statements",
+      "lang": "hu",
+      "section": {
+        "id": "banking",
+        "title": "Bankolás"
+      },
+      "question": "Mire van szükségük a bankomtól?",
+      "answer": "Havi bankkivonatra PDF és Excel/CSV formátumban is. A CSV/XLSX teszi lehetővé, hogy a tranzakciókat automatikusan importáljuk begépelés helyett — ez valóban befolyásolja, milyen gyorsan (és mennyire pontosan) készül el a könyvelése. Cégeknél még jobb a netbankhoz adott, csak olvasási jogú könyvelői hozzáférés.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-banking--bank-statements",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--bank-access",
+      "lang": "hu",
+      "section": {
+        "id": "banking",
+        "title": "Bankolás"
+      },
+      "question": "Hozzáférést kell adnom a bankszámlámhoz?",
+      "answer": "Nem feltétlenül, de a csak olvasási jogú hozzáférés cégeknél sok oda-vissza levelezést spórol. Utalási jogosultságra soha nincs szükségünk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-banking--bank-access",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-banking--proof-of-income",
+      "lang": "hu",
+      "section": {
+        "id": "banking",
+        "title": "Bankolás"
+      },
+      "question": "Egy bank vagy platform igazolást kér a vállalkozói jövedelmemről.",
+      "answer": "A szükséges igazolásokat meg tudjuk kérni a NAV-tól az Ön nevében — általában néhány nap. Mondja el, pontosan mit kér a bank (bevételigazolás, köztartozásmentességi igazolás, forrásigazolás), és beszerezzük a megfelelő dokumentumot.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-banking--proof-of-income",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--ev-health-insurance",
+      "lang": "hu",
+      "section": {
+        "id": "health-insurance",
+        "title": "Egészségbiztosítás, TAJ és társadalombiztosítás"
+      },
+      "question": "Az egyéni vállalkozás ad egészségbiztosítást?",
+      "answer": "Igen. A főállású egyéni vállalkozás biztosítási jogviszonyt hoz létre, amely TAJ-számra jogosít (ez a magyar egészségbiztosítási azonosító). A kártyát ezután személyesen igényli a NEAK ügyfélszolgálatán.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-health-insurance--ev-health-insurance",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--taj-card-waiting",
+      "lang": "hu",
+      "section": {
+        "id": "health-insurance",
+        "title": "Egészségbiztosítás, TAJ és társadalombiztosítás"
+      },
+      "question": "Igényeltem TAJ-kártyát, és nem kaptam választ.",
+      "answer": "A visszaigazolás általában nagyjából 8 napon belül megérkezik az Ügyfélkapu tárhelyére (tarhely.gov.hu). Ha ezután sem érkezett meg, menjen vissza az ügyfélszolgálatra — és szóljon nekünk is, mert a hiányzó TAJ más lépéseket is blokkolhat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-health-insurance--taj-card-waiting",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--insurance-when-paused",
+      "lang": "hu",
+      "section": {
+        "id": "health-insurance",
+        "title": "Egészségbiztosítás, TAJ és társadalombiztosítás"
+      },
+      "question": "Mi lesz az egészségbiztosításommal, ha szünetel vagy megszűnik a vállalkozás?",
+      "answer": "A biztosítási jogviszonya is szünetel, kivéve, ha máshol van biztosítási jogviszonya (munkaviszony, családi jogcím vagy megállapodás alapján). A szünetelés előtt ezt mindig felvetjük, mert ezt a következményt szokták a legtöbben átsiklani. Ha nincs más jogviszonya, egészségügyi szolgáltatási járulék fizetésével maradhat biztosított.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-health-insurance--insurance-when-paused",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-health-insurance--family-changes",
+      "lang": "hu",
+      "section": {
+        "id": "health-insurance",
+        "title": "Egészségbiztosítás, TAJ és társadalombiztosítás"
+      },
+      "question": "Változott a házastársi / gyermekes helyzetem — ez hat az adómra?",
+      "answer": "Lehetséges. A családi adókedvezmény és a kapcsolódó kedvezmények jelentősen csökkenthetik az adóját, de igényelni kell őket. Szóljon, ha gyermeke született, házasságot kötött, vagy változott, ki érvényesíti a kedvezményt, és megnézzük, kell-e új nyilatkozat. Attól, hogy a gyermek adóazonosítója elkészül, a jogosultsága nem frissül automatikusan.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-health-insurance--family-changes",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--residence-permit-handling",
+      "lang": "hu",
+      "section": {
+        "id": "immigration",
+        "title": "Tartózkodási engedély és bevándorlás — ahol a könyvelés véget ér"
+      },
+      "question": "Intézik a tartózkodási engedélyemet?",
+      "answer": "Nem — a bevándorlási ügyintézés kívül esik a könyvelői hatáskörön, és ilyen ügyeket magunk nem viszünk. Megbízható partnerekkel dolgozunk együtt, és bemutatjuk Önt nekik (az ügytől függően Jerome Boichot, Dr. Tihanyi Dóra vagy Juliana). Természetesen mindent biztosítunk az adó- és könyvelési oldalról, amire a kérelméhez szüksége van.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-immigration--residence-permit-handling",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-immigration--permit-income-threshold",
+      "lang": "hu",
+      "section": {
+        "id": "immigration",
+        "title": "Tartózkodási engedély és bevándorlás — ahol a könyvelés véget ér"
+      },
+      "question": "Mekkora jövedelmet kell igazolnom a tartózkodási engedélyhez?",
+      "answer": "A gyakran alkalmazott küszöb a minimálbér 24-szerese, azaz 2026-ban 7 747 200 Ft. Bevételre átszámítva:\nÁtalányadó 45%-os költséghányaddal: nagyjából 14 085 818 Ft bevétel\nA KATA-jellegű, 60%-os jövedelemfeltételezéssel: nagyjából 12 912 000 Ft bevétel\nAz idegenrendészeti hatóság saját számítást is alkalmazhat, ezért ezeket tájékoztató jellegűnek tekintse, és egyeztessen a bevándorlási ügyvédjével.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-immigration--permit-income-threshold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--oif-quarterly-report",
+      "lang": "hu",
+      "section": {
+        "id": "immigration",
+        "title": "Tartózkodási engedély és bevándorlás — ahol a könyvelés véget ér"
+      },
+      "question": "Negyedéves jelentést kell beadnom az engedélyemhez (OIF).",
+      "answer": "Mondja meg a határidőt és azt, mit kért a hatóság. A jövedelemigazolásokat és a számokat elő tudjuk készíteni; a várt formátumot a bevándorlási tanácsadója erősítse meg.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-immigration--oif-quarterly-report",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-immigration--single-client",
+      "lang": "hu",
+      "section": {
+        "id": "immigration",
+        "title": "Tartózkodási engedély és bevándorlás — ahol a könyvelés véget ér"
+      },
+      "question": "Gond, ha csak egy ügyfelem van?",
+      "answer": "Az egyetlen ügyfél önmagában nem probléma egyéni vállalkozónál. Az számít, hogy a kapcsolat valóban önálló vállalkozói jogviszony legyen, ne bújtatott munkaviszony. A gyakorlatban a munkát a lehető legnagyobb mértékben önállóan érdemes végezni — saját beosztás szerint, saját eszközökkel, lehetőleg saját helyszínen —, és ezt a szerződésnek és a tényleges munkavégzésnek is tükröznie kell. Ha a konstrukciót valaha vitatnák, a felelősség jórészt a megrendelői oldalt terhelné.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-immigration--single-client",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-monthly-routine--monthly-upload",
+      "lang": "hu",
+      "section": {
+        "id": "monthly-routine",
+        "title": "A havi rutin — mire van szükségünk Öntől"
+      },
+      "question": "Mit töltsek fel havonta, és mikor?",
+      "answer": "Bejövő költségszámlák (kiadások, beszerzések)\nBankkivonatok PDF és CSV/XLSX formátumban is\nA készpénzes tételek listája, ha volt ilyen\nKérjük, a hónap elején töltse fel őket, amilyen korán csak tudja. Minden hónap elején automatikus emlékeztetőt küldünk; ha már feltöltötte, nyugodtan hagyja figyelmen kívül.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-monthly-routine--monthly-upload",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--flat-rate-receipts",
+      "lang": "hu",
+      "section": {
+        "id": "monthly-routine",
+        "title": "A havi rutin — mire van szükségünk Öntől"
+      },
+      "question": "Átalányadózó vagyok — kell egyáltalán költségszámlát küldenem?",
+      "answer": "Nem. Átalányadónál a költségeket a fix költséghányad fedi le, így a beszerzési számlákra általában nincs szükségünk. A bankkivonat elegendő. Saját célra vezesse a nyilvántartásait, de ne töltsön időt olyan számlák feltöltésével, amelyeket nem fogunk használni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-monthly-routine--flat-rate-receipts",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--no-revenue-month",
+      "lang": "hu",
+      "section": {
+        "id": "monthly-routine",
+        "title": "A havi rutin — mire van szükségünk Öntől"
+      },
+      "question": "Mi van, ha egy adott hónapban nincs bevételem?",
+      "answer": "A bankkivonatot akkor is küldje el. A minimum járulékok és a havi bevallások a bevételtől függetlenül folytatódnak, és a „nem történt semmi” hónapot is be kell vallani.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-monthly-routine--no-revenue-month",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--how-to-send-documents",
+      "lang": "hu",
+      "section": {
+        "id": "monthly-routine",
+        "title": "A havi rutin — mire van szükségünk Öntől"
+      },
+      "question": "Hogyan küldjem a dokumentumokat?",
+      "answer": "Az Önnek létrehozott megosztott mappán keresztül. Kérjük, kerülje a levelezőszálakban szétszórt dokumentumküldést — könnyen elvesznek, és lassú őket összeegyeztetni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-monthly-routine--how-to-send-documents",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-monthly-routine--filing-confirmation",
+      "lang": "hu",
+      "section": {
+        "id": "monthly-routine",
+        "title": "A havi rutin — mire van szükségünk Öntől"
+      },
+      "question": "Minden bevallást visszaigazolnak?",
+      "answer": "Mindent a törvényi határidőig benyújtunk, és szólunk mindenről, ami teendőt vagy fizetést igényel Öntől. A minden egyes bevallás utáni kézi, írásos visszaigazolás többletadminisztráció, amelyet kiegészítő szolgáltatásként tudunk vállalni; egyébként a benyújtott bevallásokat maga is látja a NAV ügyfélportálján (ugyfelportal.nav.gov.hu).",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-monthly-routine--filing-confirmation",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--payroll-cost",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Mennyibe kerül a bérszámfejtés, és mit tartalmaz?",
+      "answer": "A bérszámfejtés 6 000 Ft + áfa fő/hó (euróban 17 EUR + áfa). Tartalmazza a havi bérjegyzéket, a járulékszámítást, a törvényi bevallásokat, valamint a be- és kilépések bejelentését. A bérszámfejtés nem része a havi könyvelési díjnak.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--payroll-cost",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--payroll-monthly-output",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Mit kapok havonta?",
+      "answer": "Bérjegyzéket és a fizetendő járulékok listáját, a bankszámlaszámokkal és a pontos közleménnyel. A bérjegyzéken a bruttó bér az „Alapadatok”, a levont társadalombiztosítási járulékok a „Levonások”, a levont jövedelemadó az „SZJA” soron szerepel, alul pedig a bruttó, a levonások és a kifizetendő nettó összesítése.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--payroll-monthly-output",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-payroll--salary-deadlines",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Mikor kell kifizetni a béreket és a járulékokat?",
+      "answer": "A járulékok a következő hónap 12. napjáig esedékesek. A bérfizetés napját a munkaszerződés határozza meg.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--salary-deadlines",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--hire-student",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Alkalmazhatok diákot részmunkaidőben?",
+      "answer": "Igen. Diák foglalkoztatható részmunkaidőben; a bejelenthető óraszám a státuszától, nem EU-s diákoknál pedig a tartózkodási engedélyétől függ. Szüksége lesz adóazonosító jelre és TAJ-számra, az Ügyfélkapu-regisztráció pedig mindent egyszerűbbé tesz. Az adatokat még az első munkanapja előtt küldje el nekünk — a bejelentést a munkakezdés előtt kell megtenni.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--hire-student",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--annual-leave",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Mennyi szabadság jár egy munkavállalónak?",
+      "answer": "Az alapszabadság 20 nap, amely az életkorral növekszik, legfeljebb 30 napig, továbbá pótszabadság jár gyermek után és megváltozott munkaképesség esetén.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--annual-leave",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-payroll--minimum-wage-2026",
+      "lang": "hu",
+      "section": {
+        "id": "payroll",
+        "title": "Alkalmazottak és bérszámfejtés"
+      },
+      "question": "Mennyi a minimálbér 2026-ban?",
+      "answer": "A bruttó minimálbér havi 322 800 Ft; a szakképzettséget igénylő munkakörök garantált bérminimuma 373 200 Ft.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-payroll--minimum-wage-2026",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--kft-setup",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Mennyi idő alatt és mennyiért lehet kft.-t alapítani?",
+      "answer": "A bejegyzési folyamat általában nagyjából 2–3 hét, ha a dokumentumok készen állnak. Három csomagot kínálunk attól függően, mennyit szeretne ránk bízni: könyvelési és adóregisztrációs csomag, ha saját ügyvédet használ (140 EUR + áfa), cégalapítás könyveléssel és adóregisztrációval (650 EUR + áfa), valamint teljes körű ügyintézés (1 700 EUR + áfa). Magát a jogi cégalapítást partner ügyvédi irodánk végzi. Az apostille, felülhitelesítés, fordítás és egyéb harmadik feles költség külön kerül felszámításra.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--kft-setup",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-kft-matters--kiva-or-tao",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "KIVA vagy TAO — melyik társasági adózás?",
+      "answer": "A KIVA általában akkor jobb, ha magas a bérköltség, és/vagy ha a nyereséget visszaforgatja a cégbe, nem osztalékként veszi ki. Az, hogy melyik illik Önhöz, teljes mértékben a nyereséggel kapcsolatos tervein múlik. Fontos továbbá, hogy a KIVA alatt kifizetett bér beleszámít az egyéni éves SZOCHO-plafonba.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--kiva-or-tao",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--dividend-tax",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Hogyan adózik az osztalék?",
+      "answer": "15% SZJA és 13% SZOCHO, ahol a SZOCHO személyenként évi 1 007 136 Ft-ban van maximálva (a minimálbér 24-szerese), az összes érintett jövedelemre együttesen.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--dividend-tax",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--md-without-salary",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Vezethetem a céget ügyvezetőként fizetés nélkül?",
+      "answer": "Igen, az ügyvezetői tevékenység ingyenesen is ellátható, ha van másik főállású munkaviszonya. Mondja meg a pontos dátumot, amikortól átállítsuk erre a státuszra; ettől a ponttól a minimum adók nem fizetendők. A havi bevallásokat továbbra is be kell nyújtani.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--md-without-salary",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--kft-on-hold",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Szüneteltethetem a céget, mint az egyéni vállalkozást?",
+      "answer": "Nem. Magyarországon egy cég nem szüneteltethető teljesen. Aktív üzletmenet nélkül is folytatódnak a kötelezettségek — havi adóbevallások és adatszolgáltatás. Az ilyen alvó kft. könyvelési díja nálunk havi 30 000 Ft + áfa (nagyjából 85 EUR).",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--kft-on-hold",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--close-the-kft",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Akkor inkább szüntessem meg a céget?",
+      "answer": "A kft. megszüntetése időigényes és drága, ezért csak akkor javasoljuk, ha biztos benne, hogy a következő 2–3 évben nem fogja használni a céget. Az alvó státusz általában olcsóbb megoldás.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--close-the-kft",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--year-end",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Mi történik az év végén?",
+      "answer": "Mindent egyeztetünk — az adókat a NAV-folyószámlával, a követeléseket és kötelezettségeket a bankkivonatokkal, valamint elvégezzük az év végi devizás átértékelést —, majd elküldjük a főkönyvi kivonatot és a bevallástervezeteket átnézésre. Az Ön jóváhagyása előtt nem nyújtunk be semmit. A beszámoló és a társasági adóbevallás május 31-ig esedékes. Az év végi zárás és a beszámoló egy további havi könyvelési díjnak felel meg.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--year-end",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-kft-matters--foreign-reporting",
+      "lang": "hu",
+      "section": {
+        "id": "kft-matters",
+        "title": "Kft.-ügyek"
+      },
+      "question": "Külföldi beszámolási kötelezettségeket is intéznek?",
+      "answer": "Biztosítani tudjuk a magyar számokat, a mérleget, az eredménykimutatást és a főkönyvi kivonatokat, amelyekre a külföldi könyvelőjének vagy könyvvizsgálójának szüksége van. Külföldi bevallásokat nem nyújtunk be, és az a megerősítésünk, hogy a dokumentumok átadhatók egy külföldi könyvvizsgálónak, a nekünk bemutatott információk áttekintését jelenti, nem pedig felelősségvállalást olyan könyvelési nyilvántartásokért, amelyeket nem mi készítettünk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-kft-matters--foreign-reporting",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--suspension",
+      "lang": "hu",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Szünetelés, megszüntetés, váltás"
+      },
+      "question": "Hogyan működik a szünetelés?",
+      "answer": "Négy dolgot érdemes tudni:\nA szünetelés alatt minden NAV-os adó- és járulékkötelezettség teljesen szünetel, tehát nem fizet minimum járulékot — kivéve azt a hónapot, amelyben szüneteltet. Ha ma szüneteltetünk, az adott hónapra még a teljes minimum járulékot megfizeti, a következő hónaptól viszont semmit.\nA minimális időtartam 1 hónap (30 nap).\nA szünetelés alatt nincs könyvelési díj és nincsenek rejtett költségek. A számlázóelőfizetését is lemondhatja.\n1 hónap után bármikor újraindíthatja. A maximum 36 hónap, ezután a vállalkozás automatikusan megszűnik, ha nem indítja újra.\nEgy kikötés: a helyi iparűzési adó szempontjából a szünetelés csak 6 folyamatos hónap után válik „véglegessé”, míg a NAV-os kötelezettségek azonnal szünetelnek.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-pausing-closing--suspension",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-pausing-closing--suspension-notice",
+      "lang": "hu",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Szünetelés, megszüntetés, váltás"
+      },
+      "question": "Mikor kell szólnom?",
+      "answer": "Kérjük, néhány nappal a hónap vége előtt jelezze. Az utolsó napon beadott szünetelés kockázatos, az egy nappal későn beadott pedig egy teljes havi járulékba kerül.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-pausing-closing--suspension-notice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--suspension-or-termination",
+      "lang": "hu",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Szünetelés, megszüntetés, váltás"
+      },
+      "question": "Szünetelés vagy megszüntetés — melyiket válasszam?",
+      "answer": "Szinte minden esetben a szünetelést. Megszüntetés esetén két évig nem választhatja újra az átalányadót, és újrakezdéskor a kevésbé kedvező VSZJA maradna. Csak akkor szüntesse meg, ha biztos benne, hogy évekig nem lesz szüksége a vállalkozásra.\nNe feledkezzen meg az egészségbiztosítási következményről. A biztosítási jogviszonya is szünetel, hacsak nincs más jogviszonya.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-pausing-closing--suspension-or-termination",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-pausing-closing--switch-accountant",
+      "lang": "hu",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Szünetelés, megszüntetés, váltás"
+      },
+      "question": "Másik könyvelőtől szeretnék Önökhöz váltani. Hogyan zajlik?",
+      "answer": "Általában zökkenőmentesen. Szükségünk van az ONYA-meghatalmazására, a számlázórendszeréhez való hozzáférésre, valamint az előző könyvelőjétől kapott átadási csomagra (főkönyvi kivonatok, nyitóegyenlegek, benyújtott bevallások). Mi az RLB szoftvercsaládot használjuk, így ha a jelenlegi könyvelője RLB-exportot tud adni, az átadás gyakorlatilag egyik napról a másikra megtörténhet.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-pausing-closing--switch-accountant",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-pausing-closing--leaving-us",
+      "lang": "hu",
+      "section": {
+        "id": "pausing-closing",
+        "title": "Szünetelés, megszüntetés, váltás"
+      },
+      "question": "Mi van, ha távozni szeretnék?",
+      "answer": "Az rendben van, és teljes körű csomagot adunk át. Az időzítésről: az 5 munkanapos átadási határidő nem reális. Év közbeni felmondásnál 30 nappal, év végére szóló felmondásnál 90 nappal dolgozunk, ami időt ad az utolsó dokumentumok beérkezésére, az összes törvényi bevallás elkészítésére (beleértve a május 31-i határidőt) és a záró könyvelési csomag összeállítására.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-pausing-closing--leaving-us",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--website-prices",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "A weboldalon szereplő árak véglegesek?",
+      "answer": "Tájékoztató jellegűek. Az ár a tevékenysége összetettségétől és az egyedi igényeitől függ, ezért végleges ajánlatot akkor adunk, ha megismertük a vállalkozását. A leggyorsabb út a rövid kérdőívünk: digitalconto.hu/request-a-quote.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--website-prices",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--price-list",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "Nagyságrendileg mire számítsak?",
+      "answer": "2026-os tájékoztató árak, ahol jelölve van, nettó értékben:\nEgyéni vállalkozó regisztráció (teljes körű): 30 000 Ft / 85 EUR\nEV havi könyvelés — átalányadó: 22 000 Ft / hó-tól\nEV havi könyvelés — átalányadó, külföldi ügyfelekkel: 25 000 Ft / hó\nEV havi könyvelés — alanyi adómentes (AAM): 25 000 Ft / hó\nEV havi könyvelés — áfakörös: 30 000 Ft + áfa / hó\nEV havi könyvelés — KATA: 15 000 Ft / hó\nKft. havi könyvelés — belföldi ügyfelekkel: 150 EUR + áfa / hó-tól\nKft. havi könyvelés — külföldi ügyfelek, több devizában: 175 EUR + áfa / hó-tól\nAlvó kft.: 30 000 Ft + áfa / hó\nBérszámfejtés: 6 000 Ft + áfa / fő / hó\nSZJA-bevallás külföldi jövedelemmel: 30 000 Ft / adóév\nÜzleti konzultáció: 36 000 Ft / óra (későbbi cégalapítási díjba beszámítjuk)",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--price-list",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--not-included",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "Mit nem tartalmaz a havi díj?",
+      "answer": "Érdemes ezt kimondani, mert ez a leggyakoribb félreértés:\nBérszámfejtés (fejenként számlázva)\nSzékhelyszolgáltatás\nApostille, felülhitelesítés, fordítás és egyéb harmadik feles költségek\nCégeknél az év végi zárás és a beszámoló (egy extra havi díj)\nEgyszeri tételek, például adóhatósági képviselet, részletfizetési kérelem, önellenőrzés",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--not-included",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--payment-terms",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "Mikor és hogyan fizetek?",
+      "answer": "A regisztrációs díjak 8 napon belül fizetendők; a havi könyvelést 15 napos fizetési határidővel, jellemzően utólag számlázzuk. Cégalapítási csomagoknál 100% előre fizetést kérünk.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--payment-terms",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--fee-change",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "Változhat a díj?",
+      "answer": "Az első három hónap után felülvizsgálhatjuk a könyvelési díjat a tényleges tételszám, a könyvelés összetettsége és az időközben felmerülő igények alapján. Ha a dokumentumszám bármelyik irányba jelentősen változik, beszélünk Önnel, nem pedig a számlán lepjük meg.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--fee-change",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-our-fees--missing-invoice",
+      "lang": "hu",
+      "section": {
+        "id": "our-fees",
+        "title": "Díjaink és számlázásunk"
+      },
+      "question": "Nem kaptam meg a számlájukat.",
+      "answer": "A számlákat havonta automatikusan a digitalconto@szamlazz.hu címről küldjük — kérjük, nézze meg a spam mappát is.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-our-fees--missing-invoice",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-when-something-goes-wrong--missed-filings",
+      "lang": "hu",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "Ha valami félremegy — NAV-tartozás, bírság, ellenőrzés"
+      },
+      "question": "Vannak elmaradt bevallásaim még az Önökhöz csatlakozás előttről. Mi a teendő?",
+      "answer": "Szóljon, és felmérjük. Az elmaradt bevallások pótolhatók. A NAV egy elmaradt bevallás első 2–3 hónapjában általában nem szab ki komoly bírságot, de ha a helyzet hosszabb ideig rendezetlen marad, a következmények sokkal súlyosabbak lesznek, akár a cég adószámának törléséig. A bevallások pótlásáért fix díjat számítunk fel.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-when-something-goes-wrong--missed-filings",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--cannot-pay",
+      "lang": "hu",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "Ha valami félremegy — NAV-tartozás, bírság, ellenőrzés"
+      },
+      "question": "Most nem tudom kifizetni az adóimat.",
+      "answer": "Vannak valós lehetőségek, és ez gyakori helyzet — nem ítélkezünk. Részletfizetési kérelmet tudunk benyújtani a NAV-hoz az Ön nevében. A futamidő minimum 2, maximum 12 hónap, és a jóváhagyott részletfizetésre nincs kamat. A NAV automatikus részletfizetése csak 2 millió Ft alatti összes adótartozásnál vehető igénybe; efölött formális kérelem kell.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-when-something-goes-wrong--cannot-pay",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--pay-off-debt",
+      "lang": "hu",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "Ha valami félremegy — NAV-tartozás, bírság, ellenőrzés"
+      },
+      "question": "Egy összegben szeretném rendezni a NAV-tartozásomat.",
+      "answer": "Utalja a megfelelő adószámlára, közleményben az adóazonosító jelével. Előtte kérdezze meg tőlünk a pontos aktuális egyenleget — a NAV-folyószámlán naponta keletkezik késedelmi pótlék, így a múlt hónapban látott összeg már nem aktuális. Ha kéri, közvetlenül figyeljük a NAV-folyószámláját, és jelezzük a változásokat.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-when-something-goes-wrong--pay-off-debt",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--nav-audit",
+      "lang": "hu",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "Ha valami félremegy — NAV-tartozás, bírság, ellenőrzés"
+      },
+      "question": "A NAV ellenőrzést indított nálam.",
+      "answer": "Ellenőrzésben 25 000 Ft + áfa óradíjért képviseljük ügyfeleinket. Ne válaszoljon közvetlenül a NAV-nak, mielőtt beszélne velünk — az ellenőrzési levelezésben rövidek a határidők, és az első válasz megfogalmazása sokat számít.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-when-something-goes-wrong--nav-audit",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-when-something-goes-wrong--nav-response-time",
+      "lang": "hu",
+      "section": {
+        "id": "when-something-goes-wrong",
+        "title": "Ha valami félremegy — NAV-tartozás, bírság, ellenőrzés"
+      },
+      "question": "Mennyi idő alatt válaszol a NAV?",
+      "answer": "Írásos állásfoglalás esetén nagyjából 30 nap. Valóban tisztázatlan helyzetben 100 EUR + áfa díjért kérünk állásfoglalást az Ön nevében — csak így kapható kötelező erejű válasz.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-when-something-goes-wrong--nav-response-time",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-what-we-do-not-do--out-of-scope",
+      "lang": "hu",
+      "section": {
+        "id": "what-we-do-not-do",
+        "title": "Amivel nem foglalkozunk"
+      },
+      "question": "Mely területek esnek kívül a hatáskörükön?",
+      "answer": "Ezt inkább előre tisztázzuk, mint hogy olyan válaszra várjon, amelyet nem tudunk megadni:\nBevándorlás és tartózkodási engedély — szakosodott ügyvédekhez irányítjuk\nTársasági jogi ügyek (alapító okirat, módosítások) — partner ügyvédi irodánk intézi\nNemzetközi adóilletőségi kérdések — ezek az országok közti egyezmények konkrét szabályain múlnak, és szakembert igényelnek\nA könyvelésen túlmutató üzleti tanácsadás — belső pénzügyi folyamatok átvilágítása, likviditástervezés, kockázatelemzés, termékportfólió- és árazási döntések üzleti döntések, nem könyvelés\nJogviták és szerződésszerkesztés\nJövőbeli jogszabályok megjóslása — elmondjuk, mi van jelenleg javaslat alatt, de nem találgatunk\nHa valami kívül esik a hatáskörünkön, megmondjuk, és ahol tudjuk, ajánlunk valakit, aki foglalkozik vele.",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-what-we-do-not-do--out-of-scope",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": true,
+      "excluded_reason": "DigitalConto's own fees, services or processes"
+    },
+    {
+      "id": "faq-key-figures--key-figures-table",
+      "lang": "hu",
+      "section": {
+        "id": "key-figures",
+        "title": "2026-os kulcsszámok"
+      },
+      "question": "Mik a 2026-os kulcsszámok?",
+      "answer": "Bruttó minimálbér: 322 800 Ft / hó\nGarantált bérminimum: 373 200 Ft / hó\nFőállású egyéni vállalkozó kötelező minimum járuléka: 101 682 Ft / hó\n— ebből TB (18,5%): 59 718 Ft\n— ebből SZOCHO (13%): 41 964 Ft\nÁtalányadó adómentes jövedelemkeret: 1 936 800 Ft / év\nÁtalányadó SZJA-mentes bevétel (45% költséghányad): 3 521 455 Ft\nÁtalányadó bevételi plafon (45% / 80%): 38 736 000 Ft\nÁtalányadó bevételi plafon (90%, csak kiskereskedelem): 193 680 000 Ft\nKATA havi tételes adó: 50 000 Ft\nAlanyi adómentesség (AAM) értékhatára: 20 000 000 Ft\nÁltalános áfakulcs: 27%\nHIPA mértéke: a bevétel 2%-a (sávos módszer választható)\nSZOCHO-plafon osztaléknál (minimálbér 24-szerese): 1 007 136 Ft / év\nTartózkodási engedély jövedelemküszöbe (minimálbér 24-szerese): 7 747 200 Ft\nKésedelmi pótlék: jegybanki alapkamat + 5 százalékpont (jelenleg 10,5%)\nSzabadság: 20 nap alap, életkorral akár 30 nap",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-key-figures--key-figures-table",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    },
+    {
+      "id": "faq-tax-year--tax-year-calendar",
+      "lang": "hu",
+      "section": {
+        "id": "tax-year",
+        "title": "Az adóév egy pillantásra"
+      },
+      "question": "Mi mikor történik az év során?",
+      "answer": "December eleje: Körlevelünk a jövő évi jogszabályi változásokról\nJanuár 12.: IV. negyedéves adók esedékesek\nMárcius 15.: Céges HIPA-előleg\nÁprilis 12.: I. negyedéves adók esedékesek\nÁprilis vége: HIPA-előleg emlékeztetőnk (határidő: június 1.)\nMájus közepe: 1%-os adófelajánlás emlékeztető\nMájus 20.: SZJA-bevallás határideje\nMájus 31. / június 1.: Beszámoló és HIPA\nJúlius 12.: II. negyedéves adók esedékesek\nSzeptember 15.: HIPA-előleg\nOktóber 12.: III. negyedéves adók esedékesek",
+      "url": "https://digitalconto.hu/hu/gyik/#faq-tax-year--tax-year-calendar",
+      "fetched_at": "2026-12-05T13:21:07.691Z",
+      "excluded": false
+    }
+  ]
+}

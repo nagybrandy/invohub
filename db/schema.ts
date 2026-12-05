@@ -799,9 +799,11 @@ export const assistantConversation = pgTable(
     /** The person who actually typed (differs from userId when working in another billing account). */
     actorId: text("actor_id"),
     title: text("title"),
+    /** "auto" (derived from the first message) or "user" (manual rename; never overwritten). */
+    titleSource: text("title_source").notNull().default("auto"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
-    /** Conversations are the user's own history and are purged after this (retention: plan §3, lawyer to confirm). */
+    /** Null for chats the user keeps until they delete them (current behaviour). Legacy rows may still carry a date. */
     expiresAt: timestamp("expires_at"),
   },
   (table) => [index("assistant_conversation_user_idx").on(table.userId, table.updatedAt)],
@@ -821,6 +823,8 @@ export const assistantMessage = pgTable(
     toolCalls: jsonb("tool_calls"),
     promptTokens: integer("prompt_tokens"),
     completionTokens: integer("completion_tokens"),
+    /** What the client needs to redraw an assistant turn: { cards?, toolsUsed?, sources?, disclaimer? }. Never replayed to the model. */
+    ui: jsonb("ui"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("assistant_message_conversation_idx").on(table.conversationId, table.createdAt)],

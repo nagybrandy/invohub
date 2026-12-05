@@ -43,11 +43,12 @@ describe("assistant store", () => {
     ]);
   });
 
-  it("createConversation stores the account, the actor and a 30-day expiry", async () => {
+  it("createConversation stores the account, the actor and no expiry (kept until deleted)", async () => {
     await createConversation("acc-1", "actor-1");
     const row = mockInsertValues.mock.calls[0][0];
     expect(row).toMatchObject({ userId: "acc-1", actorId: "actor-1" });
-    expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+    expect(row.expiresAt).toBeNull();
+    expect(row.titleSource).toBe("auto");
   });
 
   it("appendMessages attaches token usage to the final assistant message only", async () => {
