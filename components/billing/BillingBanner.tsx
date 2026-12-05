@@ -33,7 +33,7 @@ export function BillingBanner({
   const [fill, ink] = TONE[banner.tone];
   const values = {
     plan: banner.plan ? t(`subscription.plans.${banner.plan}`) : "",
-    date: banner.date ? formatBillingDate(banner.date, i18n.language ?? "hu") : "",
+    date: banner.date ? formatBillingDate(banner.date, i18n?.language ?? "hu") : "",
     limit: banner.limit ?? "",
   };
   return (

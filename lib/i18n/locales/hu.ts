@@ -2184,6 +2184,7 @@ export default {
       loadError: { title: "Nem sikerült betölteni az előfizetés adatait", body: "A számlázást ez nem érinti. Próbáld újra." },
       checkoutError: { title: "Nem sikerült megnyitni a fizetési oldalt", body: "Nem terheltünk semmit. Próbáld újra egy perc múlva." },
     },
+    detail: { limitNote: "A havi keret betelt, ezért új számla most nem készíthető. Sztornót és helyesbítőt a keret felett is kiállíthatsz." },
     native: { title: "Az előfizetést a weben kezelheted", body: "A csomagok megvásárlása és módosítása az InvoHub weboldalán történik." },
     composer: {
       limit: {

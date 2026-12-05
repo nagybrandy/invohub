@@ -691,6 +691,54 @@ describe("useInvoiceComposer", () => {
     expect(ref.current!.saveError).toBe("invoices.composer.companyProfileIncomplete");
   });
 
+  describe("plan limit (402 planLimitReached)", () => {
+    async function fillAndFinalizeWith402() {
+      const ref = await renderComposer({ mode: "create" });
+      act(() => {
+        ref.current!.setClientName("Acme Kft.");
+        ref.current!.setClientZip("1011");
+        ref.current!.setClientCity("Budapest");
+        ref.current!.setClientAddress("Fő utca 1.");
+        ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás" })]);
+      });
+      const posts: { status: string }[] = [];
+      mockApiFetch.mockImplementation((path: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (path === "/api/invoices" && method === "POST") {
+          const body = JSON.parse(init!.body as string);
+          posts.push({ status: body.status });
+          if (body.status !== "draft") {
+            return Promise.reject(new ApiError("limit", 402, "planLimitReached", { code: "planLimitReached", limit: 15 }));
+          }
+          return jsonResponse({ invoice: { ...body, invoiceNumber: "" } });
+        }
+        return jsonResponse({});
+      });
+      let result;
+      await act(async () => {
+        result = await ref.current!.save("finalize");
+      });
+      return { ref, result, posts };
+    }
+
+    it("exposes the limit instead of a generic save error, and keeps the work as a draft", async () => {
+      const { ref, result, posts } = await fillAndFinalizeWith402();
+      expect(result).toBeUndefined();
+      expect(ref.current!.planLimitHit).toEqual({ limit: 15 });
+      expect(ref.current!.saveError).toBeNull();
+      expect(posts).toHaveLength(2);
+      expect(posts[0].status).not.toBe("draft");
+      expect(posts[1].status).toBe("draft");
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+    });
+
+    it("dismissPlanLimit clears it", async () => {
+      const { ref } = await fillAndFinalizeWith402();
+      act(() => ref.current!.dismissPlanLimit());
+      expect(ref.current!.planLimitHit).toBeNull();
+    });
+  });
+
   it("shows a translated message (not the raw English API error) when the send call itself fails with a known code", async () => {
     const ref = await renderComposer({ mode: "create" });
     act(() => {

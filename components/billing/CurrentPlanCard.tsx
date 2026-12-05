@@ -45,7 +45,7 @@ export function CurrentPlanCard({
   native?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language ?? "hu";
+  const lang = i18n?.language ?? "hu";
   const { state } = status;
   const date = (iso: string | null) => (iso ? formatBillingDate(iso, lang) : "");
 

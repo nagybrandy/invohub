@@ -85,6 +85,15 @@ jest.mock("@/hooks/useInvoices", () => ({
   useInvoices: () => ({ addOrUpdate: mockAddOrUpdate, invoices: mockInvoices }),
 }));
 
+let mockBillingStatus: unknown = null;
+jest.mock("@/hooks/useBillingStatus", () => ({
+  useBillingStatus: () => ({ status: mockBillingStatus, loading: false, error: null, refetch: jest.fn(), poll: jest.fn() }),
+}));
+jest.mock("@/components/ui/confirm-dialog", () => {
+  const { View } = require("react-native");
+  return { ConfirmDialog: (props: { open: boolean; testID?: string }) => (props.open ? <View testID={props.testID ?? "confirm-dialog"} /> : null) };
+});
+
 const mockUi = require("@/__tests__/mocks/gluestack-ui");
 jest.mock("@/components/ui/box", () => mockUi);
 jest.mock("@/components/ui/vstack", () => mockUi);
@@ -572,5 +581,76 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     expect(
       mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
     ).toEqual([]);
+  });
+});
+
+describe("InvoiceComposer — monthly plan limit (subscription)", () => {
+  const limitStatus = (used: number, over: Record<string, unknown> = {}) => ({
+    enforcement: true,
+    canManage: true,
+    usage: { documents: { used, limit: 15 } },
+    periodResetsAt: "2027-01-01T00:00:00.000Z",
+    ...over,
+  });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCompany = COMPLETE_COMPANY;
+    mockUseIsDesktop.mockReturnValue(true);
+    mockBillingStatus = null;
+  });
+  afterAll(() => {
+    mockBillingStatus = null;
+  });
+
+  it("shows nothing and keeps finalize enabled when enforcement is off or usage is low", async () => {
+    mockBillingStatus = limitStatus(3);
+    let tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    mockBillingStatus = limitStatus(99, { enforcement: false });
+    tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBeFalsy();
+  });
+
+  it("shows the usage chip near the limit (E1)", async () => {
+    mockBillingStatus = limitStatus(12);
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+  });
+
+  it("at the limit: warns, disables issuing, keeps 'Mentés piszkozatként' enabled (E2)", async () => {
+    mockBillingStatus = limitStatus(15);
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-plan-limit-notice").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-compare").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBe(true);
+    expect(findByTestID(tree, "composer-finalize-menu-trigger")[0].props.disabled).toBe(true);
+    expect(findByTestID(tree, "composer-save-draft")[0].props.disabled).toBeFalsy();
+  });
+
+  it("for a read-only role the notice has no upgrade button", async () => {
+    mockBillingStatus = limitStatus(15, { canManage: false });
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-plan-limit-notice").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-compare")).toHaveLength(0);
+  });
+
+  it("never blocks a helyesbítő draft, even over the limit", async () => {
+    mockBillingStatus = limitStatus(40);
+    const invoice = makeInvoice({ id: "mod-1", documentType: "modify", status: "draft", invoiceNumber: "" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBeFalsy();
+  });
+
+  it("storno and helyesbítő stay available on a finalized invoice over the limit", async () => {
+    mockBillingStatus = limitStatus(40);
+    const invoice = makeInvoice({ id: "inv-1", documentType: "invoice", status: "sent" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-readonly-storno")[0].props.disabled).toBeFalsy();
+    expect(findByTestID(tree, "composer-readonly-correction")[0].props.disabled).toBeFalsy();
   });
 });
