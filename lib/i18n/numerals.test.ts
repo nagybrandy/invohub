@@ -1,5 +1,13 @@
 import { intlLocale, uiLatinDigitsLocale } from "@/lib/i18n/intl-locale";
 
+describe("api-keys last-used timestamp", () => {
+  it("renders with ASCII digits for a fa UI language", () => {
+    const out = new Date(Date.UTC(2026, 10, 3, 12, 30)).toLocaleString(uiLatinDigitsLocale("fa"), { timeZone: "UTC" });
+    expect(out).toMatch(/2026/);
+    expect(out).not.toMatch(/[٠-٩۰-۹]/);
+  });
+});
+
 describe("intl locale for the UI language", () => {
   it("maps UI languages to BCP-47 tags with Latin digits for ar/fa", () => {
     expect(uiLatinDigitsLocale("ar")).toBe("ar-u-ca-gregory-nu-latn");
