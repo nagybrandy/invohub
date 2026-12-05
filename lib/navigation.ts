@@ -65,6 +65,18 @@ export const routes = {
   admin: "/admin" as Href,
   adminApiDocs: "/admin/api-docs" as Href,
   onboarding: "/onboarding" as Href,
+  /** Súgó / Videótár — the searchable help centre inside the app shell. */
+  help: "/help" as Href,
+  /** One help video; `t` = seconds into the video/transcript, `q` = the search term to keep highlighted. */
+  helpVideo: (slug: string, options?: { t?: number; q?: string }) => {
+    if (options?.t === undefined && !options?.q) return `/help/${slug}` as Href;
+    const params: Record<string, string> = { slug };
+    if (options.t !== undefined) params.t = String(Math.max(0, Math.floor(options.t)));
+    if (options.q) params.q = options.q;
+    return { pathname: "/help/[slug]", params } as Href;
+  },
+  /** /help with the search query in the URL (shareable, Back works). */
+  helpSearch: (q: string) => ({ pathname: "/help", params: { q } }) as Href,
 } as const;
 
 export type AppRoute = Href;

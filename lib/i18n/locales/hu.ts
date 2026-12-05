@@ -14,6 +14,7 @@ export default {
     products: "Termékek",
     settings: "Beállítások",
     import: "Importálás",
+    help: "Súgó",
     emailEditor: "E-mail szerkesztő",
     receipts: "Nyugták",
     signOut: "Kijelentkezés",

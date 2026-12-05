@@ -14,6 +14,7 @@ export default {
     products: "Products",
     settings: "Settings",
     import: "Import",
+    help: "Help",
     emailEditor: "E-mail editor",
     receipts: "Receipts",
     signOut: "Sign out",
