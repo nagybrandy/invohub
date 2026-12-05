@@ -1,0 +1,85 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InvoHub for WooCommerce 0.1.0\n"
+"Language: hu_HU\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: invohub-for-woocommerce\n"
+# TODO(owner): align wording with the Claude Design boards WooAdminSettings; .mo not compiled yet.
+
+msgid "InvoHub invoicing"
+msgstr "InvoHub számlázás"
+
+msgid "Settings"
+msgstr "Beállítások"
+
+msgid "Log"
+msgstr "Napló"
+
+msgid "API key"
+msgstr "API-kulcs"
+
+msgid "Test connection"
+msgstr "Kapcsolat tesztelése"
+
+msgid "Connection works."
+msgstr "A kapcsolat működik."
+
+msgid "Invalid API key or disabled connection."
+msgstr "Érvénytelen API-kulcs vagy letiltott kapcsolat."
+
+msgid "Could not reach InvoHub. Try again later."
+msgstr "Az InvoHub nem érhető el. Próbálja újra később."
+
+msgid "Test mode"
+msgstr "Teszt mód"
+
+msgid "Test mode is on: orders are only checked (dry run), no invoice is created and no invoice number is used."
+msgstr "A teszt mód be van kapcsolva: a rendeléseket csak ellenőrizzük, nem készül számla és nem fogy számlaszám."
+
+msgid "Create the invoice when the order is"
+msgstr "Számla készüljön, amikor a rendelés"
+
+msgid "Processing"
+msgstr "Feldolgozás alatt"
+
+msgid "Completed"
+msgstr "Teljesítve"
+
+msgid "Automatic"
+msgstr "Automatikus"
+
+msgid "Manual (button on the order)"
+msgstr "Kézi (gomb a rendelésen)"
+
+msgid "InvoHub invoice"
+msgstr "InvoHub számla"
+
+msgid "Create invoice"
+msgstr "Számla készítése"
+
+msgid "Resend to InvoHub"
+msgstr "Számla újraküldése"
+
+msgid "Invoice issued"
+msgstr "Számla kiállítva"
+
+msgid "Draft, waiting for review"
+msgstr "Piszkozat, ellenőrzésre vár"
+
+msgid "Failed"
+msgstr "Sikertelen"
+
+msgid "InvoHub: invoice issued - %s"
+msgstr "InvoHub: számla kiállítva – %s"
+
+msgid "InvoHub: draft created, waiting for review"
+msgstr "InvoHub: piszkozat, ellenőrzésre vár"
+
+msgid "InvoHub: invalid API key or disabled connection. Orders are not being sent."
+msgstr "InvoHub: érvénytelen API-kulcs vagy letiltott kapcsolat. A rendelések nem kerülnek elküldésre."
+
+msgid "InvoHub for WooCommerce requires WooCommerce to be installed and active."
+msgstr "Az InvoHub for WooCommerce működéséhez telepített és aktív WooCommerce szükséges."
