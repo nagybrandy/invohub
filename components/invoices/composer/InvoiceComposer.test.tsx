@@ -486,7 +486,7 @@ describe("InvoiceComposer — finalize is one click, sending is the secondary op
     // test can still land here on a slow runner, so only it is tolerated.
     // The partner field's read-only suggestions fetch is not a save either.
     const nonSearchCalls = mockApiFetch.mock.calls.filter(
-      ([url]) => !String(url).startsWith("/api/company/search") && !String(url).startsWith("/api/clients/suggestions")
+      ([url]) => !String(url).startsWith("/api/partners/search") && !String(url).startsWith("/api/clients/suggestions")
     );
     expect(nonSearchCalls).toHaveLength(0);
   });
@@ -630,7 +630,7 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     // nothing about sending or NAV is called for a draft
     // (the partner field's debounced registry search may fire on a slow runner; it is unrelated)
     expect(
-      mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
+      mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/partners/search")),
     ).toEqual([]);
   });
 });

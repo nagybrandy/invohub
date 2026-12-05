@@ -7,7 +7,7 @@
 // applyClientToFormFields fills (handleSelectClient in the composer hook).
 // The dates and payment block lives in StepDatesPayment.
 import * as React from "react";
-import { useCompanySearch } from "@/hooks/useCompanySearch";
+import { resolvePartnerPick, usePartnerSearch } from "@/hooks/usePartnerSearch";
 import { usePartnerSuggestions } from "@/hooks/usePartnerSuggestions";
 import { Box } from "@/components/ui/box";
 import { Input, InputField } from "@/components/ui/input";
@@ -20,6 +20,17 @@ import { CopyFromInvoice } from "@/components/invoices/composer/CopyFromInvoice"
 import { PartnerPicker } from "@/components/invoices/composer/PartnerPicker";
 import type { InvoiceComposerState } from "@/components/invoices/composer/useInvoiceComposer";
 import type { Invoice } from "@/lib/invoices/types";
+import type { PartnerSearchHit } from "@/lib/partners/types";
+
+/** Where the filled partner came from — shown as a chip on the partner card. */
+type PartnerSource = "own" | PartnerSearchHit["source"];
+
+const SOURCE_CHIP_KEY: Record<PartnerSource, string> = {
+  own: "invoices.partnerSearch.chipSaved",
+  network: "invoices.partnerSearch.sourceNetwork",
+  directory: "invoices.partnerSearch.groupDirectory",
+  nav: "invoices.partnerSearch.groupNav",
+};
 
 type RecipientProps = InvoiceComposerState & {
   /** Recent invoices for "Másolás korábbi számlából"; omit to hide the link (edit mode). */
@@ -84,9 +95,13 @@ export function StepPartner(composer: RecipientProps) {
     }
   }, [focusField, clearFocusField, showClientDetails, setShowClientDetails]);
 
-  // Search among Hungarian companies while a partner is being typed — but not
-  // once a saved partner has been picked (the field then holds its name).
-  const companySearch = useCompanySearch(clientName, !clientId);
+  // The unified partner field's remote groups (company directory + NAV by
+  // adószám) while a partner is being typed — but not once a saved partner has
+  // been picked, nor after a hit was picked (until the name is edited again).
+  const [searchEnabled, setSearchEnabled] = React.useState(true);
+  const [source, setSource] = React.useState<PartnerSource | null>(null);
+  const [resolveFailed, setResolveFailed] = React.useState(false);
+  const partnerSearch = usePartnerSearch(clientName, !clientId && searchEnabled);
 
   // Partners already invoiced, with their usual settings. Only for a NEW
   // document (an edited one must not have its currency/terms swapped), and
@@ -114,6 +129,45 @@ export function StepPartner(composer: RecipientProps) {
     setClientAddress(input.address);
   }
 
+  /**
+   * A remote hit was picked. A city-only (sole proprietor) hit carries a
+   * pickToken: the full address comes from the resolve endpoint, and if that
+   * fails only the name and adószám are filled — the address is the user's
+   * (never guessed from the list, which does not have it).
+   */
+  async function handleSelectHit(hit: PartnerSearchHit) {
+    setSearchEnabled(false);
+    setResolveFailed(false);
+    if (hit.addressHidden) {
+      const resolved = hit.pickToken ? await resolvePartnerPick(hit.pickToken) : null;
+      if (!resolved) {
+        setResolveFailed(true);
+        await handleCreateNewClient({ name: hit.name, email: "", taxNumber: hit.taxNumber, zip: "", city: "", address: "" });
+        setSource(hit.source);
+        return;
+      }
+      await handleCreateNewClient({
+        name: resolved.name || hit.name,
+        email: "",
+        taxNumber: resolved.taxNumber || hit.taxNumber,
+        zip: resolved.zipCode,
+        city: resolved.city,
+        address: resolved.address,
+      });
+      setSource(hit.source);
+      return;
+    }
+    await handleCreateNewClient({
+      name: hit.name,
+      email: "",
+      taxNumber: hit.taxNumber,
+      zip: hit.zipCode ?? "",
+      city: hit.city ?? "",
+      address: hit.address ?? "",
+    });
+    setSource(hit.source);
+  }
+
   const hasPartner = clientName.trim().length > 0;
   // A proforma never saves a partner; it is saved when the invoice is issued.
   const willAutoSave = hasPartner && !clientId && documentType !== "proforma";
@@ -122,26 +176,38 @@ export function StepPartner(composer: RecipientProps) {
     <ComposerSection title={t("invoices.sections.recipient")} first testID="composer-section-partner">
       <FormField label={t("invoices.fields.partnerNameOrTax")} required className="relative z-30">
         <PartnerPicker
-          companyResults={companySearch.results}
-          companyLoading={companySearch.loading}
-          onSelectCompany={(company) =>
-            void handleCreateNewClient({
-              name: company.name,
-              email: "",
-              taxNumber: company.taxNumber ?? "",
-              zip: company.zipCode ?? "",
-              city: company.city ?? "",
-              address: company.address ?? "",
-            })
-          }
+          remoteGroups={partnerSearch.groups}
+          remoteStatus={partnerSearch.status}
+          retryAfterSeconds={partnerSearch.retryAfterSeconds}
+          onRetryRemote={partnerSearch.retry}
+          onSelectHit={handleSelectHit}
+          // Focus resumes a parked search, blur drops the remote hits (never persisted).
+          onSearchFocus={partnerSearch.retry}
+          onSearchBlur={partnerSearch.reset}
           suggestions={partnerSuggestions.suggestions}
-          onSelectSuggestion={suggestionsEnabled ? handleSelectSuggestion : undefined}
+          onSelectSuggestion={
+            suggestionsEnabled
+              ? (suggestion) => {
+                  setSource(suggestion.partner.clientId ? "own" : null);
+                  handleSelectSuggestion(suggestion);
+                }
+              : undefined
+          }
           inputRef={nameInputRef}
           clients={clients}
           recentClients={recentClients}
           value={clientName}
-          onChangeText={setClientName}
-          onSelect={handleSelectClient}
+          onChangeText={(text) => {
+            setSearchEnabled(true);
+            setSource(null);
+            setResolveFailed(false);
+            setClientName(text);
+          }}
+          onSelect={(client) => {
+            setSource("own");
+            setResolveFailed(false);
+            handleSelectClient(client);
+          }}
           onCreateNew={handleCreateNewClient}
           // Once a name has been typed, a lingering errors.partner can only
           // be the exchange-rate error (shown in the dates section) — never
@@ -150,6 +216,12 @@ export function StepPartner(composer: RecipientProps) {
           t={t}
         />
       </FormField>
+
+      {resolveFailed ? (
+        <Text accessibilityRole="alert" className="mt-2 text-[13px] text-muted-ink" testID="composer-partner-resolve-failed">
+          {t("invoices.partnerSearch.resolveFailed")}
+        </Text>
+      ) : null}
 
       {willAutoSave ? (
         <PartnerAutoSaveNote text={t("invoices.partnerAutoSave.willSave")} testID="composer-partner-autosave-note" />
@@ -178,6 +250,14 @@ export function StepPartner(composer: RecipientProps) {
             <Text accessibilityRole="header" className="text-xs font-bold uppercase tracking-[0.06em] text-muted-ink">
               {t("composer.partnerDetailsTitle")}
             </Text>
+            {source ? (
+              <Box
+                className="rounded-full border border-line-strong bg-neutral-wash px-2.5 py-0.5"
+                testID="composer-partner-source-chip"
+              >
+                <Text className="text-xs font-semibold text-muted-ink">{t(SOURCE_CHIP_KEY[source])}</Text>
+              </Box>
+            ) : null}
             {clientId ? (
               <Pressable onPress={clearClient} accessibilityRole="button" className="min-h-10 justify-center">
                 <Text className="text-[13px] font-semibold text-primary">{t("invoices.composer.changePartner")}</Text>
