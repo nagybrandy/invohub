@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import { Play } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
-import { Heading } from "@/components/ui/heading";
+import { HelpHeading } from "@/components/help/HelpHeading";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
@@ -26,9 +26,11 @@ export type HelpTocProps = {
   query?: string;
   /** Called after navigating (the mobile sheet closes itself with it). */
   onNavigate?: () => void;
+  /** Renders the "Ugrás a videóhoz" skip link as the first focusable item. */
+  onSkip?: () => void;
 };
 
-export function HelpToc({ locale, selectedSlug, counts, query, onNavigate }: HelpTocProps) {
+export function HelpToc({ locale, selectedSlug, counts, query, onNavigate, onSkip }: HelpTocProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const searching = counts !== undefined;
@@ -36,11 +38,21 @@ export function HelpToc({ locale, selectedSlug, counts, query, onNavigate }: Hel
   return (
     <Box role="navigation" aria-label={t("help.tocLabel")} testID="help-toc">
       <VStack space="md">
+        {onSkip ? (
+          <Pressable
+            testID="help-skip-link"
+            accessibilityRole="link"
+            onPress={onSkip}
+            className="h-0 w-0 overflow-hidden focus:h-11 focus:w-auto focus:justify-center focus:px-3"
+          >
+            <Text className="text-sm font-semibold text-primary">{t("help.skipToVideo")}</Text>
+          </Pressable>
+        ) : null}
         {listHelpVideosByTopic().map(({ topic, videos }) => (
           <VStack key={topic.id} testID={`help-toc-group-${topic.id}`}>
-            <Heading size="xs" className="px-3 pb-1.5 pt-3 text-xs font-bold tracking-[0.04em] text-muted-ink">
+            <HelpHeading level={2} className="px-3 pb-1.5 pt-3 text-xs font-bold tracking-[0.04em] text-muted-ink">
               {pickText(topic.title, locale)}
-            </Heading>
+            </HelpHeading>
             {videos.map((video) => {
               const selected = !searching && video.slug === selectedSlug;
               const count = counts?.[video.slug];

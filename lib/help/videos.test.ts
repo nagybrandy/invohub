@@ -1,4 +1,7 @@
+import fs from "fs";
+import path from "path";
 import { ALL_HELP_VIDEOS } from "@/lib/help/videos";
+import { GATED_HELP_SLUGS } from "@/lib/help/gated";
 import { HELP_TOPICS } from "@/lib/help/topics";
 import { routes } from "@/lib/navigation";
 
@@ -14,12 +17,22 @@ function routePaths(): string[] {
 }
 
 describe("help content invariants", () => {
-  it("has 19 entries: exactly 15 live and the four gated ones coming_soon", () => {
-    expect(ALL_HELP_VIDEOS).toHaveLength(19);
+  it("bundles only the 15 live videos; coming_soon scripts are not in the client content", () => {
+    expect(ALL_HELP_VIDEOS).toHaveLength(15);
+    expect(ALL_HELP_VIDEOS.every((v) => v.status === "live")).toBe(true);
     expect(live).toHaveLength(15);
     for (const slug of GATED) {
-      expect(ALL_HELP_VIDEOS.find((v) => v.slug === slug)?.status).toBe("coming_soon");
+      expect(ALL_HELP_VIDEOS.find((v) => v.slug === slug)).toBeUndefined();
     }
+    const serialized = JSON.stringify(ALL_HELP_VIDEOS);
+    for (const word of ["Barion", "WooCommerce", "camt.053", "AI asszisztens"]) {
+      expect(serialized).not.toContain(word);
+    }
+  });
+
+  it("keeps only the gated slugs (ids), and no source file for their scripts", () => {
+    expect([...GATED_HELP_SLUGS].sort()).toEqual([...GATED].sort());
+    expect(fs.existsSync(path.join(__dirname, "content-hidden.ts"))).toBe(false);
   });
 
   it("keeps ids, slugs and order unique and slugs URL-safe", () => {

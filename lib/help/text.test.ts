@@ -1,3 +1,5 @@
+import en from "@/lib/i18n/locales/en";
+import hu from "@/lib/i18n/locales/hu";
 import { pickText, resolveHelpLocale } from "@/lib/help/text";
 
 describe("resolveHelpLocale", () => {
@@ -11,5 +13,16 @@ describe("resolveHelpLocale", () => {
 
   it("falls back to Hungarian text where English is missing", () => {
     expect(pickText({ hu: "szia" }, resolveHelpLocale("ru"))).toBe("szia");
+  });
+});
+
+describe("help count strings are plural-aware", () => {
+  it.each(["resultsCount", "resultsAnnounce", "matchCount", "moreHits", "chaptersCount"])("%s has _one and _other in hu and en", (key) => {
+    for (const dict of [en, hu]) {
+      const help = dict.help as Record<string, string>;
+      expect(typeof help[`${key}_one`]).toBe("string");
+      expect(typeof help[`${key}_other`]).toBe("string");
+      expect(help[key]).toBeUndefined();
+    }
   });
 });

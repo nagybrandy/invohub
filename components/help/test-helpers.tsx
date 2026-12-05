@@ -3,10 +3,10 @@
 import TestRenderer, { act } from "react-test-renderer";
 import type { ReactElement } from "react";
 
-export function render(element: ReactElement) {
+export function render(element: ReactElement, options?: TestRenderer.TestRendererOptions) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(element);
+    tree = TestRenderer.create(element, options);
   });
   return tree;
 }

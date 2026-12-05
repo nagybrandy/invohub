@@ -9,12 +9,13 @@ import { Info, Link2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { HelpChapters } from "@/components/help/HelpChapters";
 import { HelpRelated } from "@/components/help/HelpRelated";
-import { HELP_STEPS_HEADING_ID, HelpSteps } from "@/components/help/HelpSteps";
+import { HelpSteps } from "@/components/help/HelpSteps";
 import { HelpTranscript } from "@/components/help/HelpTranscript";
 import { VideoPlayer } from "@/components/help/VideoPlayer";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
-import { Heading } from "@/components/ui/heading";
+import { HelpHeading } from "@/components/help/HelpHeading";
+import { focusNode } from "@/components/help/focus";
 import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -33,26 +34,19 @@ type Props = {
   /** Deep-link position (?t=), whole seconds. */
   initialSeconds?: number;
   compact?: boolean;
+  /** Ref to the whole detail area (target of the "Ugrás a videóhoz" skip link). */
+  containerRef?: React.Ref<unknown>;
 };
-
-function focusSteps() {
-  // Web only: move focus to the steps heading (spec §5.1). Native: no-op for now.
-  if (Platform.OS !== "web" || typeof document === "undefined") return;
-  const el = document.getElementById(HELP_STEPS_HEADING_ID);
-  if (!el) return;
-  el.setAttribute("tabindex", "-1");
-  el.scrollIntoView?.({ block: "start", behavior: "auto" });
-  el.focus?.();
-}
 
 function formatReviewed(iso: string): string {
   return `${iso.replace(/-/g, ". ")}.`;
 }
 
-export function HelpVideoDetail({ video, locale, query, initialSeconds, compact = false }: Props) {
+export function HelpVideoDetail({ video, locale, query, initialSeconds, compact = false, containerRef }: Props) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const [at, setAt] = React.useState<number | undefined>(initialSeconds);
+  const stepsHeadingRef = React.useRef<unknown>(null);
   const [tab, setTab] = React.useState<"steps" | "transcript">("steps");
 
   React.useEffect(() => {
@@ -85,15 +79,12 @@ export function HelpVideoDetail({ video, locale, query, initialSeconds, compact 
   );
 
   return (
-    <VStack testID="help-video-detail" space="lg" className={compact ? "-mx-4" : ""}>
-      <VideoPlayer video={video} locale={locale} onJumpToSteps={focusSteps} compact={compact} />
+    <VStack ref={containerRef as React.Ref<never>} testID="help-video-detail" space="lg" className={compact ? "-mx-4" : ""}>
+      <VideoPlayer video={video} locale={locale} onJumpToSteps={() => focusNode(stepsHeadingRef.current)} compact={compact} />
 
       <VStack space="md" className={compact ? "px-4" : ""}>
         <HStack className="flex-wrap items-start justify-between gap-3">
           <VStack space="xs" className="min-w-0 flex-1">
-            <Heading className={`font-heading font-bold text-ink ${compact ? "text-xl" : "text-[22px]"}`}>
-              {pickText(video.title, locale)}
-            </Heading>
             <Text className="text-[13px] text-muted-ink">{meta}</Text>
             {compact ? null : <Text className="text-[15px] text-ink">{pickText(video.goal, locale)}</Text>}
           </VStack>
@@ -143,10 +134,10 @@ export function HelpVideoDetail({ video, locale, query, initialSeconds, compact 
         ) : (
           <HStack space="lg" className="flex-wrap items-start">
             <Box className="min-w-[320px] flex-[3] rounded-card border border-line bg-surface p-6">
-              <HelpSteps video={video} locale={locale} query={query} />
+              <HelpSteps video={video} locale={locale} query={query} headingRef={stepsHeadingRef} />
             </Box>
             <VStack space="sm" className="min-w-[280px] flex-[2] rounded-card border border-line bg-surface p-6">
-              <Heading className="font-heading text-[17px] font-bold text-ink">{t("help.transcript")}</Heading>
+              <HelpHeading level={2} className="font-heading text-[17px] font-bold text-ink">{t("help.transcript")}</HelpHeading>
               {transcript}
             </VStack>
           </HStack>

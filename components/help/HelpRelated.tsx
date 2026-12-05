@@ -3,7 +3,7 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
-import { Heading } from "@/components/ui/heading";
+import { HelpHeading } from "@/components/help/HelpHeading";
 import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
@@ -18,7 +18,7 @@ export function HelpRelated({ video, locale }: { video: HelpVideo; locale: HelpL
   if (related.length === 0) return null;
   return (
     <VStack testID="help-related" space="sm">
-      <Heading className="font-heading text-[17px] font-bold text-ink">{t("help.related")}</Heading>
+      <HelpHeading level={2} className="font-heading text-[17px] font-bold text-ink">{t("help.related")}</HelpHeading>
       <HStack className="flex-wrap gap-3">
         {related.map((item) => (
           <Pressable

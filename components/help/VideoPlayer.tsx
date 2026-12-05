@@ -10,7 +10,6 @@
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
-import { Heading } from "@/components/ui/heading";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { formatTimestamp, pickText } from "@/lib/help";
@@ -37,9 +36,9 @@ function PlaceholderPoster({ video, locale, onJumpToSteps, compact }: VideoPlaye
         <Box className="rounded-full bg-[#D9E7FF] px-3 py-1">
           <Text className="text-xs font-bold text-navy">{t("help.comingSoon")}</Text>
         </Box>
-        <Heading className={`text-center font-heading font-bold text-white ${compact ? "text-lg" : "text-[28px]"}`}>
+        <Text className={`text-center font-heading font-bold text-white ${compact ? "text-lg" : "text-[28px]"}`}>
           {title}
-        </Heading>
+        </Text>
         <Text className={`text-center text-navy-ink ${compact ? "text-[13px]" : "text-[15px]"}`}>
           {compact ? t("help.posterTitleNoteShort") : t("help.posterTitleNote")}
         </Text>

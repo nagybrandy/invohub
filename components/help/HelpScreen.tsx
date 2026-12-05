@@ -9,6 +9,7 @@ import { router } from "expo-router";
 import { ChevronDown, CircleHelp } from "lucide-react-native";
 import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
+import { focusNode } from "@/components/help/focus";
 import { HelpSearchField } from "@/components/help/HelpSearchField";
 import { HelpSearchResults } from "@/components/help/HelpSearchResults";
 import { HelpToc } from "@/components/help/HelpToc";
@@ -26,9 +27,9 @@ import { VStack } from "@/components/ui/vstack";
 import { useHelpSearch } from "@/hooks/useHelpSearch";
 import { getHelpVideo, listHelpTopics, listHelpVideos, pickText } from "@/lib/help";
 import { routes } from "@/lib/navigation";
+import { LAYOUT } from "@/lib/theme/layout";
 import { useIconColors } from "@/lib/theme/icon-colors";
 
-const DESKTOP_MIN_WIDTH = 768;
 
 export type HelpScreenProps = {
   /** From /help/[slug]; undefined on /help. */
@@ -37,17 +38,21 @@ export type HelpScreenProps = {
   t?: string;
 };
 
-function parseSeconds(raw: string | undefined): number | undefined {
-  if (raw === undefined) return undefined;
+/** The t parameter as whole seconds clamped to [0, max]; empty or non-numeric is absent. */
+export function parseSeconds(raw: string | undefined, max: number): number | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
   const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(max, Math.max(0, Math.floor(n)));
 }
 
 export function HelpScreen({ slug, t: rawT }: HelpScreenProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const { width } = useWindowDimensions();
-  const desktop = width >= DESKTOP_MIN_WIDTH;
+  // The apps phone breakpoint (LAYOUT.phoneMax, 700): wider is the two-pane layout.
+  const desktop = width > LAYOUT.phoneMax;
+  const detailRef = React.useRef<unknown>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const search = useHelpSearch({ navigateOnSearch: Boolean(slug) });
   const { locale } = search;
@@ -74,7 +79,14 @@ export function HelpScreen({ slug, t: rawT }: HelpScreenProps) {
       ]
     : undefined;
 
-  const header = <PageHeader title={t("help.title")} subtitle={t("help.lead")} breadcrumb={breadcrumb} />;
+  // The page title is the h1 on /help; on a video page the video title is.
+  const header = (
+    <PageHeader
+      title={slug && video ? pickText(video.title, locale) : t("help.title")}
+      subtitle={slug && video ? pickText(video.goal, locale) : t("help.lead")}
+      breadcrumb={breadcrumb}
+    />
+  );
 
   // Unknown slug and every coming_soon slug: the same not-found state, no titles leaked.
   if (slug && !requested) {
@@ -139,7 +151,7 @@ export function HelpScreen({ slug, t: rawT }: HelpScreenProps) {
             </VStack>
             <ChevronDown size={18} color={icons.muted} />
           </Pressable>
-          <HelpVideoDetail video={video} locale={locale} query={search.query} initialSeconds={parseSeconds(rawT)} compact />
+          <HelpVideoDetail video={video} locale={locale} query={search.query} initialSeconds={parseSeconds(rawT, video.durationSeconds)} compact />
         </VStack>
         <HelpTocSheet open={sheetOpen} onClose={() => setSheetOpen(false)} locale={locale} selectedSlug={video.slug} />
       </ScreenLayout>
@@ -152,7 +164,13 @@ export function HelpScreen({ slug, t: rawT }: HelpScreenProps) {
         {searchBox}
         <HStack space="lg" className="items-start">
           <Box className="w-[300px] shrink-0 rounded-card border border-line bg-surface p-3">
-            <HelpToc locale={locale} selectedSlug={showResults ? undefined : video?.slug} counts={counts} query={showResults ? search.query : undefined} />
+            <HelpToc
+              locale={locale}
+              selectedSlug={showResults ? undefined : video?.slug}
+              counts={counts}
+              query={showResults ? search.query : undefined}
+              onSkip={!showResults && video ? () => focusNode(detailRef.current) : undefined}
+            />
           </Box>
           <Box className="min-w-0 flex-1">
             {results ??
@@ -162,7 +180,8 @@ export function HelpScreen({ slug, t: rawT }: HelpScreenProps) {
                   video={video}
                   locale={locale}
                   query={search.query}
-                  initialSeconds={parseSeconds(rawT)}
+                  initialSeconds={parseSeconds(rawT, video.durationSeconds)}
+                  containerRef={detailRef}
                 />
               ) : null)}
           </Box>

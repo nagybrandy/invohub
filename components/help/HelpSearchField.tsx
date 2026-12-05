@@ -3,6 +3,7 @@
 // The caller owns the debounce (hooks/useHelpSearch).
 import { Search, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { Box } from "@/components/ui/box";
 import { Input, InputField } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { useIconColors } from "@/lib/theme/icon-colors";
@@ -21,7 +22,8 @@ export function HelpSearchField({
   const { t } = useTranslation();
   const icons = useIconColors();
   return (
-    <Input className={`h-11 w-full ${className}`}>
+    <Box accessibilityRole="search" className={`w-full ${className}`}>
+    <Input className="h-11 w-full">
       <Search size={16} color={icons.faint} />
       <InputField
         testID="help-search-input"
@@ -29,7 +31,7 @@ export function HelpSearchField({
         onChangeText={onChangeText}
         placeholder={t("help.searchPlaceholder")}
         accessibilityLabel={t("help.searchLabel")}
-        accessibilityRole="search"
+        role="searchbox"
         returnKeyType="search"
         onKeyPress={(e: { nativeEvent?: { key?: string } }) => {
           if (e.nativeEvent?.key === "Escape") onClear();
@@ -47,5 +49,6 @@ export function HelpSearchField({
         </Pressable>
       ) : null}
     </Input>
+    </Box>
   );
 }

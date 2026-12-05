@@ -10,8 +10,9 @@ import {
   pickText,
 } from "@/lib/help";
 import { ALL_HELP_VIDEOS } from "@/lib/help/videos";
+import { GATED_HELP_SLUGS } from "@/lib/help/gated";
 
-const GATED = ["barion-fizetesi-link", "banki-kivonat-importalasa", "ai-asszisztens", "webshop-bovitmeny-beallitasa"];
+const GATED = [...GATED_HELP_SLUGS];
 
 describe("help selectors hide coming_soon entries", () => {
   it("listHelpVideos returns the 15 live videos by importance", () => {

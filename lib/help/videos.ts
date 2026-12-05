@@ -1,10 +1,9 @@
 // lib/help/videos.ts
-// The whole content set: 15 live videos + 4 prepared, hidden entries.
-// Screens and search must go through lib/help/index.ts, which filters out
-// every "coming_soon" entry; only tests read ALL_HELP_VIDEOS directly.
+// The bundled content set: the 15 live videos only. Scripts for features that
+// are not live yet are deliberately NOT in the app (see lib/help/gated.ts).
+// lib/help/index.ts still filters by status as a second line of defence.
 import { CORE_VIDEOS } from "@/lib/help/content-core";
-import { HIDDEN_VIDEOS } from "@/lib/help/content-hidden";
 import { MORE_VIDEOS } from "@/lib/help/content-more";
 import type { HelpVideo } from "@/lib/help/types";
 
-export const ALL_HELP_VIDEOS: HelpVideo[] = [...CORE_VIDEOS, ...MORE_VIDEOS, ...HIDDEN_VIDEOS];
+export const ALL_HELP_VIDEOS: HelpVideo[] = [...CORE_VIDEOS, ...MORE_VIDEOS];
