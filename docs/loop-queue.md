@@ -2295,6 +2295,21 @@ builds, Opus reviews.
         invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
         draws the screens on the canvas.
 
+- [ ] **Stripe Checkout: ÁFA és számlázási adatok (adós jóváhagyás kell).**
+      - A `app/api/billing/checkout+api.ts` most nem számol fel 27% ÁFA-t,
+        és nem kér be címet és adószámot, pedig a DigitalConto díjszámlájához
+        mindkettő kell. A Stripe-árak nettók (`tax_behavior` exclusive).
+      - Javasolt megoldás:
+        - `billing_address_collection: "required"`
+        - `tax_id_collection.enabled`
+        - `customer_update` (name, address: auto)
+        - 27%-os Stripe TaxRate (env `STRIPE_TAX_RATE_HU_VAT`) belföldi
+          vevőnél
+        - EU-s, közösségi adószámos céges vevőnél fordított adózás, ÁFA
+          nélkül, VIES-ellenőrzéssel
+        - Opció: Stripe Tax a kézi TaxRate helyett.
+      - Kapcsolódik a díjszámla-automatizáláshoz. Élesítés előtt kötelező.
+
 - [ ] **Publikus árlap (`/arak`, en: `/pricing`)** (owner, 2026-12-05).
       - Külön nyilvános oldal a négy csomaggal: Ingyenes, Alap, Pro, Üzlet.
       - Havi és éves váltó; a nettó ár mellett a bruttó is (+27% ÁFA).
