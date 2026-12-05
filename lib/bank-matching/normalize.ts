@@ -39,3 +39,23 @@ export function normalizeInvoiceNumber(invoiceNumber: string): string {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
 }
+
+/**
+ * True when the invoice number appears in the remittance as its own token:
+ * both compacted strings are compared, and the hit must not be preceded or
+ * followed by a digit (so INV-2026-0014 is not found inside INV-2026-00147).
+ */
+export function remittanceContainsInvoiceNumber(remittance: string, invoiceNumber: string): boolean {
+  const hay = compactRemittance(remittance);
+  const needle = normalizeInvoiceNumber(invoiceNumber);
+  if (!needle) return false;
+  let from = 0;
+  for (;;) {
+    const at = hay.indexOf(needle, from);
+    if (at < 0) return false;
+    const before = at > 0 ? hay[at - 1] : "";
+    const after = hay[at + needle.length] ?? "";
+    if (!/[0-9]/.test(before) && !/[0-9]/.test(after)) return true;
+    from = at + 1;
+  }
+}
