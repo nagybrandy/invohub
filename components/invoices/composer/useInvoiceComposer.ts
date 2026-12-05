@@ -43,19 +43,16 @@ import type {
   InvoiceLineItem,
   PaymentMethod,
 } from "@/lib/invoices/types";
+import { addDaysIso, todayBudapestIso } from "@/lib/dates/iso-day";
 import { routes } from "@/lib/navigation";
 
 export const DEADLINE_QUICK_DAYS = [8, 15, 30];
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBudapestIso();
 }
 
-export function addDaysIso(base: string, days: number): string {
-  const date = new Date(`${base}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+export { addDaysIso };
 
 function currentTime(): string {
   return new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
