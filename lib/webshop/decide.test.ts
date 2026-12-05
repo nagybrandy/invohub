@@ -78,7 +78,7 @@ describe("decideOrder", () => {
     );
   });
 
-  it("any negative line keeps the order a draft with an explicit blocking unsupportedOrder reason", () => {
+  it("any negative line keeps the order a draft with an explicit NON-blocking negativeLine reason", () => {
     const base = baseOrder();
     const o = baseOrder({
       order: { ...base.order, total: 12573 },
@@ -86,7 +86,7 @@ describe("decideOrder", () => {
     });
     const r = run(o);
     expect(r.outcome).toBe("draft");
-    expect(r.reasons).toContainEqual({ code: "unsupportedOrder", blocking: true, lineIndex: 1, detail: { why: "negativeLine" } });
+    expect(r.reasons).toEqual([{ code: "negativeLine", blocking: false, lineIndex: 1 }]);
   });
 
   it("sanity: zero total or no lines -> unsupportedOrder; reports ALL failing rows", () => {

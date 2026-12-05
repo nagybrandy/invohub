@@ -2195,6 +2195,7 @@ export default {
       exchangeRateMissing: { chip: "Hiányzó árfolyam", body: "A devizás számlához nincs árfolyam. A szerkesztőben pótolhatod." },
       companyProfileIncomplete: { chip: "Hiányos céges profil", body: "Töltsd ki a céges profilt a Beállításokban." },
       unsupportedOrder: { chip: "Nem támogatott rendelés", body: "Ezt a rendelést nem tudtuk automatikusan számlává alakítani. Vesd el, vagy készíts kézzel számlát." },
+      negativeLine: { chip: "Negatív tétel", body: "A rendelésben negatív tétel van (pl. jóváírás). Kiállítás előtt ellenőrizd az összegeket és az áfát." },
     },
   },
 };

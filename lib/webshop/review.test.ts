@@ -144,6 +144,15 @@ describe("issueReviewItem", () => {
     expect(mockFinalize).not.toHaveBeenCalled();
   });
 
+  it("issues when a non-blocking negativeLine is the only reason", async () => {
+    queue.push([link({ reasons: [{ code: "negativeLine", blocking: false, lineIndex: 1 }] })]);
+    queue.push(undefined);
+    mockGetInvoice.mockResolvedValue(invoice());
+    mockFinalize.mockResolvedValue({ ok: true, invoice: invoice({ status: "unpaid", invoiceNumber: "INV-2" }) });
+    expect(await issueReviewItem("u1", "l1")).toMatchObject({ ok: true });
+    expect(mockFinalize).toHaveBeenCalledWith("u1", "inv1");
+  });
+
   it("finalizes through the normal path, submits to NAV under its own gating, marks paid and updates the link", async () => {
     queue.push([link({ paidAt: T })]);
     queue.push(undefined);

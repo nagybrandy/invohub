@@ -71,6 +71,7 @@ export const REASON_CODES = [
   "exchangeRateMissing",
   "companyProfileIncomplete",
   "unsupportedOrder",
+  "negativeLine",
 ] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 

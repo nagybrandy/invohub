@@ -2196,6 +2196,7 @@ export default {
       exchangeRateMissing: { chip: "Missing exchange rate", body: "The foreign-currency invoice has no exchange rate. You can add it in the editor." },
       companyProfileIncomplete: { chip: "Incomplete company profile", body: "Complete your company profile under Settings." },
       unsupportedOrder: { chip: "Unsupported order", body: "This order could not be turned into an invoice automatically. Discard it, or create an invoice by hand." },
+      negativeLine: { chip: "Negative line", body: "The order has a negative line (e.g. a credit). Check the amounts and VAT before issuing." },
     },
   },
 };

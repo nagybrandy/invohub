@@ -91,9 +91,9 @@ export function decideOrder(order: WebshopOrderV1, mapped: MapResult, ctx: Decid
     add({ code: "unsupportedOrder", blocking: true });
   }
 
-  // Any negative line (fee credit) is never auto-finalized: explicit blocking reason.
+  // Any negative line (fee credit) is never auto-finalized: explicit NON-blocking reason (the user confirms at issue time).
   const negativeIndex = order.lines.findIndex((l) => l.netTotal < 0 || l.taxTotal < 0);
-  if (negativeIndex >= 0) add({ code: "unsupportedOrder", blocking: true, lineIndex: negativeIndex, detail: { why: "negativeLine" } });
+  if (negativeIndex >= 0) add({ code: "negativeLine", blocking: false, lineIndex: negativeIndex });
 
   // Rows 5-9 (tax number, VAT, totals, fulfillment date) come from the mapper.
   return { outcome: reasons.length === 0 ? "finalize" : "draft", reasons };
