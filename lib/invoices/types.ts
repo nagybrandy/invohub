@@ -28,12 +28,14 @@ export type VatRate = 0 | 5 | 18 | 27;
  * - normal: taxed at 0/5/18/27%
  * - AAM: alanyi adómentes (VAT-exempt sole trader status)
  * - TAM: tárgyi adómentes (subject-matter exempt)
- * - KBAET: EU intra-community exempt (new means of transport)
- * - AHK: EU intra-community exempt (excise goods)
- * - FAD: fordított adózás (domestic reverse charge)
+ * - KBAET: EU intra-community exempt (without new means of transport)
+ * - KBAUK: EU intra-community exempt (new means of transport)
+ * - AHK: LEGACY, not a valid NAV vatExemption case; stored drafts only, cannot be submitted
+ * - FAD: fordított adózás (domestic reverse charge, Áfa tv. 142. §)
+ * - EUFAD37: intra-EU B2B service, NAV vatOutOfScope/EUFAD37 (reverse charge, Áfa tv. 37. §)
  * - ATK: outside the scope of VAT ("áfa tárgyi hatályán kívüli")
  */
-export type VatCategory = "normal" | "AAM" | "TAM" | "KBAET" | "AHK" | "FAD" | "ATK";
+export type VatCategory = "normal" | "AAM" | "TAM" | "KBAET" | "KBAUK" | "AHK" | "FAD" | "EUFAD37" | "ATK";
 
 /**
  * ISO-4217 code. HUF, or any currency the MNB publishes a rate for

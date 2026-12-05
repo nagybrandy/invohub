@@ -54,7 +54,7 @@ export type BulkRowResult = {
   receipt?: BulkReceiptRow;
 };
 
-const CATEGORIES = ["AAM", "TAM", "KBAET", "AHK", "FAD", "ATK"] as const;
+const CATEGORIES = ["AAM", "TAM", "KBAET", "KBAUK", "FAD", "EUFAD37", "ATK"] as const;
 const TAXED_RATES = [0, 5, 18, 27];
 const RECEIPT_METHODS = ["cash", "card", "transfer", "voucher"] as const;
 

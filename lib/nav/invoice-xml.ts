@@ -34,9 +34,10 @@
 //    not emitted — unclear if/when it's required; flagged for XSD review.
 //  - Per-line VAT treatment (vatPercentage/vatExemption) is now derived
 //    automatically from InvoiceLineItem.vatCategory (see
-//    resolveLineNavTreatment) for AAM/TAM/KBAET/AHK (verified NAV
+//    resolveLineNavTreatment) for AAM/TAM/KBAET/KBAUK (verified NAV
 //    vatExemption case codes) plus a best-effort FAD -> vatDomesticReverseCharge
-//    and ATK -> vatOutOfScope mapping that has NOT been cross-checked against
+//    (142. § only), EUFAD37/ATK -> vatOutOfScope mapping (legacy AHK is refused)
+//    that has NOT been cross-checked against
 //    the real XSD the way vatExemption/vatPercentage were — verify before a
 //    real FAD/ATK submission.
 //  - Storno/helyesbítő (documentType "storno"/"modify") now emit the
@@ -63,7 +64,7 @@
 import { lineItemGrossTotal, lineItemNetTotal, lineItemVatAmount } from "@/lib/invoices/calculations";
 import { formatExchangeRate, resolveExchangeRate, toHufAmount } from "@/lib/invoices/exchange-rate";
 import type { Invoice, InvoiceLineItem } from "@/lib/invoices/types";
-import { resolveVatExemptionReason } from "@/lib/invoices/vat";
+import { navVatTreatmentFor, resolveVatExemptionReason } from "@/lib/invoices/vat";
 import type { Company } from "@/lib/companies/service";
 import { escapeXml } from "@/lib/nav/xml-utils";
 import { toNavDate, toNavPaymentMethod } from "@/lib/nav/invoice-fields";
@@ -154,9 +155,22 @@ function resolveLineNavTreatment(line: InvoiceLineItem, explicit: NavLineItemExt
   if (!category || category === "normal") return {};
 
   const reason = resolveVatExemptionReason(category, line.vatExemptionReason) ?? category;
-  if (category === "FAD") return { reverseCharge: true };
-  if (category === "ATK") return { vatOutOfScope: { case: category, reason } };
-  return { vatExemption: { case: category, reason } };
+  const nav = navVatTreatmentFor(category);
+  switch (nav.kind) {
+    case "domesticReverseCharge":
+      return { reverseCharge: true };
+    case "outOfScope":
+      return { vatOutOfScope: { case: nav.case, reason } };
+    case "exemption":
+      return { vatExemption: { case: nav.case, reason } };
+    case "unsupported":
+      throw new Error(
+        `VAT category ${category} has no valid NAV vatExemption/vatOutOfScope case; ` +
+          `change the line's VAT treatment before submitting (TODO(needs-human-review)).`
+      );
+    default:
+      return {};
+  }
 }
 
 function formatAmount(value: number): string {
