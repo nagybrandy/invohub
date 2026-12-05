@@ -11,11 +11,15 @@ import {
 } from "@/lib/developers/api-reference";
 
 const V1_DIR = path.join(process.cwd(), "app", "api", "v1");
+// Routes that are deliberately NOT in the public developer docs: scoped
+// plugin-only endpoints, not yet shipped/gated (no public claims for them).
+const INTERNAL_V1_DIRS = [path.join("app", "api", "v1", "webshop")];
 const HTTP_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"];
 
 function listRouteFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
+    if (INTERNAL_V1_DIRS.some((d) => full.endsWith(d))) return [];
     if (entry.isDirectory()) return listRouteFiles(full);
     return entry.name.endsWith("+api.ts") ? [full] : [];
   });

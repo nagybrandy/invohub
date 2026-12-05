@@ -1,0 +1,268 @@
+// lib/webshop/process-order.ts
+// Orchestrates one webshop order: claim (permanent idempotency) -> optional
+// NAV adószám lookup -> pure mapper -> DRAFT invoice -> pure decision ->
+// optional finalize behind WEBSHOP_AUTO_FINALIZE_ENABLED. All I/O is injected
+// so the flow is unit-testable with `@/db` mocked.
+//
+// TODO(owner-decision): auto-finalize is tax-gated (it triggers NAV
+// auto-submit). Prepaid-order teljesítés date, orderSnapshot retention and
+// EU-consumer orders stay drafts until the owner signs off (see decide.ts).
+//
+// TODO(partner-autosave): finalized webshop invoices should auto-save their
+// buyer through upsertInvoice once the partner-autosave branch lands. This
+// module must not write to `client` itself - hook point is `afterFinalize`.
+import type { ExternalInvoiceInput } from "@/lib/invoices/create-from-payload";
+import type { Invoice } from "@/lib/invoices/types";
+import type { FinalizeInvoiceResult } from "@/lib/invoices/service";
+import type { NavAutoSubmitResult } from "@/lib/nav/auto-submit";
+import type { CompanyLookupResult } from "@/lib/company/lookup";
+import type { Company } from "@/lib/companies/service";
+import { autoFinalizeGateOpen, decideOrder } from "@/lib/webshop/decide";
+import { parseHuTaxNumber } from "@/lib/webshop/hu-tax-number";
+import { budapestDate, orderToInvoice } from "@/lib/webshop/order-to-invoice";
+import type { ConnectionRecord, LinkRecord, WebshopStore } from "@/lib/webshop/store-types";
+import type { ReviewReason, TaxpayerCheck, WebshopOrderV1 } from "@/lib/webshop/types";
+
+export type ProcessDeps = {
+  store: WebshopStore;
+  now: () => Date;
+  env: Record<string, string | undefined>;
+  getCompany: (userId: string) => Promise<Company | null>;
+  isProfileComplete: (company: Company | null) => boolean;
+  lookupTaxpayer: (taxNumber: string, company: Company | null) => Promise<CompanyLookupResult | null>;
+  createDraft: (userId: string, input: ExternalInvoiceInput) => Promise<Invoice>;
+  finalize: (userId: string, id: string) => Promise<FinalizeInvoiceResult>;
+  markPaid: (userId: string, id: string, input: { paidAt: string }) => Promise<Invoice | null>;
+  autoSubmitNav: (userId: string, before: Invoice | null, after: Invoice) => Promise<NavAutoSubmitResult | null>;
+  /** Optional: used to enrich duplicate responses. */
+  getInvoice?: (userId: string, id: string) => Promise<Invoice | null>;
+  /** Hook for partner auto-save (see TODO above). */
+  afterFinalize?: (userId: string, invoice: Invoice) => Promise<void>;
+};
+
+export type ProcessResult = { status: number; body: unknown; headers?: Record<string, string> };
+
+export const STALE_CLAIM_MS = 2 * 60_000;
+const LOOKUP_TIMEOUT_MS = 5_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then(
+      (v) => { clearTimeout(t); resolve(v); },
+      (e) => { clearTimeout(t); reject(e); }
+    );
+  });
+}
+
+async function resolveTaxpayer(
+  order: WebshopOrderV1,
+  company: Company | null,
+  deps: ProcessDeps
+): Promise<TaxpayerCheck | null> {
+  const { buyer } = order;
+  const typed = buyer.taxNumber?.trim();
+  // Private persons are never looked up; only a locally valid HU adószám costs a NAV call.
+  if (!typed || buyer.euVatNumber?.trim()) return null;
+  const parsed = parseHuTaxNumber(typed);
+  if (!parsed.ok) return null;
+  try {
+    const found = await withTimeout(deps.lookupTaxpayer(parsed.normalized, company), LOOKUP_TIMEOUT_MS);
+    // An empty name is the demo-mode placeholder, not a positive answer.
+    if (!found || !found.name?.trim()) return null;
+    return {
+      status: "valid",
+      name: found.name,
+      zipCode: found.zipCode,
+      city: found.city,
+      address: found.address,
+      country: found.country,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function invoiceSummary(inv: Pick<Invoice, "id" | "invoiceNumber" | "status"> & Partial<Invoice>, grossTotal: number | null) {
+  const numbered = !!inv.invoiceNumber;
+  return {
+    id: inv.id,
+    number: numbered ? inv.invoiceNumber : null,
+    status: inv.status,
+    currency: inv.currency ?? null,
+    grossTotal,
+    // TODO(W1c-b): PDF/status endpoints are a later slice; no path is advertised until they exist.
+    pdfPath: null as string | null,
+  };
+}
+
+async function duplicateResult(link: LinkRecord, order: WebshopOrderV1, deps: ProcessDeps): Promise<ProcessResult> {
+  const inv = link.invoiceId && deps.getInvoice ? await deps.getInvoice(link.userId, link.invoiceId) : null;
+  const outcome = link.state === "finalized" ? "finalized" : link.state === "discarded" ? "discarded" : "draft";
+  return {
+    status: 200,
+    body: {
+      outcome,
+      duplicate: true,
+      wouldBe: null,
+      order: { id: order.order.id, number: order.order.number ?? null },
+      invoice:
+        outcome === "discarded" || !link.invoiceId
+          ? null
+          : inv
+            ? invoiceSummary(inv, link.orderTotal ? Number(link.orderTotal) : null)
+            : { id: link.invoiceId },
+      reasons: link.reasons,
+    },
+  };
+}
+
+export async function processWebshopOrder(
+  connection: ConnectionRecord,
+  order: WebshopOrderV1,
+  deps: ProcessDeps
+): Promise<ProcessResult> {
+  const now = deps.now();
+  const today = budapestDate(now.toISOString());
+  const { store } = deps;
+  const company = await deps.getCompany(connection.userId);
+  const isLive = order.mode === "live";
+
+  await store.touchConnection(connection.id, { mode: order.mode, now });
+
+  const gate = autoFinalizeGateOpen(deps.env) && connection.settings.autoFinalize !== false;
+  const mapCtx = (taxpayer: TaxpayerCheck | null) => ({
+    seller: { vatExempt: company?.vatExempt ?? false },
+    taxpayer,
+    today,
+    connection: { paymentTermDays: connection.settings.paymentTermDays ?? 8 },
+  });
+
+  // ---- Dry run: nothing written, no number, no NAV ---------------------
+  if (!isLive) {
+    const taxpayer = null; // NAV lookup skipped in test mode
+    const mapped = orderToInvoice(order, mapCtx(taxpayer));
+    const decision = decideOrder(order, mapped, {
+      autoFinalizeEnabled: gate,
+      sellerProfileComplete: deps.isProfileComplete(company),
+      today,
+      connectionCreatedAt: connection.createdAt,
+      exchangeRateKnown: order.order.currency === "HUF", // rate is not fetched in a dry run
+    });
+    return {
+      status: 200,
+      body: {
+        outcome: "dryRun",
+        duplicate: false,
+        wouldBe: decision.outcome === "finalize" ? "finalized" : "draft",
+        order: { id: order.order.id, number: order.order.number ?? null },
+        invoice: null,
+        reasons: decision.reasons,
+      },
+    };
+  }
+
+  // ---- Claim (permanent idempotency on connection + order id) ----------
+  let forceDraft = false;
+  const inserted = await store.claim(connection.id, connection.userId, order.order.id, order.order.number, now);
+  let link: LinkRecord | null = await store.findLink(connection.id, order.order.id);
+  if (!link) throw new Error("webshop order claim vanished");
+  if (!inserted) {
+    if (link.state === "processing") {
+      const age = now.getTime() - Date.parse(link.claimedAt);
+      if (age < STALE_CLAIM_MS || !(await store.takeOverClaim(link, now))) {
+        return {
+          status: 409,
+          headers: { "Retry-After": "5" },
+          body: { error: "Order is already being processed.", code: "orderInProgress" },
+        };
+      }
+    } else if (link.state === "discarded" && order.force === true) {
+      // The plugin's manual "Számla készítése": reopen as a draft, never auto-finalized.
+      if (!(await store.takeOverClaim(link, now))) {
+        return {
+          status: 409,
+          headers: { "Retry-After": "5" },
+          body: { error: "Order is already being processed.", code: "orderInProgress" },
+        };
+      }
+      forceDraft = true;
+    } else {
+      return duplicateResult(link, order, deps);
+    }
+  }
+
+  try {
+    const taxpayer = await resolveTaxpayer(order, company, deps);
+    const mapped = orderToInvoice(order, mapCtx(taxpayer));
+
+    // Always a draft first; finalize is a separate, gated step.
+    const input: ExternalInvoiceInput = {
+      ...mapped.invoice,
+      status: "draft",
+      clientName: mapped.invoice.clientName || "Webshop vásárló",
+    };
+    const draft = await deps.createDraft(connection.userId, input);
+
+    const exchangeRateKnown = order.order.currency === "HUF" || (draft.exchangeRate ?? 0) > 0;
+    const decision = decideOrder(order, mapped, {
+      autoFinalizeEnabled: gate && !forceDraft,
+      sellerProfileComplete: deps.isProfileComplete(company),
+      today,
+      connectionCreatedAt: connection.createdAt,
+      exchangeRateKnown,
+    });
+
+    let reasons: ReviewReason[] = decision.reasons;
+    let invoice: Invoice = draft;
+    let state: "finalized" | "draft" = "draft";
+    let nav: NavAutoSubmitResult | null = null;
+
+    if (decision.outcome === "finalize") {
+      const fin = await deps.finalize(connection.userId, draft.id);
+      if (fin.ok) {
+        invoice = fin.invoice;
+        state = "finalized";
+        nav = await deps.autoSubmitNav(connection.userId, draft, fin.invoice);
+        if (deps.afterFinalize) await deps.afterFinalize(connection.userId, fin.invoice);
+        if (mapped.markPaidAt && order.order.paidAt) {
+          invoice = (await deps.markPaid(connection.userId, draft.id, { paidAt: order.order.paidAt })) ?? invoice;
+        }
+      } else if (fin.reason === "company_profile_incomplete") {
+        reasons = [{ code: "companyProfileIncomplete", blocking: true }];
+      } else if (fin.reason === "buyer_address_missing") {
+        reasons = [{ code: "missingAddress", blocking: true }];
+      } else {
+        reasons = [{ code: "unsupportedOrder", blocking: true }];
+      }
+    }
+
+    await store.complete(link, {
+      state,
+      invoiceId: draft.id,
+      reasons,
+      orderSnapshot: order,
+      orderTotal: order.order.total,
+      currency: order.order.currency,
+      paidAt: order.order.paidAt ? new Date(order.order.paidAt) : null,
+    });
+    await store.touchConnection(connection.id, { mode: order.mode, now, orderReceived: true });
+
+    return {
+      status: 201,
+      body: {
+        outcome: state,
+        duplicate: false,
+        wouldBe: null,
+        order: { id: order.order.id, number: order.order.number ?? null },
+        invoice: { ...invoiceSummary(invoice, mapped.grossTotal), nav: nav ? { status: nav.submission?.status ?? null } : null },
+        reasons,
+        ...(state === "draft" ? { reviewUrl: "/invoices/webshop-review" } : {}),
+      },
+    };
+  } catch (error) {
+    // Release so the plugin's retry can run; business problems never reach here.
+    await store.release(connection.id, order.order.id);
+    throw error;
+  }
+}

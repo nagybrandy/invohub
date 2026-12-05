@@ -2,6 +2,7 @@
 // Authenticates external API requests via public + secret key pair.
 import { authenticateApiKey, type ApiKeyRecord } from "@/lib/api-keys/service";
 import { parseApiKeyCredentials } from "@/lib/api-keys/credentials";
+import { keyAllows, type ApiKeyScope } from "@/lib/api-keys/scopes";
 import { checkRateLimit } from "@/lib/api/rate-limit";
 
 export { parseApiKeyCredentials };
@@ -58,9 +59,28 @@ function rateLimitedResponse(retryAfterSeconds: number) {
  * (see lib/api/rate-limit.ts) so a single leaked/misbehaving key can't
  * hammer the API unthrottled.
  */
-export async function requireApiKeyForV1(request: Request): Promise<ApiKeyAuthResult> {
+export async function requireApiKeyForV1(
+  request: Request,
+  options: { scope?: ApiKeyScope } = {}
+): Promise<ApiKeyAuthResult> {
   const auth = await requireApiKey(request);
   if (!auth.ok) return auth;
+
+  // Default-deny: a restricted key only passes on a route that declares a
+  // scope the key holds. Legacy keys (scopes === null) are unaffected.
+  if (!keyAllows(auth.apiKey.scopes ?? null, options.scope)) {
+    return {
+      ok: false,
+      response: Response.json(
+        {
+          error: "This API key cannot access this endpoint.",
+          code: "insufficientScope",
+          requiredScope: options.scope ?? null,
+        },
+        { status: 403 }
+      ),
+    };
+  }
 
   const result = checkRateLimit(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);
   if (!result.allowed) {

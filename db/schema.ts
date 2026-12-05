@@ -623,6 +623,8 @@ export const apiKey = pgTable(
     publicKey: text("public_key").notNull().unique(),
     secretHash: text("secret_hash").notNull(),
     enabled: boolean("enabled").notNull().default(true),
+    // NULL = legacy full-access key; non-null = restricted (lib/api-keys/scopes.ts).
+    scopes: text("scopes").array(),
     lastUsedAt: timestamp("last_used_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -630,6 +632,68 @@ export const apiKey = pgTable(
   (table) => [
     index("api_key_user_id_idx").on(table.userId),
     index("api_key_public_key_idx").on(table.publicKey),
+  ]
+);
+
+/** A connected webshop (W1). One API key <-> one connection; resolved from the key, never the payload. */
+export const webshopConnection = pgTable(
+  "webshop_connection",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    platform: text("platform").notNull(),
+    name: text("name").notNull(),
+    shopUrl: text("shop_url").notNull(),
+    apiKeyId: text("api_key_id").references(() => apiKey.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("pending"), // pending | active | disabled
+    settings: jsonb("settings").notNull().default({}),
+    pluginVersion: text("plugin_version"),
+    lastSeenAt: timestamp("last_seen_at"),
+    lastSeenMode: text("last_seen_mode"),
+    lastOrderAt: timestamp("last_order_at"),
+    lastAuthFailureAt: timestamp("last_auth_failure_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("webshop_connection_user_id_idx").on(t.userId),
+    uniqueIndex("webshop_connection_api_key_id_uq").on(t.apiKeyId),
+  ]
+);
+
+/** One row per received webshop order; the unique index is the permanent idempotency key. */
+export const webshopOrderLink = pgTable(
+  "webshop_order_link",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    externalOrderNumber: text("external_order_number"),
+    invoiceId: text("invoice_id").references(() => invoice.id, { onDelete: "set null" }),
+    state: text("state").notNull(), // processing | finalized | draft | discarded
+    reasons: jsonb("reasons").notNull().default([]),
+    // Buyer PII. TODO(owner/privacy): null this 90 days after finalized/discarded.
+    orderSnapshot: jsonb("order_snapshot"),
+    orderTotal: numeric("order_total"),
+    currency: text("currency"),
+    paidAt: timestamp("paid_at"),
+    refundState: text("refund_state").notNull().default("none"),
+    refundPayload: jsonb("refund_payload"),
+    claimedAt: timestamp("claimed_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_order_link_connection_order_uq").on(t.connectionId, t.externalOrderId),
+    index("webshop_order_link_user_state_idx").on(t.userId, t.state),
+    index("webshop_order_link_invoice_id_idx").on(t.invoiceId),
   ]
 );
 
