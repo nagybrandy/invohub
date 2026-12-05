@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if ("response" in got) return got.response;
   const portal = await got.stripe.billingPortal.sessions.create({
     customer: sub.stripeCustomerId,
-    return_url: `${appBaseUrl(request)}/`,
+    return_url: `${appBaseUrl(request)}/settings/subscription?billing=portal`,
   });
   return jsonResponse({ url: portal.url });
 }

@@ -124,6 +124,24 @@ describe("POST /api/billing/checkout", () => {
     expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
+  it.each(["past_due", "unpaid"])("409 alreadySubscribed for a %s subscription (portal, not a second subscription)", async (status) => {
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old", status, plan: "pro" });
+    const res = await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "alreadySubscribed" });
+    expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("returns to the subscription page with a success or cancel flag", async () => {
+    await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url: "http://localhost/settings/subscription?billing=success",
+        cancel_url: "http://localhost/settings/subscription?billing=cancelled",
+      })
+    );
+  });
+
   it("allows checkout again once the previous subscription is canceled", async () => {
     mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old", status: "canceled", plan: "free" });
     expect((await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }))).status).toBe(200);
@@ -170,6 +188,14 @@ describe("stripe module cannot be loaded", () => {
 });
 
 describe("POST /api/billing/portal", () => {
+  it("returns to the subscription page", async () => {
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old" });
+    await portal(req("/api/billing/portal"));
+    expect(mockStripe.billingPortal.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ return_url: "http://localhost/settings/subscription?billing=portal" })
+    );
+  });
+
   it("503 billingNotConfigured without Stripe env", async () => {
     delete process.env.STRIPE_SECRET_KEY;
     expect((await portal(req("/api/billing/portal"))).status).toBe(503);

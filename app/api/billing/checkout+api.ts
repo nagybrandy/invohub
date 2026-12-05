@@ -7,6 +7,9 @@ import { appBaseUrl, canChangeBilling, forbiddenResponse } from "@/lib/billing/r
 import { stripeOrResponse, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
 import { getSubscriptionByUser, saveSubscription } from "@/lib/billing/store";
 
+// A subscription that still exists at Stripe (incl. dunning): changes go through the portal.
+const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid"]);
+
 export async function POST(request: Request) {
   if (!isBillingConfigured()) return notConfiguredResponse();
 
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
   // Reuse the account's Stripe customer so card, invoices and portal stay in one place.
   const existing = await getSubscriptionByUser(userId);
   // One live subscription per account: change plans in the Customer Portal.
-  if (existing && (existing.status === "active" || existing.status === "trialing")) {
+  if (existing && LIVE_STATUSES.has(existing.status)) {
     return jsonResponse(
       { error: "This account already has a subscription. Change it in the billing portal.", code: "alreadySubscribed", portalEndpoint: "/api/billing/portal" },
       409
@@ -57,8 +60,8 @@ export async function POST(request: Request) {
     line_items: [{ price, quantity: 1 }],
     metadata,
     subscription_data: { metadata },
-    success_url: `${base}/?billing=success`,
-    cancel_url: `${base}/?billing=cancelled`,
+    success_url: `${base}/settings/subscription?billing=success`,
+    cancel_url: `${base}/settings/subscription?billing=cancelled`,
   });
   return jsonResponse({ url: checkout.url });
 }
