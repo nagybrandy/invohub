@@ -2222,6 +2222,35 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       ux)
       Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
 
+### Owner requests 2026-12-05
+
+- [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
+      (no breadcrumb); typing there opens the assistant. Multiple saved
+      conversations, reopenable from the top bar. Design on the Claude Design
+      canvas first; builds on the `feat/assistant-*` branches.
+- [ ] **Assistant knowledge from the DigitalConto FAQ.** Source:
+      https://digitalconto.hu/faq/ (the owner's company). Curated,
+      versioned knowledge file plus retrieval. Answers cite the FAQ entry and
+      carry the "tájékoztatás, nem adótanácsadás" disclaimer.
+- [ ] **App UI languages ar/fa/es/ru, plus the assistant chat in the user's
+      language.** No RTL mirroring ("köztes megoldás"). Invoices stay hu/en
+      (de/fr/es invoice languages already built). Machine translations need a
+      native-speaker review before launch.
+- [ ] **API documentation.** Bring the developer docs up to date with v1,
+      including the webshop endpoint (`POST /api/v1/webshop/orders`), scoped
+      keys, idempotency and error codes, once W1 ships.
+- [ ] **Plugin documentation.** WooCommerce install and setup guide,
+      settings reference, checkout behaviour (adószám auto-fill for
+      companies only) and troubleshooting. Later: Shopify, UNAS, ShopRenter.
+- [ ] **Searchable video help centre ("Súgó / Videótár").**
+      - Layout: left table of contents (grouped by topic), large video on the
+        right, transcript and step list under it.
+      - Full-text search over titles, chapters and transcripts.
+      - Prepared with placeholder videos first.
+      - First the 15 most important features: plugin setup, issuing an
+        invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
+        draws the screens on the canvas.
+
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
 CSV / camt.053 import ships **before** any live bank/PSD2 connection.
