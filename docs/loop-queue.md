@@ -2345,6 +2345,34 @@ builds, Opus reviews.
         invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
         draws the screens on the canvas.
 
+### Owner request 2026-12-04 — webshop plugins + company data import
+
+Plan: `docs/plans/2026-12-04-webshop-plugins-and-company-import.md`. One slice
+per PR, one agent at a time. No scraping of e-cégjegyzék / NAV EV lookup —
+licensed bulk provider + NAV queryTaxpayer only. Uncertain webshop orders
+become drafts, never auto-finalized invoices. No marketing claims until shipped.
+
+- [ ] W1 InvoHub webshop endpoint: `webshop:orders` API-key scope, additive
+      `webshop_connection` / `webshop_order_link`, pure order→invoice mapper,
+      idempotent `POST /api/v1/webshop/orders`, "Webshopból érkezett,
+      ellenőrizendő" draft list (NAV-touching → sign-off PR)
+- [ ] W2 WooCommerce plugin MVP in `integrations/woocommerce/` (settings, auto/
+      manual invoicing, Action Scheduler retries, HPOS, PDF link; ZIP install;
+      PHPUnit + wp-env)
+- [ ] W3 WooCommerce checkout adószám field with NAV validation, invoice link in
+      e-mail and My account, refund notification (no auto-storno)
+- [ ] W4 WordPress.org plugin directory submission (owner's WP.org account)
+- [ ] W5 Shopify app (after owner's Shopify Partner account)
+- [ ] W6 UNAS + ShopRenter integrations (after owner's partner/API access)
+- [ ] C1 Backfill `company_directory` from existing partners' adószám via NAV
+      queryTaxpayer (daily cap, companies only; agents demo/test mode only)
+- [ ] C2 Provider-agnostic company-data layer (`lib/company/providers/`) with a
+      mock provider + nightly bulk import into `company_directory`, companies only
+- [ ] C3 Partner field: directory search-as-you-type, "Hozzáadás partnerként",
+      opt-out/removal request path
+- [ ] C4 Wire the chosen licensed provider (after owner contract + key in Vercel);
+      EV data only if the lawyer signs off
+
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
 CSV / camt.053 import ships **before** any live bank/PSD2 connection.
