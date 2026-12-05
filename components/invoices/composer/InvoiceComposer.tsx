@@ -7,6 +7,7 @@
 // bottom bar (Nettó / Bruttó, Piszkozat mentése, Kiállítás). The preview is
 // closed on load. useInvoiceComposer stays the engine: state, validation and
 // the save / finalize calls and their payloads are unchanged.
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { Platform, ScrollView } from "react-native";
 import { router } from "expo-router";
@@ -226,7 +227,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
         {toastOverlay}
         <ScrollView
           className="flex-1"
-          contentContainerClassName="mx-auto w-full max-w-[1240px] gap-5 px-4 pb-16 pt-4 tab:px-6"
+          contentContainerClassName="w-full max-w-[1400px] gap-5 px-4 pb-16 pt-4 tab:px-6"
         >
           <Breadcrumb items={breadcrumbItems} />
           <Heading className={type.pageTitle}>{title}</Heading>
@@ -316,6 +317,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     <ComposerPage
       breadcrumb={breadcrumbItems}
       title={title}
+      actions={<HelpLink />}
       status={dirtyIndicator}
       overlay={toastOverlay}
       notices={notices}

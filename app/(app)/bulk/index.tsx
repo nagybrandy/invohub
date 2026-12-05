@@ -2,6 +2,7 @@
 // Tömeges feltöltés: many invoices / proformas / advance invoices / receipts
 // from ONE simple file (one row = one document). Download the example, fill
 // it in, upload, check the preview, create. Drafts by default.
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { Platform } from "react-native";
 import { router } from "expo-router";
@@ -125,7 +126,7 @@ export default function BulkUploadScreen() {
   const created = outcomes?.filter((o) => o.ok) ?? [];
 
   return (
-    <ScreenLayout header={<PageHeader title={t("bulk.title")} subtitle={t("bulk.subtitle")} />}>
+    <ScreenLayout header={<PageHeader title={t("bulk.title")} subtitle={t("bulk.subtitle")} actions={<HelpLink />} />}>
       <VStack space="lg">
         <Card className="p-4">
           <VStack space="sm">

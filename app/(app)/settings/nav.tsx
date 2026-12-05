@@ -3,6 +3,7 @@
 // connection) moved here unchanged from the company page, and the tax-audit
 // XML export ("NAV: adatok letöltése"). Same state, same calls
 // (GET /api/nav/config, POST /api/nav/check, POST /api/companies), same copy.
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -172,7 +173,7 @@ export default function NavSettingsScreen() {
   }
 
   return (
-    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} testID="settings-nav-page">
+    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} actions={<HelpLink />} testID="settings-nav-page">
       {!company ? (
         <SettingsNote tone="warn" testID="nav-needs-company">
           {t("billing.needCompany")}{" "}

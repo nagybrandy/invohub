@@ -2,6 +2,7 @@
 // Manage public/secret API keys for external invoice issuance. Only needed to
 // connect an external system, so the page opens with a "skip it if you do not
 // know what this is" note.
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -71,7 +72,7 @@ export default function ApiKeysSettingsScreen() {
   }
 
   return (
-    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} testID="settings-api-keys">
+    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} actions={<HelpLink />} testID="settings-api-keys">
       <SettingsNote tone="warn" testID="api-keys-warning">
         {t("settingsPages.apiKeys.warning")}
       </SettingsNote>

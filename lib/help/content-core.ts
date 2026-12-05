@@ -1,0 +1,413 @@
+// lib/help/content-core.ts
+// Videos 1-8 of the help centre (docs/plans/2026-12-05-video-help-centre.md §3).
+// Transcripts are the scene-by-scene narration; every entry is a placeholder
+// (videoUrl: null) until a recording exists.
+//
+// TODO(needs-human-review): the scripts of videos 3 (NAV), 4 (nyugta), 7
+// (sztornó) and 8 (helyesbítő) contain tax/legal wording. They are copied from
+// the spec and must be signed off by the owner before the PR merges
+// (spec §8 Q4). The "ellenőrizendő" markers of the spec are not shown to users.
+import { ch, cue, defineVideo, steps } from "@/lib/help/build";
+
+const L = (hu: string, en?: string) => ({ hu, en });
+
+export const CORE_VIDEOS = [
+  defineVideo({
+    id: "hv-01",
+    slug: "szamla-kiallitasa",
+    order: 1,
+    topic: "issuing",
+    topicOrder: 1,
+    title: L("Számla kiállítása", "Issuing an invoice"),
+    goal: L(
+      "Az első számlád kiállítása partnerrel, tétellel, előnézettel.",
+      "Issue your first invoice with a partner, line items and a preview.",
+    ),
+    audience: L(
+      "Új felhasználó, aki most állít ki először számlát az InvoHubban.",
+      "A new user issuing their first invoice in InvoHub.",
+    ),
+    prerequisites: [
+      L(
+        "Kitöltött cégadatok (2. videó). Partner nem kell előre — menet közben is felvehető.",
+        "Company details filled in (video 2). A partner is not needed up front; you can add one on the way.",
+      ),
+    ],
+    duration: "4:10",
+    chapters: [
+      ch("0:00", "Bevezető", "Introduction"),
+      ch("0:20", "Partner kiválasztása", "Choosing the partner"),
+      ch("1:05", "Tételek és áfa", "Line items and VAT"),
+      ch("2:10", "Dátumok és fizetési mód", "Dates and payment method"),
+      ch("2:50", "Előnézet és kiállítás", "Preview and issuing"),
+      ch("3:35", "Mi történik kiállítás után?", "What happens after issuing"),
+    ],
+    transcript: [
+      cue("0:00", "Ebben a videóban kiállítjuk az első számládat. Nagyjából három perc, és a végén kész PDF-ed lesz."),
+      cue("0:20", "Kattints az Új gombra, majd az Új számlára. Először azt add meg, kinek szól a számla. Kezdd el írni a partner nevét vagy adószámát — ha már szerepel a partnereid között, válaszd ki a listából."),
+      cue("0:45", "Ha új partnerről van szó, töltsd ki itt az adatait. Az e-mail-cím nem kötelező, de ha megadod, a számlát egy kattintással el is tudod küldeni."),
+      cue("1:05", "Jöhetnek a tételek. Írd be a megnevezést, a mennyiséget és a nettó egységárat, majd válaszd ki az áfakulcsot. A sor végén azonnal látod a bruttó összeget."),
+      cue("1:40", "Új sort a tétel hozzáadásával veszel fel. Ha a termékeid között már szerepel, elég a nevét elkezdeni írni."),
+      cue("2:10", "A Dátumok és fizetés résznél állítsd be a teljesítés dátumát, a fizetési határidőt és a fizetési módot. A számla keltét a rendszer adja."),
+      cue("2:50", "Mielőtt kiállítod, nézd át az előnézetet. Itt pontosan azt látod, amit a partnered kapni fog."),
+      cue("3:10", "Ha minden rendben, kattints a Kiállítás gombra. A számla ekkor kap sorszámot — innentől már nem szerkeszthető, csak sztornózható vagy helyesbíthető."),
+      cue("3:35", "A kiállított számla adatlapján letöltheted a PDF-et, elküldheted e-mailben, és látod a NAV-beküldés állapotát is. Ha még nem állnál készen, a számlát piszkozatként is elmentheted, és később folytathatod."),
+    ],
+    steps: steps(
+      ["Kattints az **Új** gombra, majd az **Új számla** lehetőségre.", "Click **New**, then **New invoice**.", "0:20"],
+      ["Válaszd ki a partnert, vagy add meg egy új partner adatait.", "Choose the partner, or enter a new partner's details.", "0:45"],
+      ["Vedd fel a tételeket: megnevezés, mennyiség, nettó egységár, áfakulcs.", "Add the line items: description, quantity, net unit price, VAT rate.", "1:05"],
+      ["Állítsd be a teljesítés dátumát, a fizetési határidőt és a fizetési módot.", "Set the fulfilment date, the payment deadline and the payment method.", "2:10"],
+      ["Ellenőrizd az előnézetet.", "Check the preview.", "2:50"],
+      ["Kattints a **Kiállítás** gombra.", "Click **Issue**.", "3:10"],
+      ["Töltsd le a PDF-et, vagy küldd el e-mailben.", "Download the PDF or send it by e-mail.", "3:35"],
+    ),
+    related: ["partnerek-es-termekek", "email-kuldes-es-emlekeztetok", "sztorno-szamla", "devizas-szamla"],
+    keywords: ["számla", "szamla", "számlázás", "új számla", "kiállítás", "kiallitas", "invoice", "issue invoice", "tétel", "áfa", "afa", "AAM", "fizetési határidő", "piszkozat", "draft", "véglegesítés", "PDF"],
+    appRoute: "/invoices/new",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-02",
+    slug: "cegadatok-es-fiok-beallitasa",
+    order: 2,
+    topic: "getting-started",
+    topicOrder: 1,
+    title: L("Cégadatok és fiók beállítása", "Company details and account setup"),
+    goal: L(
+      "A vállalkozásod adatai egyszer jól megadva, hogy minden számlán helyesen szerepeljenek.",
+      "Enter your business details once, correctly, so they appear on every invoice.",
+    ),
+    audience: L("Frissen regisztrált egyéni vállalkozó.", "A newly registered sole proprietor."),
+    prerequisites: [
+      L(
+        "InvoHub-fiók; kéznél az adószám, a székhely címe és a bankszámlaszám.",
+        "An InvoHub account; your tax number, registered address and bank account number at hand.",
+      ),
+    ],
+    duration: "3:00",
+    chapters: [
+      ch("0:00", "Bevezető", "Introduction"),
+      ch("0:15", "Cég adatai az első belépéskor", "Company details at first sign-in"),
+      ch("1:10", "Beállítások › Cégadatok", "Settings › Company details"),
+      ch("1:50", "Bankszámla és számlázási alapértékek", "Bank account and invoicing defaults"),
+      ch("2:30", "Nyelv és megjelenés", "Language and appearance"),
+    ],
+    transcript: [
+      cue("0:00", "Mielőtt számlázni kezdesz, add meg a vállalkozásod adatait. Ezt egyszer kell megtenni, és utána minden bizonylatra automatikusan rákerülnek."),
+      cue("0:15", "Írd be a vállalkozásod nevét, az adószámodat és a székhelyed címét. Az adószámot nyolc számjegy, áfakód, megyekód formában várjuk — ha elírod, a mező jelzi."),
+      cue("1:10", "Ezeket az adatokat később a Beállítások, Cégadatok oldalon bármikor módosíthatod."),
+      cue("1:50", "Add meg a bankszámlaszámodat, hogy az átutalásos számlákon szerepeljen. Itt állíthatod be az alapértelmezett fizetési határidőt és pénznemet is, így ezeket nem kell minden számlánál újra megadnod."),
+      cue("2:30", "Végül a Nyelv és megjelenés oldalon választhatsz nyelvet és témát. A kezelőfelület nyelve független a számla nyelvétől — azt számlánként állítod be."),
+    ],
+    steps: steps(
+      ["Az első belépéskor töltsd ki a **Cég adatai** űrlapot: cégnév, adószám, székhely.", "At first sign-in, fill in the **Company details** form: name, tax number, registered address.", "0:15"],
+      ["Nyisd meg a **Beállítások › Cégadatok** oldalt.", "Open **Settings › Company details**.", "1:10"],
+      ["Add meg a bankszámlaszámodat.", "Enter your bank account number.", "1:50"],
+      ["Állítsd be az alapértelmezett fizetési határidőt és pénznemet.", "Set the default payment deadline and currency.", "1:50"],
+      ["A **Nyelv és megjelenés** oldalon válassz nyelvet és témát.", "On **Language and appearance**, choose a language and theme.", "2:30"],
+      ["Mentsd a módosításokat.", "Save your changes."],
+    ),
+    related: ["nav-online-szamla-bekotese", "szamla-kiallitasa", "csapattagok-es-szerepkorok"],
+    keywords: ["cégadatok", "cegadatok", "adószám", "adoszam", "székhely", "bankszámlaszám", "IBAN", "beállítás", "regisztráció", "onboarding", "első lépések", "company settings", "logó", "nyelv", "téma"],
+    appRoute: "/settings/company",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-03",
+    slug: "nav-online-szamla-bekotese",
+    order: 3,
+    topic: "getting-started",
+    topicOrder: 2,
+    title: L("NAV Online Számla bekötése (demó és teszt mód)", "Connecting NAV Online Invoicing (demo and test mode)"),
+    goal: L(
+      "A NAV-kapcsolat kipróbálása demó módban, majd a NAV tesztkörnyezetével — valódi adatszolgáltatás nélkül.",
+      "Try the NAV connection in demo mode, then with the NAV test environment, without real reporting.",
+    ),
+    audience: L(
+      "Vállalkozó, aki szeretné kipróbálni, hogyan működik a NAV-beküldés az InvoHubban.",
+      "A business owner who wants to see how NAV submission works in InvoHub.",
+    ),
+    prerequisites: [
+      L("Kitöltött cégadatok.", "Company details filled in."),
+      L(
+        "Teszt módhoz: a közös InvoHub NAV tesztfiók (ha a szerveren be van állítva) vagy saját NAV technikai felhasználó a NAV teszt felületéről.",
+        "For test mode: the shared InvoHub NAV test account (if configured on the server) or your own NAV technical user from the NAV test interface.",
+      ),
+    ],
+    duration: "3:30",
+    chapters: [
+      ch("0:00", "Bevezető: mi a demó és mi a teszt mód?", "Introduction: what are demo and test mode?"),
+      ch("0:30", "Demó mód kipróbálása", "Trying demo mode"),
+      ch("1:15", "Átállás teszt módra", "Switching to test mode"),
+      ch("2:10", "Kapcsolat tesztelése", "Testing the connection"),
+      ch("2:40", "Tesztbeküldés és állapot egy számlán", "Test submission and status on an invoice"),
+      ch("3:05", "Mi nem valódi adatszolgáltatás?", "What is not real reporting?"),
+    ],
+    transcript: [
+      cue("0:00", "Ebben a videóban a NAV Online Számla kapcsolat két kipróbálható módját mutatjuk meg. Demó módban semmi nem megy ki a NAV felé. Teszt módban a számla a NAV tesztrendszerébe kerül. Fontos: egyik sem valódi adatszolgáltatás, egyiknek sincs joghatása — demó és teszt módban a NAV felé semmi nem kerül bejelentésre."),
+      cue("0:30", "Új fióknál a demó mód az alapértelmezett. Itt egy beépített szimulátor válaszol a NAV helyett, így nyugodtan kísérletezhetsz — NAV-fiókra sincs szükség. A demó módban kiállított számlát a NAV nem kapja meg."),
+      cue("1:15", "Ha a NAV tesztkörnyezetével is kipróbálnád, válts teszt módra. Ez a NAV külön tesztrendszere: az ide küldött adat nem számít adatszolgáltatásnak. Ha elérhető a közös InvoHub tesztfiók, nincs mit kitöltened. Ha a sajátodat használnád, add meg a NAV teszt felületén létrehozott technikai felhasználó adatait."),
+      cue("1:45", "A technikai felhasználó nevét, jelszavát, az aláíró kulcsot és a cserekulcsot a NAV felületéről másolhatod ki. Ezeket titkosítva tároljuk."),
+      cue("2:10", "Mentés után kattints a Kapcsolat tesztelése gombra. Ha zöld visszajelzést kapsz, a kapcsolat működik."),
+      cue("2:40", "Innentől a kiállított számlák adatlapján látod a tesztbeküldés állapotát, és szükség esetén újra is próbálhatod. A díjbekérő nem számla, azt nem küldjük be."),
+      cue("3:05", "Még egyszer: demó és teszt módban az InvoHub nem teljesíti helyetted a NAV-adatszolgáltatást. Az éles beküldés csak akkor érhető el, ha az üzemeltető a szerveren engedélyezte, és megadtad a saját éles NAV technikai felhasználódat — ebben a videóban ezt nem mutatjuk be."),
+    ],
+    steps: steps(
+      ["Nyisd meg a **Beállítások › NAV** oldalt.", "Open **Settings › NAV**.", "0:00"],
+      ["Demó módban kattints a **Kapcsolat tesztelése** gombra, és próbálj ki egy beküldést.", "In demo mode, click **Test connection** and try a submission.", "0:30"],
+      ["Válts **teszt** módra.", "Switch to **test** mode.", "1:15"],
+      ["Válaszd a közös InvoHub tesztfiókot, vagy add meg a saját NAV technikai felhasználód adatait.", "Choose the shared InvoHub test account, or enter your own NAV technical user's details.", "1:15"],
+      ["Mentsd, majd kattints a **Kapcsolat tesztelése** gombra.", "Save, then click **Test connection**.", "2:10"],
+      ["Egy kiállított számla adatlapján ellenőrizd a tesztbeküldés állapotát.", "On an issued invoice's page, check the test submission status.", "2:40"],
+      ["Ne feledd: demó és teszt módban semmi nem kerül bejelentésre a NAV felé, és egyiknek sincs joghatása.", "Remember: in demo and test mode nothing is reported to NAV, and neither has legal effect.", "3:05"],
+    ),
+    related: ["cegadatok-es-fiok-beallitasa", "szamla-kiallitasa", "sztorno-szamla"],
+    keywords: ["NAV", "Online Számla", "online szamla", "OSA", "technikai felhasználó", "technikai felhasznalo", "aláíró kulcs", "cserekulcs", "XML", "beküldés", "bekuldes", "adatszolgáltatás", "demó", "teszt", "kapcsolat tesztelése"],
+    appRoute: "/settings/nav",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-04",
+    slug: "nyugta-kiallitasa",
+    order: 4,
+    topic: "issuing",
+    topicOrder: 2,
+    title: L("Nyugta kiállítása", "Issuing a receipt"),
+    goal: L(
+      "Nyugta kiállítása néhány másodperc alatt, QR-kódos ellenőrző linkkel.",
+      "Issue a receipt in seconds, with a QR-code verification link.",
+    ),
+    audience: L(
+      "Vállalkozó, aki magánszemélyeknek ad el, és nem kérnek tőle számlát.",
+      "A business selling to private customers who do not ask for an invoice.",
+    ),
+    prerequisites: [L("Kitöltött cégadatok.", "Company details filled in.")],
+    duration: "2:30",
+    chapters: [
+      ch("0:00", "Bevezető", "Introduction"),
+      ch("0:15", "Új nyugta indítása", "Starting a new receipt"),
+      ch("0:40", "Tétel, összeg, fizetési mód", "Item, amount, payment method"),
+      ch("1:30", "Kiállítás és QR-kód", "Issuing and the QR code"),
+      ch("2:05", "Nyugták listája", "The receipts list"),
+    ],
+    transcript: [
+      cue("0:00", "Ha a vevőd nem kér számlát, nyugtát adhatsz neki. Megmutatjuk, hogyan."),
+      cue("0:15", "Kattints az Új gombra, majd az Új nyugtára. Telefonon ugyanezt az alsó sáv Új gombjával éred el."),
+      cue("0:40", "Írd be, mit adtál el, és mennyiért. Az ügyfél neve nem kötelező. Válaszd ki a fizetési módot, és ha kell, a nyugta nyelvét és pénznemét."),
+      cue("1:30", "Kattints a Nyugta kiállítása gombra. A nyugta a sorszámát kiállításkor, automatikusan kapja meg. A kész nyugtán QR-kódot találsz: a vevőd ezt beolvasva meg tudja nyitni és ellenőrizni a nyugtát. A linket ki is másolhatod."),
+      cue("2:05", "A kiállított nyugtákat a Nyugták menüben találod. Ha sorban több vevőt szolgálsz ki, az Új nyugta gombbal rögtön kezdheted a következőt."),
+    ],
+    steps: steps(
+      ["Kattints az **Új** gombra, majd az **Új nyugta** lehetőségre.", "Click **New**, then **New receipt**.", "0:15"],
+      ["Add meg a tételt és az összeget.", "Enter the item and the amount.", "0:40"],
+      ["Válaszd ki a fizetési módot (és szükség esetén a nyelvet, pénznemet).", "Choose the payment method (and, if needed, the language and currency).", "0:40"],
+      ["Kattints a **Nyugta kiállítása** gombra.", "Click **Issue receipt**.", "1:30"],
+      ["Mutasd meg a QR-kódot a vevőnek, vagy másold ki a linket.", "Show the QR code to the customer, or copy the link.", "1:30"],
+      ["A korábbi nyugtákat a **Nyugták** menüben találod.", "Find earlier receipts under **Receipts**.", "2:05"],
+    ),
+    related: ["szamla-kiallitasa", "partnerek-es-termekek", "tomeges-feltoltes-es-export"],
+    keywords: ["nyugta", "nyugtakiállítás", "nyugtakiallitas", "e-nyugta", "blokk", "receipt", "QR-kód", "qr kod", "készpénz", "kártya", "magánszemély"],
+    appRoute: "/receipts/new",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-05",
+    slug: "partnerek-es-termekek",
+    order: 5,
+    topic: "getting-started",
+    topicOrder: 3,
+    title: L("Partnerek és termékek kezelése", "Managing partners and products"),
+    goal: L(
+      "Visszatérő vevők és gyakori tételek elmentése, hogy a számlázás pár kattintás legyen.",
+      "Save returning customers and frequent items so invoicing takes a few clicks.",
+    ),
+    audience: L(
+      "Aki már kiállított egy-két számlát, és gyorsítana.",
+      "Someone who has issued an invoice or two and wants to speed up.",
+    ),
+    prerequisites: [L("Nincs.", "None.")],
+    duration: "3:20",
+    chapters: [
+      ch("0:00", "Bevezető", "Introduction"),
+      ch("0:15", "Új partner felvétele", "Adding a partner"),
+      ch("1:05", "Partner szerkesztése és számlái", "Editing a partner and its invoices"),
+      ch("1:45", "Termék vagy szolgáltatás mentése", "Saving a product or service"),
+      ch("2:40", "Mentett adatok használata számlán", "Using saved data on an invoice"),
+    ],
+    transcript: [
+      cue("0:00", "A visszatérő vevőidet és a gyakran számlázott tételeidet érdemes elmenteni. Így legközelebb elég a nevüket elkezdeni írni."),
+      cue("0:15", "A Partnerek menüben kattints az Új partner gombra. Add meg a nevét, a címét, cég esetén az adószámát, és ha van, az e-mail-címét."),
+      cue("1:05", "Egy partner sorából megnyithatod az adatait, megnézheted az eddigi számláit, vagy rögtön új számlát indíthatsz neki."),
+      cue("1:45", "A Termékek menüben ugyanígy mentheted el a szolgáltatásaidat és termékeidet: megnevezés, mennyiségi egység, nettó ár és áfakulcs."),
+      cue("2:40", "Számlakiállításkor a mentett partner és a mentett tétel is megjelenik a javaslatok között — az adatokat nem kell újra begépelned."),
+    ],
+    steps: steps(
+      ["Nyisd meg a **Partnerek** menüt, és kattints az **Új partner** gombra.", "Open **Partners** and click **New partner**.", "0:15"],
+      ["Töltsd ki a partner adatait, majd mentsd.", "Fill in the partner's details, then save.", "0:15"],
+      ["A partner sorából nyisd meg a számláit, vagy indíts neki új számlát.", "From the partner's row, open their invoices or start a new invoice for them.", "1:05"],
+      ["Nyisd meg a **Termékek** menüt, és vegyél fel egy terméket vagy szolgáltatást.", "Open **Products** and add a product or service.", "1:45"],
+      ["Számlakiállításkor válaszd ki a mentett partnert és tételt a javaslatokból.", "When issuing an invoice, pick the saved partner and item from the suggestions.", "2:40"],
+    ),
+    related: ["szamla-kiallitasa", "tomeges-feltoltes-es-export", "nyugta-kiallitasa"],
+    keywords: ["partner", "partnerek", "ügyfél", "ugyfel", "vevő", "vevo", "client", "customer", "termék", "termek", "szolgáltatás", "product", "cikk", "egységár", "adószám keresés", "törzsadat"],
+    appRoute: "/clients",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-06",
+    slug: "email-kuldes-es-emlekeztetok",
+    order: 6,
+    topic: "sending",
+    topicOrder: 1,
+    title: L("Számla küldése e-mailben és fizetési emlékeztetők", "Sending invoices by e-mail and payment reminders"),
+    goal: L(
+      "A számla eljut a partnerhez PDF-ként, a lejárt számlákra pedig magától megy emlékeztető.",
+      "The invoice reaches the partner as a PDF, and overdue invoices get reminders automatically.",
+    ),
+    audience: L(
+      "Aki eddig kézzel csatolta a PDF-et, és kergette a fizetést.",
+      "Someone who attached PDFs by hand and chased payments.",
+    ),
+    prerequisites: [
+      L(
+        "Legalább egy kiállított számla; a partnernél megadott e-mail-cím.",
+        "At least one issued invoice; an e-mail address on the partner.",
+      ),
+    ],
+    duration: "3:40",
+    chapters: [
+      ch("0:00", "Bevezető", "Introduction"),
+      ch("0:15", "Küldés kiállításkor", "Sending when issuing"),
+      ch("0:55", "Küldés utólag az adatlapról", "Sending later from the detail page"),
+      ch("1:30", "Az e-mail szövegének testreszabása", "Customising the e-mail text"),
+      ch("2:20", "Automatikus fizetési emlékeztetők", "Automatic payment reminders"),
+      ch("3:10", "Emlékeztető egyetlen számlára", "A reminder for a single invoice"),
+    ],
+    transcript: [
+      cue("0:00", "A számlát nem kell letöltened és külön levélhez csatolnod. Az InvoHub elküldi helyetted, és a késve fizetőknek is tud szólni."),
+      cue("0:15", "Kiállításkor jelöld be, hogy a bizonylat menjen ki e-mailben, vagy válaszd a Kiállítás és küldés lehetőséget. Ehhez a partnernél legyen megadva e-mail-cím."),
+      cue("0:55", "Már kiállított számlát az adatlapjáról küldhetsz el. A partnered a PDF-et mellékletként kapja meg."),
+      cue("1:30", "Az E-mail szerkesztőben átírhatod a levél szövegét, és azonnal látod az előnézetet."),
+      cue("2:20", "A Beállítások, Fizetési emlékeztetők oldalon megadhatod, hány naponta menjen emlékeztető a lejárt számlákra, és legfeljebb hány darab számlánként. Mentsd az ütemezést — innentől automatikusan megy."),
+      cue("3:10", "Ha csak egy konkrét számlára küldenél emlékeztetőt, azt a számla adatlapjáról is megteheted."),
+    ],
+    steps: steps(
+      ["Kiállításkor jelöld be a **Bizonylat elküldése e-mailben** lehetőséget, vagy válaszd a **Kiállítás és küldés** gombot.", "When issuing, tick **Send the document by e-mail**, or choose **Issue and send**.", "0:15"],
+      ["Kiállított számlánál az adatlapon kattints az **E-mail küldése** gombra.", "For an issued invoice, click **Send e-mail** on its detail page.", "0:55"],
+      ["Az **E-mail szerkesztő** menüben igazítsd a levél szövegét.", "In the **E-mail editor**, adjust the message text.", "1:30"],
+      ["Nyisd meg a **Beállítások › Fizetési emlékeztetők** oldalt.", "Open **Settings › Payment reminders**.", "2:20"],
+      ["Add meg a gyakoriságot és a maximális darabszámot, majd kattints az **Ütemezés mentése** gombra.", "Set the frequency and maximum count, then click **Save schedule**.", "2:20"],
+      ["Egyedi emlékeztetőt a számla adatlapjáról küldhetsz.", "Send a one-off reminder from the invoice's detail page.", "3:10"],
+    ),
+    related: ["szamla-kiallitasa", "fooldal-es-szamlalista", "partnerek-es-termekek"],
+    keywords: ["e-mail", "email", "küldés", "kuldes", "számla küldése", "levél", "sablon", "e-mail szerkesztő", "emlékeztető", "emlekezteto", "fizetési felszólítás", "lejárt", "késedelmes", "reminder", "overdue"],
+    appRoute: "/settings/reminders",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-07",
+    slug: "sztorno-szamla",
+    order: 7,
+    topic: "corrections",
+    topicOrder: 1,
+    title: L("Sztornó számla készítése", "Creating a storno invoice"),
+    goal: L(
+      "Egy hibásan kiállított számla érvénytelenítése sztornó számlával.",
+      "Cancel a wrongly issued invoice with a storno invoice.",
+    ),
+    audience: L(
+      "Aki rossz partnernek, rossz összeggel vagy tévedésből állított ki számlát.",
+      "Someone who issued an invoice to the wrong partner, with the wrong amount, or by mistake.",
+    ),
+    prerequisites: [
+      L(
+        "Egy kiállított (nem piszkozat, nem díjbekérő) számla.",
+        "An issued invoice (not a draft, not a proforma).",
+      ),
+    ],
+    duration: "2:20",
+    chapters: [
+      ch("0:00", "Bevezető: törlés helyett sztornó", "Introduction: storno instead of deleting"),
+      ch("0:25", "A számla megnyitása", "Opening the invoice"),
+      ch("0:50", "Sztornó létrehozása", "Creating the storno"),
+      ch("1:30", "Mi látszik utána?", "What you see afterwards"),
+    ],
+    transcript: [
+      cue("0:00", "Kiállított számlát nem lehet törölni vagy átírni. Ha hibás, sztornó számlával érvénytelenítheted. Megmutatjuk, hogyan."),
+      cue("0:25", "Nyisd meg a számlát. A sztornót a visszafordíthatatlan műveletek között találod — nem véletlenül: ezt nem lehet visszavonni."),
+      cue("0:50", "Kattints a sztornó létrehozására, és erősítsd meg. Az InvoHub elkészít egy új bizonylatot, amely az eredeti tételeit negatív előjellel tartalmazza, és saját sorszámot kap."),
+      cue("1:30", "Az eredeti számlán ezután látod, hogy sztornózva lett, és egy kattintással megnyithatod a sztornó bizonylatot is. Ha kell, most kiállíthatod helyesen az új számlát."),
+      cue("2:00", "Ha csak egy-egy adatot kell javítanod, nézd meg a helyesbítő számláról szóló videót. A díjbekérő nem számla, ezért azt nem lehet sztornózni."),
+    ],
+    steps: steps(
+      ["Nyisd meg a hibás számlát a **Számlák** listából.", "Open the wrong invoice from the **Invoices** list.", "0:25"],
+      ["Görgess az adatlapon a **Visszafordíthatatlan műveletek** részhez.", "Scroll the detail page to **Irreversible actions**.", "0:25"],
+      ["Válaszd a sztornót, majd a párbeszédablakban kattints a **Sztornó létrehozása** gombra.", "Choose storno, then click **Create storno** in the dialog.", "0:50"],
+      ["Ellenőrizd az elkészült sztornó bizonylatot.", "Check the storno document that was created.", "1:30"],
+      ["Ha szükséges, állíts ki új, helyes számlát.", "If needed, issue a new, correct invoice.", "1:30"],
+    ),
+    related: ["helyesbito-szamla", "szamla-kiallitasa", "nav-online-szamla-bekotese"],
+    keywords: ["sztornó", "sztorno", "storno", "érvénytelenítés", "ervenytelenites", "törlés", "visszavonás", "rontott számla", "hibás számla", "cancel invoice", "void"],
+    appRoute: "/invoices",
+    status: "live",
+  }),
+
+  defineVideo({
+    id: "hv-08",
+    slug: "helyesbito-szamla",
+    order: 8,
+    topic: "corrections",
+    topicOrder: 2,
+    title: L("Helyesbítő számla készítése", "Creating a correcting invoice"),
+    goal: L(
+      "Egy kiállított számla adatainak módosítása helyesbítő számlával.",
+      "Change the data of an issued invoice with a correcting invoice.",
+    ),
+    audience: L(
+      "Aki egy tételt, mennyiséget vagy árat rontott el egy már kiállított számlán.",
+      "Someone who got an item, quantity or price wrong on an issued invoice.",
+    ),
+    prerequisites: [
+      L(
+        "Egy kiállított számla (díjbekérőre nem készíthető).",
+        "An issued invoice (not possible for a proforma).",
+      ),
+    ],
+    duration: "2:50",
+    chapters: [
+      ch("0:00", "Bevezető: sztornó vagy helyesbítő?", "Introduction: storno or correcting invoice?"),
+      ch("0:30", "Helyesbítő indítása", "Starting the correcting invoice"),
+      ch("1:00", "Piszkozat: ellentételezett sorok és másolatok", "Draft: offset lines and copies"),
+      ch("1:40", "Amit helyesbítővel nem lehet: a felek", "What it cannot change: the parties"),
+      ch("2:00", "Kiállítás és kapcsolat az eredetivel", "Issuing and the link to the original"),
+    ],
+    transcript: [
+      cue("0:00", "Ha egy kiállított számlán csak egy részlet hibás — például a mennyiség vagy az ár —, helyesbítő számlát készíthetsz. Ilyenkor az eredeti számla érvényben marad, a helyesbítő pedig a különbséget rögzíti."),
+      cue("0:30", "Nyisd meg az érintett számlát, válaszd a Helyesbítő számla lehetőséget, majd kattints a Piszkozat létrehozása gombra. Ekkor még semmi nincs kiállítva: egy piszkozat készül."),
+      cue("1:00", "A piszkozatban az eredeti számla minden tétele kétszer szerepel: egyszer ellentételezve, egyszer másolatként. A másolatokat írd át a helyes értékekre. Ahol nem változott semmi, ott a párt — az ellentételezett sort és a másolatát — törölheted."),
+      cue("1:40", "A helyesbítő számlával a felek nem változtathatók meg. Ha rossz vevőnek állítottad ki a számlát, sztornózd, és állíts ki újat a helyes vevőnek."),
+      cue("2:00", "Nézd át az előnézetet, majd állítsd ki. A helyesbítő saját sorszámot kap, és az eredeti számla adatlapján is megjelenik."),
+      cue("2:35", "Ha a teljes számla hibás, sztornózd, és állíts ki újat — erről külön videót találsz."),
+    ],
+    steps: steps(
+      ["Nyisd meg az érintett kiállított számlát.", "Open the issued invoice concerned.", "0:30"],
+      ["Indítsd el a **Helyesbítő számla** készítését.", "Start the **Correcting invoice**.", "0:30"],
+      ["A párbeszédablakban kattints a **Piszkozat létrehozása** gombra.", "In the dialog, click **Create draft**.", "0:30"],
+      ["A piszkozatban írd át a tételek másolatait a helyes értékekre.", "In the draft, overwrite the item copies with the correct values.", "1:00"],
+      ["Töröld a változatlan párokat (az ellentételezett sort és a másolatát).", "Delete unchanged pairs (the offset line and its copy).", "1:00"],
+      ["Ellenőrizd az előnézetet, majd kattints a **Kiállítás** gombra.", "Check the preview, then click **Issue**.", "2:00"],
+      ["Az eredeti számla adatlapján ellenőrizd a kapcsolt helyesbítőt. A felek nem módosíthatók helyesbítővel — rossz vevő esetén sztornó és új számla kell.", "On the original invoice's page, check the linked correcting invoice. The parties cannot be changed this way; for a wrong customer use a storno and a new invoice.", "2:00"],
+    ),
+    related: ["sztorno-szamla", "szamla-kiallitasa", "email-kuldes-es-emlekeztetok"],
+    keywords: ["helyesbítő", "helyesbito", "módosító számla", "modosito", "javítás", "korrekció", "számla módosítása", "correction", "modify invoice", "különbözet"],
+    appRoute: "/invoices",
+    status: "live",
+  }),
+];
