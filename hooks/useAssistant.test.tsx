@@ -74,6 +74,75 @@ describe("useAssistant", () => {
   });
 });
 
+describe("useAssistant display text, tool trail and retry", () => {
+  it("shows the display text in the bubble but sends the id-bearing text to the API (F8)", async () => {
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "ok" });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.send("I choose the partner X (id: n2).", { display: "X" });
+    });
+    expect(h.current.messages[0]).toEqual({ role: "user", content: "X" });
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body).message).toBe("I choose the partner X (id: n2).");
+  });
+
+  it("keeps toolsUsed on the assistant message (F14)", async () => {
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "k", toolsUsed: ["list_invoices"] });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.send("q");
+    });
+    expect(h.current.messages[1]).toEqual({ role: "assistant", content: "k", toolsUsed: ["list_invoices"] });
+  });
+
+  it("retry re-sends the last user text without adding a second bubble (F6)", async () => {
+    mockApiFetch.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 500, code: "generic" }));
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.send("hello");
+    });
+    expect(h.current.error).toBe("generic");
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "back" });
+    await act(async () => {
+      await h.current.retry();
+    });
+    expect(h.current.error).toBeNull();
+    expect(h.current.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body).message).toBe("hello");
+  });
+});
+
+describe("useAssistant attachments and secure forms", () => {
+  it("uploadAttachment posts base64 to the staging route and returns id/mime/size", async () => {
+    mockApiFetch.mockResolvedValueOnce({ attachment: { id: "a1", mime: "image/png", size: 10 } });
+    const h = render(() => useAssistant());
+    let info: unknown;
+    await act(async () => {
+      info = await h.current.uploadAttachment("QUJD");
+    });
+    expect(mockApiFetch.mock.calls[0][0]).toBe("/api/assistant/attachment");
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body)).toEqual({ base64: "QUJD" });
+    expect(info).toEqual({ id: "a1", mime: "image/png", size: 10 });
+  });
+
+  it("send with an attachment passes only its id to the chat route", async () => {
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "ok" });
+    const h = render(() => useAssistant());
+    const attachment = { id: "a1", mime: "image/png", size: 10 };
+    await act(async () => {
+      await h.current.send("ez a logóm", { attachment });
+    });
+    expect(JSON.parse(mockApiFetch.mock.calls[0][1].body)).toEqual({ message: "ez a logóm", attachmentIds: ["a1"] });
+    expect(h.current.messages[0]).toEqual({ role: "user", content: "ez a logóm", attachment });
+  });
+
+  it("showSecureForm adds a local card and makes no request", () => {
+    const h = render(() => useAssistant());
+    act(() => h.current.showSecureForm("nav_credentials"));
+    expect(h.current.messages[0].cards).toEqual([{ type: "secureForm", kind: "nav_credentials" }]);
+    expect(mockApiFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("useAssistant confirm / cancel", () => {
   it("confirm posts the pending id (no model involved) and records the result", async () => {
     mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "issue_invoice", result: { invoiceNumber: "2026-7" } });

@@ -1,4 +1,5 @@
 import TestRenderer, { act } from "react-test-renderer";
+import { ScrollView } from "react-native";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 
 jest.mock("react-i18next", () => ({
@@ -8,125 +9,194 @@ jest.mock("react-i18next", () => ({
 }));
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
-jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/components/ui/hstack", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/components/ui/text", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/components/ui/pressable", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/components/ui/vstack", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/components/ui/button", () => require("@/__tests__/mocks/gluestack-ui"));
-jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ primary: "#000", muted: "#666" }) }));
+jest.mock("lucide-react-native", () => {
+  const { View } = require("react-native");
+  return new Proxy({}, { get: () => View });
+});
+for (const m of ["box", "hstack", "text", "pressable", "vstack", "button", "heading"]) {
+  jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
+}
+jest.mock("@/lib/theme/icon-colors", () => ({
+  useIconColors: () => ({ primary: "#1", muted: "#2", destructive: "#3", ok: "#4", warn: "#5" }),
+}));
+jest.mock("@/lib/ui/focus-element", () => ({ focusElement: jest.fn() }));
+jest.mock("@/lib/assistant/secure-update", () => ({ submitSecureUpdate: jest.fn() }));
+jest.mock("@/lib/assistant/open-look-preview", () => ({ openLookPreview: jest.fn() }));
 jest.mock("@/components/ui/input", () => {
   const { View, TextInput } = require("react-native");
   return { Input: View, InputField: TextInput };
 });
 
-const mockSend = jest.fn();
-const mockConfirm = jest.fn();
-const mockCancel = jest.fn();
-let mockActions: Record<string, unknown> = {};
-let mockState: { messages: any[]; sending: boolean; error: string | null } = { messages: [], sending: false, error: null };
-jest.mock("@/hooks/useAssistant", () => ({
-  useAssistant: () => ({ ...mockState, actions: mockActions, confirm: mockConfirm, cancel: mockCancel, send: mockSend, reset: jest.fn() }),
-}));
+const send = jest.fn();
+const retry = jest.fn();
+const confirm = jest.fn();
+const cancel = jest.fn();
 
-function render(props = {}) {
+function api(over: Record<string, unknown> = {}) {
+  return {
+    messages: [] as any[],
+    sending: false,
+    error: null as string | null,
+    actions: {} as Record<string, unknown>,
+    send,
+    retry,
+    confirm,
+    cancel,
+    ...over,
+  } as any;
+}
+
+const mounted: TestRenderer.ReactTestRenderer[] = [];
+function render(assistant = api(), props = {}) {
   let r!: TestRenderer.ReactTestRenderer;
   act(() => {
-    r = TestRenderer.create(<AssistantPanel {...props} />);
+    r = TestRenderer.create(<AssistantPanel assistant={assistant} {...props} />);
   });
+  mounted.push(r);
   return r;
 }
-const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAllByProps({ testID: id });
+afterEach(() => act(() => void mounted.splice(0).forEach((m) => m.unmount())));
+beforeEach(() => jest.clearAllMocks());
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockState = { messages: [], sending: false, error: null };
-});
+const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAllByProps({ testID: id });
+const json = (r: TestRenderer.ReactTestRenderer) => JSON.stringify(r.toJSON());
 
 describe("AssistantPanel", () => {
-  it("shows the read-only note and suggestion chips on an empty conversation", () => {
-    const r = render();
-    expect(byId(r, "assistant-suggestion-unpaid").length).toBeGreaterThan(0);
-    expect(JSON.stringify(r.toJSON())).toContain("assistant.readOnlyNote");
+  describe("empty state (F7)", () => {
+    it("shows the title, the read-only note and three 44 px suggestion rows", () => {
+      const r = render();
+      expect(json(r)).toContain("assistant.empty.title");
+      expect(json(r)).toContain("assistant.readOnlyNote");
+      const row = byId(r, "assistant-suggestion-unpaid")[0];
+      expect(row.props.className).toContain("min-h-[44px]");
+      act(() => row.props.onPress());
+      expect(send).toHaveBeenCalledWith("assistant.suggestions.unpaid");
+    });
+
+    it("drops the read-only note once there are messages", () => {
+      const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+      expect(json(r)).not.toContain("assistant.readOnlyNote");
+    });
   });
 
-  it("sends the typed message on submit and ignores blank input", () => {
-    const r = render();
-    const input = byId(r, "assistant-input")[0];
-    act(() => input.props.onChangeText("  szia  "));
-    act(() => byId(r, "assistant-input")[0].props.onSubmitEditing());
-    expect(mockSend).toHaveBeenCalledWith("szia");
-    act(() => byId(r, "assistant-input")[0].props.onSubmitEditing());
-    expect(mockSend).toHaveBeenCalledTimes(1);
+  it("the transcript scrolls (F1) and follows new content", () => {
+    const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+    const scroll = r.root.findByType(ScrollView);
+    expect(typeof scroll.props.onContentSizeChange).toBe("function");
+    expect(scroll.props.contentContainerClassName).toContain("gap-3");
   });
 
-  it("sends a seed question once on mount", () => {
-    render({ seed: "assistant.suggestions.unpaid" });
-    expect(mockSend).toHaveBeenCalledTimes(1);
-    expect(mockSend).toHaveBeenCalledWith("assistant.suggestions.unpaid");
+  describe("live regions only on assistant output (F4)", () => {
+    it("user bubbles are not live; assistant bubbles and the trail are polite", () => {
+      const r = render(
+        api({
+          messages: [
+            { role: "user", content: "q" },
+            { role: "assistant", content: "a", toolsUsed: ["list_invoices"] },
+          ],
+        }),
+      );
+      expect(byId(r, "assistant-message-user")[0].props.accessibilityLiveRegion).toBeUndefined();
+      expect(byId(r, "assistant-message-assistant")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(byId(r, "assistant-trail")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(byId(r, "assistant-transcript")[0].props.accessibilityLiveRegion).toBeUndefined();
+    });
+
+    it("thinking row is polite", () => {
+      const r = render(api({ sending: true }));
+      expect(byId(r, "assistant-thinking")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(json(r)).toContain("assistant.thinking");
+    });
   });
 
-  it("renders bubbles and a translated error", () => {
-    mockState = { messages: [{ role: "user", content: "q" }, { role: "assistant", content: "a" }], sending: false, error: "token_budget" };
-    const r = render();
-    expect(byId(r, "assistant-message-user").length).toBeGreaterThan(0);
-    expect(byId(r, "assistant-message-assistant").length).toBeGreaterThan(0);
-    expect(JSON.stringify(r.toJSON())).toContain("assistant.errors.token_budget");
+  it("tool trail lists de-duplicated read/draft tools and leaves confirm tools to their card (F14)", () => {
+    const r = render(
+      api({
+        messages: [{ role: "assistant", content: "a", toolsUsed: ["list_invoices", "list_invoices", "create_invoice_draft", "issue_invoice"] }],
+      }),
+    );
+    expect(json(r)).toContain("assistant.trail.lead");
+    expect(json(r)).toContain("assistant.trail.tools.list_invoices");
+    expect(json(r)).toContain("assistant.trail.tools.create_invoice_draft");
+    expect(json(r)).not.toContain("issue_invoice");
   });
 
-  it("renders a draft card whose button opens the draft in the composer and closes the sheet", () => {
+  describe("errors (F6)", () => {
+    it("generic: an alert box with a retry that re-sends the last message", () => {
+      const r = render(api({ error: "generic", messages: [{ role: "user", content: "q" }] }));
+      expect(byId(r, "assistant-error")[0].props.accessibilityRole).toBe("alert");
+      expect(json(r)).toContain("assistant.errors.generic");
+      act(() => byId(r, "assistant-retry")[0].props.onPress());
+      expect(retry).toHaveBeenCalled();
+    });
+
+    it.each(["rate_limited", "token_budget", "assistant_unavailable"])("%s: no retry button", (code) => {
+      const r = render(api({ error: code, messages: [{ role: "user", content: "q" }] }));
+      expect(byId(r, "assistant-retry")).toHaveLength(0);
+      expect(json(r)).toContain(`assistant.errors.${code}`);
+    });
+
+    it("the warn tone is used for rate limit and budget", () => {
+      expect(json(render(api({ error: "rate_limited" })))).toContain("bg-warn-wash");
+    });
+  });
+
+  it("opens a draft in the composer and closes the sheet", () => {
     const onNavigate = jest.fn();
-    mockState = {
-      messages: [
-        { role: "assistant", content: "", cards: [{ type: "draft", id: "inv-1", documentType: "invoice", clientName: "DigitalConto Kft.", currency: "HUF", gross: 63500, dueDate: "2026-12-12", lineCount: 1 }] },
-      ],
-      sending: false,
-      error: null,
-    };
-    const r = render({ onNavigate });
+    const r = render(
+      api({
+        messages: [
+          { role: "assistant", content: "", cards: [{ type: "draft", id: "inv-1", documentType: "invoice", clientName: "X", currency: "HUF", gross: 1, dueDate: "2026-12-12", lineCount: 1 }] },
+        ],
+      }),
+      { onNavigate },
+    );
     act(() => byId(r, "assistant-draft-open")[0].props.onPress());
     expect(mockPush).toHaveBeenCalledWith("/invoices/inv-1/edit");
     expect(onNavigate).toHaveBeenCalled();
   });
 
-  it("sends the server-resolved id when a choice is pressed, only on the latest card", () => {
+  describe("choice cards (F8, F15)", () => {
     const options = [{ id: "n1", label: "Nagy A" }, { id: "n2", label: "Nagy B" }];
-    mockState = {
-      messages: [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }],
-      sending: false,
-      error: null,
-    };
-    const r = render();
-    act(() => byId(r, "assistant-choice-n2")[0].props.onPress());
-    expect(mockSend).toHaveBeenCalledTimes(1);
-    expect(mockSend.mock.calls[0][0]).toContain('"id":"n2"');
+    const messages = [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }];
 
-    // Once the conversation has moved on, an old choice card is inert.
-    mockSend.mockClear();
-    mockState = { ...mockState, messages: [...mockState.messages, { role: "user", content: "x" }] };
-    const r2 = render();
-    act(() => byId(r2, "assistant-choice-n1")[0].props.onPress?.());
-    expect(mockSend).not.toHaveBeenCalled();
+    it("sends the id-bearing text but shows only the label, then marks the chosen row", () => {
+      const r = render(api({ messages }));
+      act(() => byId(r, "assistant-choice-n2")[0].props.onPress());
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toContain('"id":"n2"');
+      expect(send.mock.calls[0][1]).toEqual({ display: 'assistant.choice.partnerChosen:{"name":"Nagy B"}' });
+      expect(byId(r, "assistant-choice-n2")[0].props.accessibilityState).toMatchObject({ selected: true });
+    });
+
+    it("an older choice card is inert", () => {
+      const r = render(api({ messages: [...messages, { role: "user", content: "x" }] }));
+      act(() => byId(r, "assistant-choice-n1")[0].props.onPress?.());
+      expect(send).not.toHaveBeenCalled();
+    });
   });
 
-  it("renders a confirm card and wires its buttons to the confirm endpoint, not to the model", () => {
-    mockActions = {};
-    mockState = {
-      messages: [
-        {
-          role: "assistant",
-          content: "Kattints.",
-          cards: [{ type: "confirm", pendingId: "p1", action: "issue", expiresAt: "2026-12-04T10:10:00.000Z", summary: { clientName: "X", gross: 1, currency: "HUF", willSubmitToNav: false } }],
-        },
-      ],
-      sending: false,
-      error: null,
-    };
-    const r = render();
+  it("confirm card buttons go to the confirm endpoint, never to the model", () => {
+    const r = render(
+      api({
+        messages: [
+          {
+            role: "assistant",
+            content: "Kattints.",
+            cards: [{ type: "confirm", pendingId: "p1", action: "issue", expiresAt: new Date(Date.now() + 600_000).toISOString(), summary: { clientName: "X", gross: 1, currency: "HUF", willSubmitToNav: false } }],
+          },
+        ],
+      }),
+    );
     act(() => byId(r, "assistant-confirm-primary")[0].props.onPress());
-    expect(mockConfirm).toHaveBeenCalledWith("p1");
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith("p1");
+    expect(send).not.toHaveBeenCalled();
     act(() => byId(r, "assistant-confirm-cancel")[0].props.onPress());
-    expect(mockCancel).toHaveBeenCalledWith("p1");
+    expect(cancel).toHaveBeenCalledWith("p1");
+  });
+
+  it("assistant text is plain: no link or image role is ever produced from model output", () => {
+    const r = render(api({ messages: [{ role: "assistant", content: "[x](https://evil.example) <img src=x onerror=1>" }] }));
+    expect(r.root.findAll((n) => n.props?.accessibilityRole === "link" || n.props?.accessibilityRole === "image")).toHaveLength(0);
   });
 });
