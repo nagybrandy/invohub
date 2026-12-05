@@ -2517,17 +2517,18 @@ export default {
   pricing: {
     meta: {
       title: "Árak – InvoHub",
-      description: "Az InvoHub csomagjai: Ingyenes, Alap, Pro és Üzlet. A béta időszak alatt minden csomag ingyenes.",
+      description: "Az InvoHub csomagjai: Ingyenes, Alap, Pro és Üzlet. A béta-időszak alatt minden csomag ingyenes.",
     },
     title: "Árak",
     subtitle: "Válaszd azt a csomagot, amelyik a havi számlamennyiségedhez illik.",
-    beta: "A béta időszak alatt minden csomag ingyenesen használható 2027. június 30-ig. A fizetős csomagok indulása előtt legalább 30 nappal e-mailben értesítünk.",
+    beta: "A béta-időszak alatt minden csomag ingyenesen használható 2027. június 30-ig. A fizetős csomagok indulása előtt legalább 30 nappal e-mailben értesítünk.",
     twoMonthsFree: "2 hónap ingyen",
     cta: "Regisztráció",
-    ctaNote: "A fizetős csomagok még nem vásárolhatók meg: regisztrálj, és a béta alatt mindent korlátlanul kipróbálhatsz.",
+    ctaNote: "A fizetős csomagok még nem vásárolhatók meg: regisztrálj, és a béta-időszak alatt díjmentesen használhatod.",
     included: "Benne van",
     notIncluded: "Nincs benne",
     tableLabel: "Csomagok összehasonlítása",
+    limitsNote: "A béta-időszak alatt a csomagkeretek tájékoztató jellegűek, nem korlátozzuk őket.",
   },
   developers: {
     meta: {
@@ -2710,7 +2711,7 @@ export default {
       yearlyCompare: "Havi fizetéssel {{amount}} / év lenne.",
       betaFree: "Díjmentes",
     },
-    interval: { label: "Fizetési időszak", monthly: "Havi", yearly: "Éves · 10 hónap áráért" },
+    interval: { label: "Fizetési időszak", monthly: "Havi", yearly: "Éves" },
     context: {
       nextCharge: "Következő terhelés: {{date}}",
       renews: "Megújul: {{date}}",

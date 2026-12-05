@@ -10,6 +10,8 @@ import { grossOf } from "@/lib/billing/comparison";
 import { FEATURE_STATUS } from "@/lib/features/status";
 
 const mockPush = jest.fn();
+let mockSession: unknown = null;
+jest.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: mockSession }) }));
 jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 jest.mock("react-i18next", () => {
   const hu = require("@/lib/i18n/locales/hu").default;
@@ -96,12 +98,29 @@ describe("PricingScreen", () => {
 
   it("gives check marks a text alternative and uses table roles", () => {
     const tree = render();
-    const checks = byId(tree, "pricing-check-nav-free");
-    expect(checks.length).toBeGreaterThan(0);
-    expect(checks[0].props.accessibilityLabel).toBe("Benne van");
+    const cells = byId(tree, "pricing-cell-nav-free");
+    expect(cells[0].props.role).toBe("cell");
+    expect(cells[0].props.accessibilityLabel).toBe("Benne van");
+    expect(byId(tree, "pricing-cell-api-free")[0].props.accessibilityLabel).toBe("Nincs benne");
     expect(byId(tree, "pricing-table")[0].props.role).toBe("table");
     expect(tree.root.findAll((n) => n.props?.role === "row").length).toBeGreaterThan(3);
     expect(json(tree)).toContain("Nincs benne");
+  });
+
+  it("keeps five cells in every row, coming-soon rows included", () => {
+    const tree = render();
+    for (const key of ["documents", "bankMatching"]) {
+      const row = byId(tree, `pricing-row-${key}`)[0];
+      const cells = row.findAll((n) => n.props?.role === "cell" || n.props?.role === "rowheader");
+      expect(cells.filter((n) => typeof n.type === "string")).toHaveLength(5);
+    }
+  });
+
+  it("shows plain counts for users and the beta limits note", () => {
+    const tree = render();
+    expect(JSON.stringify(tree.toJSON())).not.toContain("1 db / hó");
+    expect(byId(tree, "pricing-cell-users-free")[0].findAllByType(require("react-native").Text).map((n: any) => n.props.children)).toEqual(["1"]);
+    expect(byId(tree, "pricing-limits-note").length).toBeGreaterThan(0);
   });
 
   it("sends every CTA to registration, never to checkout", () => {
@@ -109,7 +128,16 @@ describe("PricingScreen", () => {
     for (const plan of PLAN_IDS) {
       const cta = byId(tree, `pricing-cta-${plan}`).find((n) => typeof n.props.onPress === "function")!;
       act(() => cta.props.onPress());
-      expect(mockPush).toHaveBeenLastCalledWith("/login");
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/login", params: { mode: "signup" } });
     }
+  });
+
+  it("sends a signed-in visitor to the dashboard", () => {
+    mockSession = { user: { id: "u1" } };
+    const tree = render();
+    const cta = byId(tree, "pricing-cta-pro").find((n) => typeof n.props.onPress === "function")!;
+    act(() => cta.props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/dashboard");
+    mockSession = null;
   });
 });

@@ -5,6 +5,8 @@ import type { Href } from "expo-router";
 export const routes = {
   home: "/" as Href,
   login: "/login" as Href,
+  /** /login opened in sign-up mode (public pricing CTA). */
+  register: { pathname: "/login", params: { mode: "signup" } } as Href,
   forgotPassword: "/forgot-password" as Href,
   resetPassword: "/reset-password" as Href,
   blog: "/blog" as Href,

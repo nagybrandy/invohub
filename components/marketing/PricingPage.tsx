@@ -8,6 +8,7 @@ import * as React from "react";
 import { ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSession } from "@/lib/auth-client";
 import { Check, Minus } from "lucide-react-native";
 import { PublicPage } from "@/components/marketing/PublicPage";
 import { landingLayout, landingType } from "@/components/marketing/landing-theme";
@@ -31,26 +32,33 @@ export function PricingScreen() {
   const icons = useIconColors();
   const [interval, setInterval] = React.useState<BillingInterval>("monthly");
   const rows = comparisonRows(PLANS, FEATURE_STATUS);
-  const register = () => router.push(routes.login);
+  const { data: session } = useSession();
+  const register = () => router.push(session ? routes.dashboard : routes.register);
+
+  const cellLabel = (c: Cell): string | undefined => {
+    if (c.kind === "always" || (c.kind === "bool" && c.value)) return t("pricing.included");
+    if (c.kind === "bool") return t("pricing.notIncluded");
+    return undefined;
+  };
 
   const cell = (rowKey: string, plan: PlanId, c: Cell): React.ReactNode => {
     if (c.kind === "always" || (c.kind === "bool" && c.value)) {
       return (
-        <Box testID={`pricing-check-${rowKey}-${plan}`} accessibilityLabel={t("pricing.included")}>
+        <Box testID={`pricing-check-${rowKey}-${plan}`}>
           <Check size={18} color={icons.primary} />
         </Box>
       );
     }
     if (c.kind === "bool") {
       return (
-        <Box testID={`pricing-nocheck-${rowKey}-${plan}`} accessibilityLabel={t("pricing.notIncluded")}>
+        <Box testID={`pricing-nocheck-${rowKey}-${plan}`}>
           <Minus size={18} color={icons.muted} />
         </Box>
       );
     }
     return (
       <Text className="text-sm text-ink">
-        {c.value === null ? t("subscription.table.unlimited") : t("subscription.table.perMonth", { count: c.value })}
+        {c.value === null ? t("subscription.table.unlimited") : c.unit === "perMonth" ? t("subscription.table.perMonth", { count: c.value }) : String(c.value)}
       </Text>
     );
   };
@@ -150,17 +158,19 @@ export function PricingScreen() {
                     <Text className="text-sm text-ink">{t(`subscription.table.${row.key}`)}</Text>
                   </Box>
                   {row.kind === "comingSoon" ? (
-                    <Box role="cell" className="flex-1">
-                      <Text
-                        testID={`pricing-soon-${row.key}`}
-                        className="self-start rounded-pill bg-wash2 px-2.5 py-1 text-xs font-bold text-muted-ink"
-                      >
-                        {t("subscription.chip.soon")}
-                      </Text>
-                    </Box>
+                    PLAN_IDS.map((plan, i) => (
+                      <Box key={plan} role="cell" className={PLAN_COL}>
+                        <Text
+                          testID={i === 0 ? `pricing-soon-${row.key}` : undefined}
+                          className="rounded-pill bg-wash2 px-2.5 py-1 text-xs font-bold text-muted-ink"
+                        >
+                          {t("subscription.chip.soon")}
+                        </Text>
+                      </Box>
+                    ))
                   ) : (
                     row.cells.map((c, i) => (
-                      <Box key={PLAN_IDS[i]} role="cell" testID={`pricing-cell-${row.key}-${PLAN_IDS[i]}`} className={PLAN_COL}>
+                      <Box key={PLAN_IDS[i]} role="cell" accessibilityLabel={cellLabel(c)} testID={`pricing-cell-${row.key}-${PLAN_IDS[i]}`} className={PLAN_COL}>
                         {cell(row.key, PLAN_IDS[i], c)}
                       </Box>
                     ))
@@ -169,6 +179,7 @@ export function PricingScreen() {
               ))}
             </Box>
           </ScrollView>
+          <Text testID="pricing-limits-note" className={landingType.cardBody}>{t("pricing.limitsNote")}</Text>
           <Text className={landingType.cardBody}>{t("subscription.foot.accountant")}</Text>
           <Text className={landingType.cardBody}>{t("subscription.foot.storno")}</Text>
           {rows.some((r) => r.kind === "comingSoon") ? (

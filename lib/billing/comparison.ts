@@ -21,7 +21,7 @@ export function planPriceLine(plan: PlanId, interval: BillingInterval): PlanPric
 }
 
 export type Cell =
-  | { kind: "count"; value: number | null } // null = unlimited
+  | { kind: "count"; value: number | null; unit: "perMonth" | "none" } // null = unlimited
   | { kind: "bool"; value: boolean }
   | { kind: "always" }; // true for every plan
 export type ComparisonRow =
@@ -33,12 +33,12 @@ type Statuses = Record<FeatureKey, FeatureStatus>;
 export function comparisonRows(plans: Record<PlanId, Plan>, statuses: Statuses): ComparisonRow[] {
   const per = (f: (p: Plan) => Cell): Cell[] => PLAN_IDS.map((id) => f(plans[id]));
   const rows: ComparisonRow[] = [
-    { key: "documents", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.documentsPerMonth })) },
+    { key: "documents", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.documentsPerMonth, unit: "perMonth" })) },
     { key: "nav", kind: "values", cells: per(() => ({ kind: "always" })) },
     { key: "storno", kind: "values", cells: per(() => ({ kind: "always" })) },
     { key: "currency", kind: "values", cells: per(() => ({ kind: "always" })) },
-    { key: "users", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.users })) },
-    { key: "accounts", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.billingAccounts })) },
+    { key: "users", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.users, unit: "none" })) },
+    { key: "accounts", kind: "values", cells: per((p) => ({ kind: "count", value: p.limits.billingAccounts, unit: "none" })) },
   ];
   const feature = (key: string, status: FeatureStatus, cells: () => Cell[]) => {
     if (status === "hidden") return;
@@ -47,7 +47,7 @@ export function comparisonRows(plans: Record<PlanId, Plan>, statuses: Statuses):
   feature("api", statuses.developerApi, () => per((p) => ({ kind: "bool", value: p.limits.api })));
   feature("bankMatching", statuses.bankMatching, () => per((p) => ({ kind: "bool", value: p.limits.bankMatching })));
   // TODO: no AI-message counter exists on this branch, so there is no usage meter; the row shows limits only once "live".
-  feature("aiAssistant", statuses.aiAssistant, () => per((p) => ({ kind: "count", value: p.limits.aiMessagesPerMonth })));
-  feature("webshop", statuses.webshop, () => per((p) => ({ kind: "count", value: p.limits.webshopShops })));
+  feature("aiAssistant", statuses.aiAssistant, () => per((p) => ({ kind: "count", value: p.limits.aiMessagesPerMonth, unit: "perMonth" })));
+  feature("webshop", statuses.webshop, () => per((p) => ({ kind: "count", value: p.limits.webshopShops, unit: "none" })));
   return rows;
 }
