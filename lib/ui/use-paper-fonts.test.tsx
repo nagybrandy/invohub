@@ -1,6 +1,6 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { usePaperFonts } from "@/lib/ui/use-paper-fonts";
+import { PAPER_FONT_TIMEOUT_MS, usePaperFonts } from "@/lib/ui/use-paper-fonts";
 
 const mockLoaded = new Set<string>();
 const mockLoadAsync = jest.fn();
@@ -50,5 +50,21 @@ describe("usePaperFonts", () => {
     const out: { ready?: boolean } = {};
     await act(async () => void TestRenderer.create(<Probe names={["IHPaper-round-body400"]} out={out} />));
     expect(out.ready).toBe(true);
+  });
+
+  it("gives up on a font that never settles after the timeout", async () => {
+    jest.useFakeTimers();
+    try {
+      mockLoadAsync.mockReturnValue(new Promise<void>(() => {}));
+      const out: { ready?: boolean } = {};
+      await act(async () => void TestRenderer.create(<Probe names={["IHPaper-round-body400"]} out={out} />));
+      expect(out.ready).toBe(false);
+      await act(async () => {
+        jest.advanceTimersByTime(PAPER_FONT_TIMEOUT_MS + 1);
+      });
+      expect(out.ready).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

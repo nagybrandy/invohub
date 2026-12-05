@@ -36,6 +36,8 @@ export type RegionHotspotProps = {
   /** Where on the page, in screen px. Omit for an in-flow chrome button. */
   rect?: HotspotRect;
   slop?: HitSlop;
+  /** Paper scale (screen px per pt): the badge, tag and lock scale with it, clamped. */
+  k?: number;
   /** A further rect of an id already shown: outline only, no badge / message / tag (they would repeat). */
   secondary?: boolean;
   onPress: () => void;
@@ -50,10 +52,12 @@ const OUTLINE: Record<RegionStatus, string> = {
   locked: "border border-transparent",
 };
 
+/** The scale the overlay sizes are drawn for (the desktop paper scale, ~1.22). */
+const K_REF = 1.22;
 const NO_SLOP: HitSlop = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(function RegionHotspot(
-  { id, testID, label, status, stateText, message, defaultTag, active = false, rect, slop = NO_SLOP, secondary = false, onPress, children },
+  { id, testID, label, status, stateText, message, defaultTag, active = false, rect, slop = NO_SLOP, k = 1.3, secondary = false, onPress, children },
   ref
 ) {
   const red = status === "missing" || status === "error";
@@ -61,11 +65,17 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
   const tid = testID ?? `composer-region-${id}`;
   const outline = `rounded-sm ${active ? "border-2 border-solid border-primary" : OUTLINE[status]}`;
 
+  // Overlays sit at the rect's corner / below it, never over its printed text.
+  const kk = k / K_REF;
+  const badge = Math.round(Math.min(18, Math.max(12, 18 * kk)));
+  const tagFont = Math.round(Math.min(9, Math.max(6, 8 * kk)) * 10) / 10;
+  const lockSize = Math.round(Math.min(11, Math.max(7, 9 * kk)));
   const decorations = secondary ? null : (
     <>
       {red ? (
         <Box
-          className="absolute -right-1.5 -top-1.5 h-[18px] w-[18px] items-center justify-center rounded-sm bg-[#B3261E]"
+          className="absolute items-center justify-center rounded-sm bg-[#B3261E]"
+          style={{ width: badge, height: badge, right: -badge * 0.6, top: -badge * 0.75 }}
           testID={`composer-region-badge-${id}`}
         >
           <Text className="text-[12px] font-bold leading-[14px] text-white">!</Text>
@@ -79,15 +89,16 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
       ) : null}
       {status === "default" && defaultTag ? (
         <Text
-          className="absolute -bottom-3 left-0 rounded bg-neutral-wash px-1 text-[8px] font-bold text-muted-ink"
+          className="absolute left-0 rounded bg-neutral-wash px-1 font-bold text-muted-ink"
+          style={{ fontSize: tagFont, top: rect ? rect.h + 1 : undefined, bottom: rect ? undefined : -12 }}
           testID={`composer-region-default-${id}`}
         >
           {defaultTag}
         </Text>
       ) : null}
       {status === "locked" ? (
-        <Box className="absolute right-0 top-0" testID={`composer-region-lock-${id}`}>
-          <Lock size={9} color="#666666" />
+        <Box className="absolute" style={{ right: -lockSize - 2, top: 0 }} testID={`composer-region-lock-${id}`}>
+          <Lock size={lockSize} color="#666666" />
         </Box>
       ) : null}
     </>
@@ -137,15 +148,14 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
       }}
     >
       <Box
-        pointerEvents="none"
-        className={`absolute ${outline}`}
+        className={`pointer-events-none absolute ${outline}`}
         style={{ left: slop.left, top: slop.top, width: rect.w, height: rect.h }}
         testID={`composer-region-box-${id}`}
       >
         {decorations}
       </Box>
       {messageNode ? (
-        <Box pointerEvents="none" className="absolute max-w-[260px]" style={{ left: slop.left, top: slop.top + rect.h + 2 }}>
+        <Box className="pointer-events-none absolute max-w-[260px]" style={{ left: slop.left, top: slop.top + rect.h + 2 }}>
           {messageNode}
         </Box>
       ) : null}

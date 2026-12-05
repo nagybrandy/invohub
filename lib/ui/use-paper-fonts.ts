@@ -9,6 +9,9 @@ import * as React from "react";
 import * as Font from "expo-font";
 import { PAPER_FONT_ASSETS } from "@/lib/invoices/paper/paper-font-assets";
 
+/** After this long a font that has not loaded is given up on: the invoice shows with the fallback face. */
+export const PAPER_FONT_TIMEOUT_MS = 8000;
+
 export function usePaperFonts(names: readonly string[] | undefined): boolean {
   const key = (names ?? []).filter((name) => name in PAPER_FONT_ASSETS).join("|");
   const [settled, setSettled] = React.useState<ReadonlySet<string>>(new Set());
@@ -18,14 +21,20 @@ export function usePaperFonts(names: readonly string[] | undefined): boolean {
   React.useEffect(() => {
     if (pending.length === 0) return;
     let cancelled = false;
+    const settle = () => {
+      if (!cancelled) setSettled((prev) => new Set([...prev, ...pending]));
+    };
+    const timer = setTimeout(settle, PAPER_FONT_TIMEOUT_MS);
     const toLoad = Object.fromEntries(pending.map((name) => [name, PAPER_FONT_ASSETS[name]!]));
     Font.loadAsync(toLoad as never)
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setSettled((prev) => new Set([...prev, ...pending]));
+        clearTimeout(timer);
+        settle();
       });
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
     // `pending` is derived from `key` and `settled`
     // eslint-disable-next-line react-hooks/exhaustive-deps

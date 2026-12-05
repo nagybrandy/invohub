@@ -89,12 +89,20 @@ export type HitSlop = { top: number; right: number; bottom: number; left: number
  * How far a region's touch target reaches beyond its rect (all in screen px)
  * so that it is at least `minPx` wide and tall. Where a neighbouring target
  * is in the way (it overlaps on the other axis) the free gap is split between
- * the two instead of overlapping it. Pure; `others` are the page's other rects.
+ * the two instead of overlapping it (unless `yieldToNeighbours` is off, for
+ * touch, where a finger needs the full size and the larger target wins). Pure; `others` are the page's other rects.
  */
-export function hotspotHitSlop(rect: HotspotRect, others: readonly HotspotRect[], minPx = 44): HitSlop {
+export function hotspotHitSlop(
+  rect: HotspotRect,
+  others: readonly HotspotRect[],
+  minPx = 44,
+  { yieldToNeighbours = true }: { yieldToNeighbours?: boolean } = {}
+): HitSlop {
   const need = (size: number) => Math.max(0, (minPx - size) / 2);
   const slop: HitSlop = { top: need(rect.h), bottom: need(rect.h), left: need(rect.w), right: need(rect.w) };
   const eps = 0.01;
+  // Touch: every target gets the full size; where two overlap, the later one wins the tap.
+  if (!yieldToNeighbours) return slop;
   for (const o of others) {
     if (o === rect) continue;
     const overlapsX = o.x < rect.x + rect.w - eps && rect.x < o.x + o.w - eps;

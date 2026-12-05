@@ -30,6 +30,7 @@ import {
 import { buildHotspots } from "@/components/invoices/composer/paper-hotspots";
 import {
   PAPER_DESIGN_WIDTH,
+  PAPER_MAX_SCALE,
   RAIL_MIN_WIDTH,
   editorPresentation,
   hotspotHitSlop,
@@ -49,8 +50,9 @@ const MAX_SCALE = 3;
 const ZOOM_STEP = 0.1;
 const POPOVER_WIDTH = 440;
 const POPOVER_HEIGHT = 480;
-/** The paper area's padding (p-3). */
+/** The paper area's padding (p-3), thinner on a phone (p-1). */
 const AREA_PAD = 12;
+const PHONE_AREA_PAD = 4;
 const A4_WIDTH_PT = 595.28;
 const A4_HEIGHT_PT = 841.89;
 
@@ -82,18 +84,21 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
   const presentation = editorPresentation(width);
   const railBeside = width >= RAIL_MIN_WIDTH;
   const phone = presentation === "sheet";
-  const scale = zoom ?? paperScaleForWidth(stage.measured ? stage.width : width);
+  // On a phone the paper takes the whole width (no rail above it, a thin gutter).
+  const areaPad = phone ? PHONE_AREA_PAD : AREA_PAD;
+  const stageWidth = stage.measured ? stage.width : width;
+  const scale = zoom ?? (phone ? Math.min(PAPER_MAX_SCALE, (stageWidth - areaPad * 2) / PAPER_DESIGN_WIDTH) : paperScaleForWidth(stageWidth));
+  const [scrollX, setScrollX] = React.useState(0);
 
-  // What is asked of the server: every line the user has (also the empty one
-  // that carries the red "!"), the buyer name as typed. Company, template, logo
-  // and the partner's address are the server's, exactly as for the issued PDF.
-  const invoice = React.useMemo(
-    () => ({ ...composer.draftInvoice, clientName: composer.clientName.trim(), lineItems }),
-    [composer.draftInvoice, composer.clientName, lineItems]
-  );
-  const layout = usePaperLayout(invoice);
+  // What is asked of the server is exactly what the exact PDF and the save
+  // path use: the draft invoice. A line without a description is not issued,
+  // so it is not drawn; its red "!" lives on the items table header.
+  const layout = usePaperLayout(composer.draftInvoice);
   const fontsReady = usePaperFonts(layout.list?.fonts);
-  const list = layout.list;
+  // A new layout waits for its fonts; until then the previous paper stays.
+  const shownList = React.useRef<typeof layout.list>(null);
+  if (layout.list && fontsReady) shownList.current = layout.list;
+  const list = shownList.current;
   const pageW = list?.pageSize.w ?? A4_WIDTH_PT;
   const pageH = list?.pageSize.h ?? A4_HEIGHT_PT;
   // screen px per PDF point
@@ -139,18 +144,18 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
   // bottom of the page stack): the rect is known from the layout, in the
   // paper area's own coordinates, so nothing is measured.
   const pageStride = pageH * k + PAGE_GAP_PX;
-  const stackHeight = (list?.pages.length ?? 1) * pageStride - PAGE_GAP_PX + AREA_PAD * 2;
+  const stackHeight = (list?.pages.length ?? 1) * pageStride - PAGE_GAP_PX + areaPad * 2;
   const popoverPos = React.useMemo(() => {
     if (!openId || presentation !== "popover") return null;
     const spot = hotspots.find((h) => h.id === openId);
     if (!spot) return null;
     return popoverPosition({
-      anchor: { x: spot.rect.x + AREA_PAD, y: spot.page * pageStride + spot.rect.y + AREA_PAD, width: spot.rect.w, height: spot.rect.h },
-      container: { x: 0, y: 0, width: PAPER_DESIGN_WIDTH * scale + AREA_PAD * 2 },
+      anchor: { x: spot.rect.x + areaPad - scrollX, y: spot.page * pageStride + spot.rect.y + areaPad, width: spot.rect.w, height: spot.rect.h },
+      container: { x: 0, y: 0, width: PAPER_DESIGN_WIDTH * scale + areaPad * 2 },
       windowHeight: stackHeight,
       popover: { width: POPOVER_WIDTH, height: POPOVER_HEIGHT },
     });
-  }, [openId, presentation, hotspots, pageStride, stackHeight, scale]);
+  }, [openId, presentation, hotspots, pageStride, stackHeight, scale, areaPad, scrollX]);
 
 
   // Web: scroll the popover into view and move focus into it (Esc / Kész
@@ -197,6 +202,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         active={openId === id}
         rect={rect}
         slop={slop}
+        k={k}
         secondary={secondary}
         onPress={() => (sellerBroken ? router.push(routes.settingsCompany) : open(id as RegionId))}
       >
@@ -211,7 +217,8 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     return here.map((spot) => {
       const state = regions.regions[spot.id];
       const red = state?.status === "missing" || state?.status === "error";
-      const slop = hotspotHitSlop(spot.rect, here.map((o) => o.rect), red ? 56 : 44);
+      // Touch: a finger needs the full 44px whatever the neighbours (the larger target wins).
+      const slop = hotspotHitSlop(spot.rect, here.map((o) => o.rect), red ? 56 : 44, { yieldToNeighbours: !phone });
       return regionView(spot.id, spot.testID, spot.rect, slop, undefined, spot.testID !== `composer-region-${spot.id}`);
     });
   };
@@ -255,7 +262,6 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
   return (
     <Box className={railBeside ? "flex-row items-start gap-6" : "gap-4"} testID="composer-pdf-view">
       <Box className="min-w-0 flex-1 gap-3" onLayout={stage.onLayout}>
-        {phone ? todo : null}
         {/* Stage toolbar */}
         <Box className="flex-row flex-wrap items-center justify-between gap-2">
           <Text className="w-full text-[13px] text-muted-ink">{t("composer.pdf.hint")}</Text>
@@ -286,9 +292,15 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         </Box>
 
         {/* The paper: the real renderer's drawing, one A4 sheet per page */}
-        <View collapsable={false} className="relative rounded-card bg-neutral-wash p-3">
-          <ScrollView horizontal={scale * PAPER_DESIGN_WIDTH > stage.width && stage.measured} contentContainerClassName="items-start">
-            {list && fontsReady ? (
+        <View collapsable={false} className={`relative rounded-card bg-neutral-wash ${phone ? "p-1" : "p-3"}`}>
+          <ScrollView
+            horizontal={scale * PAPER_DESIGN_WIDTH > stage.width && stage.measured}
+            contentContainerClassName="items-start"
+            testID="composer-paper-scroll"
+            onScroll={(event) => setScrollX(event.nativeEvent.contentOffset.x)}
+            scrollEventThrottle={16}
+          >
+            {list ? (
               <PaperCanvas
                 list={list}
                 k={k}
@@ -298,21 +310,28 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
               />
             ) : (
               <Box
-                className="items-center justify-center bg-white"
-                style={{ width: PAPER_DESIGN_WIDTH * scale, height: A4_HEIGHT_PT * k }}
+                className="items-center justify-center gap-3 rounded-sm bg-white p-4"
+                style={{ width: PAPER_DESIGN_WIDTH * scale, height: layout.error ? 160 : A4_HEIGHT_PT * k }}
                 testID="composer-paper-loading"
               >
-                <Text className="text-[13px] text-muted-ink">{layout.error ? t("composer.pdf.updateFailed") : t("invoices.preview.refreshing")}</Text>
+                <Text className="text-center text-[13px] text-muted-ink">
+                  {layout.error ? t("invoices.preview.loadFailed") : t("invoices.preview.refreshing")}
+                </Text>
+                {layout.error ? (
+                  <Button variant="secondary" size="sm" onPress={layout.retry} testID="composer-paper-retry">
+                    <ButtonText>{t("invoices.preview.retry")}</ButtonText>
+                  </Button>
+                ) : null}
               </Box>
             )}
           </ScrollView>
 
-          {list && layout.loading ? (
+          {(list && layout.loading) || (list && !fontsReady) ? (
             <Text className="mt-1 text-[12px] text-muted-ink" testID="composer-paper-refreshing" accessibilityLiveRegion="polite">
               {t("invoices.preview.refreshing")}
             </Text>
           ) : null}
-          {layout.error ? (
+          {layout.error && list ? (
             <Box className="mt-2 flex-row flex-wrap items-center gap-2" testID="composer-paper-error">
               <Text className="flex-1 text-[13px] text-[#8C1D18]">{t("composer.pdf.updateFailed")}</Text>
               <Button variant="secondary" size="sm" onPress={layout.retry} testID="composer-paper-retry">

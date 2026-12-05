@@ -26,8 +26,15 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esM
 // The paper is the real renderer's display list; the server round trip and the
 // font loading have their own tests (usePaperLayout, use-paper-fonts).
 let mockLayout: Record<string, unknown> = {};
-jest.mock("@/hooks/usePaperLayout", () => ({ usePaperLayout: () => mockLayout }));
-jest.mock("@/lib/ui/use-paper-fonts", () => ({ usePaperFonts: () => true }));
+let mockLayoutInvoice: unknown;
+let mockFontsReady = true;
+jest.mock("@/hooks/usePaperLayout", () => ({
+  usePaperLayout: (invoice: unknown) => {
+    mockLayoutInvoice = invoice;
+    return mockLayout;
+  },
+}));
+jest.mock("@/lib/ui/use-paper-fonts", () => ({ usePaperFonts: () => mockFontsReady }));
 jest.mock("react-native-svg", () => {
   const R = require("react");
   const host = (name: string) => {
@@ -221,6 +228,7 @@ const press = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
   });
 
 beforeEach(() => {
+  mockFontsReady = true;
   setLayout();
   mockPush.mockClear();
   lastLineRowProps = {};
@@ -510,14 +518,13 @@ describe("ComposerPdfView — 375px", () => {
     expect(find(tree, "composer-region-buyer")[0].props.style.height).toBeGreaterThanOrEqual(43.9);
   });
 
-  it("puts a compact checklist above the paper on phones, beside/below it on desktop", () => {
-    const order = (width: number) => {
-      const { tree } = render(makeComposer(), { width });
-      const json = JSON.stringify(tree.toJSON());
-      return json.indexOf("composer-todo-rail") < json.indexOf("invoice-paper");
-    };
-    expect(order(375)).toBe(true);
-    expect(order(1440)).toBe(false);
+  it("on a phone the checklist folds into the missing-count chip: the paper starts at the top and gets the whole width", () => {
+    const { tree } = render(makeComposer(), { width: 375 });
+    expect(find(tree, "composer-todo-rail")).toHaveLength(0);
+    const desktop = render(makeComposer(), { width: 1440 });
+    expect(find(desktop.tree, "composer-todo-rail")).toHaveLength(1);
+    // 375 - 8px gutter, not the desktop's 24
+    expect(find(tree, "paper-page-box-0")[0].props.style.width).toBeCloseTo(375 - 8, 0);
   });
 
   it("opens the region an openRequest names (the missing-count chip)", () => {
@@ -542,7 +549,7 @@ describe("ComposerPdfView — round 2 polish", () => {
     const tag = find(tree, "composer-region-default-issueDate")[0];
     expect(tag.props.className).toContain("absolute");
     const box = find(tree, "composer-region-box-issueDate")[0];
-    expect(box.props.pointerEvents).toBe("none");
+    expect(box.props.className).toContain("pointer-events-none");
     expect(find(tree, "composer-region-underline-issueDate")[0].props.className).toContain("border-dotted");
   });
 
@@ -564,5 +571,112 @@ describe("ComposerPdfView — round 2 polish", () => {
     const target = find(tree, "composer-region-buyer")[0];
     expect(target.props.style.height).toBeGreaterThanOrEqual(55.9);
     expect(find(tree, "composer-region-message-buyer")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — the canvas is the issued invoice", () => {
+  it("asks the server for exactly the draft the exact PDF and the save path use", () => {
+    const c = makeComposer({ description: "Munka" });
+    render(c);
+    expect(mockLayoutInvoice).toBe(c.draftInvoice);
+  });
+
+  it("a line without a description is not sent (it is not issued), but keeps its red button on the table header", () => {
+    const c = makeComposer();
+    c.draftInvoice = { ...c.draftInvoice, lineItems: c.lineItems.filter((item) => item.description.trim()) };
+    const { tree } = render(c);
+    expect((mockLayoutInvoice as { lineItems: unknown[] }).lineItems).toHaveLength(0);
+    setLayout({}, makeList({ lineIds: [] }));
+    const again = render(c);
+    expect(find(again.tree, "composer-region-badge-line:l1")).toHaveLength(1);
+    expect(find(tree, "composer-region-line:l1").length).toBeGreaterThan(0);
+  });
+});
+
+describe("ComposerPdfView — first load that failed", () => {
+  it("shows a compact error box with Retry inside it, and no 'latest version' claim", () => {
+    const retry = jest.fn();
+    setLayout({ error: "boom", retry }, null);
+    const { tree } = render(makeComposer());
+    const box = find(tree, "composer-paper-loading")[0]!;
+    expect(JSON.stringify(tree.toJSON())).toContain("invoices.preview.loadFailed");
+    expect(find(tree, "composer-paper-error")).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).not.toContain("composer.pdf.updateFailed");
+    press(tree, "composer-paper-retry");
+    expect(retry).toHaveBeenCalled();
+    // the box is compact, not a whole blank A4 sheet
+    expect(box.props.style.height).toBeLessThan(300);
+  });
+
+  it("keeps the 'latest version' banner when an earlier paper exists", () => {
+    setLayout({ error: "boom" });
+    const { tree } = render(makeComposer());
+    expect(find(tree, "composer-paper-error")).toHaveLength(1);
+    expect(find(tree, "paper-page-box-0")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — touch", () => {
+  it("on a phone every hotspot is at least 44x44 even between close neighbours", () => {
+    const { tree } = render(makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" }), { width: 375 });
+    const spots = tree.root.findAll(
+      (n) => typeof n.type === "string" && typeof n.props?.testID === "string" && /^composer-region-[^-]+$|^composer-region-(line:|seller|dueDate|notes)/.test(n.props.testID) && n.props.style && n.props.style.width !== undefined
+    );
+    expect(spots.length).toBeGreaterThan(8);
+    for (const spot of spots) {
+      expect(spot.props.style.height).toBeGreaterThanOrEqual(43.9);
+      expect(spot.props.style.width).toBeGreaterThanOrEqual(43.9);
+    }
+  });
+});
+
+describe("ComposerPdfView — overlays stay off the printed text", () => {
+  it("the '!' badge shrinks with the paper and sits outside the rect corner", () => {
+    const phone = render(makeComposer(), { width: 375 });
+    const desk = render(makeComposer(), { width: 1440 });
+    const small = find(phone.tree, "composer-region-badge-buyer")[0]!.props.style;
+    const big = find(desk.tree, "composer-region-badge-buyer")[0]!.props.style;
+    expect(small.width).toBeLessThan(big.width);
+    expect(small.width).toBeGreaterThanOrEqual(12);
+    expect(big.width).toBeLessThanOrEqual(18);
+    expect(big.top).toBeLessThan(0);
+  });
+
+  it("the ALAP tag is sized from the scale and sits under the rect, not over its text", () => {
+    const phone = render(makeComposer(), { width: 375 });
+    const desk = render(makeComposer(), { width: 1440 });
+    const flat = (style: unknown) => Object.assign({}, ...(Array.isArray(style) ? style : [style]).filter(Boolean));
+    const small = flat(find(phone.tree, "composer-region-default-issueDate")[0]!.props.style);
+    const big = flat(find(desk.tree, "composer-region-default-issueDate")[0]!.props.style);
+    expect(small.fontSize).toBeLessThan(big.fontSize);
+    expect(big.top).toBeGreaterThanOrEqual(36 * K_DESKTOP);
+  });
+});
+
+describe("ComposerPdfView — popover after horizontal scroll", () => {
+  it("moves with the paper when the stage is scrolled sideways", () => {
+    const { tree } = render(makeComposer());
+    const scroller = find(tree, "composer-paper-scroll")[0]!;
+    act(() => scroller.props.onScroll({ nativeEvent: { contentOffset: { x: 100, y: 0 } } }));
+    press(tree, "composer-region-buyer");
+    const left = find(tree, "composer-editor-popover")[0].props.style.left;
+    expect(left).toBeCloseTo(300 * K_DESKTOP - 100 + 12, 3);
+  });
+});
+
+describe("ComposerPdfView — fonts changing", () => {
+  it("keeps the previous paper until the new fonts are loaded", () => {
+    const twoPages = { ...makeList(), pages: [[], []] };
+    const { tree, update } = render(makeComposer());
+    expect(find(tree, "paper-page-box-1")).toHaveLength(0);
+    mockFontsReady = false;
+    setLayout({}, twoPages);
+    update(makeComposer());
+    expect(find(tree, "paper-page-box-0")).toHaveLength(1);
+    expect(find(tree, "paper-page-box-1")).toHaveLength(0);
+    expect(find(tree, "composer-paper-loading")).toHaveLength(0);
+    mockFontsReady = true;
+    update(makeComposer());
+    expect(find(tree, "paper-page-box-1")).toHaveLength(1);
   });
 });

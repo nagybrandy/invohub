@@ -182,4 +182,11 @@ describe("hotspotHitSlop", () => {
     expect(slop.left).toBe(7);
     expect(slop.top).toBe(0);
   });
+
+  it("on touch (yieldToNeighbours off) the full 44px wins even against touching neighbours", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 20, w: 100, h: 20 };
+    expect(hotspotHitSlop(a, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+    expect(hotspotHitSlop(b, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+  });
 });
