@@ -82,6 +82,47 @@ export function daysBetween(from: string, to: string): number | null {
   return Math.round((b - a) / 86_400_000);
 }
 
+export type HotspotRect = { x: number; y: number; w: number; h: number };
+export type HitSlop = { top: number; right: number; bottom: number; left: number };
+
+/**
+ * How far a region's touch target reaches beyond its rect (all in screen px)
+ * so that it is at least `minPx` wide and tall. Where a neighbouring target
+ * is in the way (it overlaps on the other axis) the free gap is split between
+ * the two instead of overlapping it (unless `yieldToNeighbours` is off, for
+ * touch, where a finger needs the full size and the larger target wins). Pure; `others` are the page's other rects.
+ */
+export function hotspotHitSlop(
+  rect: HotspotRect,
+  others: readonly HotspotRect[],
+  minPx = 44,
+  { yieldToNeighbours = true }: { yieldToNeighbours?: boolean } = {}
+): HitSlop {
+  const need = (size: number) => Math.max(0, (minPx - size) / 2);
+  const slop: HitSlop = { top: need(rect.h), bottom: need(rect.h), left: need(rect.w), right: need(rect.w) };
+  const eps = 0.01;
+  // Touch: every target gets the full size; where two overlap, the later one wins the tap.
+  if (!yieldToNeighbours) return slop;
+  for (const o of others) {
+    if (o === rect) continue;
+    const overlapsX = o.x < rect.x + rect.w - eps && rect.x < o.x + o.w - eps;
+    const overlapsY = o.y < rect.y + rect.h - eps && rect.y < o.y + o.h - eps;
+    if (overlapsX) {
+      const below = o.y - (rect.y + rect.h);
+      const above = rect.y - (o.y + o.h);
+      if (below >= -eps) slop.bottom = Math.min(slop.bottom, Math.max(0, below) / 2);
+      if (above >= -eps) slop.top = Math.min(slop.top, Math.max(0, above) / 2);
+    }
+    if (overlapsY) {
+      const right = o.x - (rect.x + rect.w);
+      const left = rect.x - (o.x + o.w);
+      if (right >= -eps) slop.right = Math.min(slop.right, Math.max(0, right) / 2);
+      if (left >= -eps) slop.left = Math.min(slop.left, Math.max(0, left) / 2);
+    }
+  }
+  return slop;
+}
+
 /** Last day of the month before `today` (YYYY-MM-DD in, YYYY-MM-DD out): the "Előző hó vége" chip. */
 export function previousMonthEndIso(today: string): string {
   const year = Number(today.slice(0, 4));
@@ -124,4 +165,58 @@ export function vatSelectValue(category: string, rate: number): string {
 export function parseVatSelectValue(value: string): { category: string; rate: number | null } {
   if (value.startsWith("normal:")) return { category: "normal", rate: Number(value.slice(7)) };
   return { category: value, rate: null };
+}
+
+/**
+ * Touch: which rect a tap at `point` (screen px, page coordinates) means.
+ * Overlapping per-region slops would let the later one win and leave the
+ * reachable area small, so the paper resolves the tap itself: the rect the
+ * point is inside (the smaller one when several), else the nearest one within
+ * `maxPx`. -1 when none is close. Pure.
+ */
+type TapCoordinates = {
+  locationX?: number;
+  locationY?: number;
+  clientX?: number;
+  clientY?: number;
+  offsetX?: number;
+  offsetY?: number;
+};
+
+/**
+ * Where a press landed, in the tap layer's own px. Native gives
+ * locationX/Y; react-native-web click events don't, so on web it is the
+ * viewport point minus the layer's bounding box (offsetX/Y as a last resort).
+ */
+export function tapPointInLayer(event: {
+  nativeEvent?: TapCoordinates;
+  currentTarget?: unknown;
+}): { x: number; y: number } | null {
+  const n = event.nativeEvent ?? {};
+  const finite = (a?: number, b?: number): a is number => Number.isFinite(a) && Number.isFinite(b);
+  if (finite(n.locationX, n.locationY)) return { x: n.locationX, y: n.locationY as number };
+  const box = (event.currentTarget as { getBoundingClientRect?: () => { left: number; top: number } } | undefined)
+    ?.getBoundingClientRect?.();
+  if (box && finite(n.clientX, n.clientY)) return { x: n.clientX - box.left, y: (n.clientY as number) - box.top };
+  if (finite(n.offsetX, n.offsetY)) return { x: n.offsetX, y: n.offsetY as number };
+  return null;
+}
+
+export function nearestHotspotIndex(point: { x: number; y: number }, rects: readonly HotspotRect[], maxPx = 22): number {
+  let best = -1;
+  let bestDistance = Infinity;
+  let bestArea = Infinity;
+  rects.forEach((r, index) => {
+    const dx = Math.max(r.x - point.x, 0, point.x - (r.x + r.w));
+    const dy = Math.max(r.y - point.y, 0, point.y - (r.y + r.h));
+    const distance = Math.hypot(dx, dy);
+    if (distance > maxPx) return;
+    const area = r.w * r.h;
+    if (distance < bestDistance - 1e-9 || (Math.abs(distance - bestDistance) <= 1e-9 && area < bestArea)) {
+      best = index;
+      bestDistance = distance;
+      bestArea = area;
+    }
+  });
+  return best;
 }

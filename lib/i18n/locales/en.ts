@@ -1256,6 +1256,7 @@ export default {
         dispatch: "Language and sending",
       },
       sellerMissing: "Company details missing",
+      lineDescriptionMissing: "Description missing - this line is not put on the invoice",
       done: "Done",
       editorTitle: "Edit {{field}}",
     },
@@ -1277,6 +1278,7 @@ export default {
       emptyBuyer: "Select a buyer",
       emptyLine: "Add a line item",
       emptyNotes: "+ Add a note",
+      updateFailed: "The invoice view did not update — the latest version is shown.",
     },
     locked: {
       seller: "The issuer details are edited in the company profile.",
