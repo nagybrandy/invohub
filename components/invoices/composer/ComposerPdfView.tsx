@@ -9,6 +9,7 @@
 // useInvoiceComposer; the region statuses come from composer-regions.ts.
 import * as React from "react";
 import { Platform, ScrollView, View, useWindowDimensions } from "react-native";
+import { router } from "expo-router";
 import { Minus, Plus } from "lucide-react-native";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
@@ -36,6 +37,7 @@ import { InvoicePaper, type RenderRegion } from "@/components/invoices/paper/Inv
 import { usePdfTemplate } from "@/hooks/usePdfTemplate";
 import { buildDocumentContent } from "@/lib/invoices/document-content";
 import { DEFAULT_PDF_TEMPLATE } from "@/lib/invoices/pdf-template/defaults";
+import { routes } from "@/lib/navigation";
 import { useIconColors } from "@/lib/theme/icon-colors";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
 
@@ -83,7 +85,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
       buildDocumentContent({
         // The paper shows every line the user has (also the empty one that
         // carries the red "!"); the PDF preview only prints described lines.
-        invoice: { ...composer.draftInvoice, lineItems },
+        invoice: { ...composer.draftInvoice, clientName: composer.clientName.trim(), lineItems },
         company: composer.company ?? undefined,
         buyer: {
           address: composer.clientAddress.trim() || undefined,
@@ -183,6 +185,9 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
   const renderRegion: RenderRegion = (id, children) => {
     const state = regions.regions[id] ?? { status: "filled" as const };
     const red = state.status === "missing" || state.status === "error";
+    // The page banner already explains an incomplete company profile: the
+    // region only says what is missing and opens Settings.
+    const sellerBroken = id === "seller" && red;
     return (
       <PaperRegion
         ref={refFor(id)}
@@ -190,11 +195,11 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         label={t(labelKeyOf(id))}
         status={state.status}
         stateText={state.status === "filled" ? undefined : t(`composer.region.state.${state.status}`)}
-        message={red && state.messageKey ? t(state.messageKey) : undefined}
+        message={sellerBroken ? t("composer.region.sellerMissing") : red && state.messageKey ? t(state.messageKey) : undefined}
         defaultTag={t("composer.region.state.defaultTag")}
         active={openId === id}
-        minTargetPx={44 / scale}
-        onPress={() => open(id)}
+        minTargetPx={(red ? 56 : 44) / scale}
+        onPress={() => (sellerBroken ? router.push(routes.settingsCompany) : open(id))}
       >
         {children}
       </PaperRegion>
@@ -243,7 +248,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         {phone ? todo : null}
         {/* Stage toolbar */}
         <Box className="flex-row flex-wrap items-center justify-between gap-2">
-          <Text className="min-w-0 flex-1 text-[13px] text-muted-ink">{t("composer.pdf.hint")}</Text>
+          <Text className="w-full text-[13px] text-muted-ink">{t("composer.pdf.hint")}</Text>
           <Box className="flex-row items-center gap-1">
             <Button
               variant="tertiary"
@@ -279,6 +284,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
               scale={scale}
               renderRegion={renderRegion}
               showEmptyExchangeRate={regions.regions.exchangeRate !== undefined}
+              emptyBuyerLabel={t("composer.pdf.emptyBuyer")}
               emptyLineLabel={t("composer.pdf.emptyLine")}
               emptyNotesLabel={t("composer.pdf.emptyNotes")}
             />

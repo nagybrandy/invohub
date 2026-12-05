@@ -44,6 +44,8 @@ export type InvoicePaperProps = {
   showEmptyExchangeRate?: boolean;
   /** Shown instead of an empty notes block (the region is still clickable). */
   emptyNotesLabel?: string;
+  /** Editor only: shown instead of an empty buyer name. */
+  emptyBuyerLabel?: string;
   /** Shown in an empty description cell. */
   emptyLineLabel?: string;
   testID?: string;
@@ -56,6 +58,7 @@ export function InvoicePaper({
   scale = 1,
   emptyNotesLabel,
   emptyLineLabel,
+  emptyBuyerLabel,
   showEmptyExchangeRate = false,
   testID = "invoice-paper",
 }: InvoicePaperProps) {
@@ -183,7 +186,7 @@ export function InvoicePaper({
                   {content.buyer.title}
                 </Text>
                 <Text className="text-[10px] font-semibold text-[#222222]">
-                  {content.buyer.name}
+                  {content.buyer.name.trim() && content.buyer.name !== "—" ? content.buyer.name : (emptyBuyerLabel ?? content.buyer.name)}
                 </Text>
                 {content.buyer.lines.map((line) => (
                   <Text key={line} className="text-[9px] text-[#666666]">

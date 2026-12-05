@@ -54,7 +54,7 @@ export const PaperRegion = React.forwardRef<unknown, PaperRegionProps>(function 
       aria-invalid={red || undefined}
       aria-required={red || undefined}
       testID={`composer-region-${id}`}
-      className={`relative justify-center rounded-sm ${active ? "border-2 border-solid border-primary" : OUTLINE[status]}`}
+      className={`relative flex-grow self-stretch justify-center rounded-sm ${active ? "border-2 border-solid border-primary" : OUTLINE[status]}`}
     >
       <RNView style={{ minHeight: minTargetPx, justifyContent: "center" }} testID={`composer-region-target-${id}`}>
         {children}
@@ -68,7 +68,7 @@ export const PaperRegion = React.forwardRef<unknown, PaperRegionProps>(function 
         </Box>
       ) : null}
       {status === "default" && defaultTag ? (
-        <Text className="absolute -top-2 right-0 text-[7px] font-bold text-primary" testID={`composer-region-default-${id}`}>
+        <Text className="mt-0.5 self-start rounded bg-neutral-wash px-1 text-[7px] font-bold text-muted-ink" testID={`composer-region-default-${id}`}>
           {defaultTag}
         </Text>
       ) : null}

@@ -86,6 +86,7 @@ type Fields = {
   focusField: string | null;
   invoiceType: "invoice" | "modify";
   currency: "HUF" | "EUR";
+  profileIncomplete: boolean;
 };
 
 function makeComposer(f: Partial<Fields> = {}) {
@@ -99,6 +100,7 @@ function makeComposer(f: Partial<Fields> = {}) {
     focusField: null,
     invoiceType: "invoice",
     currency: "HUF",
+    profileIncomplete: false,
     ...f,
   };
   const lineItems = [makeLineItem({ id: "l1", description: fields.description, unitPrice: 100 })];
@@ -128,7 +130,7 @@ function makeComposer(f: Partial<Fields> = {}) {
     notes: "",
     recentInvoices: [],
     company: { name: "Acme Kft.", vatExempt: fields.vatExempt, address: "Fő u. 1.", city: "Budapest", zipCode: "1011" },
-    companyProfileIncomplete: false,
+    companyProfileIncomplete: fields.profileIncomplete,
     focusField: fields.focusField,
     clearFocusField: jest.fn(),
     draftInvoice: makeInvoice({
@@ -409,5 +411,41 @@ describe("ComposerPdfView — 375px", () => {
     const { tree, request } = render(c, { width: 375 });
     request(c, "buyer");
     expect(find(tree, "editor-content-buyer")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — round 2 polish", () => {
+  const text = (tree: TestRenderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
+
+  it("the hint takes its own full-width line so it cannot wrap word by word", () => {
+    const { tree } = render(makeComposer(), { width: 375 });
+    const hint = tree.root.findAll((n) => n.type === "Text" && n.props.children === "composer.pdf.hint")[0];
+    expect(hint.props.className).toContain("w-full");
+  });
+
+  it("ALAP is an inline chip, never absolutely positioned", () => {
+    const { tree } = render(makeComposer());
+    const tag = find(tree, "composer-region-default-issueDate")[0];
+    expect(tag.props.className).not.toContain("absolute");
+  });
+
+  it("an incomplete seller shows only a short message and opens Settings, not an editor", () => {
+    const { tree } = render(makeComposer({ profileIncomplete: true }));
+    expect(find(tree, "composer-region-message-seller")).toHaveLength(1);
+    expect(text(tree)).toContain("composer.region.sellerMissing");
+    expect(text(tree)).not.toContain("invoices.composer.companyProfileIncomplete");
+    press(tree, "composer-region-seller");
+    expect(mockPush).toHaveBeenCalledWith(routes.settingsCompany);
+    expect(find(tree, "composer-editor-popover")).toHaveLength(0);
+  });
+
+  it("an empty buyer shows a placeholder, not a dash, in a full-width region at least 56px tall", () => {
+    const { tree } = render(makeComposer(), { width: 1440 });
+    expect(text(tree)).toContain("composer.pdf.emptyBuyer");
+    const target = find(tree, "composer-region-target-buyer")[0];
+    const scale = Math.min(1.3, (1440 - 24) / 560);
+    expect(target.props.style.minHeight * scale).toBeGreaterThanOrEqual(55.9);
+    const region = tree.root.findAll((n) => n.props?.testID === "composer-region-buyer" && n.props.className)[0];
+    expect(region.props.className).toContain("self-stretch");
   });
 });
