@@ -60,6 +60,9 @@ class Dispatcher {
 
 		$order = wc_get_order( $order_id );
 		if ( $order ) {
+			// A new send starts a fresh retry budget; scheduled retries do not pass through here.
+			$order->update_meta_data( '_invohub_attempts', 0 );
+			$order->update_meta_data( '_invohub_queued_at', time() );
 			$order->update_meta_data( '_invohub_state', 'queued' );
 			$order->save();
 		}

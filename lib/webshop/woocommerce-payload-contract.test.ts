@@ -12,7 +12,7 @@ const files = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
 
 describe("WooCommerce plugin payload contract", () => {
   it("ships a meaningful fixture set", () => {
-    expect(files.length).toBeGreaterThanOrEqual(7);
+    expect(files.length).toBeGreaterThanOrEqual(8);
   });
 
   it.each(files)("%s validates against validateWebshopOrder", (file) => {
@@ -31,6 +31,9 @@ describe("WooCommerce plugin payload contract", () => {
     const b2b = validateWebshopOrder(read("b2b-taxnumber"));
     if (!b2b.ok) throw new Error("unreachable");
     expect(b2b.order.buyer).toMatchObject({ isCompany: true, taxNumber: "12345676-2-41" });
+    const neg = validateWebshopOrder(read("negative-fee"));
+    if (!neg.ok) throw new Error("unreachable");
+    expect(neg.order.lines[1]).toMatchObject({ type: "fee", netTotal: -100, taxTotal: -27 });
     const eu = validateWebshopOrder(read("eu-consumer-missing-billing"));
     if (!eu.ok) throw new Error("unreachable");
     expect(eu.order.buyer.euVatNumber).toBe("ATU12345678");

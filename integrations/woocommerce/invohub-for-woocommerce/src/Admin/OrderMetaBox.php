@@ -9,6 +9,7 @@
 namespace InvoHub\WooCommerce\Admin;
 
 use InvoHub\WooCommerce\Sync\Dispatcher;
+use InvoHub\WooCommerce\Sync\Staleness;
 
 class OrderMetaBox {
 
@@ -66,10 +67,17 @@ class OrderMetaBox {
 		}
 		echo '</p>';
 
-		if ( in_array( $state, array( 'finalized', 'queued' ), true ) ) {
+		$stale = false;
+		if ( 'queued' === $state ) {
+			$id      = $order->get_id();
+			$pending = function_exists( 'as_has_scheduled_action' )
+				&& ( as_has_scheduled_action( Dispatcher::HOOK, array( $id ), Dispatcher::GROUP ) || as_has_scheduled_action( Dispatcher::HOOK, array( $id, true ), Dispatcher::GROUP ) );
+			$stale   = Staleness::is_stale_queued( $state, (int) $order->get_meta( '_invohub_queued_at' ), $pending, time() );
+		}
+		if ( 'finalized' === $state || ( 'queued' === $state && ! $stale ) ) {
 			return;
 		}
-		$button = in_array( $state, array( 'failed', 'sent', 'draft', 'discarded' ), true )
+		$button = ( $stale || in_array( $state, array( 'failed', 'sent', 'draft', 'discarded' ), true ) )
 			? __( 'Resend to InvoHub', 'invohub-for-woocommerce' )
 			: __( 'Create invoice', 'invohub-for-woocommerce' );
 
@@ -99,8 +107,6 @@ class OrderMetaBox {
 		$order = wc_get_order( $order_id );
 		if ( $order ) {
 			$force = 'discarded' === (string) $order->get_meta( '_invohub_state' );
-			$order->update_meta_data( '_invohub_attempts', 0 );
-			$order->save();
 			Dispatcher::enqueue( $order_id, $force );
 		}
 		$back = wp_get_referer();

@@ -16,8 +16,11 @@ const MAX_AMOUNT = 1e9;
 const MAX_QUANTITY = 1e6;
 const MAX_COUPONS = 20;
 const MAX_COUPON_CODE = 64;
-// Negative values are never valid: coupons are already inside the line totals.
+// Negative values are invalid except on fee lines: coupons are already inside the line totals.
 const MONEY = { min: 0, max: MAX_AMOUNT } as const;
+// Only fee lines may be negative (store credit, negative fees); the decision
+// step keeps any order with a negative line a draft.
+const FEE_MONEY = { min: -MAX_AMOUNT, max: MAX_AMOUNT } as const;
 const ORDER_ID = /^[A-Za-z0-9_.:-]{1,64}$/;
 const OFFSET_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const LINE_TYPES = ["product", "shipping", "fee"] as const;
@@ -142,8 +145,8 @@ export function validateWebshopOrder(body: unknown): ValidateResult {
         sku: str(raw.sku, `${p}.sku`),
         quantity,
         unit: str(raw.unit, `${p}.unit`, 32),
-        netTotal: num(raw.netTotal, `${p}.netTotal`, MONEY),
-        taxTotal: num(raw.taxTotal, `${p}.taxTotal`, MONEY),
+        netTotal: num(raw.netTotal, `${p}.netTotal`, type === "fee" ? FEE_MONEY : MONEY),
+        taxTotal: num(raw.taxTotal, `${p}.taxTotal`, type === "fee" ? FEE_MONEY : MONEY),
         netSubtotal: typeof raw.netSubtotal === "number" && Number.isFinite(raw.netSubtotal) ? raw.netSubtotal : undefined,
         taxRatePercent: typeof raw.taxRatePercent === "number" ? raw.taxRatePercent : null,
       });

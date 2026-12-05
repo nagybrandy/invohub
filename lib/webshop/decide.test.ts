@@ -78,6 +78,17 @@ describe("decideOrder", () => {
     );
   });
 
+  it("any negative line keeps the order a draft with an explicit blocking unsupportedOrder reason", () => {
+    const base = baseOrder();
+    const o = baseOrder({
+      order: { ...base.order, total: 12573 },
+      lines: [...base.lines, { type: "fee", name: "Jóváírás", quantity: 1, netTotal: -100, taxTotal: -27 }],
+    });
+    const r = run(o);
+    expect(r.outcome).toBe("draft");
+    expect(r.reasons).toContainEqual({ code: "unsupportedOrder", blocking: true, lineIndex: 1, detail: { why: "negativeLine" } });
+  });
+
   it("sanity: zero total or no lines -> unsupportedOrder; reports ALL failing rows", () => {
     const o = baseOrder({
       order: { ...baseOrder().order, total: 0, totalTax: 0 },

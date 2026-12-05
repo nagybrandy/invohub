@@ -47,3 +47,17 @@ ihwc_test( 'Settings: base URL must be https unless localhost or .test', functio
 	assert_same( Settings::DEFAULT_BASE_URL, Settings::validate_base_url( 'javascript:alert(1)' ) );
 	assert_same( Settings::DEFAULT_BASE_URL, Settings::validate_base_url( '' ) );
 } );
+
+ihwc_test( 'Settings: base URL is constant-only; no override means the fixed default', function () {
+	assert_same( Settings::DEFAULT_BASE_URL, Settings::resolve_base_url( null ) );
+	assert_same( 'https://staging.invohub.hu', Settings::resolve_base_url( 'https://staging.invohub.hu' ) );
+	assert_same( 'http://localhost:8081', Settings::resolve_base_url( 'http://localhost:8081' ) );
+	assert_same( 'http://x.test', Settings::resolve_base_url( 'http://x.test' ) );
+	assert_same( Settings::DEFAULT_BASE_URL, Settings::resolve_base_url( 'http://example.com' ) );
+	assert_same( Settings::DEFAULT_BASE_URL, Settings::resolve_base_url( 42 ) );
+} );
+
+ihwc_test( 'Settings: the legacy base URL option is cleaned up and not a setting', function () {
+	assert_true( in_array( 'invohub_wc_base_url', Settings::option_names(), true ) );
+	assert_false( array_key_exists( 'invohub_wc_base_url', Settings::defaults() ) );
+} );

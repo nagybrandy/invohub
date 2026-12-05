@@ -1,6 +1,6 @@
 <?php
 // The pure classes must never call WordPress or WooCommerce.
-foreach ( array( 'Order/PayloadBuilder.php', 'Order/TaxNumber.php', 'Sync/Backoff.php', 'Api/Result.php' ) as $rel ) {
+foreach ( array( 'Order/PayloadBuilder.php', 'Order/TaxNumber.php', 'Sync/Backoff.php', 'Sync/Staleness.php', 'Api/Result.php' ) as $rel ) {
 	ihwc_test(
 		'Purity: ' . $rel . ' has no WP/WC calls',
 		function () use ( $rel ) {

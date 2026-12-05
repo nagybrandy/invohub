@@ -26,9 +26,9 @@ This version covers sending, settings and the log. Checkout company fields, cust
 
 This plugin connects to the InvoHub service (default address: https://app.invohub.hu) to create invoices.
 
-**What is sent and when:** when an order reaches the status you chose (Processing or Completed), or when you press "Create invoice" on an order, the plugin sends the order data to InvoHub: order id, number, dates, currency, totals, line items (name, SKU, quantity, amounts, tax), coupon codes, payment method, the buyer's name, company name, tax number, e-mail address, billing and shipping address, and the shop address and plugin version. "Test connection" sends only the plugin version and test-mode flag. Requests are authenticated with the API key you enter; the key is stored in your WordPress options table and never shown in full.
+**What is sent and when:** when an order reaches the status you chose (Processing or Completed), or when you press "Create invoice" on an order, the plugin sends the order data to InvoHub: order id, number, status, dates (created, paid, completed), currency, totals and total tax, whether prices include tax, the customer note, line items (name, SKU, quantity, amounts, tax rate), coupon codes and amounts, payment method, payment method title and transaction id, the buyer's first and last name, company name, tax number and EU VAT number, e-mail address, billing and shipping address, and your shop address, the plugin version and the test-mode flag. "Test connection" sends only the plugin version and test-mode flag. Requests are authenticated with the API key you enter; the key is stored in your WordPress options table and never shown in full.
 
-**Service provider:** InvoHub. Terms of service: TODO(owner): final URL. Privacy policy: TODO(owner): final URL.
+**Service provider:** InvoHub. Terms of service: [TODO(owner): terms of service URL - placeholder, to be provided]. Privacy policy: [TODO(owner): privacy policy URL - placeholder, to be provided].
 
 == Installation ==
 
@@ -37,7 +37,7 @@ This plugin connects to the InvoHub service (default address: https://app.invohu
 3. Paste the API key created in InvoHub and press "Test connection".
 4. Keep test mode on until the test orders look right, then turn it off.
 
-Optionally define `INVOHUB_API_KEY` in wp-config.php instead of saving the key in the database, and `INVOHUB_API_BASE` to point at a staging InvoHub.
+Optionally define `INVOHUB_API_KEY` in wp-config.php instead of saving the key in the database. `INVOHUB_API_BASE` can point at a staging InvoHub (https only, or http for localhost and .test hosts); it is not a setting.
 
 == Changelog ==
 

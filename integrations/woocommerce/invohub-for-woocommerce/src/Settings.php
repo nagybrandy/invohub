@@ -13,7 +13,8 @@ namespace InvoHub\WooCommerce;
 class Settings {
 
 	const OPT_API_KEY         = 'invohub_wc_api_key';
-	const OPT_BASE_URL        = 'invohub_wc_base_url';
+	/** Legacy option, removed on upgrade and uninstall (base URL is constant-only). */
+	const OPT_LEGACY_BASE_URL = 'invohub_wc_base_url';
 	const OPT_TRIGGER_STATUS  = 'invohub_wc_trigger_status';
 	const OPT_MODE            = 'invohub_wc_mode';
 	const OPT_TEST_MODE       = 'invohub_wc_test_mode';
@@ -35,7 +36,7 @@ class Settings {
 	public static function option_names() {
 		return array(
 			self::OPT_API_KEY,
-			self::OPT_BASE_URL,
+			self::OPT_LEGACY_BASE_URL,
 			self::OPT_TRIGGER_STATUS,
 			self::OPT_MODE,
 			self::OPT_TEST_MODE,
@@ -54,7 +55,6 @@ class Settings {
 	public static function defaults() {
 		return array(
 			self::OPT_API_KEY        => '',
-			self::OPT_BASE_URL       => self::DEFAULT_BASE_URL,
 			self::OPT_TRIGGER_STATUS => 'completed',
 			self::OPT_MODE           => 'auto',
 			self::OPT_TEST_MODE      => true,
@@ -185,15 +185,24 @@ class Settings {
 	}
 
 	/**
-	 * Base URL: INVOHUB_API_BASE constant, else the option, validated either way.
+	 * Pure: the effective base URL for an optional override constant value.
+	 * No override means the fixed default; an unacceptable override also falls
+	 * back to the default (https only; http only for localhost or *.test).
+	 *
+	 * @param mixed $override Value of INVOHUB_API_BASE or null.
+	 * @return string
+	 */
+	public static function resolve_base_url( $override ) {
+		return is_string( $override ) ? self::validate_base_url( $override ) : self::DEFAULT_BASE_URL;
+	}
+
+	/**
+	 * Base URL: constant-only, never an editable setting.
 	 *
 	 * @return string
 	 */
 	public static function base_url() {
-		if ( defined( 'INVOHUB_API_BASE' ) && is_string( INVOHUB_API_BASE ) ) {
-			return self::validate_base_url( INVOHUB_API_BASE );
-		}
-		return self::validate_base_url( self::get( self::OPT_BASE_URL ) );
+		return self::resolve_base_url( defined( 'INVOHUB_API_BASE' ) ? INVOHUB_API_BASE : null );
 	}
 
 	/**

@@ -48,7 +48,6 @@ class SettingsPage {
 	public function register_settings() {
 		$text = array( 'type' => 'string', 'show_in_rest' => false );
 		register_setting( self::GROUP, Settings::OPT_API_KEY, $text + array( 'sanitize_callback' => array( $this, 'sanitize_key_option' ) ) );
-		register_setting( self::GROUP, Settings::OPT_BASE_URL, $text + array( 'sanitize_callback' => array( Settings::class, 'validate_base_url' ), 'default' => Settings::DEFAULT_BASE_URL ) );
 		register_setting( self::GROUP, Settings::OPT_TRIGGER_STATUS, $text + array( 'sanitize_callback' => array( Settings::class, 'sanitize_trigger_status' ), 'default' => 'completed' ) );
 		register_setting( self::GROUP, Settings::OPT_MODE, $text + array( 'sanitize_callback' => array( Settings::class, 'sanitize_mode' ), 'default' => 'auto' ) );
 		foreach ( array( Settings::OPT_TEST_MODE, Settings::OPT_CUSTOMER_LINKS, Settings::OPT_COMPANY_FIELDS ) as $name ) {
@@ -63,10 +62,8 @@ class SettingsPage {
 	 * @return string
 	 */
 	public function sanitize_key_option( $input ) {
+		// Never write options here: this runs inside update_option (the option is created on activation, autoload off).
 		$old = (string) get_option( Settings::OPT_API_KEY, '' );
-		if ( false === get_option( Settings::OPT_API_KEY, false ) ) {
-			add_option( Settings::OPT_API_KEY, '', '', false ); // Autoload off.
-		}
 		$raw = is_string( $input ) ? sanitize_text_field( wp_unslash( $input ) ) : '';
 		$new = Settings::sanitize_api_key( $raw, $old );
 		if ( $new === $old && '' !== $raw && false === strpos( $raw, "\u{2022}" ) ) {
@@ -149,13 +146,8 @@ class SettingsPage {
 				: __( 'Paste the key created in InvoHub. Leave empty to keep the saved key.', 'invohub-for-woocommerce' )
 		) . '</p></td></tr>';
 
-		echo '<tr><th scope="row"><label for="invohub_base_url">' . esc_html__( 'InvoHub address', 'invohub-for-woocommerce' ) . '</label></th><td>';
-		printf(
-			'<input type="url" id="invohub_base_url" name="%1$s" value="%2$s" class="regular-text" />',
-			esc_attr( Settings::OPT_BASE_URL ),
-			esc_attr( Settings::base_url() )
-		);
-		echo '<p class="description">' . esc_html__( 'Change only for a staging or local InvoHub. Must be https.', 'invohub-for-woocommerce' ) . '</p></td></tr>';
+		// Effective host: read-only (set INVOHUB_API_BASE in wp-config.php for staging).
+		echo '<tr><th scope="row">' . esc_html__( 'InvoHub address', 'invohub-for-woocommerce' ) . '</th><td><code>' . esc_html( Settings::base_url() ) . '</code></td></tr>';
 
 		echo '<tr><th scope="row"><label for="invohub_trigger">' . esc_html__( 'Create the invoice when the order is', 'invohub-for-woocommerce' ) . '</label></th><td>';
 		printf( '<select id="invohub_trigger" name="%s">', esc_attr( Settings::OPT_TRIGGER_STATUS ) );

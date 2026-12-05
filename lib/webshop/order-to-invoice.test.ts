@@ -136,6 +136,17 @@ describe("orderToInvoice", () => {
     expect(r.reasons).toEqual([]);
   });
 
+  it("negative fee line keeps its VAT rate, reconciles the total and is a negative invoice line", () => {
+    const o = baseOrder({
+      order: { ...baseOrder().order, total: 12700 - 127 },
+      lines: [...baseOrder().lines, { type: "fee", name: "Jóváírás", quantity: 1, netTotal: -100, taxTotal: -27 }],
+    });
+    const r = orderToInvoice(o, ctx());
+    expect(r.invoice.lineItems[1]).toMatchObject({ unitPrice: -100, quantity: 1, vatRate: 27 });
+    expect(r.grossTotal).toBe(12573);
+    expect(r.reasons).toEqual([]);
+  });
+
   it("uneven division falls back to quantity 1 so the invoice adds up", () => {
     const o = baseOrder({
       order: { ...baseOrder().order, total: 1270, totalTax: 270 },

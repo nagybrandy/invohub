@@ -11,7 +11,7 @@ use InvoHub\WooCommerce\Settings;
 
 class LogTable {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 	const KEEP_DAYS  = 30;
 
 	/**
@@ -47,6 +47,8 @@ class LogTable {
 			KEY created_at (created_at)
 		) {$charset};"
 		);
+		// v2: the base URL is constant-only; drop the old editable option.
+		delete_option( Settings::OPT_LEGACY_BASE_URL );
 		update_option( Settings::OPT_DB_VERSION, self::DB_VERSION );
 	}
 

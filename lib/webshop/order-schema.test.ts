@@ -39,10 +39,14 @@ describe("validateWebshopOrder", () => {
     expect(errPaths({ ...o, lines: [{ ...o.lines[0], type: "gift" }] })).toContain("lines[0].type");
   });
 
-  it("rejects negative fee lines, negative totals and out-of-range amounts", () => {
+  it("allows negative fee lines only; rejects negative product/shipping lines, negative totals and out-of-range amounts", () => {
     const o = baseOrder();
     const fee = { type: "fee", name: "Kredit", quantity: 1, netTotal: -100, taxTotal: -27 };
-    expect(errPaths({ ...o, lines: [...o.lines, fee] })).toEqual(expect.arrayContaining(["lines[1].netTotal", "lines[1].taxTotal"]));
+    expect(errPaths({ ...o, lines: [...o.lines, fee] })).toEqual([]);
+    expect(errPaths({ ...o, lines: [...o.lines, { ...fee, netTotal: -1e9 - 1 }] })).toContain("lines[1].netTotal");
+    expect(errPaths({ ...o, lines: [...o.lines, { ...fee, type: "shipping" }] })).toEqual(
+      expect.arrayContaining(["lines[1].netTotal", "lines[1].taxTotal"]),
+    );
     expect(errPaths({ ...o, order: { ...o.order, totalTax: -1 } })).toContain("order.totalTax");
     expect(errPaths({ ...o, order: { ...o.order, total: 1e9 + 1 } })).toContain("order.total");
     expect(errPaths({ ...o, lines: [{ ...o.lines[0], netTotal: 1e9 + 1 }] })).toContain("lines[0].netTotal");
