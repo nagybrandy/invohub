@@ -171,11 +171,16 @@ export const client = pgTable(
     // must NOT be reported). Nullable: legacy rows fall back to inference
     // from the tax data (see lib/nav/customer.ts).
     partyType: text("party_type"),
+    // Auto-save dedupe key (lib/clients/dedupe.ts): tax:<törzsszám> | eu:<vat> |
+    // na:<name>|<address>. Nullable, NOT unique — existing accounts may hold
+    // duplicates; filled by scripts/backfill-client-dedupe-keys.mjs.
+    dedupeKey: text("dedupe_key"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("client_user_id_idx").on(table.userId),
+    index("client_user_dedupe_key_idx").on(table.userId, table.dedupeKey),
     index("client_tax_number_idx").on(table.taxNumber),
   ]
 );

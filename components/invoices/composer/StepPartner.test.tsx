@@ -48,6 +48,7 @@ function composer(overrides: Partial<InvoiceComposerState> = {}) {
     t,
     clients: [],
     clientId: undefined,
+    documentType: "invoice",
     clientName: "abc",
     clientTaxNumber: "",
     clientEmail: "",
@@ -115,5 +116,25 @@ describe("StepPartner — suggestion list stacking", () => {
     expect(tree.root.findAll((n) => n.props?.testID === "composer-partner-results").length).toBeGreaterThan(0);
     expect(JSON.stringify(tree.toJSON())).toContain("invoices.composer.noPartnerResults");
     expect(tree.root.findAll((n) => n.props?.testID === "composer-copy-from").length).toBeGreaterThan(0);
+  });
+});
+
+describe("StepPartner — automatic partner saving note", () => {
+  const render = (overrides: Partial<InvoiceComposerState>) => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(<StepPartner {...composer(overrides)} />);
+    });
+    return JSON.stringify(tree.toJSON());
+  };
+
+  it("tells the user a not-yet-saved buyer is saved on issue", () => {
+    expect(render({})).toContain("invoices.partnerAutoSave.willSave");
+  });
+
+  it("is hidden for an already saved partner, a proforma, or an empty field", () => {
+    expect(render({ clientId: "c1" } as never)).not.toContain("invoices.partnerAutoSave.willSave");
+    expect(render({ documentType: "proforma" } as never)).not.toContain("invoices.partnerAutoSave.willSave");
+    expect(render({ clientName: "" })).not.toContain("invoices.partnerAutoSave.willSave");
   });
 });

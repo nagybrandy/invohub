@@ -13,6 +13,7 @@ import { Input, InputField } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { FormField } from "@/components/layout/FormField";
+import { PartnerAutoSaveNote } from "@/components/invoices/PartnerAutoSaveNote";
 import { ComposerSection } from "@/components/invoices/composer/ComposerSection";
 import { CopyFromInvoice } from "@/components/invoices/composer/CopyFromInvoice";
 import { PartnerPicker } from "@/components/invoices/composer/PartnerPicker";
@@ -29,6 +30,7 @@ export function StepPartner(composer: RecipientProps) {
     t,
     clients,
     clientId,
+    documentType,
     clientName,
     clientTaxNumber,
     clientEmail,
@@ -104,6 +106,8 @@ export function StepPartner(composer: RecipientProps) {
   }
 
   const hasPartner = clientName.trim().length > 0;
+  // A proforma never saves a partner; it is saved when the invoice is issued.
+  const willAutoSave = hasPartner && !clientId && documentType !== "proforma";
 
   return (
     <ComposerSection title={t("invoices.sections.recipient")} first testID="composer-section-partner">
@@ -135,6 +139,10 @@ export function StepPartner(composer: RecipientProps) {
           t={t}
         />
       </FormField>
+
+      {willAutoSave ? (
+        <PartnerAutoSaveNote text={t("invoices.partnerAutoSave.willSave")} testID="composer-partner-autosave-note" />
+      ) : null}
 
       {copyInvoices ? <CopyFromInvoice invoices={copyInvoices} t={t} /> : null}
 

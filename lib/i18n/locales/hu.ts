@@ -578,6 +578,18 @@ export default {
       emailSendFailed: "Nem sikerült elküldeni az e-mailt — próbáld újra kicsit később.",
       invoiceAlreadyFinalized: "Ezt a számlát közben már véglegesítették — frissítsd az oldalt.",
     },
+    partnerAutoSave: {
+      willSave: "Kiállításkor automatikusan elmentjük a partnereid közé.",
+      createdTitle: "{{name}} elmentve",
+      createdBody: "Bekerült a partnereid közé.",
+      createdPrivateBody: "Magánszemély: csak a te fiókodban látszik.",
+      updatedTitle: "{{name}} frissítve",
+      updatedAddress: "Új cím: {{address}}",
+      updatedName: "Új név: {{name}}",
+      inlineNote: "{{name}} bekerült a partnereid közé. Legközelebb elég a nevét elkezdeni.",
+      open: "Megnyitás",
+      openPartner: "Partner megnyitása",
+    },
     autoSaved: "Automatikusan mentve piszkozatként",
     autoSavedAt: "Automatikusan mentve piszkozatként {{time}}-kor",
     success: {
