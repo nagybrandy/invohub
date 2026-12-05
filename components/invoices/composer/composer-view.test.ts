@@ -2,6 +2,7 @@
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import {
   PAPER_MAX_SCALE,
+  hotspotHitSlop,
   popoverPosition,
   daysBetween,
   editorPresentation,
@@ -145,5 +146,40 @@ describe("popoverPosition", () => {
     expect(right.left).toBe(900 - 440);
     const left = popoverPosition({ anchor: { x: 20, y: 100, width: 100, height: 40 }, container, windowHeight: 1000, popover });
     expect(left.left).toBe(0);
+  });
+});
+
+describe("hotspotHitSlop", () => {
+  it("lets a small target reach 44px on each axis, centred", () => {
+    expect(hotspotHitSlop({ x: 100, y: 100, w: 100, h: 20 }, [])).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+    expect(hotspotHitSlop({ x: 100, y: 100, w: 10, h: 10 }, [])).toEqual({ top: 17, bottom: 17, left: 17, right: 17 });
+  });
+
+  it("does not grow a target that is already big enough", () => {
+    expect(hotspotHitSlop({ x: 0, y: 0, w: 200, h: 60 }, [])).toEqual({ top: 0, bottom: 0, left: 0, right: 0 });
+  });
+
+  it("splits the free gap with a neighbour below / above instead of overlapping it", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 30, w: 100, h: 20 }; // 10px below a
+    expect(hotspotHitSlop(a, [a, b])).toEqual({ top: 12, bottom: 5, left: 0, right: 0 });
+    expect(hotspotHitSlop(b, [a, b])).toEqual({ top: 5, bottom: 12, left: 0, right: 0 });
+  });
+
+  it("touching neighbours get no slop towards each other", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 20, w: 100, h: 20 };
+    expect(hotspotHitSlop(a, [b]).bottom).toBe(0);
+    expect(hotspotHitSlop(b, [a]).top).toBe(0);
+  });
+
+  it("splits horizontally between side-by-side cells, and ignores rects that are not in the way", () => {
+    const a = { x: 0, y: 0, w: 30, h: 50 };
+    const b = { x: 40, y: 0, w: 30, h: 50 };
+    const far = { x: 0, y: 500, w: 30, h: 50 };
+    const slop = hotspotHitSlop(a, [b, far]);
+    expect(slop.right).toBe(5);
+    expect(slop.left).toBe(7);
+    expect(slop.top).toBe(0);
   });
 });

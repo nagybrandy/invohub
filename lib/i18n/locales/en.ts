@@ -1277,6 +1277,7 @@ export default {
       emptyBuyer: "Select a buyer",
       emptyLine: "Add a line item",
       emptyNotes: "+ Add a note",
+      updateFailed: "The invoice view did not update — the latest version is shown.",
     },
     locked: {
       seller: "The issuer details are edited in the company profile.",

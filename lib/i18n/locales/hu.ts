@@ -1276,6 +1276,7 @@ export default {
       emptyBuyer: "Vevő kiválasztása",
       emptyLine: "Tétel megadása",
       emptyNotes: "+ Megjegyzés hozzáadása",
+      updateFailed: "A számla képe nem frissült — a legutóbbi változat látható.",
     },
     locked: {
       seller: "A kibocsátó adatai a cégprofilban szerkeszthetők.",

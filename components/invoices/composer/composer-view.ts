@@ -82,6 +82,39 @@ export function daysBetween(from: string, to: string): number | null {
   return Math.round((b - a) / 86_400_000);
 }
 
+export type HotspotRect = { x: number; y: number; w: number; h: number };
+export type HitSlop = { top: number; right: number; bottom: number; left: number };
+
+/**
+ * How far a region's touch target reaches beyond its rect (all in screen px)
+ * so that it is at least `minPx` wide and tall. Where a neighbouring target
+ * is in the way (it overlaps on the other axis) the free gap is split between
+ * the two instead of overlapping it. Pure; `others` are the page's other rects.
+ */
+export function hotspotHitSlop(rect: HotspotRect, others: readonly HotspotRect[], minPx = 44): HitSlop {
+  const need = (size: number) => Math.max(0, (minPx - size) / 2);
+  const slop: HitSlop = { top: need(rect.h), bottom: need(rect.h), left: need(rect.w), right: need(rect.w) };
+  const eps = 0.01;
+  for (const o of others) {
+    if (o === rect) continue;
+    const overlapsX = o.x < rect.x + rect.w - eps && rect.x < o.x + o.w - eps;
+    const overlapsY = o.y < rect.y + rect.h - eps && rect.y < o.y + o.h - eps;
+    if (overlapsX) {
+      const below = o.y - (rect.y + rect.h);
+      const above = rect.y - (o.y + o.h);
+      if (below >= -eps) slop.bottom = Math.min(slop.bottom, Math.max(0, below) / 2);
+      if (above >= -eps) slop.top = Math.min(slop.top, Math.max(0, above) / 2);
+    }
+    if (overlapsY) {
+      const right = o.x - (rect.x + rect.w);
+      const left = rect.x - (o.x + o.w);
+      if (right >= -eps) slop.right = Math.min(slop.right, Math.max(0, right) / 2);
+      if (left >= -eps) slop.left = Math.min(slop.left, Math.max(0, left) / 2);
+    }
+  }
+  return slop;
+}
+
 /** Last day of the month before `today` (YYYY-MM-DD in, YYYY-MM-DD out): the "Előző hó vége" chip. */
 export function previousMonthEndIso(today: string): string {
   const year = Number(today.slice(0, 4));
