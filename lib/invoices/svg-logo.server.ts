@@ -8,7 +8,39 @@
 // fonts, so <image href=...>, @import and text referencing system files are
 // ignored rather than fetched. The upload validator stays the first line of
 // defence (lib/companies/logo-validation.ts).
-import { Resvg } from "@resvg/resvg-js";
+//
+// The native addon is loaded lazily with Node's own require (not the bundler's):
+// a top-level import made every API route that reaches the PDF code crash at
+// load time on Vercel ("Cannot find module"), because the Expo server bundle
+// cannot carry the platform binary. If it cannot be loaded, SVG logos fall
+// back to the monogram and everything else keeps working.
+type ResvgModule = typeof import("@resvg/resvg-js");
+type ResvgCtor = ResvgModule["Resvg"];
+
+let cachedResvg: ResvgCtor | null | undefined;
+
+type ModuleBuiltin = { createRequire: (path: string) => (id: string) => unknown };
+
+/** The Resvg class via Node's runtime require, or null when the addon is unavailable. */
+export function loadResvg(): ResvgCtor | null {
+  if (cachedResvg !== undefined) return cachedResvg;
+  try {
+    const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
+    const nodeModule = getBuiltin?.("node:module") as ModuleBuiltin | undefined;
+    const nodeRequire = nodeModule?.createRequire(`${process.cwd()}/package.json`);
+    const mod = nodeRequire?.("@resvg/resvg-js") as ResvgModule | undefined;
+    cachedResvg = mod?.Resvg ?? null;
+  } catch {
+    cachedResvg = null;
+  }
+  if (!cachedResvg) console.error("[logo] SVG rasterizer unavailable; SVG logos use the monogram");
+  return cachedResvg;
+}
+
+/** Test hook: forget the cached loader result. */
+export function resetResvgForTests(): void {
+  cachedResvg = undefined;
+}
 
 /** Roughly 3x the logo box of the PDF layouts (120 x 60 css px / pt). */
 export const SVG_RASTER_MAX_W = 360;
@@ -16,6 +48,8 @@ export const SVG_RASTER_MAX_H = 180;
 
 /** PNG bytes fitted inside the 3x box (aspect kept), or null if it cannot be rendered. */
 export function rasterizeSvgLogo(svg: string): Buffer | null {
+  const Resvg = loadResvg();
+  if (!Resvg) return null;
   try {
     const probe = new Resvg(svg, { font: { loadSystemFonts: false } });
     if (!(probe.width > 0) || !(probe.height > 0)) return null;
