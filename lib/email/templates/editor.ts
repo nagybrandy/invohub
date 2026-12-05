@@ -22,7 +22,7 @@ export const SAMPLE_VARIABLES: Required<TemplateVariables> = {
   invoiceNumber: "INV-2026-00012",
   total: "127 000 Ft",
   dueDate: "2026. 10. 15.",
-  paymentLink: "https://app.invohub.hu/pay/minta",
+  paymentLink: "https://www.invohub.hu/pay/minta",
   companyName: "Az én vállalkozásom",
 };
 

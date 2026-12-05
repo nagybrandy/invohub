@@ -3,14 +3,14 @@ import { getDomainRedirect } from "@/lib/domain-routing";
 
 const config = {
   marketingHost: "invohub.hu",
-  appHost: "app.invohub.hu",
+  appHost: "www.invohub.hu",
 };
 
 describe("domain routing", () => {
   it("moves authenticated product routes from marketing to app host", () => {
     expect(
       getDomainRedirect("invohub.hu", "/invoices/new?from=home", config),
-    ).toBe("https://app.invohub.hu/invoices/new?from=home");
+    ).toBe("https://www.invohub.hu/invoices/new?from=home");
   });
 
   it("keeps marketing and assets on the marketing host", () => {
@@ -19,26 +19,26 @@ describe("domain routing", () => {
   });
 
   it("sends the app root to login and marketing pages to marketing host", () => {
-    expect(getDomainRedirect("app.invohub.hu", "/", config)).toBe(
-      "https://app.invohub.hu/login",
+    expect(getDomainRedirect("www.invohub.hu", "/", config)).toBe(
+      "https://www.invohub.hu/login",
     );
     expect(
-      getDomainRedirect("app.invohub.hu", "/adatkezeles", config),
+      getDomainRedirect("www.invohub.hu", "/adatkezeles", config),
     ).toBe("https://invohub.hu/adatkezeles");
-    expect(getDomainRedirect("app.invohub.hu", "/blog", config)).toBe(
+    expect(getDomainRedirect("www.invohub.hu", "/blog", config)).toBe(
       "https://invohub.hu/blog",
     );
     expect(
-      getDomainRedirect("app.invohub.hu", "/blog/magyar-szamlazas-alapok", config),
+      getDomainRedirect("www.invohub.hu", "/blog/magyar-szamlazas-alapok", config),
     ).toBe("https://invohub.hu/blog/magyar-szamlazas-alapok");
   });
 
   it("serves the public developer docs from the marketing host, API calls stay put", () => {
-    expect(getDomainRedirect("app.invohub.hu", "/developers", config)).toBe(
+    expect(getDomainRedirect("www.invohub.hu", "/developers", config)).toBe(
       "https://invohub.hu/developers",
     );
     expect(getDomainRedirect("invohub.hu", "/developers", config)).toBeNull();
-    expect(getDomainRedirect("app.invohub.hu", "/api/v1/invoices", config)).toBeNull();
+    expect(getDomainRedirect("www.invohub.hu", "/api/v1/invoices", config)).toBeNull();
     expect(getDomainRedirect("invohub.hu", "/api/v1/invoices", config)).toBeNull();
   });
 
