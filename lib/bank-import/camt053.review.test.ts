@@ -118,7 +118,10 @@ describe("xml hardening", () => {
     } catch {
       /* rejecting is fine */
     }
-    expect(Date.now() - t).toBeLessThan(200);
+    // Linear-time parsing finishes in well under a second even on slow CI
+    // runners (282 ms seen on GitHub Actions); catastrophic backtracking on
+    // these inputs would take many seconds, so 2 s still catches it.
+    expect(Date.now() - t).toBeLessThan(2000);
   });
 
   it("rejects input over the size cap", () => {
