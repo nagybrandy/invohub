@@ -1465,7 +1465,7 @@ export default {
       downloadSample: "Download sample PDF",
       resetDefaults: "Restore defaults",
       resetDone: "Defaults restored. Save if you are happy with them.",
-      logoOwnHint: "PNG, JPEG or SVG, up to 500 KB. SVG logos are shown on screen; the PDF uses a PNG or JPEG.",
+      logoOwnHint: "PNG, JPEG or SVG, up to 500 KB.",
       logoUpload: "Upload logo",
       logoReplace: "Replace logo",
       logoRemove: "Remove logo",

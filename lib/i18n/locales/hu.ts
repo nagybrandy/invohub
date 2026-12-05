@@ -1464,7 +1464,7 @@ export default {
       downloadSample: "Minta PDF letöltése",
       resetDefaults: "Alapértelmezés visszaállítása",
       resetDone: "Alapértelmezett beállítások visszaállítva. Mentsd, ha megfelel.",
-      logoOwnHint: "PNG, JPEG vagy SVG, legfeljebb 500 KB. Az SVG logó a képernyőn látszik; a PDF PNG vagy JPEG logót használ.",
+      logoOwnHint: "PNG, JPEG vagy SVG, legfeljebb 500 KB.",
       logoUpload: "Logó feltöltése",
       logoReplace: "Logó cseréje",
       logoRemove: "Logó törlése",
