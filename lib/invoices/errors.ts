@@ -39,3 +39,17 @@ export class InvoiceAlreadyFinalizedError extends Error {
     this.invoiceNumber = invoiceNumber;
   }
 }
+
+/**
+ * Thrown by upsertInvoice (before a number is allocated) when a line still
+ * carries the legacy AHK category. AHK is not a valid NAV vatExemption case;
+ * the user must re-select a standard code (KBAET or EUE) — responsibility for
+ * that choice sits with the user and their accountant.
+ */
+export class LegacyVatCategoryError extends Error {
+  readonly code = "legacyVatCategory" as const;
+  constructor() {
+    super("A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET or EUE) before finalizing.");
+    this.name = "LegacyVatCategoryError";
+  }
+}

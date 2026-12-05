@@ -53,6 +53,11 @@ describe("VatCategoryPicker", () => {
     expect(select.options.find((o) => o.value === "FAD")?.label).toBe("invoices.vat.category.FAD");
   });
 
+  it("offers the retired AHK only while a stored line still carries it (so it displays), never otherwise", () => {
+    expect(render().select.options.map((o) => o.value)).not.toContain("AHK");
+    expect(render({ category: "AHK", rate: 0 }).select.options.map((o) => o.value)).toContain("AHK");
+  });
+
   it("keeps the closed field short: the rate for a taxed line, the code for a special one", () => {
     expect(render({ category: "normal", rate: 18 }).select.display).toBe("18%");
     expect(render({ category: "AAM", rate: 0 }).select.display).toBe("AAM");

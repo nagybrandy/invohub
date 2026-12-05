@@ -578,6 +578,8 @@ export default {
       pdfFailed: "Couldn't generate the invoice PDF — try again in a moment.",
       emailSendFailed: "The e-mail couldn't be sent — try again in a moment.",
       invoiceAlreadyFinalized: "This invoice was already finalized in the meantime — refresh the page.",
+      legacyVatCategory:
+        "Choose the correct VAT code: KBAET (intra-EU exempt supply of goods) or EUE (transaction performed in another member state). If unsure, ask your accountant.",
     },
     autoSaved: "Auto-saved as draft",
     autoSavedAt: "Auto-saved as draft at {{time}}",
@@ -646,6 +648,22 @@ export default {
         EUFAD37: "EUFAD37 — EU B2B service (reverse charge)",
         ATK: "ATK — outside VAT scope",
       },
+      hint: {
+        AAM: "Use this if you are a VAT-exempt small business. If unsure, ask your accountant.",
+        TAM: "For subject-matter exempt activities (e.g. education, healthcare). If unsure, ask your accountant.",
+        KBAET:
+          "Intra-EU exempt supply of goods, without a new means of transport; the buyer's EU VAT number is required. If unsure, ask your accountant.",
+        KBAUK: "Intra-EU exempt supply of a new means of transport. If unsure, ask your accountant.",
+        AHK: "Retired code, no longer usable — choose the correct code.",
+        FAD: "Domestic reverse charge (VAT Act s.142): the buyer accounts for the VAT. If unsure, ask your accountant.",
+        EUFAD37:
+          "Service to a business in another EU member state (VAT Act s.37), reverse charge; the buyer's EU VAT number is required. If unsure, ask your accountant.",
+        ATK: "A transaction outside the scope of VAT. If unsure, ask your accountant.",
+      },
+      legacyReselect:
+        "Choose the correct code: KBAET (intra-EU exempt supply of goods) or EUE (transaction performed in another member state). If unsure, ask your accountant.",
+      buyerCommunityVatMissing:
+        "This code needs the buyer's EU VAT number (e.g. DE123456789), otherwise NAV rejects the invoice. Enter the buyer's EU VAT number.",
       reasonLabel: "Exemption/reverse-charge reason",
       reasonPlaceholder: "Leave blank to use the standard NAV wording",
       exemptNotice: "Alanyi adómentes",

@@ -162,7 +162,9 @@ import {
   findInvoicesReferencing,
   findLiveConversionsForProformas,
   listInvoicesInDateRange,
+  LegacyVatCategoryError,
   markInvoicePaid,
+  upsertInvoice,
   getInvoiceStats,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
@@ -955,5 +957,31 @@ describe("getInvoiceStats — 'E hónapban kiállítva' means issued, not everyt
     expect(stats.count).toBe(3);
     expect(stats.thisMonthCount).toBe(1);
     expect(stats.monthlyTotal).toBe(127_000);
+  });
+});
+
+describe("legacy AHK VAT category is rejected before a number is assigned", () => {
+  it("upsertInvoice throws LegacyVatCategoryError and never allocates a number", async () => {
+    mockSelectQueue = [[]];
+    const draft = makeInvoice({
+      id: "inv-ahk",
+      status: "unpaid",
+      invoiceNumber: "",
+      lineItems: [makeLineItem({ vatCategory: "AHK", vatRate: 0 })],
+    });
+    await expect(upsertInvoice("user-1", draft)).rejects.toThrow(LegacyVatCategoryError);
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("finalizeInvoice returns legacy_vat_category", async () => {
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "AHK" })],
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "AHK" })],
+    ];
+    const result = await finalizeInvoice("user-1", "inv-1");
+    expect(result).toEqual({ ok: false, reason: "legacy_vat_category" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 });

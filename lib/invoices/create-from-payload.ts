@@ -9,7 +9,7 @@ import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { isPaymentMethod, PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
-import { BuyerAddressMissingError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { hasBuyerAddress, requiresCompleteBuyerAddress } from "@/lib/invoices/types";
 import type {
   Invoice,
@@ -241,6 +241,7 @@ export type UpdateDraftInvoiceResult =
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "validation"; message: string }
   | { ok: false; reason: "buyer_address_missing" }
+  | { ok: false; reason: "legacy_vat_category" }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
 
 /**
@@ -305,6 +306,9 @@ export async function updateDraftInvoiceFromPayload(
         reason: "company_profile_incomplete",
         missingFields: error.missingFields,
       };
+    }
+    if (error instanceof LegacyVatCategoryError) {
+      return { ok: false, reason: "legacy_vat_category" };
     }
     // A concurrent request finalized this draft first — the numbering
     // transaction rolled back without taking a number.

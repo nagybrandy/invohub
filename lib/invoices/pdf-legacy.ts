@@ -834,7 +834,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
         if (exemptCategories.size > 0) {
           const reasons = invoice.lineItems
             .filter((item) => exemptCategories.has(item.vatCategory))
-            .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason))
+            .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, invoice.language))
             .filter((reason, index, all): reason is string => !!reason && all.indexOf(reason) === index);
 
           const notePadX = 14;

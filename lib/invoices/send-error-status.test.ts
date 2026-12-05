@@ -6,6 +6,7 @@ describe("statusForSendFailure", () => {
     ["invoiceNotFound", 404],
     ["companyProfileIncomplete", 422],
     ["buyerAddressMissing", 422],
+    ["legacyVatCategory", 422],
     ["noRecipient", 422],
     ["templateNotFound", 500],
     ["pdfFailed", 500],

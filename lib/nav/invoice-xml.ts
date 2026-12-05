@@ -173,6 +173,31 @@ function resolveLineNavTreatment(line: InvoiceLineItem, explicit: NavLineItemExt
   }
 }
 
+/**
+ * NAV validation #69: an EUFAD37 (intra-EU B2B service) line needs
+ * customerVatStatus OTHER with a communityVatNumber; a KBAET (intra-EU supply
+ * of goods) line needs the buyer's community VAT number too (Számlázz.hu
+ * guide). Refuse rather than send a report NAV will reject.
+ */
+function assertCommunityBuyerForEuCases(
+  invoice: Invoice & NavInvoiceExtra,
+  lineExtras: Record<string, NavLineItemExtra>
+): void {
+  const needsCommunityBuyer = invoice.lineItems.some((line) => {
+    const extra = lineExtras[line.id];
+    const explicitCase = extra?.vatExemption?.case ?? extra?.vatOutOfScope?.case;
+    const code = explicitCase ?? line.vatCategory;
+    return code === "EUFAD37" || code === "KBAET";
+  });
+  if (!needsCommunityBuyer) return;
+  const customer = invoice.customer ?? deriveNavCustomer(resolveNavBuyer(invoice, null));
+  if (customer.vatStatus !== "OTHER" || !customer.communityVatNumber) {
+    throw new Error(
+      "EUFAD37/KBAET lines require a buyer with customerVatStatus OTHER and a community VAT number (NAV validation #69)."
+    );
+  }
+}
+
 function formatAmount(value: number): string {
   return (Math.round(value * 100) / 100).toFixed(2);
 }
@@ -500,6 +525,7 @@ export function buildNavInvoiceXml(
     );
   }
   const rate = rateResolution.rate;
+  assertCommunityBuyerForEuCases(invoice, lineExtras);
 
   // Precedence: an explicit NavInvoiceExtra override wins, then the real
   // teljesítés dátuma column (fulfillmentDate), then issueDate as the last

@@ -103,11 +103,30 @@ export function defaultVatExemptionReason(category: VatCategory): string | undef
 /** Reason to print on the PDF/preview: an explicit override wins, else the category default. */
 export function resolveVatExemptionReason(
   category: VatCategory,
-  explicitReason?: string
+  explicitReason?: string,
+  language?: string | null
 ): string | undefined {
   const trimmed = explicitReason?.trim();
   if (trimmed) return trimmed;
+  if (category === "EUFAD37") return euReverseChargeText(language);
   return defaultVatExemptionReason(category);
+}
+
+/**
+ * Art. 226(11a) reverse-charge mention (verified phrases, docs/research/
+ * 2026-12-05-invoice-texts-de-fr-es.md §3.1): Hungarian first, then the
+ * invoice language when it is not Hungarian.
+ */
+const REVERSE_CHARGE_BY_LANGUAGE: Record<string, string> = {
+  en: "Reverse charge",
+  de: "Steuerschuldnerschaft des Leistungsempfängers",
+  fr: "Autoliquidation",
+  es: "Inversión del sujeto pasivo",
+};
+
+function euReverseChargeText(language?: string | null): string {
+  const foreign = language ? REVERSE_CHARGE_BY_LANGUAGE[language] : undefined;
+  return foreign ? `Fordított adózás / ${foreign}` : "Fordított adózás";
 }
 
 /** Short label printed in the VAT column instead of a percentage for non-"normal" categories. */

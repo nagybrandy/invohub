@@ -70,6 +70,15 @@ export async function PATCH(
         422
       );
     }
+    if (result.reason === "legacy_vat_category") {
+      return jsonApiResponse(
+        {
+          error: "A line uses the retired AHK VAT category; choose a valid NAV code (e.g. KBAET or EUE).",
+          code: "legacyVatCategory",
+        },
+        422
+      );
+    }
     if (result.reason === "company_profile_incomplete") {
       return jsonApiResponse(
         {

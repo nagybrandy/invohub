@@ -89,6 +89,14 @@ describe("buildDocumentContent", () => {
     expect(eur.totalsRows.map((r) => r.label)).toEqual(["Nettó összesen", "ÁFA összesen", "ÁFA összege forintban"]);
   });
 
+  it("prints the Art. 226(11a) reverse-charge phrase in the invoice language for EUFAD37", () => {
+    const line = makeLineItem({ vatCategory: "EUFAD37", vatRate: 0 });
+    expect(content({ lineItems: [line] }).exemptionReasons).toEqual(["Fordított adózás"]);
+    expect(content({ lineItems: [line], language: "en" }).exemptionReasons).toEqual([
+      "Fordított adózás / Reverse charge",
+    ]);
+  });
+
   it("formats rows like the legacy renderer (quantity + unit, VAT cell as rate or category)", () => {
     const c = content({
       lineItems: [

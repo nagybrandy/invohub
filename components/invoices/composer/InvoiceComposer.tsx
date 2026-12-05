@@ -423,6 +423,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
         onAddFromProduct={composer.addLineItemFromProduct}
         onRemove={composer.removeLineItem}
         isModification={invoice?.documentType === "modify"}
+        buyer={{ taxNumber: composer.clientTaxNumber, euVatNumber: composer.clientEuVatNumber }}
         error={errors.lineItems}
         focusField={focusField}
         onFocusHandled={clearFocusField}

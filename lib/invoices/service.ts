@@ -9,7 +9,8 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
+import { isLegacyVatCategory } from "@/lib/invoices/vat";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId } from "@/lib/id";
@@ -39,7 +40,7 @@ import type {
 } from "@/lib/invoices/types";
 import { hasBuyerAddress, hasInvoiceNumber } from "@/lib/invoices/types";
 
-export { InvoiceAlreadyFinalizedError };
+export { InvoiceAlreadyFinalizedError, LegacyVatCategoryError };
 
 export type InvoiceListOptions = {
   limit?: number;
@@ -444,6 +445,9 @@ export async function upsertInvoice(
     if (existing && isIssuedAndNumbered(existing)) {
       throw new InvoiceAlreadyFinalizedError(existing.invoiceNumber);
     }
+    if (data.lineItems.some((line) => isLegacyVatCategory(line.vatCategory))) {
+      throw new LegacyVatCategoryError();
+    }
     const issuer = await assertCompanyProfileComplete(userId);
     // The PDF appearance as of issuance is frozen onto the document in the
     // same write that numbers it, so a later template change never restyles it.
@@ -477,6 +481,7 @@ export type FinalizeInvoiceResult =
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "buyer_address_missing" }
+  | { ok: false; reason: "legacy_vat_category" }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
 
 /**
@@ -521,6 +526,9 @@ export async function finalizeInvoice(
   } catch (error) {
     if (error instanceof CompanyProfileIncompleteError) {
       return { ok: false, reason: "company_profile_incomplete", missingFields: error.missingFields };
+    }
+    if (error instanceof LegacyVatCategoryError) {
+      return { ok: false, reason: "legacy_vat_category" };
     }
     // Lost a race against a concurrent finalize of the same draft — the
     // transaction rolled back without taking a number.

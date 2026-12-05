@@ -8,7 +8,7 @@
 import * as React from "react";
 import { ItemSelect } from "@/components/invoices/composer/ItemSelect";
 import { parseVatSelectValue, vatSelectValue } from "@/components/invoices/composer/composer-view";
-import { ADVANCED_VAT_CATEGORIES, COMMON_VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
+import { ADVANCED_VAT_CATEGORIES, COMMON_VAT_CATEGORIES, isLegacyVatCategory, VAT_RATES } from "@/lib/invoices/vat";
 import type { VatCategory, VatRate } from "@/lib/invoices/types";
 
 /** Taxed rates, highest first, as they read in an invoice dropdown. */
@@ -38,8 +38,13 @@ export function VatCategoryPicker({
     () => [
       ...RATE_OPTIONS_DESC.map((r) => ({ value: vatSelectValue("normal", r), label: `${r}%` })),
       ...SPECIAL_CATEGORIES.map((c) => ({ value: vatSelectValue(c, 0), label: t(`invoices.vat.category.${c}`) })),
+      // A stored line may still carry the retired AHK: list it so it displays,
+      // but never offer it for a new choice.
+      ...(isLegacyVatCategory(category)
+        ? [{ value: vatSelectValue(category, 0), label: t(`invoices.vat.category.${category}`) }]
+        : []),
     ],
-    [t]
+    [t, category]
   );
 
   const current = vatSelectValue(category, rate);

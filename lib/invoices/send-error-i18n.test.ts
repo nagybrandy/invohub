@@ -18,6 +18,7 @@ describe("SEND_INVOICE_ERROR_I18N_KEY", () => {
     "noRecipient",
     "buyerAddressMissing",
     "companyProfileIncomplete",
+    "legacyVatCategory",
     "templateNotFound",
     "pdfFailed",
     "emailSendFailed",

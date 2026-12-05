@@ -99,3 +99,24 @@ describe("NAV exemption codes", () => {
     expect(navVatTreatmentFor("AHK")).toEqual({ kind: "unsupported" });
   });
 });
+
+describe("EUFAD37 reverse-charge text per invoice language (Art. 226(11a))", () => {
+  it.each([
+    [undefined, "Fordított adózás"],
+    ["hu", "Fordított adózás"],
+    ["en", "Fordított adózás / Reverse charge"],
+    ["de", "Fordított adózás / Steuerschuldnerschaft des Leistungsempfängers"],
+    ["fr", "Fordított adózás / Autoliquidation"],
+    ["es", "Fordított adózás / Inversión del sujeto pasivo"],
+  ])("language %s -> %s", (language, expected) => {
+    expect(resolveVatExemptionReason("EUFAD37", undefined, language)).toBe(expected);
+  });
+
+  it("an explicit reason still wins", () => {
+    expect(resolveVatExemptionReason("EUFAD37", "Custom", "en")).toBe("Custom");
+  });
+
+  it("does not change other categories", () => {
+    expect(resolveVatExemptionReason("AAM", undefined, "en")).toBe("Alanyi adómentes");
+  });
+});
