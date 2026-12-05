@@ -88,6 +88,7 @@ function render(overrides: Partial<React.ComponentProps<typeof StepLineItems>> =
         onAddFromProduct={onAddFromProduct}
         onRemove={onRemove}
         isModification={overrides.isModification}
+        buyer={overrides.buyer}
         error={overrides.error}
         focusField={overrides.focusField}
         onFocusHandled={overrides.onFocusHandled}
@@ -246,5 +247,28 @@ describe("StepLineItems — messages and requests", () => {
     });
     expect(byTestID(tree.root, "row-a")[0].props.accessibilityHint).toContain("focus:true");
     expect(byTestID(tree.root, "row-b")[0].props.accessibilityHint).toContain("focus:false");
+  });
+});
+
+describe("StepLineItems — VAT code guidance", () => {
+  const line = (vatCategory: "AAM" | "AHK" | "EUFAD37" | "normal") =>
+    makeLineItem({ id: "l1", description: "x", vatCategory, vatRate: vatCategory === "normal" ? 27 : 0 });
+
+  it("shows a required re-selection notice for a legacy AHK line", () => {
+    const { tree } = render({ lineItems: [line("AHK")] });
+    expect(byTestID(tree.root, "line-0-vat-notice-legacyReselect").length).toBeGreaterThan(0);
+    expect(json(tree)).toContain("invoices.vat.legacyReselect");
+  });
+
+  it("warns on EUFAD37 when the buyer has no EU VAT number, and not when they have one", () => {
+    const missing = render({ lineItems: [line("EUFAD37")], buyer: { taxNumber: "12345678-1-23" } });
+    expect(json(missing.tree)).toContain("invoices.vat.buyerCommunityVatMissing");
+    const ok = render({ lineItems: [line("EUFAD37")], buyer: { euVatNumber: "DE123456789" } });
+    expect(json(ok.tree)).not.toContain("invoices.vat.buyerCommunityVatMissing");
+  });
+
+  it("shows the short help hint for a special code, none for a taxed line", () => {
+    expect(json(render({ lineItems: [line("AAM")] }).tree)).toContain("invoices.vat.hint.AAM");
+    expect(json(render({ lineItems: [line("normal")] }).tree)).not.toContain("invoices.vat.hint");
   });
 });

@@ -9,7 +9,7 @@ import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/se
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import {
   CompanyProfileIncompleteError,
@@ -147,6 +147,12 @@ export async function PATCH(
         },
         422
       );
+    }
+    if (error instanceof EuBuyerVatNumberMissingError) {
+      return jsonResponse({ error: error.message, code: error.code }, 422);
+    }
+    if (error instanceof LegacyVatCategoryError) {
+      return jsonResponse({ error: error.message, code: error.code }, 422);
     }
     if (error instanceof InvoiceAlreadyFinalizedError) {
       // Lost a race against a concurrent finalize of the same draft: the

@@ -162,7 +162,10 @@ import {
   findInvoicesReferencing,
   findLiveConversionsForProformas,
   listInvoicesInDateRange,
+  EuBuyerVatNumberMissingError,
+  LegacyVatCategoryError,
   markInvoicePaid,
+  upsertInvoice,
   getInvoiceStats,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
@@ -955,5 +958,124 @@ describe("getInvoiceStats — 'E hónapban kiállítva' means issued, not everyt
     expect(stats.count).toBe(3);
     expect(stats.thisMonthCount).toBe(1);
     expect(stats.monthlyTotal).toBe(127_000);
+  });
+});
+
+describe("legacy AHK VAT category is rejected before a number is assigned", () => {
+  it("upsertInvoice throws LegacyVatCategoryError and never allocates a number", async () => {
+    mockSelectQueue = [[]];
+    const draft = makeInvoice({
+      id: "inv-ahk",
+      status: "unpaid",
+      invoiceNumber: "",
+      lineItems: [makeLineItem({ vatCategory: "AHK", vatRate: 0 })],
+    });
+    await expect(upsertInvoice("user-1", draft)).rejects.toThrow(LegacyVatCategoryError);
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("finalizeInvoice returns legacy_vat_category", async () => {
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "AHK" })],
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "AHK" })],
+    ];
+    const result = await finalizeInvoice("user-1", "inv-1");
+    expect(result).toEqual({ ok: false, reason: "legacy_vat_category" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("legacy AHK: storno and helyesbítő of an already-issued AHK invoice", () => {
+  const ahkSource = () =>
+    makeInvoice({
+      id: "inv-orig",
+      invoiceNumber: "INV-2026-001",
+      lineItems: [makeLineItem({ vatCategory: "AHK", vatRate: 0 })],
+    });
+
+  it("createStornoInvoice mirrors the AHK lines and does not throw", async () => {
+    mockSequenceQueue = [2];
+    mockSelectQueue = [
+      [],
+      [
+        dbInvoiceRow({
+          id: "storno-inv-id",
+          invoiceNumber: "INV-2026-002",
+          documentType: "storno",
+          status: "sent",
+          originalInvoiceId: "inv-orig",
+        }),
+      ],
+      [dbLineItemRow({ id: "storno-line-id", invoiceId: "storno-inv-id", quantity: "-2", vatCategory: "AHK" })],
+    ];
+    const saved = await createStornoInvoice("user-1", ahkSource());
+    expect(saved.documentType).toBe("storno");
+    expect(saved.lineItems[0].vatCategory).toBe("AHK");
+  });
+
+  it("createModificationDraft saves the draft (re-picking happens at finalize, which returns 422)", async () => {
+    mockSelectQueue = [
+      [],
+      [],
+      [
+        dbInvoiceRow({
+          id: "modify-inv-id",
+          invoiceNumber: "",
+          documentType: "modify",
+          status: "draft",
+          modifiesInvoiceId: "inv-orig",
+          modificationIndex: 1,
+        }),
+      ],
+      [dbLineItemRow({ id: "modify-line-id", invoiceId: "modify-inv-id", vatCategory: "AHK" })],
+    ];
+    await expect(createModificationDraft("user-1", ahkSource())).resolves.toBeDefined();
+  });
+
+  it("a finalized helyesbítő that still carries AHK is rejected with LegacyVatCategoryError", async () => {
+    mockSelectQueue = [[]];
+    const modify = makeInvoice({
+      id: "mod-1",
+      documentType: "modify",
+      status: "unpaid",
+      invoiceNumber: "",
+      lineItems: [makeLineItem({ vatCategory: "AHK", vatRate: 0 })],
+    });
+    await expect(upsertInvoice("user-1", modify)).rejects.toThrow(LegacyVatCategoryError);
+  });
+});
+
+describe("EUFAD37/KBAET buyer check runs before a number is allocated", () => {
+  const eu = (category: "EUFAD37" | "KBAET", buyer: Record<string, unknown>) =>
+    makeInvoice({
+      id: "inv-eu",
+      status: "unpaid",
+      invoiceNumber: "",
+      clientTaxNumber: undefined,
+      clientEuVatNumber: undefined,
+      ...buyer,
+      lineItems: [makeLineItem({ vatCategory: category, vatRate: 0 })],
+    });
+
+  it.each(["EUFAD37", "KBAET"] as const)("upsertInvoice rejects %s for a buyer without an EU VAT number", async (category) => {
+    mockSelectQueue = [[]];
+    await expect(upsertInvoice("user-1", eu(category, { clientTaxNumber: "12345678-1-23" }))).rejects.toThrow(
+      EuBuyerVatNumberMissingError
+    );
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+
+  it("finalizeInvoice returns eu_buyer_vat_missing", async () => {
+    const row = { id: "inv-1", status: "draft", invoiceNumber: "", clientTaxNumber: null, clientEuVatNumber: null };
+    mockSelectQueue = [
+      [dbInvoiceRow(row)],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "EUFAD37" })],
+      [dbInvoiceRow(row)],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "EUFAD37" })],
+    ];
+    expect(await finalizeInvoice("user-1", "inv-1")).toEqual({ ok: false, reason: "eu_buyer_vat_missing" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 });

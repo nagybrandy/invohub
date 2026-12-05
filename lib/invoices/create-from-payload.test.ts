@@ -35,6 +35,7 @@ import {
   validateExternalInvoiceInput,
   type ExternalInvoiceInput,
 } from "@/lib/invoices/create-from-payload";
+import { LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
@@ -449,6 +450,21 @@ describe("updateDraftInvoiceFromPayload", () => {
     expect(result.invoice.clientName).toBe("Updated Kft.");
     expect(result.invoice.lineItems[0].description).toBe("New line");
     expect(mockUpsertInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces legacy_vat_category instead of throwing when a line still carries AHK", async () => {
+    mockGetInvoiceById.mockResolvedValue(makeInvoice({ id: "inv-1", status: "draft" }));
+    mockUpsertInvoice.mockRejectedValueOnce(new LegacyVatCategoryError());
+
+    const result = await updateDraftInvoiceFromPayload("user-1", "inv-1", {
+      ...validBody,
+      status: "sent",
+      clientZipCode: "1011",
+      clientCity: "Budapest",
+      clientAddress: "Fő utca 1.",
+    });
+
+    expect(result).toEqual({ ok: false, reason: "legacy_vat_category" });
   });
 
   it("surfaces company_profile_incomplete instead of throwing when upsertInvoice refuses to number the draft", async () => {

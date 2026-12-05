@@ -22,7 +22,7 @@ export const DRAFT_PREVIEW_MAX_LINE_ITEMS = 200;
 
 const DOCUMENT_TYPES: InvoiceDocumentType[] = ["invoice", "proforma", "advance", "storno", "modify"];
 const PAYMENT_METHODS: PaymentMethod[] = ["transfer", "cash", "card", "other"];
-const VAT_CATEGORIES: VatCategory[] = ["normal", "AAM", "TAM", "KBAET", "AHK", "FAD", "ATK"];
+const VAT_CATEGORIES: VatCategory[] = ["normal", "AAM", "TAM", "KBAET", "KBAUK", "AHK", "FAD", "EUFAD37", "ATK"];
 const VAT_RATES: VatRate[] = [0, 5, 18, 27];
 
 type Parsed = { ok: true; invoice: Invoice } | { ok: false; error: string };

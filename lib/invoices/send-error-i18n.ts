@@ -13,6 +13,8 @@ export const SEND_INVOICE_ERROR_I18N_KEY: Record<string, string> = {
   noRecipient: "invoices.errors.noRecipient",
   buyerAddressMissing: "invoices.errors.buyerAddressRequired",
   companyProfileIncomplete: "invoices.composer.companyProfileIncomplete",
+  legacyVatCategory: "invoices.errors.legacyVatCategory",
+  euBuyerVatNumberMissing: "invoices.vat.buyerCommunityVatMissing",
   templateNotFound: "invoices.errors.templateNotFound",
   pdfFailed: "invoices.errors.pdfFailed",
   emailSendFailed: "invoices.errors.emailSendFailed",

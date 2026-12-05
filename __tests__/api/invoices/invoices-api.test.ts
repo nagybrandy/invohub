@@ -44,7 +44,7 @@ import {
   upsertInvoice,
 } from "@/lib/invoices/service";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockSession = requireSession as jest.MockedFunction<typeof requireSession>;
@@ -198,6 +198,28 @@ describe("POST /api/invoices", () => {
     expect(response.status).toBe(422);
     expect(body.code).toBe("companyProfileIncomplete");
     expect(body.missingFields).toEqual(["taxNumber", "zipCode", "city", "address"]);
+  });
+
+  it("returns 422 with code legacyVatCategory when a line still carries the retired AHK code", async () => {
+    mockUpsert.mockRejectedValue(new LegacyVatCategoryError());
+
+    const response = await POST(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          clientName: "Acme Kft.",
+          clientZipCode: "1011",
+          clientCity: "Budapest",
+          clientAddress: "Fő utca 1.",
+          status: "unpaid",
+          lineItems: [],
+        }),
+      })
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.code).toBe("legacyVatCategory");
   });
 
   it("returns 409 invoiceFinalized when the posted id was already finalized by a concurrent request", async () => {

@@ -10,7 +10,7 @@ import {
   createInvoiceFromPayload,
   type ExternalInvoiceInput,
 } from "@/lib/invoices/create-from-payload";
-import { BuyerAddressMissingError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, EuBuyerVatNumberMissingError, LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { INVOICE_LIST_LIMIT, INVOICE_LIST_MAX_LIMIT } from "@/lib/invoices/constants";
 import { normalizeInvoiceListFilters } from "@/lib/invoices/list-query";
 import { CompanyProfileIncompleteError, listInvoices } from "@/lib/invoices/service";
@@ -103,6 +103,12 @@ async function createInvoiceAndSideEffects(
     };
   } catch (e) {
     if (e instanceof BuyerAddressMissingError) {
+      return { status: 422, body: { error: e.message, code: e.code } };
+    }
+    if (e instanceof EuBuyerVatNumberMissingError) {
+      return { status: 422, body: { error: e.message, code: e.code } };
+    }
+    if (e instanceof LegacyVatCategoryError) {
       return { status: 422, body: { error: e.message, code: e.code } };
     }
     if (e instanceof CompanyProfileIncompleteError) {

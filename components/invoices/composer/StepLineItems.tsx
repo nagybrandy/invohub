@@ -24,6 +24,7 @@ import {
   isCompactWidth,
   lineItemLayoutForWidth,
 } from "@/components/invoices/composer/grid-columns";
+import { vatCategoryHintKey, vatNoticeKey, vatNoticesForLine, type VatNoticeBuyer } from "@/lib/invoices/vat-notices";
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { InvoiceCurrency, InvoiceLineItem } from "@/lib/invoices/types";
 import type { UnitPriceMode } from "@/lib/invoices/unit-price";
@@ -39,6 +40,7 @@ export function StepLineItems({
   onAddFromProduct,
   onRemove,
   isModification = false,
+  buyer = {},
   error,
   focusField,
   onFocusHandled,
@@ -57,6 +59,8 @@ export function StepLineItems({
    * and lets a quantity stay negative instead of being clamped to 0.
    */
   isModification?: boolean;
+  /** Buyer tax data, for the EU-code warnings (validation #69). */
+  buyer?: VatNoticeBuyer;
   /** "Legalább egy tételt adj meg." — shown under the rows. */
   error?: string;
   /** The composer's focusField; "lineItem-0-description" focuses the first description. */
@@ -149,6 +153,31 @@ export function StepLineItems({
             />
           ))}
         </Box>
+
+        {lineItems.map((item, index) => {
+          const hintKey = vatCategoryHintKey(item.vatCategory);
+          const notices = vatNoticesForLine(item.vatCategory, buyer);
+          if (!hintKey && notices.length === 0) return null;
+          return (
+            <Box key={`${item.id}-vat-guidance`} className="mt-2 gap-1" testID={`line-${index}-vat-guidance`}>
+              {notices.map((kind) => (
+                <Text
+                  key={kind}
+                  accessibilityRole="alert"
+                  className="text-[13px] font-semibold text-err"
+                  testID={`line-${index}-vat-notice-${kind}`}
+                >
+                  {t(vatNoticeKey(kind))}
+                </Text>
+              ))}
+              {hintKey && notices.length === 0 ? (
+                <Text className="text-[13px] text-muted-ink" testID={`line-${index}-vat-hint`}>
+                  {t(hintKey)}
+                </Text>
+              ) : null}
+            </Box>
+          );
+        })}
 
         {error ? (
           <Text accessibilityRole="alert" className="mt-2 text-[13px] font-semibold text-err" testID="composer-items-error">

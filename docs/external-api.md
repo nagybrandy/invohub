@@ -163,7 +163,7 @@ Draft vagy azonnal véglegesített számlát hoz létre. Alapértelmezetten **ne
 | `lineItems[].quantity` | number | igen | Mennyiség |
 | `lineItems[].unitPrice` | number | igen | Egységár |
 | `lineItems[].vatRate` | `0 \| 5 \| 18 \| 27` | nem | ÁFA % (default: `27`) |
-| `lineItems[].vatCategory` | string | nem | `normal`, `AAM`, `TAM`, `KBAET`, `AHK`, `FAD`, `ATK`; ha kihagyod: `AAM` alanyi adómentes cégprofilnál, különben `normal`. Nem `normal` kategóriánál a `vatRate` 0 lesz |
+| `lineItems[].vatCategory` | string | nem | `normal`, `AAM`, `TAM`, `KBAET`, `KBAUK`, `FAD`, `EUFAD37`, `ATK` (a régi `AHK` már nem érvényes NAV-kód, beküldése elutasításra kerül); ha kihagyod: `AAM` alanyi adómentes cégprofilnál, különben `normal`. Nem `normal` kategóriánál a `vatRate` 0 lesz |
 | `lineItems[].vatExemptionReason` | string | nem | Mentesség/fordított adózás indoklása (opcionális szöveg) |
 | `lineItems[].unit` | string | nem | Mértékegység (pl. `db`, `óra`, `nap`) — a PDF/HTML a mennyiség mellett jeleníti meg |
 | `invoiceNumber` | string | nem | Egyedi szám; ha nincs, auto-generált véglegesítéskor |
