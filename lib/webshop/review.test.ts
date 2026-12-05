@@ -1,0 +1,183 @@
+const queue: unknown[] = [];
+const calls: { op: string; args: unknown[] }[] = [];
+jest.mock("@/db", () => {
+  const make = (): unknown =>
+    new Proxy(
+      {},
+      {
+        get: (_t, prop: string) => {
+          if (prop === "then") {
+            return (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+              Promise.resolve(queue.shift()).then(res, rej);
+          }
+          return (...args: unknown[]) => {
+            calls.push({ op: prop, args });
+            return make();
+          };
+        },
+      },
+    );
+  return { db: make() };
+});
+
+const mockGetInvoice = jest.fn();
+const mockFinalize = jest.fn();
+const mockMarkPaid = jest.fn();
+const mockDeleteDraft = jest.fn();
+const mockAutoSubmit = jest.fn();
+jest.mock("@/lib/invoices/service", () => ({
+  getInvoiceById: (...a: unknown[]) => mockGetInvoice(...a),
+  finalizeInvoice: (...a: unknown[]) => mockFinalize(...a),
+  markInvoicePaid: (...a: unknown[]) => mockMarkPaid(...a),
+  deleteDraftInvoiceById: (...a: unknown[]) => mockDeleteDraft(...a),
+}));
+jest.mock("@/lib/nav/auto-submit", () => ({
+  autoSubmitToNavOnFinalize: (...a: unknown[]) => mockAutoSubmit(...a),
+}));
+
+import { discardReviewItem, issueReviewItem, listReview } from "@/lib/webshop/review";
+
+const T = new Date("2026-12-05T10:00:00.000Z");
+const link = (over: Record<string, unknown> = {}) => ({
+  id: "l1",
+  connectionId: "c1",
+  userId: "u1",
+  externalOrderId: "1241",
+  externalOrderNumber: "#1241",
+  invoiceId: "inv1",
+  state: "draft",
+  reasons: [{ code: "euConsumerOss", blocking: false }],
+  orderTotal: "23900",
+  currency: "HUF",
+  paidAt: null,
+  createdAt: T,
+  updatedAt: T,
+  ...over,
+});
+const invoice = (over: Record<string, unknown> = {}) => ({
+  id: "inv1",
+  status: "draft",
+  invoiceNumber: "",
+  clientName: "Kiss Anna",
+  clientZipCode: "1111",
+  clientCity: "Budapest",
+  clientAddress: "Fő u. 1",
+  fulfillmentDate: "2026-12-01",
+  updatedAt: T.toISOString(),
+  lineItems: [],
+  ...over,
+});
+
+beforeEach(() => {
+  queue.length = 0;
+  calls.length = 0;
+  jest.resetAllMocks();
+});
+
+describe("listReview", () => {
+  it("lists draft links with refreshed reasons, shop name and per-reason counts", async () => {
+    queue.push([
+      { link: link(), connectionName: "Minta Bolt" },
+      { link: link({ id: "l2", invoiceId: "inv2", reasons: [{ code: "missingAddress", blocking: true }] }), connectionName: "Minta Bolt" },
+    ]);
+    mockGetInvoice.mockImplementation(async (_u: string, id: string) =>
+      id === "inv1" ? invoice() : invoice({ id: "inv2", clientZipCode: "" }),
+    );
+    const out = await listReview("u1", {});
+    expect(out.items.map((i) => i.id)).toEqual(["l1", "l2"]);
+    expect(out.items[0]).toMatchObject({ shopName: "Minta Bolt", buyerName: "Kiss Anna", blocking: false });
+    expect(out.items[1].blocking).toBe(true);
+    expect(out.counts).toEqual({ euConsumerOss: 1, missingAddress: 1 });
+  });
+
+  it("drops a reason the edit resolved", async () => {
+    queue.push([{ link: link({ reasons: [{ code: "missingAddress", blocking: true }] }), connectionName: "S" }]);
+    mockGetInvoice.mockResolvedValue(invoice());
+    const out = await listReview("u1", {});
+    expect(out.items[0].reasons).toEqual([]);
+    expect(out.items[0].blocking).toBe(false);
+  });
+
+  it("filters by reason code after refreshing", async () => {
+    queue.push([
+      { link: link(), connectionName: "S" },
+      { link: link({ id: "l2", invoiceId: "inv2", reasons: [{ code: "thirdCountry", blocking: false }] }), connectionName: "S" },
+    ]);
+    mockGetInvoice.mockResolvedValue(invoice());
+    const out = await listReview("u1", { reason: "thirdCountry" });
+    expect(out.items.map((i) => i.id)).toEqual(["l2"]);
+    expect(out.counts).toEqual({ euConsumerOss: 1, thirdCountry: 1 });
+  });
+});
+
+describe("issueReviewItem", () => {
+  it("refuses while a blocking reason remains and never finalizes", async () => {
+    queue.push([link({ reasons: [{ code: "unsupportedOrder", blocking: true }] })]);
+    mockGetInvoice.mockResolvedValue(invoice());
+    expect(await issueReviewItem("u1", "l1")).toEqual({ ok: false, reason: "blocking" });
+    expect(mockFinalize).not.toHaveBeenCalled();
+  });
+
+  it("finalizes through the normal path, submits to NAV under its own gating, marks paid and updates the link", async () => {
+    queue.push([link({ paidAt: T })]);
+    queue.push(undefined);
+    const before = invoice();
+    const after = invoice({ status: "unpaid", invoiceNumber: "INV-1" });
+    mockGetInvoice.mockResolvedValue(before);
+    mockFinalize.mockResolvedValue({ ok: true, invoice: after });
+    mockMarkPaid.mockResolvedValue({ ...after, status: "paid" });
+    const out = await issueReviewItem("u1", "l1");
+    expect(mockFinalize).toHaveBeenCalledWith("u1", "inv1");
+    expect(mockAutoSubmit).toHaveBeenCalledWith("u1", before, after);
+    expect(mockMarkPaid).toHaveBeenCalledWith("u1", "inv1", { paidAt: T.toISOString() });
+    expect(out).toMatchObject({ ok: true });
+    const set = calls.find((c) => c.op === "set")?.args[0] as Record<string, unknown>;
+    expect(set).toMatchObject({ state: "finalized" });
+  });
+
+  it("does not mark paid when the order was unpaid", async () => {
+    queue.push([link()]);
+    queue.push(undefined);
+    mockGetInvoice.mockResolvedValue(invoice());
+    mockFinalize.mockResolvedValue({ ok: true, invoice: invoice({ status: "unpaid" }) });
+    await issueReviewItem("u1", "l1");
+    expect(mockMarkPaid).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft and reports why finalize failed", async () => {
+    queue.push([link()]);
+    mockGetInvoice.mockResolvedValue(invoice());
+    mockFinalize.mockResolvedValue({ ok: false, reason: "company_profile_incomplete", missingFields: ["taxNumber"] });
+    expect(await issueReviewItem("u1", "l1")).toEqual({ ok: false, reason: "company_profile_incomplete" });
+    expect(calls.some((c) => c.op === "set")).toBe(false);
+  });
+
+  it("is not_found for a missing or non-draft link", async () => {
+    queue.push([]);
+    expect(await issueReviewItem("u1", "nope")).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("discardReviewItem", () => {
+  it("deletes the draft invoice and marks the link discarded", async () => {
+    queue.push([link()]);
+    queue.push(undefined);
+    mockDeleteDraft.mockResolvedValue("deleted");
+    expect(await discardReviewItem("u1", "l1")).toEqual({ ok: true });
+    expect(mockDeleteDraft).toHaveBeenCalledWith("u1", "inv1");
+    const set = calls.find((c) => c.op === "set")?.args[0] as Record<string, unknown>;
+    expect(set).toMatchObject({ state: "discarded" });
+  });
+
+  it("does not discard when the invoice is no longer a draft", async () => {
+    queue.push([link()]);
+    mockDeleteDraft.mockResolvedValue("not_draft");
+    expect(await discardReviewItem("u1", "l1")).toEqual({ ok: false, reason: "not_draft" });
+    expect(calls.some((c) => c.op === "set")).toBe(false);
+  });
+
+  it("is not_found for an unknown link", async () => {
+    queue.push([]);
+    expect(await discardReviewItem("u1", "x")).toEqual({ ok: false, reason: "not_found" });
+  });
+});

@@ -50,6 +50,7 @@ export async function findConnectionByApiKeyId(apiKeyId: string): Promise<Connec
   return {
     id: row.id,
     userId: row.userId,
+    name: row.name,
     status: row.status,
     settings: (row.settings as ConnectionRecord["settings"]) ?? {},
     createdAt: row.createdAt.toISOString(),

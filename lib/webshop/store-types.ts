@@ -37,6 +37,8 @@ export type LinkPatch = Partial<{
 export type ConnectionRecord = {
   id: string;
   userId: string;
+  /** Shop display name (set by the store; optional for in-memory test stores). */
+  name?: string;
   status: string;
   settings: { autoFinalize?: boolean; paymentTermDays?: number };
   createdAt: string;
