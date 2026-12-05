@@ -1,5 +1,10 @@
 // lib/invoices/advance-guard.test.ts
-import { AdvanceDeductionError, advanceDeductionErrorResponse, resolveAdvanceDeductions } from "@/lib/invoices/advance-guard";
+import {
+  AdvanceDeductionError,
+  advanceDeductionErrorResponse,
+  resolveAdvanceDeductions,
+  resolveMirroredDeductions,
+} from "@/lib/invoices/advance-guard";
 import { buildDeductionLines } from "@/lib/invoices/advance-deduction";
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { Invoice } from "@/lib/invoices/types";
@@ -118,5 +123,61 @@ describe("resolveAdvanceDeductions", () => {
     expect(lines.filter((l) => l.advanceDeduction)).toHaveLength(2);
     expect(d.loadAdvance).toHaveBeenCalledTimes(2);
     expect(d.findDeducted).toHaveBeenCalledWith(["adv-1", "adv-2"], "fin-1");
+  });
+});
+
+describe("resolveMirroredDeductions (storno / helyesbítő of a final invoice)", () => {
+  const adv = advance();
+  const original = (): Invoice =>
+    makeInvoice({
+      id: "fin-1",
+      invoiceNumber: "INV-2026-009",
+      status: "unpaid",
+      lineItems: [makeLineItem({ id: "full", quantity: 1, unitPrice: 1000000 }), ...buildDeductionLines(adv)],
+    });
+  const mirror = (orig: Invoice, over: Partial<Invoice> = {}): Invoice =>
+    makeInvoice({
+      id: "mod-1",
+      documentType: "modify",
+      status: "draft",
+      invoiceNumber: "",
+      modifiesInvoiceId: orig.id,
+      // reversing line + editable copy per original line (helyesbítő draft shape)
+      lineItems: orig.lineItems.flatMap((l) => [
+        { ...l, id: `${l.id}-rev`, quantity: -1 },
+        { ...l, id: `${l.id}-copy`, quantity: 1 },
+      ]),
+      ...over,
+    });
+
+  it("passes an honest mirror and takes the deduction snapshot from the original, not the client", () => {
+    const orig = original();
+    const m = mirror(orig);
+    const tampered = m.lineItems.map((l) =>
+      l.advanceDeduction ? { ...l, advanceDeduction: { ...l.advanceDeduction, advanceExchangeRate: 9 } } : l
+    );
+    const lines = resolveMirroredDeductions({ ...m, lineItems: tampered }, orig);
+    const ded = lines.filter((l) => l.advanceDeduction);
+    expect(ded).toHaveLength(2);
+    expect(ded.every((l) => l.advanceDeduction!.advanceExchangeRate === 1)).toBe(true);
+  });
+
+  it("refuses a deduction of an advance the original never deducted (forged advanceInvoiceId)", () => {
+    const orig = original();
+    const m = mirror(orig);
+    const forged = m.lineItems.map((l) =>
+      l.advanceDeduction ? { ...l, advanceDeduction: { ...l.advanceDeduction, advanceInvoiceId: "other-adv" } } : l
+    );
+    expect(() => resolveMirroredDeductions({ ...m, lineItems: forged }, orig)).toThrow(AdvanceDeductionError);
+  });
+
+  it("refuses altered amounts, a bumped quantity, or no original at all", () => {
+    const orig = original();
+    const m = mirror(orig);
+    const amount = m.lineItems.map((l) => (l.advanceDeduction ? { ...l, unitPrice: -1 } : l));
+    expect(() => resolveMirroredDeductions({ ...m, lineItems: amount }, orig)).toThrow(AdvanceDeductionError);
+    const qty = m.lineItems.map((l) => (l.advanceDeduction ? { ...l, quantity: 5 } : l));
+    expect(() => resolveMirroredDeductions({ ...m, lineItems: qty }, orig)).toThrow(AdvanceDeductionError);
+    expect(() => resolveMirroredDeductions(m, null)).toThrow(AdvanceDeductionError);
   });
 });

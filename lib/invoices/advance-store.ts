@@ -20,10 +20,12 @@ import type { Invoice } from "@/lib/invoices/types";
 export async function findDeductedAdvanceIds(
   userId: string,
   advanceIds: string[],
-  exceptInvoiceId?: string
+  exceptInvoiceId?: string,
+  /** The write transaction when called from a save (reads its own locks); the bare client otherwise. */
+  executor: Pick<typeof db, "select"> = db
 ): Promise<Set<string>> {
   if (advanceIds.length === 0) return new Set();
-  const rows = await db
+  const rows = await executor
     .select({
       advanceInvoiceId: invoiceLineItem.advanceInvoiceId,
       invoiceId: invoice.id,

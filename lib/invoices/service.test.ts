@@ -1010,8 +1010,27 @@ describe("upsertInvoice — végszámla advance deductions", () => {
       [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
     ];
     await upsertInvoice("user-1", finalDraft());
-    expect(mockFindDeducted).toHaveBeenCalledWith("user-1", ["adv-1"], "fin-1");
+    expect(mockFindDeducted).toHaveBeenCalledWith("user-1", ["adv-1"], "fin-1", expect.anything());
     expect(mockDb.insert).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs the double-deduction check inside a transaction that row-locks each advance (FOR UPDATE), so concurrent drafts serialize", async () => {
+    const { runInTransaction } = jest.requireMock("@/db/transaction") as { runInTransaction: jest.Mock };
+    runInTransaction.mockClear();
+    mockFindDeducted.mockResolvedValue(new Set());
+    mockLockQueue = [[{ id: "adv-1" }]];
+    mockSelectQueue = [
+      [],
+      ...advanceRows(),
+      [dbInvoiceRow({ id: "fin-1", invoiceNumber: "", documentType: "invoice", status: "draft" })],
+      [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
+    ];
+    await upsertInvoice("user-1", finalDraft());
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
+    // the advance row lock was taken (its FOR UPDATE read consumed the queued lock result)
+    expect(mockLockQueue).toEqual([]);
+    // and the conflict query ran on the transaction handle, not the bare client
+    expect(mockFindDeducted.mock.calls[0][3]).toBe(mockDb);
   });
 
   it("refuses a second deduction and writes nothing", async () => {
@@ -1041,16 +1060,40 @@ describe("upsertInvoice — végszámla advance deductions", () => {
     expect(mockFindDeducted).not.toHaveBeenCalled();
   });
 
-  it("lets a storno / helyesbítő of a final invoice mirror its deduction lines without re-verifying", async () => {
-    for (const documentType of ["storno", "modify"] as const) {
+  it("validates a storno / helyesbítő's deduction lines against the original final invoice (never the client)", async () => {
+    const dedRow = (id: string) =>
+      dbLineItemRow({
+        id,
+        invoiceId: "orig-1",
+        unitPrice: "-100000",
+        quantity: "1",
+        advanceInvoiceId: "adv-1",
+        advanceInvoiceNumber: "ELO-2026-00001",
+        advancePaymentDate: "2026-03-05",
+        advanceExchangeRate: "1",
+      });
+    for (const [documentType, link] of [
+      ["storno", { originalInvoiceId: "orig-1" }],
+      ["modify", { modifiesInvoiceId: "orig-1" }],
+    ] as const) {
       mockSelectQueue = [
-        [],
+        [], // existing
+        [dbInvoiceRow({ id: "orig-1", invoiceNumber: "INV-2026-009", documentType: "invoice", status: "unpaid" })],
+        [dbLineItemRow({ id: "full", invoiceId: "orig-1" }), dedRow("d1")],
         [dbInvoiceRow({ id: "fin-1", invoiceNumber: "", documentType, status: "draft" })],
         [dbLineItemRow({ id: "full", invoiceId: "fin-1" })],
       ];
-      await upsertInvoice("user-1", { ...finalDraft(), documentType });
+      await upsertInvoice("user-1", { ...finalDraft(), documentType, ...link });
     }
     expect(mockFindDeducted).not.toHaveBeenCalled();
+  });
+
+  it("refuses a forged deduction on a storno/helyesbítő that has no original", async () => {
+    mockSelectQueue = [[], []];
+    await expect(
+      upsertInvoice("user-1", { ...finalDraft(), documentType: "modify", modifiesInvoiceId: "ghost" })
+    ).rejects.toMatchObject({ code: "advanceNotDeductible" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 
   it("a duplicate of a final invoice drops the deduction lines (they must be re-offered, not copied)", () => {

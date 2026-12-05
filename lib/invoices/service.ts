@@ -2,7 +2,7 @@
 // Server-side invoice CRUD against Neon via Drizzle.
 import { and, count, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { hasAdvanceDeductions } from "@/lib/invoices/advance-deduction";
-import { resolveAdvanceDeductions } from "@/lib/invoices/advance-guard";
+import { resolveAdvanceDeductions, resolveMirroredDeductions } from "@/lib/invoices/advance-guard";
 import { findDeductedAdvanceIds } from "@/lib/invoices/advance-store";
 import { isIssuedDocument } from "@/lib/invoices/issued";
 import { monthIssueDateRange } from "@/lib/invoices/list-query";
@@ -446,24 +446,57 @@ export async function upsertInvoice(
   // the composer's lines are never trusted. Throws AdvanceDeductionError.
   // An issued invoice keeps its lines, so mark-paid etc. never re-verify.
   let data = input;
-  // A storno / helyesbítő mirrors the lines of an already verified final
-  // invoice, so it is exempt.
+  // A storno / helyesbítő mirrors the lines of the final invoice it refers to:
+  // its deduction lines are checked against THAT invoice, never trusted.
   const mirrorsFinalInvoice = input.documentType === "storno" || input.documentType === "modify";
   if (
-    !mirrorsFinalInvoice &&
+    mirrorsFinalInvoice &&
     hasAdvanceDeductions(input.lineItems) &&
     (!existing || existing.status === "draft")
   ) {
-    data = {
-      ...input,
-      lineItems: await resolveAdvanceDeductions(input, {
+    const sourceId = input.documentType === "modify" ? input.modifiesInvoiceId : input.originalInvoiceId;
+    const source = sourceId ? await getInvoiceById(userId, sourceId) : null;
+    data = { ...input, lineItems: resolveMirroredDeductions(input, source) };
+  }
+
+  // A plain final invoice's deductions are verified INSIDE the write
+  // transaction, after row-locking the advances (SELECT … FOR UPDATE, in id
+  // order so two saves can't deadlock): two concurrent drafts deducting the
+  // same advance serialize on that lock, and the second one then sees the
+  // first one's committed deduction line.
+  const guardDeductions =
+    !mirrorsFinalInvoice && hasAdvanceDeductions(input.lineItems) && (!existing || existing.status === "draft");
+
+  async function verifyDeductionsLocked(tx: Parameters<Parameters<typeof runInTransaction>[0]>[0], inv: Invoice): Promise<Invoice> {
+    const advanceIds = Array.from(
+      new Set(inv.lineItems.map((line) => line.advanceDeduction?.advanceInvoiceId).filter((id): id is string => !!id))
+    ).sort();
+    for (const advanceId of advanceIds) {
+      await tx
+        .select({ id: invoice.id })
+        .from(invoice)
+        .where(and(eq(invoice.id, advanceId), eq(invoice.userId, userId)))
+        .for("update");
+    }
+    return {
+      ...inv,
+      lineItems: await resolveAdvanceDeductions(inv, {
         loadAdvance: (id) => getInvoiceById(userId, id),
-        findDeducted: (ids, except) => findDeductedAdvanceIds(userId, ids, except),
+        findDeducted: (ids, except) => findDeductedAdvanceIds(userId, ids, except, tx),
       }),
     };
   }
 
   if (!needsNumberAssignment(data)) {
+    if (guardDeductions) {
+      await runInTransaction(async (tx) => {
+        const verified = await verifyDeductionsLocked(tx, data);
+        await writeInvoiceRows(tx, userId, verified, existing, now);
+      });
+      const savedDraft = await getInvoiceById(userId, data.id);
+      if (!savedDraft) throw new Error("Failed to save invoice.");
+      return savedDraft;
+    }
     await writeInvoiceRows(db, userId, data, existing, now);
   } else {
     // --- Validation: everything that can throw, before the transaction. ---
@@ -488,8 +521,9 @@ export async function upsertInvoice(
           throw new InvoiceAlreadyFinalizedError(locked.invoiceNumber);
         }
       }
-      const invoiceNumber = await generateNextInvoiceNumber(userId, data.documentType, year, tx, issuer.invoicePrefix);
-      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance);
+      const verified = guardDeductions ? await verifyDeductionsLocked(tx, data) : data;
+      const invoiceNumber = await generateNextInvoiceNumber(userId, verified.documentType, year, tx, issuer.invoicePrefix);
+      await writeInvoiceRows(tx, userId, { ...verified, invoiceNumber }, existing, now, appearance);
     });
   }
 

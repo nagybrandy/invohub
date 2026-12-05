@@ -76,3 +76,34 @@ export async function resolveAdvanceDeductions(
 
   return [...regularLines(invoice.lineItems), ...advances.flatMap(buildDeductionLines)];
 }
+
+/**
+ * A storno / helyesbítő of a final invoice mirrors its deduction lines
+ * (reversed and, for a helyesbítő, copied). Nothing the client sends about a
+ * deduction is trusted: every deduction line must match one of the ORIGINAL's
+ * deduction lines (same advance, amount, VAT treatment, quantity +/-1), and
+ * its snapshot is overwritten with the original's. Anything else — an advance
+ * the original never deducted, altered amounts, a bumped quantity, or no
+ * original at all — throws AdvanceDeductionError("advanceNotDeductible").
+ */
+export function resolveMirroredDeductions(
+  invoice: Pick<Invoice, "lineItems">,
+  original: Pick<Invoice, "lineItems"> | null
+): InvoiceLineItem[] {
+  const originals = original ? deductionLines(original.lineItems) : [];
+  return invoice.lineItems.map((line) => {
+    const claimed = line.advanceDeduction;
+    if (!claimed) return line;
+    const match = originals.find(
+      (o) =>
+        o.advanceDeduction!.advanceInvoiceId === claimed.advanceInvoiceId &&
+        o.unitPrice === line.unitPrice &&
+        o.vatRate === line.vatRate &&
+        o.vatCategory === line.vatCategory
+    );
+    if (!match || Math.abs(line.quantity) !== 1) {
+      throw new AdvanceDeductionError("advanceNotDeductible", claimed.advanceInvoiceId);
+    }
+    return { ...line, advanceDeduction: { ...match.advanceDeduction! } };
+  });
+}
