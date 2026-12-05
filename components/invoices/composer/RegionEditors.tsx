@@ -144,6 +144,7 @@ function LineEditor({ lineId, composer }: { lineId: string; composer: InvoiceCom
         products={composer.products}
         canDelete={lineItems.length > 1}
         aam={aam}
+        allowNegativeQuantity={composer.draftInvoice.documentType === "modify"}
         onChange={(patch) => composer.updateLineItem(item.id, patch)}
         onRemove={() => composer.removeLineItem(item.id)}
         onFillFromProduct={(product) =>

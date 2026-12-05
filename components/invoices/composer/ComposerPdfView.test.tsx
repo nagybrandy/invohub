@@ -72,6 +72,8 @@ type Fields = {
   description: string;
   vatExempt: boolean;
   focusField: string | null;
+  invoiceType: "invoice" | "modify";
+  currency: "HUF" | "EUR";
 };
 
 function makeComposer(f: Partial<Fields> = {}) {
@@ -83,6 +85,8 @@ function makeComposer(f: Partial<Fields> = {}) {
     description: "",
     vatExempt: false,
     focusField: null,
+    invoiceType: "invoice",
+    currency: "HUF",
     ...f,
   };
   const lineItems = [makeLineItem({ id: "l1", description: fields.description, unitPrice: 100 })];
@@ -95,7 +99,7 @@ function makeComposer(f: Partial<Fields> = {}) {
     fulfillmentDate: TODAY,
     dueDate: addDaysIso(TODAY, 8),
     paymentMethod: "transfer" as const,
-    currency: "HUF" as const,
+    currency: fields.currency,
     language: "hu" as const,
     exchangeRate: "",
     clientName: fields.clientName,
@@ -117,6 +121,8 @@ function makeComposer(f: Partial<Fields> = {}) {
     clearFocusField: jest.fn(),
     draftInvoice: makeInvoice({
       invoiceNumber: "",
+      documentType: fields.invoiceType,
+      currency: fields.currency,
       status: "draft",
       clientName: fields.clientName || "—",
       lineItems,
@@ -296,5 +302,34 @@ describe("ComposerPdfView — AAM", () => {
     press(tree, "composer-region-line:l1");
     expect(lastLineRowProps.aam).toBe(false);
     expect(find(tree, "composer-aam-line")).toHaveLength(0);
+  });
+});
+
+describe("ComposerPdfView — helyesbítő lines", () => {
+  it("lets a correction line keep a negative quantity, like the table view", () => {
+    const { tree } = render(makeComposer({ invoiceType: "modify", description: "Munka" }));
+    press(tree, "composer-region-line:l1");
+    expect(lastLineRowProps.allowNegativeQuantity).toBe(true);
+  });
+
+  it("clamps at zero on an ordinary invoice", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }));
+    press(tree, "composer-region-line:l1");
+    expect(lastLineRowProps.allowNegativeQuantity).toBe(false);
+  });
+});
+
+describe("ComposerPdfView — foreign currency without a rate", () => {
+  it("shows an empty Árfolyam cell with its red '!' on the paper", () => {
+    const { tree } = render(makeComposer({ currency: "EUR", description: "Munka" }));
+    expect(find(tree, "composer-region-exchangeRate")).toHaveLength(1);
+    expect(find(tree, "composer-region-badge-exchangeRate")).toHaveLength(1);
+    press(tree, "composer-region-exchangeRate");
+    expect(find(tree, "editor-content-dates")).toHaveLength(1);
+  });
+
+  it("has no Árfolyam region for HUF", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }));
+    expect(find(tree, "composer-region-exchangeRate")).toHaveLength(0);
   });
 });

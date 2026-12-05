@@ -40,6 +40,8 @@ export type InvoicePaperProps = {
   renderRegion?: RenderRegion;
   /** Zoom of the 560px paper; the layout box shrinks with it. Default 1. */
   scale?: number;
+  /** Editor only: print an empty Árfolyam cell when a foreign-currency invoice has no resolved rate yet. */
+  showEmptyExchangeRate?: boolean;
   /** Shown instead of an empty notes block (the region is still clickable). */
   emptyNotesLabel?: string;
   /** Shown in an empty description cell. */
@@ -54,11 +56,18 @@ export function InvoicePaper({
   scale = 1,
   emptyNotesLabel,
   emptyLineLabel,
+  showEmptyExchangeRate = false,
   testID = "invoice-paper",
 }: InvoicePaperProps) {
   const palette = paperPalette(content.template.accentColor);
   const [innerHeight, setInnerHeight] = React.useState<number | null>(null);
   const ink = { color: palette.ink };
+  const metaCells = React.useMemo(() => {
+    if (!showEmptyExchangeRate || content.metaCells.some((c) => c.label === content.labels.exchangeRate)) {
+      return content.metaCells;
+    }
+    return [...content.metaCells, { label: content.labels.exchangeRate, value: "\u00A0" }];
+  }, [content, showEmptyExchangeRate]);
 
   return (
     <Box
@@ -134,7 +143,7 @@ export function InvoicePaper({
 
           {/* Meta strip */}
           <Box className="flex-row flex-wrap gap-y-1.5 rounded px-2.5 py-2" style={{ backgroundColor: palette.tint }}>
-            {content.metaCells.map((cell) => {
+            {metaCells.map((cell) => {
               const id = metaRegion(content, cell.label);
               const body = (
                 <Box className="min-w-[96px] pr-3">

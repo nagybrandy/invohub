@@ -221,6 +221,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
               lineIds={lineIds}
               scale={scale}
               renderRegion={renderRegion}
+              showEmptyExchangeRate={regions.regions.exchangeRate !== undefined}
               emptyLineLabel={t("composer.pdf.emptyLine")}
               emptyNotesLabel={t("composer.pdf.emptyNotes")}
             />
