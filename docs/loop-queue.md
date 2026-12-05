@@ -2381,11 +2381,34 @@ may auto-confirm.
 
 - [x] Pure match candidate scoring (amount / remittance / name / date; no
       auto-finalize unless exact) — `lib/bank-matching/`
-- [ ] Bank statement import: CSV and camt.053 parsing (`lib/import/`)
-- [ ] Matching engine wiring + human review UI for non-exact candidates
-- [ ] PSD2 / live bank provider evaluation — only after CSV/camt.053 import
-      has shipped and been used; needs its own security/provider review
-      before any code is written against a real provider
+Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
+Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
+
+- [ ] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
+      Dedupe by bank id or a content hash. Additive tables
+      `bank_statement_import` + `bank_transaction` (`source = file | provider`).
+- [ ] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+      paid only on an exact, unambiguous match (amount + currency, invoice
+      number in the remittance, a single open invoice). Everything else goes
+      to the review queue; partial or over-payments never auto. Additive
+      `bank_match` table (decision, who, when).
+- [ ] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+      "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
+      Főoldal next-steps card.
+- [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
+      list incl. business/EV accounts, price per connection, consent
+      lifetime). Sign the contract + DPA. Get the lawyer's answer on the
+      operating model (under the provider's licence) and the privacy/ÁSZF
+      update. Add the provider keys to Vercel yourself.
+- [ ] Live connection (after the owner item above): provider-agnostic
+      `lib/bank/providers/*` interface with a mock provider first; encrypted
+      consent tokens; daily sync cron with failure alerting; a consent-expiry
+      reminder 7 days ahead; security review before any real provider goes
+      live; owner-account-only flag until legal is done. No marketing claim
+      until shipped and gated.
+- [ ] Own MNB AISP registration — not now; revisit only if provider fees
+      exceed the cost of holding the registration (see plan §4).
 
 ## Phase 3 — EV tax calculator
 
