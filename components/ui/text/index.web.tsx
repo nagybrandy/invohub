@@ -14,7 +14,7 @@ type ITextProps = React.ComponentProps<'span'> &
   };
 
 // Literal class names so Tailwind's scanner keeps them.
-const LINE_CLAMP: Record<number, string> = { 1: 'truncate', 2: 'line-clamp-2', 3: 'line-clamp-3' };
+const LINE_CLAMP: Record<number, string> = { 1: 'truncate !whitespace-nowrap min-w-0', 2: 'line-clamp-2', 3: 'line-clamp-3' };
 
 const Text = React.forwardRef<React.ComponentRef<'span'>, ITextProps>(
   function Text(
