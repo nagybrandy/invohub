@@ -28,7 +28,8 @@ import { useInvoices } from "@/hooks/useInvoices";
 import { useProducts } from "@/hooks/useProducts";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
-import { partnerToRemember, productsToRemember } from "@/lib/invoices/remember-entities";
+import { partnerAutoSaveNoticeFor, rememberPartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
+import { productsToRemember } from "@/lib/invoices/remember-entities";
 import type { Client } from "@/lib/clients/service";
 import { isCompanyProfileComplete } from "@/lib/companies/completeness";
 import { calculateInvoiceTotals, createEmptyLineItem, createId } from "@/lib/invoices/calculations";
@@ -554,13 +555,17 @@ export function useInvoiceComposer({
     if (next) setStep(next);
   }
 
-  async function rememberNewEntities(issued: Invoice) {
+  async function rememberNewEntities(issued: Invoice, saved: Invoice) {
     try {
-      const partner = partnerToRemember({ ...issued, clientEmail }, clients);
-      if (partner) {
-        await apiFetch("/api/clients", { method: "POST", body: JSON.stringify(partner) });
-        void refreshClients();
+      // The buyer itself is saved server-side when the invoice is issued
+      // (lib/clients/auto-save.ts) — posting it here too would duplicate it.
+      // The invoice carries no e-mail, so a freshly created partner gets the
+      // one typed in the composer.
+      const auto = saved.partnerAutoSave;
+      if (auto?.action === "created" && clientEmail.trim()) {
+        await apiFetch(`/api/clients/${auto.clientId}`, { method: "PATCH", body: JSON.stringify({ email: clientEmail.trim() }) });
       }
+      if (auto && (auto.action === "created" || auto.action === "updated")) void refreshClients();
       const newProducts = productsToRemember(issued.lineItems, products, issued.currency);
       for (const product of newProducts) {
         await apiFetch("/api/products", { method: "POST", body: JSON.stringify(product) });
@@ -669,7 +674,12 @@ export function useInvoiceComposer({
 
       // Remember a new buyer / new line items for next time (best effort: the
       // invoice is already issued, a failure here must not surface as one).
-      if (status !== "draft") void rememberNewEntities(payload);
+      if (status !== "draft") {
+        void rememberNewEntities(payload, saved);
+        // Toast + inline note render on the post-issue (detail) screen.
+        const notice = partnerAutoSaveNoticeFor(saved);
+        if (notice) rememberPartnerAutoSaveNotice(saved.id, notice);
+      }
 
       if (willSend) {
         await apiFetch(`/api/invoices/${saved.id}/send`, {

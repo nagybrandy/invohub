@@ -579,6 +579,18 @@ export default {
       emailSendFailed: "The e-mail couldn't be sent — try again in a moment.",
       invoiceAlreadyFinalized: "This invoice was already finalized in the meantime — refresh the page.",
     },
+    partnerAutoSave: {
+      willSave: "We save this partner automatically when you issue the invoice.",
+      createdTitle: "{{name}} saved",
+      createdBody: "Added to your partners.",
+      createdPrivateBody: "Private person: visible only in your account.",
+      updatedTitle: "{{name}} updated",
+      updatedAddress: "New address: {{address}}",
+      updatedName: "New name: {{name}}",
+      inlineNote: "{{name}} is now in your partners. Next time just start typing the name.",
+      open: "Open",
+      openPartner: "Open partner",
+    },
     autoSaved: "Auto-saved as draft",
     autoSavedAt: "Auto-saved as draft at {{time}}",
     success: {

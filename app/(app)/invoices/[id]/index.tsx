@@ -25,6 +25,7 @@ import { VStack } from "@/components/ui/vstack";
 import { InvoicePdfPreview } from "@/components/invoices/InvoicePdfPreview";
 import { InvoiceMoneyHeader } from "@/components/invoices/InvoiceMoneyHeader";
 import { InvoiceTimeline, type NavTimelineState } from "@/components/invoices/InvoiceTimeline";
+import { PostIssuePartnerNotice } from "@/components/invoices/PostIssuePartnerNotice";
 import { NavStatusCard } from "@/components/invoices/NavStatusCard";
 import {
   NavExchangeRateAuditCard,
@@ -434,6 +435,7 @@ export default function InvoiceDetailScreen() {
       }
     >
       <VStack space="lg">
+        <PostIssuePartnerNotice invoiceId={invoice.id} />
         <InvoiceMoneyHeader
           invoice={invoice}
           primaryAction={

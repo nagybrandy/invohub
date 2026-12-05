@@ -6,6 +6,7 @@ import {
   useInvoiceComposer,
   type UseInvoiceComposerOptions,
 } from "@/components/invoices/composer/useInvoiceComposer";
+import { takePartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
 import type { Client } from "@/lib/clients/service";
@@ -83,7 +84,9 @@ function setupApiFetch(overrides: Partial<Record<string, unknown>> = {}) {
     }
     if (path === "/api/invoices" && method === "POST") {
       const body = JSON.parse(init!.body as string);
-      return jsonResponse({ invoice: { ...body, invoiceNumber: "INV-2026-100" } });
+      return jsonResponse({
+        invoice: { ...body, invoiceNumber: "INV-2026-100", partnerAutoSave: overrides.partnerAutoSave },
+      });
     }
     if (path.match(/^\/api\/invoices\/[^/]+$/) && method === "PATCH") {
       const body = JSON.parse(init!.body as string);
@@ -230,7 +233,7 @@ describe("useInvoiceComposer", () => {
     );
   });
 
-  it("remembers a freehand buyer and a new product after issuing — and only then", async () => {
+  it("remembers a new product after issuing — and only then; the buyer is saved server-side", async () => {
     const ref = await renderComposer({ mode: "create" });
     act(() => {
       ref.current!.setClientName("Teljesen Új Kft.");
@@ -256,8 +259,28 @@ describe("useInvoiceComposer", () => {
       mockApiFetch.mock.calls
         .filter(([p, init]) => p === path && (init as RequestInit | undefined)?.method === "POST")
         .map(([, init]) => JSON.parse((init as RequestInit).body as string));
-    expect(posted("/api/clients")).toEqual([expect.objectContaining({ name: "Teljesen Új Kft.", taxNumber: "77777777-2-41" })]);
+    // The buyer is saved as a partner by the server when the invoice is issued
+    // (lib/clients/auto-save.ts) — a client-side POST would create a duplicate.
+    expect(posted("/api/clients")).toEqual([]);
     expect(posted("/api/products")).toEqual([expect.objectContaining({ name: "Egyedi szolgáltatás", unitPrice: 5000 })]);
+  });
+
+  it("hands the server's partner auto-save result to the post-issue screen", async () => {
+    setupApiFetch({ partnerAutoSave: { action: "created", clientId: "c-new", changed: [] } });
+    const ref = await renderComposer({ mode: "create" });
+    act(() => {
+      ref.current!.setClientName("Acme Kft.");
+      ref.current!.setClientZip("1011");
+      ref.current!.setClientCity("Budapest");
+      ref.current!.setClientAddress("Fő utca 1.");
+      ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás", unitPrice: 1000 })]);
+    });
+    await act(async () => {
+      await ref.current!.save("finalize");
+    });
+    const invoiceCall = mockApiFetch.mock.calls.find(([path]) => path === "/api/invoices");
+    const id = JSON.parse((invoiceCall![1] as RequestInit).body as string).id;
+    expect(takePartnerAutoSaveNotice(id)).toMatchObject({ kind: "created", clientId: "c-new", name: "Acme Kft." });
   });
 
   it("'finalizeAndSend' saves status sent and calls the send endpoint (INV-15)", async () => {

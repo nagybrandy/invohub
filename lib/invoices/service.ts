@@ -9,6 +9,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
+import { autoSavePartnerForInvoice, type PartnerAutoSaveResult } from "@/lib/clients/auto-save";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -436,6 +437,7 @@ export async function upsertInvoice(
 ): Promise<Invoice> {
   const now = new Date();
   const existing = await getInvoiceById(userId, data.id);
+  let partnerAutoSave: PartnerAutoSaveResult | undefined;
 
   if (!needsNumberAssignment(data)) {
     await writeInvoiceRows(db, userId, data, existing, now);
@@ -465,10 +467,24 @@ export async function upsertInvoice(
       const invoiceNumber = await generateNextInvoiceNumber(userId, data.documentType, year, tx, issuer.invoicePrefix);
       await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance);
     });
+
+    // Best effort, strictly AFTER commit: saving the buyer as a partner must
+    // never fail or roll back issuance (the gapless-number transaction is not
+    // widened). Covers every finalize path since they all end up here.
+    try {
+      partnerAutoSave = await autoSavePartnerForInvoice(userId, data);
+    } catch (error) {
+      console.error("[partner-autosave] failed; invoice was issued anyway", error);
+    }
   }
 
   const saved = await getInvoiceById(userId, data.id);
   if (!saved) throw new Error("Failed to save invoice.");
+  if (partnerAutoSave) {
+    // Transient, never persisted; session routes pass it through for the toast.
+    saved.partnerAutoSave = partnerAutoSave;
+    if (partnerAutoSave.action !== "skipped") saved.clientId = partnerAutoSave.clientId;
+  }
   return saved;
 }
 

@@ -3,6 +3,8 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
+// Toast/reanimated are covered in components/invoices/PostIssuePartnerNotice.test.tsx.
+jest.mock("@/components/invoices/PostIssuePartnerNotice", () => ({ PostIssuePartnerNotice: () => null }));
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({ id: "inv-test-1" })),
