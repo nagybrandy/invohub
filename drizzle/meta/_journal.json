@@ -120,6 +120,13 @@
       "when": 1796399040966,
       "tag": "0016_violet_wallflower",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796461136249,
+      "tag": "0017_assistant_attachment",
+      "breakpoints": true
     }
   ]
 }

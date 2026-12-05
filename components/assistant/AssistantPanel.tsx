@@ -46,6 +46,7 @@ const TRAIL_TOOLS = new Set([
   "preview_invoice_look",
   "get_billing_defaults",
   "get_company_settings",
+  "get_reminders",
 ]);
 
 export type AssistantApi = ReturnType<typeof useAssistant>;

@@ -8,6 +8,7 @@
 // nothing runs. Every call is audited via `logAction`.
 import { chatCompletion, type ChatMessage, type CompletionRequest, type CompletionResult } from "@/lib/assistant/openai-client";
 import { isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
+import { redactSecrets } from "@/lib/assistant/secret-guard";
 import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
 import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
 
@@ -29,11 +30,15 @@ export type ActionLogEntry = {
   pendingActionId?: string;
 };
 
+/** A staged upload the server verified for this account. Only these three facts are shown to the model. */
+export type RunAttachment = { id: string; mime: string; size: number };
+
 export type RunInput = {
   history: ChatMessage[];
   userMessage: string;
   ctx: ToolContext;
   conversationId?: string;
+  attachments?: RunAttachment[];
 };
 
 export type RunDeps = {
@@ -62,10 +67,27 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   const executable = (deps.tools ?? toolRegistry).filter((t) => t.level === "read" || t.level === "draft" || t.level === "confirm");
   const cards: AssistantCard[] = [];
   const used = { draft: 0, confirm: 0 };
-  const toolCtx = { ...input.ctx, conversationId: input.conversationId };
   const definitions = openAiToolDefinitions(executable);
 
-  const newMessages: ChatMessage[] = [{ role: "user", content: input.userMessage }];
+  // Secrets never go to the model or into storage: redact (backstop for the
+  // client-side block) before anything is built from the user's words.
+  const history = input.history.map((m) =>
+    (m.role === "user" || m.role === "assistant") && typeof m.content === "string" ? { ...m, content: redactSecrets(m.content) } : m,
+  ) as ChatMessage[];
+  const typed = redactSecrets(input.userMessage);
+  // The model learns of an upload by id, kind, mime and size: no name, no bytes, no SVG text.
+  const attachmentLines = (input.attachments ?? []).map((a) => `[attachment id=${a.id} kind=logo mime=${a.mime} size=${a.size}]`);
+  const userContent = [typed, ...attachmentLines].join("\n");
+  const toolCtx: ToolContext = {
+    ...input.ctx,
+    conversationId: input.conversationId,
+    userTexts: [
+      ...history.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content as string),
+      typed,
+    ],
+  };
+
+  const newMessages: ChatMessage[] = [{ role: "user", content: userContent }];
   const toolsUsed: string[] = [];
   const usage = { promptTokens: 0, completionTokens: 0 };
 
@@ -74,7 +96,7 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
 
   for (let round = 0; round < maxRounds; round++) {
     const result = await complete({
-      messages: [{ role: "system", content: buildSystemPrompt() }, ...input.history, ...newMessages],
+      messages: [{ role: "system", content: buildSystemPrompt() }, ...history, ...newMessages],
       tools: definitions,
     });
     usage.promptTokens += result.usage.promptTokens;

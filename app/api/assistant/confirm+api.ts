@@ -11,7 +11,7 @@ import { checkRateLimit } from "@/lib/api/rate-limit";
 import { isAssistantEnabledFor } from "@/lib/assistant/config";
 import { cancelPendingAction, confirmPendingAction } from "@/lib/assistant/confirm";
 
-type SessionLike = { user: { id: string; email?: string | null }; scope?: { actorId?: string } };
+type SessionLike = { user: { id: string; email?: string | null; role?: string | null }; scope?: { actorId?: string } };
 
 const STATUS_BY_CODE: Record<string, number> = {
   not_found: 404,
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       return jsonResponse({ ok: true });
     }
 
-    const outcome = await confirmPendingAction({ userId, actorId, pendingId });
+    const outcome = await confirmPendingAction({ userId, actorId, role: session.user.role ?? undefined, pendingId });
     if (!outcome.ok) {
       return jsonResponse({ error: "Not executed.", code: outcome.code, reason: outcome.reason }, STATUS_BY_CODE[outcome.code] ?? 409);
     }

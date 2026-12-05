@@ -20,6 +20,7 @@ function svgXml(dataUri: string): string {
 }
 
 function LogoPreview({ logo }: { logo: StoredLogo }) {
+  const { t } = useTranslation();
   const native = Platform.OS !== "web";
   return (
     <Box testID="logo-preview" className="h-20 w-48 items-start justify-center">
@@ -29,7 +30,7 @@ function LogoPreview({ logo }: { logo: StoredLogo }) {
         <Image
           source={{ uri: logo.dataUri }}
           resizeMode="contain"
-          accessibilityLabel="logo"
+          accessibilityLabel={t("settings.pdfScreen.logoAlt")}
           className="h-full w-full"
         />
       )}
@@ -64,8 +65,20 @@ export function CompanyLogoField({
 
   return (
     <FormField label={t("settings.pdfScreen.logoPreviewLabel")} hint={t("settings.pdfScreen.logoOwnHint")}>
-      <Box className="gap-2">
-        {logo ? <LogoPreview logo={logo} /> : null}
+      <Box className="gap-2 rounded-card border border-line bg-surface p-3">
+        {logo ? (
+          <Box testID="logo-header" className="gap-2">
+            <Text className={type.meta}>{t("settings.pdfScreen.logoHeaderCaption")}</Text>
+            <Box className="rounded-md border border-line bg-neutral-wash p-2">
+              <LogoPreview logo={logo} />
+            </Box>
+          </Box>
+        ) : null}
+        {logo?.mime === "image/svg+xml" ? (
+          <Text testID="logo-svg-note" className={type.meta}>
+            {t("settings.pdfScreen.logoSvgNote")}
+          </Text>
+        ) : null}
         <Box className="flex-row flex-wrap gap-2">
           {pickerSupported ? (
             <Button testID="logo-upload" variant="secondary" size="form" disabled={busy} onPress={() => void handleUpload()}>
@@ -87,9 +100,9 @@ export function CompanyLogoField({
           ) : null}
         </Box>
         {error ? (
-          <Text testID="logo-error" className={type.meta}>
-            {t(`settings.pdfScreen.logoErrors.${error}`)}
-          </Text>
+          <Box testID="logo-error" accessibilityRole="alert" className="rounded-md bg-err-wash p-2.5">
+            <Text className="text-[13px] text-err">{t(`settings.pdfScreen.logoErrors.${error}`)}</Text>
+          </Box>
         ) : null}
       </Box>
     </FormField>

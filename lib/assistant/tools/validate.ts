@@ -9,6 +9,7 @@ type FieldSpec =
   | { type: "integer"; required?: boolean; min?: number; max?: number }
   | { type: "number"; required?: boolean; min?: number; max?: number; oneOf?: readonly number[] }
   | { type: "enum"; required?: boolean; values: readonly string[] }
+  | { type: "boolean"; required?: boolean }
   | { type: "date"; required?: boolean }
   | { type: "array"; required?: boolean; max: number; item: Record<string, FieldSpec> };
 
@@ -44,6 +45,9 @@ export function parseStrictObject<T>(raw: unknown, spec: Record<string, FieldSpe
       if (field.min !== undefined && value < field.min) return { ok: false, error: `${key} is too small.` };
       if (field.max !== undefined && value > field.max) return { ok: false, error: `${key} is too large.` };
       if (field.oneOf && !field.oneOf.includes(value)) return { ok: false, error: `${key} must be one of: ${field.oneOf.join(", ")}.` };
+      out[key] = value;
+    } else if (field.type === "boolean") {
+      if (typeof value !== "boolean") return { ok: false, error: `${key} must be true or false.` };
       out[key] = value;
     } else if (field.type === "date") {
       if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {

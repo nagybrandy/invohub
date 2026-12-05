@@ -34,7 +34,7 @@ export type ConfirmOutcome =
   | { ok: false; code: ConfirmFailureCode; reason?: string };
 
 export async function confirmPendingAction(
-  args: { userId: string; actorId?: string; pendingId: string; now?: Date },
+  args: { userId: string; actorId?: string; role?: string; pendingId: string; now?: Date },
   deps: ConfirmDeps = defaultDeps,
 ): Promise<ConfirmOutcome> {
   const now = args.now ?? new Date();
@@ -53,7 +53,7 @@ export async function confirmPendingAction(
     return { ok: false, code: "expired" };
   }
 
-  const ctx = { userId: args.userId, actorId: args.actorId, conversationId: row.conversationId };
+  const ctx = { userId: args.userId, actorId: args.actorId, role: args.role, conversationId: row.conversationId };
   const input = row.input as Record<string, unknown>;
 
   // "Changed since the card was shown": the target must look exactly as it did.

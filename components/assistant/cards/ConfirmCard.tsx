@@ -103,6 +103,10 @@ export function ConfirmCard({ card, status, result, errorCode, onConfirm, onCanc
   const code = status === "idle" && expired ? "expired" : errorCode;
   const busy = effective === "busy";
   const finished = effective === "done" || effective === "cancelled" || effective === "error";
+  const fieldValueText = (field: string, value: string) => {
+    const label = valueLabel(field, value);
+    return !label ? value : "raw" in label ? label.raw : t(label.key, label.options);
+  };
   const translateMode = (mode: string) => t(`assistant.confirm.navMode.${mode}`, { defaultValue: mode });
 
   const doneText = () => {
@@ -134,7 +138,7 @@ export function ConfirmCard({ card, status, result, errorCode, onConfirm, onCanc
       {s.dueDate ? <Row label={t("assistant.confirm.due")} value={formatDateOnly(s.dueDate)} /> : null}
       {s.recipients && s.recipients.length > 0 ? <Row label={t("assistant.confirm.recipient")} value={s.recipients.join(", ")} /> : null}
       {(s.fields ?? []).map((f) => (
-        <Row key={f.field} label={t(fieldLabelKey(f.field))} value={f.value} strong={f.field === "name"} testID={`assistant-field-${f.field}`} />
+        <Row key={f.field} label={t(fieldLabelKey(f.field))} value={fieldValueText(f.field, f.value)} strong={f.field === "name"} testID={`assistant-field-${f.field}`} />
       ))}
       {s.attachment ? (
         <Row

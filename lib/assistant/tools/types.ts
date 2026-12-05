@@ -5,7 +5,19 @@ import type { ParseResult } from "@/lib/assistant/tools/validate";
 export type ToolLevel = "read" | "draft" | "write" | "confirm";
 
 /** Server-resolved scope. The model never supplies or sees these ids. */
-export type ToolContext = { userId: string; actorId?: string; conversationId?: string };
+export type ToolContext = {
+  userId: string;
+  actorId?: string;
+  conversationId?: string;
+  /** The signed-in person's role (same rule as POST /api/clients). */
+  role?: string;
+  /**
+   * What the USER typed in this conversation (secrets already redacted), oldest
+   * first. Lets a tool insist that a high-risk value (a bank account number)
+   * came from the user's own words and not from tool output or a file.
+   */
+  userTexts?: string[];
+};
 
 /** Outcome of a confirmed action. `code` is machine-readable and shown (translated) to the user. */
 export type CommitResult = { ok: true; summary: Record<string, unknown> } | { ok: false; code: string; message?: string };

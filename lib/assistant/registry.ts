@@ -13,6 +13,13 @@ import {
   stornoInvoiceTool,
 } from "@/lib/assistant/tools/confirm-tools";
 import { getInvoiceTool } from "@/lib/assistant/tools/get-invoice";
+import { removeCompanyLogoTool, setCompanyLogoTool } from "@/lib/assistant/tools/logo-tools";
+import { getInvoiceLookTool, previewInvoiceLookTool, updateInvoiceLookTool } from "@/lib/assistant/tools/look-tools";
+import { createPartnerTool } from "@/lib/assistant/tools/partner-tool";
+import { getRemindersTool, updateRemindersTool } from "@/lib/assistant/tools/reminder-tool";
+import { openSettingsPageTool, requestSecureUpdateTool } from "@/lib/assistant/tools/secure-tools";
+import { getBillingDefaultsTool, getCompanySettingsTool, updateBillingDefaultsTool, updateCompanySettingsTool } from "@/lib/assistant/tools/settings-tools";
+import { updateEmailTemplateTool } from "@/lib/assistant/tools/email-template-tool";
 import { createInvoiceDraftTool } from "@/lib/assistant/tools/create-invoice-draft";
 import { findProductTool } from "@/lib/assistant/tools/find-product";
 import { updateInvoiceDraftTool } from "@/lib/assistant/tools/update-invoice-draft";
@@ -38,6 +45,23 @@ export const toolRegistry: AssistantTool<any>[] = [
   stornoInvoiceTool,
   markInvoicePaidTool,
   createReceiptTool,
+  // Slice 4: appearance, settings, logo, partners, e-mail templates, reminders.
+  getInvoiceLookTool,
+  previewInvoiceLookTool,
+  updateInvoiceLookTool,
+  setCompanyLogoTool,
+  removeCompanyLogoTool,
+  getBillingDefaultsTool,
+  updateBillingDefaultsTool,
+  getCompanySettingsTool,
+  updateCompanySettingsTool,
+  getRemindersTool,
+  updateRemindersTool,
+  createPartnerTool,
+  updateEmailTemplateTool,
+  // Secrets and hand-offs: no values ever pass through the model.
+  requestSecureUpdateTool,
+  openSettingsPageTool,
 ];
 
 export function getTool(name: string): AssistantTool<any> | undefined {

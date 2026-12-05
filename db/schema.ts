@@ -854,6 +854,32 @@ export const assistantPendingAction = pgTable(
   (table) => [index("assistant_pending_action_user_idx").on(table.userId, table.status)],
 );
 
+/**
+ * A logo file the user staged in the chat (POST /api/assistant/attachment),
+ * waiting for the set_company_logo confirm card. Validated by the same
+ * validator as the settings upload; lives 60 minutes, at most 500 KB, at most
+ * 5 live per account. The model only ever sees id, mime and size, never the
+ * bytes, the data URI or any file name.
+ */
+export const assistantAttachment = pgTable(
+  "assistant_attachment",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").references(() => assistantConversation.id, { onDelete: "set null" }),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    sha256: text("sha256").notNull(),
+    dataUri: text("data_uri").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    consumedAt: timestamp("consumed_at"),
+  },
+  (table) => [index("assistant_attachment_user_expires_idx").on(table.userId, table.expiresAt)],
+);
+
 /** Audit log: every tool call (name, validated input, result summary, who, when). */
 export const assistantAction = pgTable(
   "assistant_action",

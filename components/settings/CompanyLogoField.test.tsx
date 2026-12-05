@@ -107,4 +107,17 @@ describe("CompanyLogoField", () => {
     expect(byId("logo-native-hint")).toBeDefined();
     expect(byId("logo-remove")).toBeDefined();
   });
+  it("restyled block: error is an alert, SVG gets the text-to-curves hint, no monogram warning", () => {
+    mockHook.error = "invalid";
+    const { byId } = render();
+    expect(byId("logo-error").props.accessibilityRole).toBe("alert");
+    mockHook.error = null;
+    mockHook.logo = { dataUri: "data:image/svg+xml;base64,AAAA", mime: "image/svg+xml", size: 3 };
+    const svg = render();
+    expect(svg.byId("logo-svg-note")).toBeDefined();
+    expect(svg.byId("logo-header")).toBeDefined();
+    expect(JSON.stringify(svg.tree.toJSON())).not.toMatch(/monogram/i);
+    mockHook.logo = PNG;
+    expect(render().byId("logo-svg-note")).toBeUndefined();
+  });
 });

@@ -13,12 +13,13 @@ import {
   assistantRateLimitPerMinute,
   isAssistantEnabledFor,
 } from "@/lib/assistant/config";
-import { runAssistant } from "@/lib/assistant/run";
+import { getLiveAttachment } from "@/lib/assistant/attachments";
+import { runAssistant, type RunAttachment } from "@/lib/assistant/run";
 import { appendMessages, createConversation, loadHistory, logAction, tokensUsedToday } from "@/lib/assistant/store";
 
 const MAX_MESSAGE_CHARS = 4000;
 
-type SessionLike = { user: { id: string; email?: string | null }; scope?: { actorId?: string } };
+type SessionLike = { user: { id: string; email?: string | null; role?: string | null }; scope?: { actorId?: string } };
 
 function whoOf(session: SessionLike) {
   return {
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { message?: unknown; conversationId?: unknown };
+  let body: { message?: unknown; conversationId?: unknown; attachmentIds?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -65,9 +66,30 @@ export async function POST(request: Request) {
   }
   const requestedConversation = typeof body.conversationId === "string" ? body.conversationId : undefined;
 
+  // At most one staged upload per message, each verified against THIS account.
+  let attachmentIds: string[] = [];
+  if (body.attachmentIds !== undefined) {
+    if (
+      !Array.isArray(body.attachmentIds) ||
+      body.attachmentIds.length > 1 ||
+      !body.attachmentIds.every((id) => typeof id === "string" && id.length > 0 && id.length <= 100)
+    ) {
+      return jsonResponse({ error: "Invalid attachment.", code: "invalid_attachment" }, 400);
+    }
+    attachmentIds = body.attachmentIds as string[];
+  }
+
   try {
     if ((await tokensUsedToday(userId)) >= assistantDailyTokenBudget()) {
       return jsonResponse({ error: "Daily assistant budget reached.", code: "token_budget" }, 429);
+    }
+
+    // Missing, expired, consumed and foreign ids are indistinguishable.
+    const attachments: RunAttachment[] = [];
+    for (const id of attachmentIds) {
+      const row = await getLiveAttachment(id, userId);
+      if (!row) return jsonResponse({ error: "Invalid attachment.", code: "invalid_attachment" }, 400);
+      attachments.push({ id: row.id, mime: row.mime, size: row.size });
     }
 
     let history: Awaited<ReturnType<typeof loadHistory>> = [];
@@ -80,8 +102,9 @@ export async function POST(request: Request) {
     const result = await runAssistant({
       history: history ?? [],
       userMessage: message,
-      ctx: { userId, actorId },
+      ctx: { userId, actorId, role: session.user.role ?? undefined },
       conversationId,
+      attachments,
     }, { logAction });
 
     try {

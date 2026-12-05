@@ -15,7 +15,10 @@ jest.mock("@/lib/assistant/store", () => ({
   tokensUsedToday: jest.fn(),
 }));
 
+jest.mock("@/lib/assistant/attachments", () => ({ getLiveAttachment: jest.fn() }));
+
 import { GET, POST } from "@/app/api/assistant/chat+api";
+import { getLiveAttachment } from "@/lib/assistant/attachments";
 import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { runAssistant } from "@/lib/assistant/run";
@@ -156,3 +159,32 @@ describe("POST /api/assistant/chat", () => {
     expect(JSON.stringify(await res.json())).not.toContain("sk-secret");
   });
 });
+
+describe("POST /api/assistant/chat with attachmentIds", () => {
+  const live = { id: "att-1", userId: "acc-1", mime: "image/png", size: 100, dataUri: "data:image/png;base64,AAAA" };
+
+  it("passes only id, mime and size of a live attachment of this account to the run (never the bytes)", async () => {
+    (getLiveAttachment as jest.Mock).mockResolvedValue(live);
+    const res = await post({ message: "ez a logóm", attachmentIds: ["att-1"] });
+    expect(res.status).toBe(200);
+    expect(getLiveAttachment).toHaveBeenCalledWith("att-1", "acc-1");
+    expect(mockRun.mock.calls[0][0].attachments).toEqual([{ id: "att-1", mime: "image/png", size: 100 }]);
+    expect(JSON.stringify(mockRun.mock.calls[0][0])).not.toContain("data:image");
+  });
+
+  it("400 invalid_attachment for an unknown, expired, consumed or someone else's id (same answer for all)", async () => {
+    (getLiveAttachment as jest.Mock).mockResolvedValue(null);
+    const res = await post({ message: "hi", attachmentIds: ["att-x"] });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("invalid_attachment");
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("400 for more than one attachment or a non-string id", async () => {
+    (getLiveAttachment as jest.Mock).mockResolvedValue(live);
+    expect((await post({ message: "hi", attachmentIds: ["a", "b"] })).status).toBe(400);
+    expect((await post({ message: "hi", attachmentIds: [42] })).status).toBe(400);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+});
+
