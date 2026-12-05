@@ -2295,6 +2295,27 @@ builds, Opus reviews.
         invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
         draws the screens on the canvas.
 
+- [ ] **A jogi tervezet és a kód eltérései (2026-12-05, PR „ÁSZF-tervezet”).**
+      - A béta-grandfathering jelenleg a regisztráció dátumához kötött, és
+        soha nem jár le. Kell egy 2027-06-30-i vége, konfigurálható
+        értékként, és előtte 30 nappal értesítés.
+      - Az asszisztens auditnaplója eltárolja az eszközök bemenetét és
+        eredményét, a tisztítása viszont nincs ütemezve. Kell retenció és
+        cron.
+      - Fiók megszüntetésekor a cégsor megmarad. A partnerkereső 3. része
+        zárja ki a megszüntetett fiókokat.
+- [ ] **Adós előellenőrzés utómunkái (#144, adós jóváhagyás után).**
+      - AI GYIK: javítani az 1 hibás adatot (a minimum-járulékalap alsó
+        határ) és a 6 túláltalánosító szöveget. 2027-01-01-től frissíteni a
+        KATA, a költséghányad és az AAM értékhatárát.
+      - #134: HO, EAM, NAM, EUFADE, EUE és a különbözeti adózás jelzései;
+        a KBAET-validáció száma #67; a KBAUK vevőstátusza és az új
+        járműadatok.
+      - #135: osztrák 4,9% (2026-07-01-től) és észt 13%. A KBAET-ütközést
+        a #134-gyel együtt kell feloldani.
+      - eNyugta: az éles host `https://receipt-if.enyugta.nav.gov.hu/v1`
+        (spec v1.3). NAV-production gated.
+
 - [ ] **Stripe Checkout: ÁFA és számlázási adatok (adós jóváhagyás kell).**
       - A `app/api/billing/checkout+api.ts` most nem számol fel 27% ÁFA-t,
         és nem kér be címet és adószámot, pedig a DigitalConto díjszámlájához
