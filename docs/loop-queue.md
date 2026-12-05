@@ -265,6 +265,18 @@ before or alongside Phase 1 items that depend on it.
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
 
+**Found 2026-12-05 (video-script audit), NAV/tax-gated — needs sign-off:**
+- [ ] **Receipt numbers can collide or skip.** `lib/receipts/numbers.ts`
+  computes max+1 in app code from the rows it was given. The `receipt` table
+  has no unique constraint on the number (`db/schema.ts`), so two concurrent
+  issues can get the same `NYG-YYYY-NNN`. The year also comes from the
+  server clock (UTC on Vercel), not Europe/Budapest, so receipts issued
+  between 00:00 and 01:00 on 1 January get the old year.
+  Fix: allocate the number in a transaction (counter row or `FOR UPDATE`),
+  add a unique index per account and number (additive, after a duplicate
+  check on production data), and use the Budapest date helpers. Add tests
+  for concurrent issue and the New Year boundary.
+
 **Found 2026-09-22 while shipping the PDF redesign + full v1 API — take the
 first one next, ahead of everything below:**
 - [x] **A finalized invoice can be deleted through the internal API.**
