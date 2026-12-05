@@ -13,8 +13,8 @@ const mockSources = {
   nav: jest.fn(async () => null),
 };
 jest.mock("@/lib/partners/sources", () => ({ createPartnerSearchSources: () => mockSources }));
-const mockRecordAudit = jest.fn();
-jest.mock("@/lib/partners/audit", () => ({ recordPartnerAudit: (...a: unknown[]) => mockRecordAudit(...a) }));
+const mockSetCounts = jest.fn();
+jest.mock("@/lib/partners/audit", () => ({ setPartnerAuditCounts: (...a: unknown[]) => mockSetCounts(...a) }));
 const mockRateLimit = jest.fn();
 jest.mock("@/lib/partners/rate-limit", () => ({ checkPartnerRateLimit: (...a: unknown[]) => mockRateLimit(...a) }));
 
@@ -35,8 +35,8 @@ const dirRow = {
 beforeEach(() => {
   jest.clearAllMocks();
   mockRequireSession.mockResolvedValue({ user: { id: "acct-1", role: "entrepreneur" } });
-  mockRateLimit.mockResolvedValue({ allowed: true });
-  mockRecordAudit.mockResolvedValue(undefined);
+  mockRateLimit.mockResolvedValue({ allowed: true, auditId: "audit-1" });
+  mockSetCounts.mockResolvedValue(undefined);
   mockSources.directoryByName.mockResolvedValue([dirRow]);
 });
 
@@ -46,7 +46,7 @@ describe("GET /api/partners/search", () => {
     const res = await GET(req("?q=duna"));
     expect(res.status).toBe(401);
     expect(mockSources.directoryByName).not.toHaveBeenCalled();
-    expect(mockRecordAudit).not.toHaveBeenCalled();
+    expect(mockSetCounts).not.toHaveBeenCalled();
   });
 
   it.each(["", "?q=", "?q=%20%20", "?q=a", "?q=ab", "?q=%25%25%25", "?q=___"])(
@@ -82,22 +82,18 @@ describe("GET /api/partners/search", () => {
   it("is scoped to the active billing account's id", async () => {
     await GET(req("?q=duna"));
     expect(mockSources.ownTaxBases).toHaveBeenCalledWith("acct-1");
-    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "search");
+    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "search", { entry: { query: "duna" } });
   });
 
-  it("writes exactly one awaited audit row per search, with counts and the normalized query (test 34)", async () => {
+  it("the rate-limit gate writes the audit row; the route adds the result counts to that row (test 34)", async () => {
     await GET(req("?q=%20%20duna%25"));
-    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
-    expect(mockRecordAudit).toHaveBeenCalledWith({
-      viewerUserId: "acct-1",
-      action: "search",
-      query: "duna",
-      resultCounts: { directory: 1 },
-    });
+    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "search", { entry: { query: "duna" } });
+    expect(mockSetCounts).toHaveBeenCalledTimes(1);
+    expect(mockSetCounts).toHaveBeenCalledWith("audit-1", { directory: 1 });
   });
 
   it("fails the request, returning no data, when the audit write fails (test 34)", async () => {
-    mockRecordAudit.mockRejectedValue(new Error("db down"));
+    mockSetCounts.mockRejectedValue(new Error("db down"));
     const res = await GET(req("?q=duna"));
     expect(res.status).toBe(500);
     const text = await res.text();
@@ -105,14 +101,14 @@ describe("GET /api/partners/search", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("429s with Retry-After when rate limited, audits it, and reads no data (test 33)", async () => {
+  it("429s with Retry-After when rate limited and reads no data (test 33)", async () => {
     mockRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 42 });
     const res = await GET(req("?q=duna"));
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("42");
     expect(await res.json()).toEqual({ error: "rate_limited", retryAfterSeconds: 42 });
     expect(mockSources.directoryByName).not.toHaveBeenCalled();
-    expect(mockRecordAudit).toHaveBeenCalledWith({ viewerUserId: "acct-1", action: "rate_limited", query: "duna" });
+    expect(mockSetCounts).not.toHaveBeenCalled();
   });
 
   it("does not honour pagination parameters (test 27)", async () => {

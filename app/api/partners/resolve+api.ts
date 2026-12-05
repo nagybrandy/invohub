@@ -6,7 +6,6 @@
 // looking the taxpayer up again.
 import { requireSession } from "@/lib/api/session";
 import { getCompanyByUserId } from "@/lib/companies/service";
-import { recordPartnerAudit } from "@/lib/partners/audit";
 import { noStoreJson } from "@/lib/partners/http";
 import { pickTokenSecret, verifyPickToken } from "@/lib/partners/pick-token";
 import { checkPartnerRateLimit } from "@/lib/partners/rate-limit";
@@ -31,18 +30,19 @@ export async function POST(request: Request) {
   if (!verdict || !verdict.ok) return noStoreJson({ error: "invalid_token" }, 403);
   const { source, taxNumberBase } = verdict.payload;
 
+  // Insert-then-count: the resolve audit row is the attempt row.
+  let gate;
   try {
-    const limit = await checkPartnerRateLimit(viewer, "resolve");
-    if (!limit.allowed) {
-      await recordPartnerAudit({ viewerUserId: viewer, action: "rate_limited", source: "resolve" });
-      return noStoreJson(
-        { error: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds },
-        429,
-        { "Retry-After": String(limit.retryAfterSeconds) }
-      );
-    }
+    gate = await checkPartnerRateLimit(viewer, "resolve", { entry: { source, targetTaxBase: taxNumberBase } });
   } catch {
     return noStoreJson({ error: "rate_limit_unavailable" }, 500);
+  }
+  if (!gate.allowed) {
+    return noStoreJson(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      429,
+      { "Retry-After": String(gate.retryAfterSeconds) }
+    );
   }
 
   // The network source (other InvoHub accounts) is not served yet.
@@ -56,12 +56,6 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "resolve_failed" }, 502);
   }
   if (!found || !found.name.trim()) return noStoreJson({ error: "not_found" }, 404);
-
-  try {
-    await recordPartnerAudit({ viewerUserId: viewer, action: "resolve", source, targetTaxBase: taxNumberBase });
-  } catch {
-    return noStoreJson({ error: "audit_failed" }, 500);
-  }
 
   const body: PartnerResolveResponse = {
     name: found.name,

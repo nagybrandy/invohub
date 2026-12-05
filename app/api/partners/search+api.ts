@@ -6,7 +6,7 @@
 // auth, the per-account rate limit and the (awaited) audit row.
 import { requireSession } from "@/lib/api/session";
 import { getCompanyByUserId } from "@/lib/companies/service";
-import { recordPartnerAudit } from "@/lib/partners/audit";
+import { setPartnerAuditCounts } from "@/lib/partners/audit";
 import { noStoreJson } from "@/lib/partners/http";
 import { pickTokenSecret } from "@/lib/partners/pick-token";
 import { MIN_QUERY_CHARS, normalizePartnerQuery } from "@/lib/partners/query";
@@ -25,18 +25,19 @@ export async function GET(request: Request) {
     return noStoreJson({ error: "query_too_short", minChars: MIN_QUERY_CHARS }, 400);
   }
 
+  // Insert-then-count: an allowed request has already written its audit row.
+  let gate;
   try {
-    const limit = await checkPartnerRateLimit(viewer, "search");
-    if (!limit.allowed) {
-      await recordPartnerAudit({ viewerUserId: viewer, action: "rate_limited", query });
-      return noStoreJson(
-        { error: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds },
-        429,
-        { "Retry-After": String(limit.retryAfterSeconds) }
-      );
-    }
+    gate = await checkPartnerRateLimit(viewer, "search", { entry: { query } });
   } catch {
     return noStoreJson({ error: "rate_limit_unavailable" }, 500);
+  }
+  if (!gate.allowed) {
+    return noStoreJson(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      429,
+      { "Retry-After": String(gate.retryAfterSeconds) }
+    );
   }
 
   let outcome;
@@ -54,12 +55,7 @@ export async function GET(request: Request) {
 
   try {
     // Awaited: a failed audit write fails the request — no unaudited cross-account read.
-    await recordPartnerAudit({
-      viewerUserId: viewer,
-      action: "search",
-      query: outcome.normalizedQuery,
-      resultCounts: outcome.counts as Record<string, number>,
-    });
+    await setPartnerAuditCounts(gate.auditId, outcome.counts as Record<string, number>);
   } catch {
     return noStoreJson({ error: "audit_failed" }, 500);
   }

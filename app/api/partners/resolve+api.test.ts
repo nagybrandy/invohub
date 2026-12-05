@@ -8,8 +8,6 @@ jest.mock("@/lib/api/session", () => ({
 jest.mock("@/lib/companies/service", () => ({ getCompanyByUserId: jest.fn(async () => null) }));
 const mockNav = jest.fn();
 jest.mock("@/lib/partners/sources", () => ({ createPartnerSearchSources: () => ({ nav: (...a: unknown[]) => mockNav(...a) }) }));
-const mockRecordAudit = jest.fn();
-jest.mock("@/lib/partners/audit", () => ({ recordPartnerAudit: (...a: unknown[]) => mockRecordAudit(...a) }));
 const mockRateLimit = jest.fn();
 jest.mock("@/lib/partners/rate-limit", () => ({ checkPartnerRateLimit: (...a: unknown[]) => mockRateLimit(...a) }));
 
@@ -18,6 +16,7 @@ import { signPickToken, PICK_TOKEN_TTL_MS } from "@/lib/partners/pick-token";
 
 // Test-only value; production reads PARTNER_PICK_TOKEN_SECRET.
 const SECRET = "test-secret-not-a-real-one-0123456789";
+// (>= 32 chars, as required)
 const saved = process.env.PARTNER_PICK_TOKEN_SECRET;
 
 const post = (body: unknown) =>
@@ -29,8 +28,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   process.env.PARTNER_PICK_TOKEN_SECRET = SECRET;
   mockRequireSession.mockResolvedValue({ user: { id: "acct-1" } });
-  mockRateLimit.mockResolvedValue({ allowed: true });
-  mockRecordAudit.mockResolvedValue(undefined);
+  mockRateLimit.mockResolvedValue({ allowed: true, auditId: "audit-1" });
   mockNav.mockResolvedValue({ name: "Kiss Ede e.v.", taxNumber: "12345678-1-41", zipCode: "9021", city: "Győr", address: "Magán utca 5.", country: "HU", incorporation: "SELF_EMPLOYED" });
 });
 afterAll(() => {
@@ -59,12 +57,8 @@ describe("POST /api/partners/resolve", () => {
       country: "HU",
     });
     expect(mockNav).toHaveBeenCalledWith("12345678");
-    expect(mockRecordAudit).toHaveBeenCalledWith({
-      viewerUserId: "acct-1",
-      action: "resolve",
-      source: "nav",
-      targetTaxBase: "12345678",
-    });
+    // the rate-limit gate writes the resolve audit row (insert-then-count)
+    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "resolve", { entry: { source: "nav", targetTaxBase: "12345678" } });
   });
 
   it("fails closed with 503 when the signing secret is not configured", async () => {
@@ -115,14 +109,15 @@ describe("POST /api/partners/resolve", () => {
     const res = await POST(post({ pickToken: token() }));
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("300");
-    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "resolve");
+    expect(mockRateLimit).toHaveBeenCalledWith("acct-1", "resolve", expect.anything());
     expect(mockNav).not.toHaveBeenCalled();
   });
 
-  it("fails the request, returning no address, when the audit write fails (test 34)", async () => {
-    mockRecordAudit.mockRejectedValue(new Error("db down"));
+  it("fails the request, returning no address, when the gate (audit write) fails (test 34)", async () => {
+    mockRateLimit.mockRejectedValue(new Error("db down"));
     const res = await POST(post({ pickToken: token() }));
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain("Magán utca");
+    expect(mockNav).not.toHaveBeenCalled();
   });
 });

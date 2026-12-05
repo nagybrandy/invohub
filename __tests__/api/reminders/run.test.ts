@@ -6,6 +6,11 @@ jest.mock("@/lib/api/session", () => ({
   jsonResponse: (data: unknown, status = 200) => Response.json(data, { status }),
 }));
 
+jest.mock("@/lib/partners/audit", () => ({
+  AUDIT_RETENTION_DAYS: 90,
+  purgePartnerAudit: jest.fn().mockResolvedValue(0),
+}));
+
 jest.mock("@/lib/reminders/process", () => ({
   processPaymentReminders: jest.fn(),
 }));
