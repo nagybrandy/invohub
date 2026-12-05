@@ -38,7 +38,10 @@ export async function requireApiKey(request: Request): Promise<ApiKeyAuthResult>
 }
 
 export function jsonApiResponse(data: unknown, status = 200) {
-  return Response.json(data, { status });
+  // `partnerAutoSave` is a transient UI hint set by upsertInvoice for session
+  // routes; the public v1 response shape must not change.
+  const body = JSON.stringify(data, (key, value) => (key === "partnerAutoSave" ? undefined : value));
+  return new Response(body, { status, headers: { "Content-Type": "application/json" } });
 }
 
 /** Reasonable default: a single API key can make 120 v1 requests per minute. */

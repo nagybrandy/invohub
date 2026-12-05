@@ -8,6 +8,8 @@ export type TodoCounts = {
   navFailedCount?: number;
   overdueCount?: number;
   draftCount?: number;
+  /** Bank transfers waiting for a human decision (Phase 2). */
+  bankReviewCount?: number;
 };
 
 export type TodoSummary = {
@@ -26,7 +28,8 @@ export function computeTodoSummary(counts: TodoCounts): TodoSummary {
   const nav = positive(counts.navFailedCount) ? 1 : 0;
   const overdue = positive(counts.overdueCount) ? 1 : 0;
   const drafts = positive(counts.draftCount) ? 1 : 0;
-  const total = nav + overdue + drafts;
+  const bank = positive(counts.bankReviewCount) ? 1 : 0;
+  const total = nav + overdue + drafts + bank;
   return { total, urgent: nav, allDone: total === 0 };
 }
 

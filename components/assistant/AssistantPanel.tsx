@@ -1,0 +1,238 @@
+// components/assistant/AssistantPanel.tsx
+// The transcript: bubbles, tool trail, cards, thinking row, errors. It scrolls
+// to the newest content; the composer lives in the Sheet footer (see
+// AssistantBar) so it never scrolls away. Only assistant output is a live
+// region; errors are role="alert".
+import * as React from "react";
+import { router } from "expo-router";
+import { AlertTriangle, Check, ChevronRight, Sparkles } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
+import { ScrollView } from "react-native";
+import { MessageBubble } from "@/components/assistant/MessageBubble";
+import { SourceCard } from "@/components/assistant/SourceCard";
+import { ThinkingRow } from "@/components/assistant/ThinkingRow";
+import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
+import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
+import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
+import { LinkCard } from "@/components/assistant/cards/LinkCard";
+import { LookPreviewCard } from "@/components/assistant/cards/LookPreviewCard";
+import { SecureFormCard } from "@/components/assistant/cards/SecureFormCard";
+import { Box } from "@/components/ui/box";
+import { Button, ButtonText } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
+import { HStack } from "@/components/ui/hstack";
+import { Pressable } from "@/components/ui/pressable";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
+import type { useAssistant } from "@/hooks/useAssistant";
+import type { AssistantCard, ChoiceOption, SecureFormKind } from "@/lib/assistant/cards";
+import { openLookPreview } from "@/lib/assistant/open-look-preview";
+import type { SecureResult } from "@/lib/assistant/secure-update";
+import { routes } from "@/lib/navigation";
+import { useIconColors } from "@/lib/theme/icon-colors";
+
+export const ASSISTANT_SUGGESTION_KEYS = ["unpaid", "overdue", "latest"] as const;
+
+/** Confirm-level tools are represented by their card; the trail only lists what was looked at or drafted. */
+const TRAIL_TOOLS = new Set([
+  "list_invoices",
+  "unpaid_summary",
+  "find_partner",
+  "lookup_company",
+  "find_product",
+  "get_invoice",
+  "create_invoice_draft",
+  "update_invoice_draft",
+  "get_invoice_look",
+  "preview_invoice_look",
+  "get_billing_defaults",
+  "get_company_settings",
+  "get_reminders",
+]);
+
+export type AssistantApi = ReturnType<typeof useAssistant>;
+
+export type AssistantPanelProps = {
+  assistant: AssistantApi;
+  /** Called after navigating away (e.g. to a draft or Settings), so the surrounding sheet can close. */
+  onNavigate?: () => void;
+  /** PNG/JPEG attachments the user picked, by id (local only), for previews. */
+  logoUris?: Record<string, string>;
+};
+
+export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPanelProps) {
+  const { t } = useTranslation();
+  const icons = useIconColors();
+  const { messages, sending, error, send, retry, actions, confirm, cancel } = assistant;
+  const scrollRef = React.useRef<ScrollView>(null);
+  const [chosen, setChosen] = React.useState<Record<string, string>>({});
+
+  const scrollToEnd = React.useCallback(() => scrollRef.current?.scrollToEnd?.({ animated: true }), []);
+
+  function openDraft(id: string) {
+    router.push(routes.invoiceEdit(id));
+    onNavigate?.();
+  }
+
+  function openRoute(route: string) {
+    router.push(route as never);
+    onNavigate?.();
+  }
+
+  // A choice is sent as a normal user message carrying the server-resolved id
+  // (re-verified against the account by the tool); the bubble shows the label only.
+  function choose(cardKey: string, kind: "partner" | "product", option: ChoiceOption) {
+    if (sending) return;
+    setChosen((prev) => ({ ...prev, [cardKey]: option.id }));
+    void send(t(`assistant.choice.${kind}Message`, { name: option.label, id: option.id }), {
+      display: t(`assistant.choice.${kind}Chosen`, { name: option.label }),
+    });
+  }
+
+  // Only the outcome goes back to the model: never a value.
+  function secureResult(kind: SecureFormKind, result: SecureResult) {
+    void send(`[secure update] kind=${kind} result=${result}`, { display: t(`assistant.secure.result.${result}`) });
+  }
+
+  function renderCard(card: AssistantCard, key: string, isLatest: boolean) {
+    switch (card.type) {
+      case "draft":
+        return <InvoiceDraftCard key={key} card={card} onOpen={openDraft} />;
+      case "confirm": {
+        const state = actions[card.pendingId];
+        return (
+          <ConfirmCard
+            key={key}
+            card={card}
+            status={state?.status ?? "idle"}
+            result={state?.result}
+            errorCode={state?.code}
+            onConfirm={(id) => void confirm(id)}
+            onCancel={(id) => void cancel(id)}
+          />
+        );
+      }
+      case "lookPreview":
+        return <LookPreviewCard key={key} card={card} logoUris={logoUris} onFullPreview={openLookPreview} />;
+      case "secureForm":
+        return <SecureFormCard key={key} kind={card.kind} onResult={secureResult} />;
+      case "link":
+        return <LinkCard key={key} card={card} onOpen={openRoute} />;
+      default:
+        // Only the latest choice is still answerable; older ones are history.
+        return (
+          <ChoiceCard
+            key={key}
+            kind={card.kind}
+            options={card.options}
+            chosenId={chosen[key]}
+            disabled={sending || !isLatest}
+            onChoose={(option) => choose(key, card.kind, option)}
+          />
+        );
+    }
+  }
+
+  const empty = messages.length === 0 && !sending;
+  const warnTone = error === "rate_limited" || error === "token_budget" || error === "conversation_gone";
+  const canRetry = error === "generic";
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      testID="assistant-scroll"
+      className="min-h-0 flex-1"
+      keyboardShouldPersistTaps="handled"
+      onContentSizeChange={scrollToEnd}
+      contentContainerClassName="gap-3 px-[18px] py-4 phone:px-3.5 phone:py-3"
+    >
+      <VStack className="gap-3" testID="assistant-transcript">
+        {empty ? (
+          <VStack className="gap-3" testID="assistant-panel-body">
+            <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
+              <Sparkles size={20} color={icons.primary} />
+            </Box>
+            <Heading className="font-heading text-lg font-bold text-ink">{t("assistant.empty.title")}</Heading>
+            <Text className="text-[13px] leading-[1.5] text-muted-ink">{t("assistant.readOnlyNote")}</Text>
+            <VStack className="gap-2">
+              {ASSISTANT_SUGGESTION_KEYS.map((key) => (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  testID={`assistant-suggestion-${key}`}
+                  onPress={() => void send(t(`assistant.suggestions.${key}`))}
+                  className="min-h-[44px] flex-row items-center gap-2.5 rounded-control border border-line bg-surface px-3"
+                >
+                  <Text className="min-w-0 flex-1 text-sm text-ink">{t(`assistant.suggestions.${key}`)}</Text>
+                  <ChevronRight size={16} color={icons.muted} />
+                </Pressable>
+              ))}
+            </VStack>
+          </VStack>
+        ) : null}
+
+        {messages.map((m, i) => {
+          const trail = [...new Set((m.toolsUsed ?? []).filter((tool) => TRAIL_TOOLS.has(tool)))];
+          return (
+            <VStack key={i} className="gap-2">
+              {m.content.trim() !== "" || m.attachment || m.notice ? (
+                <MessageBubble
+                  role={m.role}
+                  // A fixed server notice (no FAQ match / FAQ unavailable) replaces model text.
+                  text={m.notice ? t(`assistant.faq.${m.notice}`) : m.content}
+                  attachment={m.attachment}
+                  previewUri={m.attachment ? logoUris?.[m.attachment.id] : undefined}
+                />
+              ) : null}
+              {trail.length > 0 ? (
+                <HStack testID="assistant-trail" accessibilityLiveRegion="polite" className="items-center gap-1.5 pl-1">
+                  <Check size={12} color={icons.muted} />
+                  <Text className="min-w-0 flex-1 text-xs text-muted-ink">
+                    {t("assistant.trail.lead")} {trail.map((tool) => t(`assistant.trail.tools.${tool}`)).join(", ")}
+                  </Text>
+                </HStack>
+              ) : null}
+              {m.sources?.length || m.disclaimer ? <SourceCard sources={m.sources ?? []} disclaimer={m.disclaimer} /> : null}
+              {(m.cards ?? []).map((card, c) => (
+                <Box key={`${i}-${c}`} className="self-stretch">
+                  {renderCard(card, `${i}-${c}`, i === messages.length - 1)}
+                </Box>
+              ))}
+            </VStack>
+          );
+        })}
+
+        {sending ? <ThinkingRow /> : null}
+
+        {error ? (
+          <VStack
+            testID="assistant-error"
+            accessibilityRole="alert"
+            className={`gap-2 self-stretch rounded-[10px] px-3 py-2.5 ${warnTone ? "bg-warn-wash" : "bg-err-wash"}`}
+          >
+            <HStack className="items-start gap-2">
+              <AlertTriangle size={14} color={warnTone ? icons.warn : icons.destructive} />
+              <Text className={`min-w-0 flex-1 text-[13px] ${warnTone ? "text-warn" : "text-err"}`}>
+                {error === "conversation_gone"
+                  ? t("assistant.chats.deletedElsewhere")
+                  : t(`assistant.errors.${error}`, { defaultValue: t("assistant.errors.generic") })}
+              </Text>
+            </HStack>
+            {canRetry ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="self-start phone:h-10"
+                accessibilityLabel={t("assistant.retry")}
+                testID="assistant-retry"
+                onPress={() => void retry()}
+              >
+                <ButtonText>{t("assistant.retry")}</ButtonText>
+              </Button>
+            ) : null}
+          </VStack>
+        ) : null}
+      </VStack>
+    </ScrollView>
+  );
+}

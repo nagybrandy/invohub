@@ -6,6 +6,7 @@ import { company } from "@/db/schema";
 import { findClientByName } from "@/lib/clients/service";
 import { normalizeEmailList, type EmailRecipientsInput } from "@/lib/email/recipients";
 import {
+  isComposerView,
   isDocumentLanguage,
   isHipaMode,
   isTaxMode,
@@ -129,6 +130,7 @@ function mapRow(row: typeof company.$inferSelect): Company {
     defaultLanguage: isDocumentLanguage(row.defaultLanguage) ? row.defaultLanguage : undefined,
     defaultVatRate: row.defaultVatRate ?? undefined,
     defaultNote: row.defaultNote ?? undefined,
+    defaultComposerView: isComposerView(row.defaultComposerView) ? row.defaultComposerView : undefined,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -155,6 +157,7 @@ function patchBillingSettings(input: Partial<CompanyInput>, existingRow: typeof 
     defaultLanguage: pick("defaultLanguage", existingRow?.defaultLanguage) as string | null,
     defaultVatRate: pick("defaultVatRate", existingRow?.defaultVatRate) as number | null,
     defaultNote: pick("defaultNote", existingRow?.defaultNote) as string | null,
+    defaultComposerView: pick("defaultComposerView", existingRow?.defaultComposerView) as string | null,
     // `values` only holds a vatRegime the caller actually sent (and that was valid).
     vatExemptFromRegime: "vatRegime" in values ? vatRegime === "aam" : undefined,
   };

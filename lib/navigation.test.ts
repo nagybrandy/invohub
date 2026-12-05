@@ -21,11 +21,18 @@ describe("routes", () => {
     expect(routes.settingsCompany).toBe("/settings/company");
     expect(routes.settingsBilling).toBe("/settings/billing");
     expect(routes.settingsAccess).toBe("/settings/access");
+    expect(routes.settingsSubscription).toBe("/settings/subscription");
     expect(routes.invite).toBe("/invite");
     expect(routes.receipts).toBe("/receipts");
     expect(routes.dataExport).toBe("/export");
     expect(routes.bulkUpload).toBe("/bulk");
     expect(routes.admin).toBe("/admin");
+  });
+
+  it("builds the bank statement routes under Számlák", () => {
+    expect(routes.bankStatement).toBe("/invoices/bank");
+    expect(routes.bankReview).toBe("/invoices/bank/review");
+    expect(routes.bankTransaction("t1")).toBe("/invoices/bank/t1");
   });
 
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {

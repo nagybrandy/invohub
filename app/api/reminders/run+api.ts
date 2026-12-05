@@ -2,7 +2,18 @@
 // Manual (POST, authenticated user) and cron (GET, Vercel cron convention) trigger for
 // payment reminder processing.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
+import { AUDIT_RETENTION_DAYS, purgePartnerAudit } from "@/lib/partners/audit";
 import { processPaymentReminders } from "@/lib/reminders/process";
+
+/** Retention for partner_search_audit (90 days). Its own try/catch: a purge failure never fails the reminders run. */
+async function purgePartnerAuditSafely(): Promise<void> {
+  try {
+    const deleted = await purgePartnerAudit();
+    console.log(`[partner-audit] purged ${deleted} rows older than ${AUDIT_RETENTION_DAYS} days`);
+  } catch (e) {
+    console.error(`[partner-audit] purge failed: ${e instanceof Error ? e.message : "unknown error"}`);
+  }
+}
 
 /**
  * The run isolates per-user and per-invoice failures itself and reports them
@@ -19,6 +30,8 @@ async function runReminders(userId?: string): Promise<Response> {
     const result = userId === undefined
       ? await processPaymentReminders()
       : await processPaymentReminders(userId);
+    // Whole-instance (cron) runs also apply the partner-search audit retention.
+    if (userId === undefined) await purgePartnerAuditSafely();
     return jsonResponse(result);
   } catch (e) {
     const message = e instanceof Error && e.message ? e.message : "Unknown error";

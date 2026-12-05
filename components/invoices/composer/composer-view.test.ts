@@ -1,7 +1,12 @@
 // components/invoices/composer/composer-view.test.ts
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import {
+  PAPER_MAX_SCALE,
+  popoverPosition,
   daysBetween,
+  editorPresentation,
+  paperScaleForWidth,
+  resolveComposerView,
   highlightParts,
   parseVatSelectValue,
   previewPresentation,
@@ -85,5 +90,60 @@ describe("VAT select values", () => {
     expect(parseVatSelectValue("normal:27")).toEqual({ category: "normal", rate: 27 });
     expect(vatSelectValue("AAM", 0)).toBe("AAM");
     expect(parseVatSelectValue("AAM")).toEqual({ category: "AAM", rate: null });
+  });
+});
+
+describe("paperScaleForWidth", () => {
+  it("fits the 560px paper to a phone minus 24px of gutter", () => {
+    expect(paperScaleForWidth(375)).toBeCloseTo(0.627, 3);
+  });
+  it("is capped at 130% on wide stages", () => {
+    expect(paperScaleForWidth(1440)).toBe(PAPER_MAX_SCALE);
+  });
+});
+
+describe("editorPresentation", () => {
+  it("chooses bottom sheets at 375px and popovers on desktop", () => {
+    expect(editorPresentation(375)).toBe("sheet");
+    expect(editorPresentation(700)).toBe("sheet");
+    expect(editorPresentation(701)).toBe("popover");
+    expect(editorPresentation(1440)).toBe("popover");
+  });
+});
+
+describe("resolveComposerView", () => {
+  it("defaults to the PDF view and honours a stored table choice", () => {
+    expect(resolveComposerView(undefined)).toBe("pdf");
+    expect(resolveComposerView(null)).toBe("pdf");
+    expect(resolveComposerView("table")).toBe("table");
+    expect(resolveComposerView("junk")).toBe("pdf");
+  });
+});
+
+describe("popoverPosition", () => {
+  const container = { x: 100, y: 50, width: 900 };
+  const popover = { width: 440, height: 480 };
+
+  it("opens below the clicked region, left-aligned with it", () => {
+    const pos = popoverPosition({ anchor: { x: 300, y: 200, width: 150, height: 40 }, container, windowHeight: 1000, popover });
+    expect(pos).toEqual({ placement: "below", left: 200, top: 200 + 40 - 50 + 6 });
+  });
+
+  it("flips above near the bottom edge of the window", () => {
+    const pos = popoverPosition({ anchor: { x: 300, y: 800, width: 150, height: 40 }, container, windowHeight: 900, popover });
+    expect(pos.placement).toBe("above");
+    expect(pos.top).toBe(800 - 50 - 480 - 6);
+  });
+
+  it("stays below when there is no room above either", () => {
+    const pos = popoverPosition({ anchor: { x: 300, y: 100, width: 150, height: 40 }, container, windowHeight: 400, popover });
+    expect(pos.placement).toBe("below");
+  });
+
+  it("clamps horizontally inside the container", () => {
+    const right = popoverPosition({ anchor: { x: 950, y: 100, width: 100, height: 40 }, container, windowHeight: 1000, popover });
+    expect(right.left).toBe(900 - 440);
+    const left = popoverPosition({ anchor: { x: 20, y: 100, width: 100, height: 40 }, container, windowHeight: 1000, popover });
+    expect(left.left).toBe(0);
   });
 });

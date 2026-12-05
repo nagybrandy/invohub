@@ -7,6 +7,7 @@
 // converting the same proforma get the 409 either way).
 import { requireApiKeyForV1 } from "@/lib/api/api-key-auth";
 import { withIdempotency } from "@/lib/api/idempotency";
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { performConvert } from "@/lib/invoices/convert-handler";
 
@@ -22,7 +23,15 @@ export async function POST(
   const id = await resolveIdParam(request, params);
 
   return withIdempotency(request, auth.userId, { id }, async () => {
-    const result = await performConvert(auth.userId, id);
+    let result: Awaited<ReturnType<typeof performConvert>>;
+    try {
+      result = await performConvert(auth.userId, id);
+    } catch (e) {
+      if (e instanceof PlanLimitReachedError) {
+        return { status: 402, body: { error: e.message, code: e.code, limit: e.limit } };
+      }
+      throw e;
+    }
 
     if (!result.ok) {
       if (result.reason === "not_found") {

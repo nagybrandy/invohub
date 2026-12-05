@@ -8,7 +8,10 @@ import { navIndicatorFor } from "@/lib/nav/nav-indicator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
-import { runInTransaction } from "@/db/transaction";
+import { runInTransaction, type DbTransaction } from "@/db/transaction";
+import { autoSavePartnerForInvoice, type PartnerAutoSaveResult } from "@/lib/clients/auto-save";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
+import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -30,6 +33,7 @@ import { generateNextInvoiceNumber } from "@/lib/invoices/numbering";
 import { getPdfTemplate } from "@/lib/invoices/pdf-template/service";
 import type { InvoicePdfTemplate } from "@/lib/invoices/pdf-template/types";
 import { deriveInvoiceStatusFromPayment } from "@/lib/invoices/payment-status";
+import { computeReversedPayment, type PrePaymentSnapshot } from "@/lib/invoices/reverse-payment";
 import type { InvoiceListFilters } from "@/lib/invoices/list-query";
 import type {
   Invoice,
@@ -333,6 +337,13 @@ function needsNumberAssignment(data: Invoice): boolean {
   return data.status !== "draft" && !hasInvoiceNumber(data);
 }
 
+/** The document a storno / helyesbítő corrects (plan-limit exemption is verified against it). */
+function referencedDocumentOf(data: Invoice): string | undefined {
+  if (data.documentType === "storno") return data.originalInvoiceId;
+  if (data.documentType === "modify") return data.modifiesInvoiceId;
+  return undefined;
+}
+
 function isIssuedAndNumbered(row: Pick<Invoice, "status" | "invoiceNumber">): boolean {
   return row.status !== "draft" && hasInvoiceNumber(row);
 }
@@ -365,7 +376,9 @@ async function writeInvoiceRows(
   data: Invoice,
   existing: Invoice | null,
   now: Date,
-  pdfTemplateSnapshot?: InvoicePdfTemplate
+  pdfTemplateSnapshot?: InvoicePdfTemplate,
+  /** Server-side moment of issuance; set exactly when this write issues the document. */
+  issuedAt?: Date
 ): Promise<void> {
   const row = {
     ...mapInvoiceToDb(
@@ -377,6 +390,7 @@ async function writeInvoiceRows(
       userId
     ),
     ...(pdfTemplateSnapshot ? { pdfTemplateSnapshot } : {}),
+    ...(issuedAt ? { issuedAt } : {}),
   };
 
   if (existing) {
@@ -436,9 +450,20 @@ export async function upsertInvoice(
 ): Promise<Invoice> {
   const now = new Date();
   const existing = await getInvoiceById(userId, data.id);
+  let partnerAutoSave: PartnerAutoSaveResult | undefined;
 
-  if (!needsNumberAssignment(data)) {
-    await writeInvoiceRows(db, userId, data, existing, now);
+  // A document that leaves draft carrying a client-supplied number is as much
+  // a NEW issuance as one we number ourselves: it must be counted/checked too.
+  const suppliedNumberIssuance =
+    !needsNumberAssignment(data) && data.status !== "draft" && hasInvoiceNumber(data) && !(existing && isIssuedAndNumbered(existing));
+
+  if (suppliedNumberIssuance && billingEnforcementEnabled()) {
+    await runInTransaction(async (tx) => {
+      await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
+      await writeInvoiceRows(tx, userId, data, existing, now, undefined, now);
+    });
+  } else if (!needsNumberAssignment(data)) {
+    await writeInvoiceRows(db, userId, data, existing, now, undefined, suppliedNumberIssuance ? now : undefined);
   } else {
     // --- Validation: everything that can throw, before the transaction. ---
     if (existing && isIssuedAndNumbered(existing)) {
@@ -462,13 +487,31 @@ export async function upsertInvoice(
           throw new InvoiceAlreadyFinalizedError(locked.invoiceNumber);
         }
       }
+      // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED): counted and
+      // checked on this transaction with the account row locked, so
+      // concurrent issues cannot overshoot. Runs before a number is taken.
+      await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
       const invoiceNumber = await generateNextInvoiceNumber(userId, data.documentType, year, tx, issuer.invoicePrefix);
-      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance);
+      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance, now);
     });
+
+    // Best effort, strictly AFTER commit: saving the buyer as a partner must
+    // never fail or roll back issuance (the gapless-number transaction is not
+    // widened). Covers every finalize path since they all end up here.
+    try {
+      partnerAutoSave = await autoSavePartnerForInvoice(userId, data);
+    } catch (error) {
+      console.error("[partner-autosave] failed; invoice was issued anyway", error);
+    }
   }
 
   const saved = await getInvoiceById(userId, data.id);
   if (!saved) throw new Error("Failed to save invoice.");
+  if (partnerAutoSave) {
+    // Transient, never persisted; session routes pass it through for the toast.
+    saved.partnerAutoSave = partnerAutoSave;
+    if (partnerAutoSave.action !== "skipped") saved.clientId = partnerAutoSave.clientId;
+  }
   return saved;
 }
 
@@ -774,6 +817,126 @@ export type MarkInvoicePaidInput = {
    */
   paidAmount?: number;
 };
+
+export type ReverseInvoicePaymentResult =
+  | { ok: true; invoice: Invoice }
+  | { ok: false; reason: "not_found" | "cancelled" | "paid_amount_too_low" };
+
+/**
+ * Undoes one payment recorded by markInvoicePaid (bank-match undo). When the
+ * result is back at the snapshot's paid amount the pre-payment status / paidAt
+ * / method are restored exactly (so "sent" returns as "sent"); otherwise the
+ * status is re-derived. markInvoicePaid itself is unchanged.
+ */
+export async function reverseInvoicePayment(
+  userId: string,
+  id: string,
+  input: { amount: number; restore?: PrePaymentSnapshot }
+): Promise<ReverseInvoicePaymentResult> {
+  const existing = await getInvoiceById(userId, id);
+  if (!existing) return { ok: false, reason: "not_found" };
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const result = computeReversedPayment(
+    {
+      status: existing.status,
+      paidAmount: existing.paidAmount ?? 0,
+      paidAt: existing.paidAt,
+      paymentMethod: existing.paymentMethod,
+      dueDate: existing.dueDate,
+    },
+    totals.totalAmount,
+    input.amount,
+    input.restore
+  );
+  if (!result.ok) return result;
+  const saved = await upsertInvoice(userId, {
+    ...existing,
+    ...result.patch,
+    updatedAt: new Date().toISOString(),
+  });
+  return { ok: true, invoice: saved };
+}
+
+/**
+ * Row-locks (SELECT ... FOR UPDATE, in id order so concurrent callers cannot
+ * deadlock) the user's invoices inside a runInTransaction `tx` and returns
+ * them fresh. Used by the bank reconciliation so that "is it still open?" is
+ * judged on the locked state, not on a stale read.
+ */
+export async function lockInvoicesForUpdate(
+  tx: DbTransaction,
+  userId: string,
+  ids: string[]
+): Promise<Invoice[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select()
+    .from(invoice)
+    .where(and(eq(invoice.userId, userId), inArray(invoice.id, ids)))
+    .orderBy(invoice.id)
+    .for("update");
+  if (rows.length === 0) return [];
+  const items = await tx
+    .select()
+    .from(invoiceLineItem)
+    .where(inArray(invoiceLineItem.invoiceId, rows.map((r) => r.id)));
+  return rows.map((row) =>
+    mapInvoiceFromDb(
+      row,
+      items.filter((i) => i.invoiceId === row.id)
+    )
+  );
+}
+
+/** markInvoicePaid's arithmetic on an invoice that is already locked, written through `tx`. */
+export async function markInvoicePaidLocked(
+  tx: DbTransaction,
+  userId: string,
+  existing: Invoice,
+  input: MarkInvoicePaidInput
+): Promise<Invoice> {
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const paidAt = input.paidAt ?? new Date().toISOString();
+  const alreadyPaid = existing.paidAmount ?? 0;
+  const outstanding = Math.max(0, totals.totalAmount - alreadyPaid);
+  const paidAmount = alreadyPaid + (input.paidAmount ?? outstanding);
+  const updated: Invoice = {
+    ...existing,
+    paymentMethod: input.paymentMethod ?? existing.paymentMethod,
+    paidAt,
+    paidAmount,
+    status: deriveInvoiceStatusFromPayment(totals.totalAmount, paidAmount, existing.dueDate, new Date(paidAt)),
+    updatedAt: new Date().toISOString(),
+  };
+  await writeInvoiceRows(tx, userId, updated, existing, new Date());
+  return updated;
+}
+
+/** reverseInvoicePayment on an invoice that is already locked, written through `tx`. */
+export async function reverseInvoicePaymentLocked(
+  tx: DbTransaction,
+  userId: string,
+  existing: Invoice,
+  input: { amount: number; restore?: PrePaymentSnapshot }
+): Promise<ReverseInvoicePaymentResult> {
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const result = computeReversedPayment(
+    {
+      status: existing.status,
+      paidAmount: existing.paidAmount ?? 0,
+      paidAt: existing.paidAt,
+      paymentMethod: existing.paymentMethod,
+      dueDate: existing.dueDate,
+    },
+    totals.totalAmount,
+    input.amount,
+    input.restore
+  );
+  if (!result.ok) return result;
+  const updated: Invoice = { ...existing, ...result.patch, updatedAt: new Date().toISOString() };
+  await writeInvoiceRows(tx, userId, updated, existing, new Date());
+  return { ok: true, invoice: updated };
+}
 
 /** "Fizetettnek jelölés" — records payment and derives paid/partially_paid/unpaid/overdue. */
 export async function markInvoicePaid(

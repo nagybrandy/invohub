@@ -27,12 +27,20 @@ import { useCompany } from "@/hooks/useCompany";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useProducts } from "@/hooks/useProducts";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import { isPlanLimitError } from "@/lib/billing/composer-limit";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
-import { partnerToRemember, productsToRemember } from "@/lib/invoices/remember-entities";
+import { partnerAutoSaveNoticeFor, rememberPartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
+import { productsToRemember } from "@/lib/invoices/remember-entities";
 import type { Client } from "@/lib/clients/service";
 import { isCompanyProfileComplete } from "@/lib/companies/completeness";
 import { calculateInvoiceTotals, createEmptyLineItem, createId } from "@/lib/invoices/calculations";
-import { applyClientToFormFields } from "@/lib/invoices/client-form-fields";
+import { applyClientToFormFields, type InvoiceClientFormFields } from "@/lib/invoices/client-form-fields";
+import {
+  appendPreviousItems,
+  applyVatToPristineLines,
+  usualToComposerPatch,
+} from "@/lib/clients/partner-prefill";
+import type { PartnerSuggestion, SuggestedLineItem } from "@/lib/clients/suggestions-core";
 import { parseExchangeRateInput } from "@/lib/invoices/exchange-rate";
 import { SEND_INVOICE_ERROR_I18N_KEY } from "@/lib/invoices/send-error-i18n";
 import type { Product } from "@/lib/products/service";
@@ -43,19 +51,16 @@ import type {
   InvoiceLineItem,
   PaymentMethod,
 } from "@/lib/invoices/types";
+import { addDaysIso, todayBudapestIso } from "@/lib/dates/iso-day";
 import { routes } from "@/lib/navigation";
 
 export const DEADLINE_QUICK_DAYS = [8, 15, 30];
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBudapestIso();
 }
 
-export function addDaysIso(base: string, days: number): string {
-  const date = new Date(`${base}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+export { addDaysIso };
 
 function currentTime(): string {
   return new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
@@ -101,7 +106,7 @@ export function useInvoiceComposer({
   const { t } = useTranslation();
   const { clients, refresh: refreshClients } = useClients();
   const { products, refresh: refreshProducts } = useProducts();
-  const { company, loading: companyLoading } = useCompany();
+  const { company, loading: companyLoading, save: saveCompany } = useCompany();
   const { addOrUpdate, invoices: allInvoices } = useInvoices();
   // "Másolás korábbi számlából" (presentation only): the newest invoices the
   // list the composer already loads. Nothing about saving reads this.
@@ -200,15 +205,20 @@ export function useInvoiceComposer({
   const [saving, setSaving] = React.useState(false);
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  /** Set when the server refused an issue with 402 planLimitReached (race with the page-load usage). */
+  const [planLimitHit, setPlanLimitHit] = React.useState<{ limit: number | null } | null>(null);
   const savedInvoiceIdRef = React.useRef<string>(invoice?.id ?? createId());
 
   function markDirty() {
     setIsDirty(true);
   }
 
+  // The last invoice's lines for the partner picked from the suggestions —
+  // offered ("Előző tételek betöltése"), never added silently.
+  const [previousItems, setPreviousItems] = React.useState<SuggestedLineItem[]>([]);
+
   // Apply saved-partner data to all the partner-step fields.
-  const handleSelectClient = React.useCallback((client: Client) => {
-    const fields = applyClientToFormFields(client);
+  const applyPartnerFields = React.useCallback((fields: InvoiceClientFormFields) => {
     setClientIdState(fields.clientId);
     setClientNameState(fields.clientName);
     setClientTaxNumber(fields.clientTaxNumber);
@@ -226,6 +236,14 @@ export function useInvoiceComposer({
     );
     markDirty();
   }, []);
+
+  const handleSelectClient = React.useCallback(
+    (client: Client) => {
+      setPreviousItems([]);
+      applyPartnerFields(applyClientToFormFields(client));
+    },
+    [applyPartnerFields]
+  );
 
   // Clear a step's error banner as soon as its condition is actually fixed,
   // instead of leaving a stale "Legalább egy tételt adj meg." on screen
@@ -353,6 +371,7 @@ export function useInvoiceComposer({
   }
 
   function clearClient() {
+    setPreviousItems([]);
     setClientIdState(null);
     setClientNameState("");
     setClientTaxNumber("");
@@ -362,6 +381,48 @@ export function useInvoiceComposer({
     setClientAddress("");
     setClientEuVatNumber("");
     setEmailOnSend(false);
+    markDirty();
+  }
+
+  /**
+   * A partner picked from "already invoiced" suggestions: the partner block
+   * plus what is usually set for them (currency, language, payment method,
+   * term in days, VAT treatment of untouched starter lines). Dates are never
+   * copied — the term is re-applied to today's issue date and the currency
+   * effect above fetches the MNB rate for the current date. Every value
+   * stays editable. Not used when editing an existing document.
+   */
+  function handleSelectSuggestion(suggestion: PartnerSuggestion) {
+    const { partner, usual } = suggestion;
+    applyPartnerFields({
+      clientId: partner.clientId,
+      clientName: partner.name,
+      clientTaxNumber: partner.taxNumber ?? "",
+      clientEmail: partner.email ?? "",
+      clientCountry: partner.country?.trim() || "Magyarország",
+      clientZip: partner.zipCode ?? "",
+      clientCity: partner.city ?? "",
+      clientAddress: partner.address ?? "",
+      clientEuVatNumber: partner.euVatNumber ?? "",
+    });
+    const patch = usualToComposerPatch(usual);
+    if (patch.currency) setCurrency(patch.currency);
+    if (patch.language) setLanguage(patch.language);
+    if (patch.paymentMethod) setPaymentMethod(patch.paymentMethod);
+    if (patch.deadlineDays !== undefined) {
+      dueDateTouched.current = true;
+      setDeadlineDaysState(patch.deadlineDays);
+      setDueDate(addDaysIso(issueDate, patch.deadlineDays));
+    }
+    const vat = patch.vat;
+    if (vat) setLineItems((items) => applyVatToPristineLines(items, vat));
+    setPreviousItems(usual.lineItems);
+  }
+
+  /** "Előző tételek betöltése": replaces the empty starter line, otherwise appends. */
+  function loadPreviousItems() {
+    setLineItems((items) => appendPreviousItems(items, previousItems, createId));
+    setPreviousItems([]);
     markDirty();
   }
 
@@ -554,13 +615,21 @@ export function useInvoiceComposer({
     if (next) setStep(next);
   }
 
-  async function rememberNewEntities(issued: Invoice) {
+  async function rememberNewEntities(issued: Invoice, saved: Invoice) {
     try {
-      const partner = partnerToRemember({ ...issued, clientEmail }, clients);
-      if (partner) {
-        await apiFetch("/api/clients", { method: "POST", body: JSON.stringify(partner) });
-        void refreshClients();
+      // The buyer itself is saved server-side when the invoice is issued
+      // (lib/clients/auto-save.ts) — posting it here too would duplicate it.
+      // The invoice carries no e-mail, so a freshly created partner gets the
+      // one typed in the composer.
+      const auto = saved.partnerAutoSave;
+      // Spec §3.5: an existing partner gets the e-mail only when it has none —
+      // a non-empty saved e-mail is never overwritten.
+      const savedPartner = auto && auto.action !== "skipped" ? clients.find((c) => c.id === auto.clientId) : undefined;
+      const fillEmail = auto?.action === "created" || (!!savedPartner && !savedPartner.email?.trim());
+      if (auto && auto.action !== "skipped" && fillEmail && clientEmail.trim()) {
+        await apiFetch(`/api/clients/${auto.clientId}`, { method: "PATCH", body: JSON.stringify({ email: clientEmail.trim() }) });
       }
+      if (auto && (auto.action === "created" || auto.action === "updated")) void refreshClients();
       const newProducts = productsToRemember(issued.lineItems, products, issued.currency);
       for (const product of newProducts) {
         await apiFetch("/api/products", { method: "POST", body: JSON.stringify(product) });
@@ -636,9 +705,10 @@ export function useInvoiceComposer({
     }
 
     setSaving(true);
+    let payload: Invoice | undefined;
     try {
       const now = new Date().toISOString();
-      const payload: Invoice = {
+      payload = {
         id: savedInvoiceIdRef.current,
         invoiceNumber: invoice?.invoiceNumber ?? "",
         documentType: toInvoiceDocumentType(documentType, invoice?.documentType),
@@ -669,7 +739,12 @@ export function useInvoiceComposer({
 
       // Remember a new buyer / new line items for next time (best effort: the
       // invoice is already issued, a failure here must not surface as one).
-      if (status !== "draft") void rememberNewEntities(payload);
+      if (status !== "draft") {
+        void rememberNewEntities(payload, saved);
+        // Toast + inline note render on the post-issue (detail) screen.
+        const notice = partnerAutoSaveNoticeFor(saved);
+        if (notice) rememberPartnerAutoSaveNotice(saved.id, notice);
+      }
 
       if (willSend) {
         await apiFetch(`/api/invoices/${saved.id}/send`, {
@@ -698,6 +773,21 @@ export function useInvoiceComposer({
       // lib/invoices/send-error-i18n.ts for the full code list). Either
       // way, the user must only ever see translated text — never the raw
       // English `error` string the API sends (AGENTS.md workflow rules).
+      const limitHit = isPlanLimitError(e);
+      if (limitHit && payload) {
+        // Nothing was issued or sent to NAV. Keep the person's work as a draft
+        // (drafts are never limited) so the dialog's "your draft is kept" is true.
+        try {
+          const kept = await addOrUpdate({ ...payload, status: "draft" });
+          savedInvoiceIdRef.current = kept.id;
+          setSavedAt(currentTime());
+          setIsDirty(false);
+        } catch {
+          // best effort: the form itself still holds everything
+        }
+        setPlanLimitHit(limitHit);
+        return undefined;
+      }
       const codeKey = e instanceof ApiError && e.code ? SEND_INVOICE_ERROR_I18N_KEY[e.code] : undefined;
       setSaveError(codeKey ? t(codeKey) : t("invoices.errors.saveFailed"));
       return undefined;
@@ -763,6 +853,9 @@ export function useInvoiceComposer({
       markDirty();
     },
     handleSelectClient,
+    handleSelectSuggestion,
+    previousItems,
+    loadPreviousItems,
     clearClient,
     showClientDetails,
     setShowClientDetails,
@@ -847,6 +940,10 @@ export function useInvoiceComposer({
     draftInvoice,
     /** The already-loaded company — for the unsaved-draft preview's issuer block (INV, AC20). */
     company,
+    /** True until the company has loaded (the view preference is read from it). */
+    companyLoading,
+    /** Saves the company row — the composer view preference rides on it. */
+    saveCompany,
     /** True once loaded and missing a required field — gates the finalize buttons (see InvoiceComposer.tsx). */
     companyProfileIncomplete,
 
@@ -861,6 +958,8 @@ export function useInvoiceComposer({
     saving,
     savedAt,
     saveError,
+    planLimitHit,
+    dismissPlanLimit: () => setPlanLimitHit(null),
     save,
   };
 }

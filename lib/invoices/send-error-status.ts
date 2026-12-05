@@ -10,6 +10,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   noRecipient: 422,
   // Another request finalized the same draft first (atomic numbering).
   invoiceFinalized: 409,
+  // The plan monthly document limit blocks finalizing this draft.
+  planLimitReached: 402,
   templateNotFound: 500,
   pdfFailed: 500,
   // 502: InvoHub's own request was fine, the downstream SMTP send failed.

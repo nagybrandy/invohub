@@ -1,0 +1,140 @@
+// lib/assistant/cards.ts
+// UI cards the SERVER attaches to a reply (built by tools from resolved data,
+// never by the model). Shared by the API and the chat panel; no DB imports.
+export type DraftCardData = {
+  type: "draft";
+  id: string;
+  documentType: "invoice" | "proforma" | "advance";
+  clientName: string;
+  currency: string;
+  gross: number;
+  dueDate: string;
+  lineCount: number;
+};
+
+export type ChoiceOption = { id: string; label: string; detail?: string };
+
+export type ChoiceCardData = {
+  type: "choice";
+  kind: "partner" | "product";
+  options: ChoiceOption[];
+};
+
+export type ConfirmAction =
+  | "issue"
+  | "send"
+  | "storno"
+  | "paid"
+  | "receipt"
+  | "look"
+  | "logo"
+  | "logoRemove"
+  | "settings"
+  | "partner"
+  | "emailTemplate";
+
+export type FieldValue = string | number | boolean | null;
+
+/** One changed field, old -> new. `field` is a stable code the client translates. */
+export type FieldChange = { field: string; from: FieldValue; to: FieldValue };
+
+/**
+ * Why a change is high-risk. Each code maps to a warning line on the card
+ * (`assistant.risk.<code>`) and turns the card to the danger style.
+ */
+export type RiskCode =
+  | "bankAccount"
+  | "taxSettings"
+  | "numbering"
+  | "companyIdentity"
+  | "navMode"
+  | "complianceLook"
+  | "clientTaxNumberHidden"
+  | "notificationsOff";
+
+/**
+ * "Do you really want this?" card for an action the assistant only PREPARED.
+ * `pendingId` refers to a server-side assistant_pending_action; only the
+ * user's click on the card (POST /api/assistant/confirm) runs it.
+ */
+export type ConfirmCardData = {
+  type: "confirm";
+  pendingId: string;
+  action: ConfirmAction;
+  expiresAt: string;
+  summary: {
+    documentType?: string;
+    /** Invoice number; absent for a draft that gets its number on issue. */
+    number?: string;
+    clientName?: string;
+    gross?: number;
+    currency?: string;
+    dueDate?: string;
+    recipients?: string[];
+    paidAmount?: number;
+    paidAt?: string;
+    paymentMethod?: string;
+    /** Receipt items the card executes. */
+    lines?: { description: string; quantity: number; unitPrice: number; vatRate: number }[];
+    /** Whether the existing flow will report this to NAV, and in which mode. Absent for settings cards. */
+    willSubmitToNav?: boolean;
+    navMode?: string;
+    /** Old -> new for every changed field (settings, look, e-mail template). */
+    changes?: FieldChange[];
+    /** Read-only rows (a new partner). */
+    fields?: { field: string; value: string }[];
+    attachment?: { id: string; mime: string; size: number; svg: boolean };
+    registry?: { status: "match" | "mismatch" | "unavailable"; officialName?: string };
+    links?: string[];
+    /** High-risk markers: warning lines + danger styling. */
+    risks?: RiskCode[];
+  };
+};
+
+export type LookSnapshot = {
+  layout: string;
+  accentColor: string;
+  fontStyle: string;
+  logoMode: string;
+  logoSize: string;
+  logoPosition: string;
+  logoSource: "stored" | "attachment" | "none";
+  attachmentId?: string;
+};
+
+export type LookPreviewCardData = {
+  type: "lookPreview";
+  before: LookSnapshot;
+  after: LookSnapshot;
+  changes: FieldChange[];
+  /** The proposed fields, so "full preview" can render the sample PDF. Nothing is written. */
+  proposed?: Record<string, unknown>;
+};
+
+/**
+ * A form the client renders and posts DIRECTLY to the existing settings / auth
+ * endpoints. The model only asks for it (request_secure_update) and never
+ * sees what is typed.
+ */
+export type SecureFormKind = "nav_credentials" | "login_email" | "login_password";
+
+export type SecureFormCardData = { type: "secureForm"; kind: SecureFormKind };
+
+/** A deep link to a settings screen (refusals: API keys, account deletion ...). */
+export type LinkCardData = { type: "link"; route: string; reason: string };
+
+export type AssistantCard =
+  | DraftCardData
+  | ChoiceCardData
+  | ConfirmCardData
+  | LookPreviewCardData
+  | SecureFormCardData
+  | LinkCardData;
+
+const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link"]);
+
+/** Narrow check used when lifting `card` out of a tool result. */
+export function isAssistantCard(value: unknown): value is AssistantCard {
+  const t = (value as { type?: unknown } | null)?.type;
+  return typeof t === "string" && CARD_TYPES.has(t);
+}

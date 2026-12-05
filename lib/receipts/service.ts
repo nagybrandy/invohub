@@ -4,6 +4,9 @@ import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billi
 import { and, between, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { receipt, receiptLineItem } from "@/db/schema";
+import { assertCanIssueDocument, type IssueCheckOptions } from "@/lib/billing/enforce";
+import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
+import { runInTransaction } from "@/db/transaction";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId, createSecureToken } from "@/lib/id";
 import {
@@ -163,9 +166,16 @@ async function receiptNumberInUse(
   return rows.length > 0;
 }
 
+export type CreateReceiptOptions = {
+  /** "storno" is exempt from the plan limit, but only with a verified referencedDocumentId. */
+  documentType?: "receipt" | "storno";
+  referencedDocumentId?: string;
+};
+
 export async function createReceipt(
   userId: string,
-  input: ReceiptInput
+  input: ReceiptInput,
+  options: CreateReceiptOptions = {}
 ): Promise<ReceiptRecord> {
   const validationError = validateReceiptInput(input);
   if (validationError) {
@@ -197,7 +207,9 @@ export async function createReceipt(
   // guessable enough to be brute-forced against an unthrottled endpoint.
   const qrToken = createSecureToken();
 
-  const [row] = await db
+  const documentType = options.documentType ?? "receipt";
+  const write = async (executor: Pick<typeof db, "insert">) => {
+  const [row] = await executor
     .insert(receipt)
     .values({
       id,
@@ -217,7 +229,7 @@ export async function createReceipt(
 
   let items: (typeof receiptLineItem.$inferSelect)[] = [];
   if (hasLineItems) {
-    items = await db
+    items = await executor
       .insert(receiptLineItem)
       .values(
         input.lineItems!.map((li, idx) => ({
@@ -237,6 +249,21 @@ export async function createReceipt(
   }
 
   return mapRow(row, items);
+  };
+
+  // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED). When enforced, the
+  // count, the check and the insert share one transaction with the account
+  // locked, so concurrent issues cannot overshoot the limit.
+  const check = (tx?: IssueCheckOptions["tx"]) =>
+    assertCanIssueDocument(userId, documentType, { tx, referencedDocumentId: options.referencedDocumentId });
+  if (billingEnforcementEnabled()) {
+    return runInTransaction(async (tx) => {
+      await check(tx as never);
+      return write(tx as never);
+    });
+  }
+  await check();
+  return write(db);
 }
 
 export async function getReceiptById(

@@ -1,7 +1,58 @@
 // components/invoices/composer/composer-view.ts
 // Pure presentation helpers of the single-page composer (redesign 2026-11):
 // nothing here touches the composer's state, validation or API payloads.
+import { isComposerView, type ComposerView } from "@/lib/companies/billing-settings";
 import type { Invoice } from "@/lib/invoices/types";
+import { LAYOUT } from "@/lib/theme/layout";
+
+/** The paper is designed as a 560px-wide box (lib/invoices/paper/tokens.ts). */
+export const PAPER_DESIGN_WIDTH = 560;
+/** Largest zoom of the PDF view's paper on a wide stage. */
+export const PAPER_MAX_SCALE = 1.3;
+/** The "Kiállításhoz még kell" rail sits beside the paper from this window width. */
+export const RAIL_MIN_WIDTH = 1100;
+
+/** Scale that fits the paper into a window of `windowWidth` (24px gutter), capped at 130%. */
+export function paperScaleForWidth(windowWidth: number): number {
+  return Math.min(PAPER_MAX_SCALE, (windowWidth - 24) / PAPER_DESIGN_WIDTH);
+}
+
+export type EditorPresentation = "popover" | "sheet";
+
+/** Phones (<= 700px) edit a region in a bottom sheet, wider windows in a popover. */
+export function editorPresentation(windowWidth: number): EditorPresentation {
+  return windowWidth <= LAYOUT.phoneMax ? "sheet" : "popover";
+}
+
+export type PopoverPosition = { placement: "below" | "above"; left: number; top: number };
+
+const POPOVER_GAP = 6;
+
+/**
+ * Where the region editor popover goes, in the container's coordinates: under
+ * the clicked region, flipped above it when it would run off the bottom of the
+ * window (and there is room above). Anchor and container are window rects.
+ */
+export function popoverPosition(args: {
+  anchor: { x: number; y: number; width: number; height: number };
+  container: { x: number; y: number; width: number };
+  windowHeight: number;
+  popover: { width: number; height: number };
+}): PopoverPosition {
+  const { anchor, container, windowHeight, popover } = args;
+  const left = Math.max(0, Math.min(anchor.x - container.x, container.width - popover.width));
+  const belowBottom = anchor.y + anchor.height + POPOVER_GAP + popover.height;
+  const roomAbove = anchor.y - POPOVER_GAP - popover.height >= 0;
+  if (belowBottom > windowHeight && roomAbove) {
+    return { placement: "above", left, top: anchor.y - container.y - popover.height - POPOVER_GAP };
+  }
+  return { placement: "below", left, top: anchor.y + anchor.height - container.y + POPOVER_GAP };
+}
+
+/** The stored view of a user; anything unknown (or not stored yet) is the PDF view. */
+export function resolveComposerView(stored: unknown): ComposerView {
+  return isComposerView(stored) ? stored : "pdf";
+}
 
 /** The page uses the side preview column from this window width (SPEC §3, wide). */
 export const PREVIEW_SIDE_MIN_WIDTH = 1100;

@@ -146,7 +146,14 @@ jest.mock("@/lib/companies/service", () => ({
   }),
 }));
 
+// Partner auto-save is covered in lib/clients/auto-save.test.ts; here only the
+// post-commit hook wiring in upsertInvoice is asserted.
+jest.mock("@/lib/clients/auto-save", () => ({
+  autoSavePartnerForInvoice: jest.fn(),
+}));
+
 import { db } from "@/db";
+import { autoSavePartnerForInvoice } from "@/lib/clients/auto-save";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
   buildInvoiceListWhere,
@@ -164,6 +171,7 @@ import {
   listInvoicesInDateRange,
   markInvoicePaid,
   getInvoiceStats,
+  upsertInvoice,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
 
@@ -955,5 +963,56 @@ describe("getInvoiceStats — 'E hónapban kiállítva' means issued, not everyt
     expect(stats.count).toBe(3);
     expect(stats.thisMonthCount).toBe(1);
     expect(stats.monthlyTotal).toBe(127_000);
+  });
+});
+
+describe("upsertInvoice — partner auto-save hook", () => {
+  const mockAutoSave = autoSavePartnerForInvoice as jest.MockedFunction<typeof autoSavePartnerForInvoice>;
+
+  function queueFinalize() {
+    mockSequenceQueue = [3];
+    mockSelectQueue = [
+      [], // getInvoiceById before: not found
+      [
+        dbInvoiceRow({ id: "inv-9", status: "unpaid", invoiceNumber: "INV-2026-00003", documentType: "invoice", clientId: null }),
+      ],
+      [dbLineItemRow({ invoiceId: "inv-9" })],
+    ];
+  }
+
+  beforeEach(() => {
+    mockAutoSave.mockReset();
+  });
+
+  it("runs after issuance, attaches the transient result and the linked clientId", async () => {
+    queueFinalize();
+    mockAutoSave.mockResolvedValue({ action: "created", clientId: "c-77", changed: [] });
+    const saved = await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "unpaid", invoiceNumber: "" }));
+    expect(mockAutoSave).toHaveBeenCalledTimes(1);
+    expect(mockAutoSave.mock.calls[0][0]).toBe("user-1");
+    expect(saved.invoiceNumber).toBe("INV-2026-00003");
+    expect(saved.partnerAutoSave).toEqual({ action: "created", clientId: "c-77", changed: [] });
+    expect(saved.clientId).toBe("c-77");
+  });
+
+  it("never fails the invoice when auto-save throws; error is logged", async () => {
+    queueFinalize();
+    mockAutoSave.mockRejectedValue(new Error("db down"));
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const saved = await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "unpaid", invoiceNumber: "" }));
+    expect(saved.invoiceNumber).toBe("INV-2026-00003");
+    expect(saved.partnerAutoSave).toBeUndefined();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("does not run for a draft save", async () => {
+    mockSelectQueue = [
+      [],
+      [dbInvoiceRow({ id: "inv-9", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-9" })],
+    ];
+    await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "draft", invoiceNumber: "" }));
+    expect(mockAutoSave).not.toHaveBeenCalled();
   });
 });

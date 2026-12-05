@@ -143,6 +143,8 @@ export const company = pgTable(
     defaultLanguage: text("default_language"),
     defaultVatRate: integer("default_vat_rate"),
     defaultNote: text("default_note"),
+    /** pdf | table — the invoice composer view (null = pdf). */
+    defaultComposerView: text("default_composer_view"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -169,11 +171,16 @@ export const client = pgTable(
     // must NOT be reported). Nullable: legacy rows fall back to inference
     // from the tax data (see lib/nav/customer.ts).
     partyType: text("party_type"),
+    // Auto-save dedupe key (lib/clients/dedupe.ts): tax:<törzsszám> | eu:<vat> |
+    // na:<name>|<address>. Nullable, NOT unique — existing accounts may hold
+    // duplicates; filled by scripts/backfill-client-dedupe-keys.mjs.
+    dedupeKey: text("dedupe_key"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
     index("client_user_id_idx").on(table.userId),
+    index("client_user_dedupe_key_idx").on(table.userId, table.dedupeKey),
     index("client_tax_number_idx").on(table.taxNumber),
   ]
 );
@@ -284,6 +291,12 @@ export const invoice = pgTable(
      * before it changes (lib/invoices/pdf-template/service.ts).
      */
     pdfTemplateSnapshot: jsonb("pdf_template_snapshot"),
+    /**
+     * Server-side moment the document was issued (numbered/finalized). The
+     * plan limit counts by this, never by the client-chosen issueDate.
+     * Nullable: rows issued before billing existed fall back to createdAt.
+     */
+    issuedAt: timestamp("issued_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -690,6 +703,168 @@ export const exchangeRate = pgTable(
   ]
 );
 
+/**
+ * Phase 2 bank statement import (docs/plans/2026-12-04-bank-integration.md).
+ * One row per uploaded statement file (camt.053 / bank CSV).
+ */
+export const bankStatementImport = pgTable(
+  "bank_statement_import",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "camt053" | "csv" */
+    format: text("format").notNull(),
+    /** Bank id for CSV imports (otp, revolut, ...); null for camt.053. */
+    bank: text("bank"),
+    fileName: text("file_name"),
+    /** Transactions parsed / newly stored / skipped as duplicates. */
+    totalCount: integer("total_count").notNull().default(0),
+    newCount: integer("new_count").notNull().default(0),
+    duplicateCount: integer("duplicate_count").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("bank_statement_import_user_idx").on(table.userId)]
+);
+
+/**
+ * A normalized statement line. `dedupeKey` is the bank's own ref or a content
+ * hash (lib/bank-import/dedupe.ts); unique per user so re-importing the same
+ * file inserts nothing. `source` leaves room for provider-synced rows later.
+ */
+export const bankTransaction = pgTable(
+  "bank_transaction",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    importId: text("import_id").references(() => bankStatementImport.id, {
+      onDelete: "set null",
+    }),
+    /** "file" | "provider" */
+    source: text("source").notNull().default("file"),
+    dedupeKey: text("dedupe_key").notNull(),
+    bookingDate: text("booking_date").notNull(),
+    valueDate: text("value_date"),
+    /** Signed decimal; credits positive. */
+    amount: numeric("amount", { precision: 18, scale: 5 }).notNull(),
+    /** The user's own account (IBAN/BBAN) the line belongs to; "" when unknown. */
+    ownAccount: text("own_account").notNull().default(""),
+    currency: text("currency").notNull(),
+    counterpartyName: text("counterparty_name"),
+    counterpartyAccount: text("counterparty_account"),
+    remittanceUnstructured: text("remittance_unstructured"),
+    remittanceStructured: text("remittance_structured"),
+    bankRef: text("bank_ref"),
+    endToEndId: text("end_to_end_id"),
+    /** unmatched | needs_review | auto_confirmed | confirmed | ignored */
+    status: text("status").notNull().default("unmatched"),
+    /** "debit" | "user" when status = ignored */
+    ignoreReason: text("ignore_reason"),
+    ignoredAt: timestamp("ignored_at"),
+    ignoredByUserId: text("ignored_by_user_id"),
+    /** Part of a credit not applied to any invoice (overpayment). */
+    unallocatedAmount: numeric("unallocated_amount", { precision: 14, scale: 2 }),
+    /** referencesProforma | referencesCancelled */
+    hint: text("hint"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("bank_transaction_user_status_idx").on(table.userId, table.status),
+    index("bank_transaction_user_idx").on(table.userId),
+    index("bank_transaction_import_idx").on(table.importId),
+    uniqueIndex("bank_transaction_user_dedupe_unique_idx").on(
+      table.userId,
+      table.ownAccount,
+      table.dedupeKey
+    ),
+  ]
+);
+
+/**
+ * Candidate/decision linking a bank transaction to an invoice. Uncertain
+ * matches stay "pending" until a human decides; only exact, unambiguous
+ * matches may be auto-confirmed (decision "auto", decidedByUserId null).
+ */
+export const bankMatch = pgTable(
+  "bank_match",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => bankTransaction.id, { onDelete: "cascade" }),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoice.id, { onDelete: "cascade" }),
+    /** "exact" | "high" | "medium" | "low" (lib/bank-matching) */
+    confidence: text("confidence").notNull(),
+    score: integer("score").notNull().default(0),
+    /** "pending" | "confirmed" | "rejected" | "auto" */
+    decision: text("decision").notNull().default("pending"),
+    decidedByUserId: text("decided_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: timestamp("decided_at"),
+    /** Amount applied to the invoice (invoice currency). */
+    appliedAmount: numeric("applied_amount", { precision: 14, scale: 2 }),
+    appliedCurrency: text("applied_currency"),
+    /** full | partial | overpayment | split */
+    kind: text("kind"),
+    /** JSON array of match reasons. */
+    reasons: text("reasons"),
+    matcherVersion: text("matcher_version"),
+    /** Invoice state BEFORE this match was applied (for exact undo). */
+    prevInvoiceStatus: text("prev_invoice_status"),
+    prevPaidAmount: numeric("prev_paid_amount", { precision: 14, scale: 2 }),
+    prevPaidAt: timestamp("prev_paid_at"),
+    prevPaymentMethod: text("prev_payment_method"),
+    undoneAt: timestamp("undone_at"),
+    undoneByUserId: text("undone_by_user_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("bank_match_user_idx").on(table.userId),
+    uniqueIndex("bank_match_transaction_invoice_unique_idx").on(
+      table.transactionId,
+      table.invoiceId
+    ),
+  ]
+);
+
+/**
+ * Append-only audit trail for bank matching. Application code only ever
+ * INSERTs into this table — never UPDATE or DELETE.
+ */
+export const bankMatchEvent = pgTable(
+  "bank_match_event",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Deliberately NO foreign key to bank_transaction: audit events must survive
+    // the deletion of a transaction. They still vanish with the user (cascade
+    // above) for account erasure.
+    transactionId: text("transaction_id").notNull(),
+    matchId: text("match_id"),
+    invoiceId: text("invoice_id"),
+    /** imported | auto_confirmed | confirmed | rejected | ignored | restored | undone */
+    action: text("action").notNull(),
+    /** system | user */
+    actor: text("actor").notNull(),
+    actorUserId: text("actor_user_id"),
+    /** JSON: amounts, reasons, gate inputs. */
+    detail: text("detail"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("bank_match_event_tx_idx").on(table.userId, table.transactionId)]
+);
+
 export const schema = {
   user,
   session,
@@ -713,6 +888,10 @@ export const schema = {
   apiKey,
   idempotencyKey,
   exchangeRate,
+  bankStatementImport,
+  bankTransaction,
+  bankMatch,
+  bankMatchEvent,
 };
 
 /**
@@ -771,7 +950,9 @@ export const workspaceInvite = pgTable(
  * the same adószám by anyone skips the NAV round trip. See
  * lib/company/directory.ts.
  */
-export const companyDirectory = pgTable("company_directory", {
+export const companyDirectory = pgTable(
+  "company_directory",
+  {
   taxNumberBase: text("tax_number_base").primaryKey(),
   /** Full 8-1-2 adószám when NAV reported the VAT/county codes, else the 8 digits. */
   taxNumber: text("tax_number").notNull(),
@@ -780,5 +961,248 @@ export const companyDirectory = pgTable("company_directory", {
   city: text("city"),
   address: text("address"),
   country: text("country").notNull().default("HU"),
+  /**
+   * NAV queryTaxpayer `incorporation`: ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON.
+   * Null = unknown (rows cached before this column). Name search returns
+   * ORGANIZATION rows only (spec 2026-12-05 §4.3.6).
+   */
+  incorporation: text("incorporation"),
   fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+  },
+  (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
+);
+/**
+ * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
+ * limit of record for the per-account rate limit: the in-memory limiter is
+ * per serverless instance, this count is not. No IP / user agent stored.
+ */
+export const partnerSearchAudit = pgTable(
+  "partner_search_audit",
+  {
+    id: text("id").primaryKey(),
+    viewerUserId: text("viewer_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "search" | "resolve" | "rate_limited" */
+    action: text("action").notNull(),
+    /** Normalized, truncated to 64 chars; null for resolve. */
+    query: text("query"),
+    /** Resolve only. */
+    source: text("source"),
+    /** Resolve only: the public 8-digit törzsszám, never an account id. */
+    targetTaxBase: text("target_tax_base"),
+    /** JSON, e.g. {"directory":2,"nav":1}. */
+    resultCounts: text("result_counts"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("partner_search_audit_viewer_action_created_idx").on(table.viewerUserId, table.action, table.createdAt)]
+);
+
+// ---------------------------------------------------------------------------
+// AI assistant (docs/plans/2026-12-03-ai-assistant-and-company-data.md).
+// Additive only. `userId` is always the ACTIVE BILLING ACCOUNT the assistant
+// ran in (session.user.id after requireSession), never a model-supplied value.
+// ---------------------------------------------------------------------------
+
+export const assistantConversation = pgTable(
+  "assistant_conversation",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The person who actually typed (differs from userId when working in another billing account). */
+    actorId: text("actor_id"),
+    title: text("title"),
+    /** "auto" (derived from the first message) or "user" (manual rename; never overwritten). */
+    titleSource: text("title_source").notNull().default("auto"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    /** Null for chats the user keeps until they delete them (current behaviour). Legacy rows may still carry a date. */
+    expiresAt: timestamp("expires_at"),
+  },
+  (table) => [index("assistant_conversation_user_idx").on(table.userId, table.updatedAt)],
+);
+
+export const assistantMessage = pgTable(
+  "assistant_message",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => assistantConversation.id, { onDelete: "cascade" }),
+    /** "user" | "assistant" | "tool" */
+    role: text("role").notNull(),
+    content: text("content").notNull().default(""),
+    /** Tool calls requested by the model on an assistant message (jsonb), if any. */
+    toolCalls: jsonb("tool_calls"),
+    promptTokens: integer("prompt_tokens"),
+    completionTokens: integer("completion_tokens"),
+    /** What the client needs to redraw an assistant turn: { cards?, toolsUsed?, sources?, disclaimer? }. Never replayed to the model. */
+    ui: jsonb("ui"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_message_conversation_idx").on(table.conversationId, table.createdAt)],
+);
+
+/**
+ * Irreversible actions the assistant PREPARED and a human must click to run
+ * (slice 3). The table exists from slice 1 so the schema lands once; nothing
+ * writes to it yet.
+ */
+export const assistantPendingAction = pgTable(
+  "assistant_pending_action",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => assistantConversation.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    input: jsonb("input").notNull(),
+    /** Hash of the exact content the user was shown; a mismatch at confirm time forces re-confirmation. */
+    contentHash: text("content_hash").notNull(),
+    /** "pending" | "confirmed" | "cancelled" | "expired" */
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+  },
+  (table) => [index("assistant_pending_action_user_idx").on(table.userId, table.status)],
+);
+
+/**
+ * Token ledger for the daily assistant budget: one row per turn, never deleted when a chat is
+ * deleted (otherwise deleting a chat would reset the budget). Holds no message text.
+ */
+export const assistantUsage = pgTable(
+  "assistant_usage",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tokens: integer("tokens").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_usage_user_idx").on(table.userId, table.createdAt)],
+);
+
+/**
+ * A logo file the user staged in the chat (POST /api/assistant/attachment),
+ * waiting for the set_company_logo confirm card. Validated by the same
+ * validator as the settings upload; lives 60 minutes, at most 500 KB, at most
+ * 5 live per account. The model only ever sees id, mime and size, never the
+ * bytes, the data URI or any file name.
+ */
+export const assistantAttachment = pgTable(
+  "assistant_attachment",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").references(() => assistantConversation.id, { onDelete: "set null" }),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    sha256: text("sha256").notNull(),
+    dataUri: text("data_uri").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    consumedAt: timestamp("consumed_at"),
+  },
+  (table) => [index("assistant_attachment_user_expires_idx").on(table.userId, table.expiresAt)],
+);
+
+/** Audit log: every tool call (name, validated input, result summary, who, when). */
+export const assistantAction = pgTable(
+  "assistant_action",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id").references(() => assistantConversation.id, {
+      onDelete: "set null",
+    }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    actorId: text("actor_id"),
+    tool: text("tool").notNull(),
+    /** "read" | "draft" | "write" | "confirm" */
+    level: text("level").notNull(),
+    input: jsonb("input"),
+    /** "ok" | "error" | "invalid_input" */
+    outcome: text("outcome").notNull(),
+    result: jsonb("result"),
+    /** Set when the action ran because a human confirmed an assistant_pending_action. */
+    pendingActionId: text("pending_action_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("assistant_action_user_idx").on(table.userId, table.createdAt)],
+);
+
+/**
+ * Stripe subscription of a billing account (one row per account; user.id is
+ * the account, person or workspace). Written ONLY by the Stripe webhook and
+ * the billing routes. No row = free plan. See lib/billing/.
+ */
+export const subscription = pgTable(
+  "subscription",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    /** free | alap | pro | uzlet */
+    plan: text("plan").notNull().default("free"),
+    /** monthly | yearly */
+    interval: text("interval"),
+    /** Stripe status: active | trialing | past_due | canceled | unpaid | incomplete ... */
+    status: text("status").notNull().default("incomplete"),
+    currentPeriodEnd: timestamp("current_period_end"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    /** First failed payment of the current dunning round; starts the 7-day grace period. */
+    pastDueSince: timestamp("past_due_since"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("subscription_user_id_idx").on(table.userId),
+    uniqueIndex("subscription_stripe_customer_idx").on(table.stripeCustomerId),
+    index("subscription_stripe_subscription_idx").on(table.stripeSubscriptionId),
+  ]
+);
+
+/** Stripe webhook events already handled: makes the webhook idempotent. */
+export const stripeEvent = pgTable("stripe_event", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  /** When the event was CLAIMED; a claim never completed within 5 minutes can be reclaimed. */
+  processedAt: timestamp("processed_at").notNull().defaultNow(),
+  /** Set once handling finished. Null = claimed but not (yet) processed. */
+  completedAt: timestamp("completed_at"),
 });
+
+/**
+ * Pending Hungarian invoices for subscription fees (one per paid Stripe
+ * invoice). NOTHING is issued from these rows yet.
+ * TODO(owner-decision + tax sign-off): operator company and tax handling.
+ */
+export const subscriptionInvoiceJob = pgTable(
+  "subscription_invoice_job",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    stripeInvoiceId: text("stripe_invoice_id").notNull().unique(),
+    amountPaid: integer("amount_paid").notNull(),
+    currency: text("currency").notNull().default("huf"),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("subscription_invoice_job_user_idx").on(table.userId)]
+);
