@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "mode": "live",
+    "type": "refund",
+    "refundId": "r_89",
+    "full": false,
+    "amount": 1000,
+    "currency": "EUR",
+    "reason": "",
+    "occurredAt": "2026-12-02T13:05:00+00:00"
+}

@@ -2197,6 +2197,7 @@ export default {
       companyProfileIncomplete: { chip: "Incomplete company profile", body: "Complete your company profile under Settings." },
       unsupportedOrder: { chip: "Unsupported order", body: "This order could not be turned into an invoice automatically. Discard it, or create an invoice by hand." },
       negativeLine: { chip: "Negative line", body: "The order has a negative line (e.g. a credit). Check the amounts and VAT before issuing." },
+      orderRefunded: { chip: "Refunded in the shop", body: "This order was refunded or cancelled in the shop. Consider discarding the draft." },
     },
   },
 };

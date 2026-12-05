@@ -9,8 +9,13 @@ namespace InvoHub\WooCommerce;
 
 use InvoHub\WooCommerce\Admin\OrderMetaBox;
 use InvoHub\WooCommerce\Admin\SettingsPage;
+use InvoHub\WooCommerce\Checkout\CompanyFields;
+use InvoHub\WooCommerce\Checkout\TaxLookupAjax;
+use InvoHub\WooCommerce\Customer\InvoiceLinks;
 use InvoHub\WooCommerce\Log\LogTable;
 use InvoHub\WooCommerce\Sync\Dispatcher;
+use InvoHub\WooCommerce\Sync\DraftPoller;
+use InvoHub\WooCommerce\Sync\RefundNotifier;
 use InvoHub\WooCommerce\Sync\SendOrderJob;
 
 class Plugin {
@@ -58,10 +63,13 @@ class Plugin {
 		( new OrderMetaBox() )->register();
 		( new Dispatcher() )->register();
 		( new SendOrderJob() )->register();
+		( new CompanyFields() )->register();
+		( new TaxLookupAjax() )->register();
+		( new InvoiceLinks() )->register();
+		( new RefundNotifier() )->register();
+		( new DraftPoller() )->register();
 
 		add_action( 'admin_notices', array( __CLASS__, 'connection_notice' ) );
-
-		// TODO(W2b): CompanyFields, TaxLookupAjax, InvoiceLinks, RefundNotifier, DraftPoller.
 	}
 
 	/**

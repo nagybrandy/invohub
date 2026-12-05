@@ -30,4 +30,6 @@ $wpdb->query( "DROP TABLE IF EXISTS {$invohub_wc_table}" ); // phpcs:ignore Word
 wp_clear_scheduled_hook( 'invohub_wc_prune_log' );
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	as_unschedule_all_actions( 'invohub_send_order', array(), 'invohub' );
+	as_unschedule_all_actions( 'invohub_notify_refund', array(), 'invohub' );
+	as_unschedule_all_actions( 'invohub_poll_drafts', array(), 'invohub' );
 }

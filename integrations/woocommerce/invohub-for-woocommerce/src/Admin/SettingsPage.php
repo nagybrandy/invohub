@@ -162,8 +162,8 @@ class SettingsPage {
 		echo '</select></td></tr>';
 
 		$this->checkbox_row( Settings::OPT_TEST_MODE, __( 'Test mode', 'invohub-for-woocommerce' ), __( 'Dry run only: nothing is invoiced.', 'invohub-for-woocommerce' ), $test_mode );
-		$this->checkbox_row( Settings::OPT_CUSTOMER_LINKS, __( 'Invoice links for customers', 'invohub-for-woocommerce' ), __( 'Not active yet in this version.', 'invohub-for-woocommerce' ), Settings::sanitize_bool( Settings::get( Settings::OPT_CUSTOMER_LINKS ) ) );
-		$this->checkbox_row( Settings::OPT_COMPANY_FIELDS, __( 'Company fields at checkout', 'invohub-for-woocommerce' ), __( 'Not active yet in this version.', 'invohub-for-woocommerce' ), Settings::sanitize_bool( Settings::get( Settings::OPT_COMPANY_FIELDS ) ) );
+		$this->checkbox_row( Settings::OPT_CUSTOMER_LINKS, __( 'Invoice links for customers', 'invohub-for-woocommerce' ), __( 'Invoice link in customer e-mails and under My account.', 'invohub-for-woocommerce' ), Settings::sanitize_bool( Settings::get( Settings::OPT_CUSTOMER_LINKS ) ) );
+		$this->checkbox_row( Settings::OPT_COMPANY_FIELDS, __( 'Company fields at checkout', 'invohub-for-woocommerce' ), __( 'Company checkbox, tax number and company name fields.', 'invohub-for-woocommerce' ), Settings::sanitize_bool( Settings::get( Settings::OPT_COMPANY_FIELDS ) ) );
 
 		echo '</table>';
 		submit_button();

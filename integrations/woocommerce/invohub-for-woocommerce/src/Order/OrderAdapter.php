@@ -72,8 +72,8 @@ class OrderAdapter {
 				'address_1' => (string) $order->get_shipping_address_1(),
 				'address_2' => (string) $order->get_shipping_address_2(),
 			) : null,
-			'is_company'           => '1' === (string) $order->get_meta( '_invohub_is_company' ) || 'yes' === (string) $order->get_meta( '_invohub_is_company' ),
-			'tax_number'           => (string) $order->get_meta( '_invohub_tax_number' ),
+			'is_company'           => $this->truthy( $order->get_meta( '_invohub_is_company' ) ) || $this->truthy( $order->get_meta( '_wc_other/invohub/is-company' ) ),
+			'tax_number'           => $this->first_meta( $order, array( '_invohub_tax_number', '_wc_other/invohub/tax-number' ) ),
 			'eu_vat_number'        => (string) $order->get_meta( '_invohub_eu_vat_number' ),
 			'items'                => $items,
 			'coupons'              => $coupons,
@@ -82,6 +82,33 @@ class OrderAdapter {
 			'transaction_id'       => (string) $order->get_transaction_id(),
 			'shop_url'             => home_url(),
 		);
+	}
+
+	/**
+	 * Checkbox-ish meta value.
+	 *
+	 * @param mixed $v Meta value.
+	 * @return bool
+	 */
+	private function truthy( $v ) {
+		return in_array( (string) $v, array( '1', 'yes', 'true' ), true );
+	}
+
+	/**
+	 * First non-empty order meta of several keys (classic fields, then block checkout fields).
+	 *
+	 * @param \WC_Order $order Order.
+	 * @param string[]  $keys  Meta keys.
+	 * @return string
+	 */
+	private function first_meta( \WC_Order $order, array $keys ) {
+		foreach ( $keys as $key ) {
+			$v = (string) $order->get_meta( $key );
+			if ( '' !== $v ) {
+				return $v;
+			}
+		}
+		return '';
 	}
 
 	/**

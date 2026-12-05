@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "fs";
 import path from "path";
 
 import { validateWebshopOrder } from "@/lib/webshop/order-schema";
+import { validateRefund } from "@/lib/webshop/refund";
 
 const DIR = path.join(process.cwd(), "integrations/woocommerce/tests/fixtures/payloads");
 const files = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
@@ -37,5 +38,19 @@ describe("WooCommerce plugin payload contract", () => {
     const eu = validateWebshopOrder(read("eu-consumer-missing-billing"));
     if (!eu.ok) throw new Error("unreachable");
     expect(eu.order.buyer.euVatNumber).toBe("ATU12345678");
+  });
+});
+
+describe("WooCommerce plugin refund payload contract", () => {
+  const RDIR = path.join(process.cwd(), "integrations/woocommerce/tests/fixtures/refund");
+  const rfiles = readdirSync(RDIR).filter((f) => f.endsWith(".json")).sort();
+
+  it("ships refund fixtures", () => {
+    expect(rfiles.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(rfiles)("%s validates against validateRefund", (file) => {
+    const body = JSON.parse(readFileSync(path.join(RDIR, file), "utf8"));
+    expect(validateRefund(body)).toMatchObject({ ok: true });
   });
 });

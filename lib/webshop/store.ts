@@ -30,6 +30,8 @@ function mapLink(row: typeof webshopOrderLink.$inferSelect): LinkRecord {
     currency: row.currency,
     paidAt: row.paidAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
+    refundState: row.refundState,
+    refundPayload: row.refundPayload,
   };
 }
 
@@ -55,6 +57,25 @@ export async function findConnectionByApiKeyId(apiKeyId: string): Promise<Connec
     settings: (row.settings as ConnectionRecord["settings"]) ?? {},
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/**
+ * Records a refund/cancel notice on the link (notification only; the invoice is
+ * never touched). `reasons` is written only when provided.
+ */
+export async function recordRefund(
+  linkId: string,
+  patch: { refundState: "reported"; refundPayload: unknown; reasons?: ReviewReason[] }
+): Promise<void> {
+  await db
+    .update(webshopOrderLink)
+    .set({
+      refundState: patch.refundState,
+      refundPayload: patch.refundPayload,
+      ...(patch.reasons ? { reasons: patch.reasons } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(webshopOrderLink.id, linkId));
 }
 
 /** Compare-and-set predicate: the row is still held by this claim (same claimedAt token). */

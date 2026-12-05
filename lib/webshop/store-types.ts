@@ -22,6 +22,8 @@ export type LinkRecord = {
   currency?: string | null;
   paidAt?: string | null;
   createdAt?: string;
+  refundState?: string;
+  refundPayload?: unknown;
 };
 
 export type LinkPatch = Partial<{
