@@ -327,3 +327,18 @@ describe("LineItemRow — dense table row", () => {
     expect(byTestID(tree.root, "lineItem-0-total")).not.toHaveLength(0);
   });
 });
+
+describe("LineItemRow — dense amounts never overflow their column", () => {
+  it("truncates a 9-digit forint amount to one line and keeps the full value as its label", () => {
+    const { tree } = render({
+      dense: true,
+      item: makeLineItem({ description: "Nagy", quantity: 1, unitPrice: 987654321, vatRate: 27 }),
+    });
+    for (const id of ["lineItem-0-net", "lineItem-0-total"]) {
+      const cell = byTestID(tree.root, id).find((n) => n.type === "Text")!;
+      expect(cell.props.numberOfLines).toBe(1);
+      expect(cell.props.className).toContain("min-w-0");
+      expect(String(cell.props.accessibilityLabel)).toMatch(/\d{3},\d{3},\d{3}/);
+    }
+  });
+});

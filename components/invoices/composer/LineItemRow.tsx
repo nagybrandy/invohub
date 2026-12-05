@@ -278,14 +278,24 @@ export function LineItemRow({
           return vatPicker;
         case "net":
           return (
-            <Text className="text-sm tabular-nums text-ink" testID={`lineItem-${index}-net`}>
+            <Text
+              className="min-w-0 max-w-full text-[13px] tabular-nums text-ink"
+              numberOfLines={1}
+              accessibilityLabel={formatCurrency(lineItemNetTotal(item), currency)}
+              testID={`lineItem-${index}-net`}
+            >
               {formatCurrency(lineItemNetTotal(item), currency)}
             </Text>
           );
         case "gross":
         case "total":
           return (
-            <Text className="text-sm font-semibold tabular-nums text-ink" testID={`lineItem-${index}-total`}>
+            <Text
+              className="min-w-0 max-w-full text-[13px] font-semibold tabular-nums text-ink"
+              numberOfLines={1}
+              accessibilityLabel={formatCurrency(lineItemGrossTotal(item), currency)}
+              testID={`lineItem-${index}-total`}
+            >
               {formatCurrency(lineItemGrossTotal(item), currency)}
             </Text>
           );
