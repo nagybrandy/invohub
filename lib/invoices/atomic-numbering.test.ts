@@ -197,11 +197,20 @@ jest.mock("@/lib/invoices/pdf-template/service", () => ({
   getPdfTemplate: jest.fn(),
 }));
 
+jest.mock("@/lib/billing/enforce", () => ({
+  assertCanIssueDocument: jest.fn(),
+  PlanLimitReachedError: class PlanLimitReachedError extends Error {
+    readonly code = "planLimitReached";
+    readonly status = 402;
+  },
+}));
+
 import { db } from "@/db";
 import { invoice as invoiceTable } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { getPdfTemplate } from "@/lib/invoices/pdf-template/service";
+import { assertCanIssueDocument, PlanLimitReachedError } from "@/lib/billing/enforce";
 import { mapInvoiceToDb, mapLineItemToDb } from "@/lib/invoices/mappers";
 import {
   CompanyProfileIncompleteError,
@@ -279,6 +288,22 @@ beforeEach(() => {
   mockBeforeFail = null;
   mockGetCompany.mockResolvedValue(COMPLETE_COMPANY as never);
   mockGetPdfTemplate.mockResolvedValue({ ...LIVE_TEMPLATE });
+});
+
+describe("upsertInvoice — plan limit", () => {
+  const mockAssert = assertCanIssueDocument as jest.MockedFunction<typeof assertCanIssueDocument>;
+
+  it("checks the plan before numbering a finalize", async () => {
+    await upsertInvoice("user-1", draft({ status: "unpaid", documentType: "invoice" }));
+    expect(mockAssert).toHaveBeenCalledWith("user-1", "invoice");
+  });
+
+  it("refuses a finalize over the limit: no number taken, nothing written", async () => {
+    mockAssert.mockRejectedValueOnce(new (PlanLimitReachedError as unknown as new () => Error)());
+    await expect(upsertInvoice("user-1", draft({ status: "unpaid" }))).rejects.toMatchObject({ code: "planLimitReached", status: 402 });
+    expect(mockCommitted.invoices.size).toBe(0);
+    expect(mockCommitted.sequences.size).toBe(0);
+  });
 });
 
 describe("upsertInvoice — appearance snapshot at issue time", () => {

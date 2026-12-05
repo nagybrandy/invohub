@@ -4,6 +4,7 @@ import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billi
 import { and, between, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { receipt, receiptLineItem } from "@/db/schema";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId, createSecureToken } from "@/lib/id";
 import {
@@ -171,6 +172,9 @@ export async function createReceipt(
   if (validationError) {
     throw new Error(validationError);
   }
+
+  // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED), before a number is picked.
+  await assertCanIssueDocument(userId, "receipt");
 
   const existing = await listReceipts(userId);
   const receiptNum =

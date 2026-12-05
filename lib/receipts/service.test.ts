@@ -30,7 +30,12 @@ jest.mock("@/lib/receipts/qr-payload", () => ({
     `http://localhost:8081/receipts/view?token=${token}`,
 }));
 
+jest.mock("@/lib/billing/enforce", () => ({
+  assertCanIssueDocument: jest.fn().mockResolvedValue(undefined),
+}));
+
 import { db } from "@/db";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
   calculateLineItemTotals,
@@ -238,6 +243,16 @@ describe("createReceipt", () => {
         ]),
       })),
     });
+  });
+
+  it("checks the plan limit before inserting, and inserts nothing when refused", async () => {
+    await createReceipt("u1", { totalAmount: 5000 });
+    expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt");
+
+    mockDb.insert.mockClear();
+    (assertCanIssueDocument as jest.Mock).mockRejectedValueOnce(Object.assign(new Error("limit"), { code: "planLimitReached", status: 402 }));
+    await expect(createReceipt("u1", { totalAmount: 5000 })).rejects.toMatchObject({ code: "planLimitReached" });
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 
   it("creates receipt with generated number", async () => {

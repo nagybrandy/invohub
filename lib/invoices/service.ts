@@ -9,6 +9,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { invoice, invoiceLineItem } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -445,6 +446,9 @@ export async function upsertInvoice(
       throw new InvoiceAlreadyFinalizedError(existing.invoiceNumber);
     }
     const issuer = await assertCompanyProfileComplete(userId);
+    // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED). Storno and
+    // helyesbítő are never refused. Runs before any number is taken.
+    await assertCanIssueDocument(userId, data.documentType);
     // The PDF appearance as of issuance is frozen onto the document in the
     // same write that numbers it, so a later template change never restyles it.
     const appearance = await getPdfTemplate(userId);
