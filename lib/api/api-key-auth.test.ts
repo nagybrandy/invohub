@@ -149,3 +149,15 @@ describe("requireApiKeyForV1", () => {
     expect(otherKey.ok).toBe(true);
   });
 });
+
+describe("jsonApiResponse — public v1 shape", () => {
+  it("never leaks the transient partnerAutoSave field", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { jsonApiResponse } = require("@/lib/api/api-key-auth");
+    const res = jsonApiResponse({
+      invoice: { id: "i1", partnerAutoSave: { action: "created", clientId: "c1", changed: [] } },
+      nav: null,
+    });
+    expect(await res.json()).toEqual({ invoice: { id: "i1" }, nav: null });
+  });
+});

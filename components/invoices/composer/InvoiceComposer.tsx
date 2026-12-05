@@ -551,6 +551,8 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
             onAdd={composer.addLineItem}
             onAddFromProduct={composer.addLineItemFromProduct}
             onRemove={composer.removeLineItem}
+            previousItemCount={composer.previousItems.length}
+            onLoadPreviousItems={composer.loadPreviousItems}
             dense
             aam={aam}
             isModification={invoice?.documentType === "modify"}

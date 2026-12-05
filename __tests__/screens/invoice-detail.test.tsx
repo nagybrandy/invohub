@@ -8,6 +8,8 @@ import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import { ApiError } from "@/lib/api/client";
 
 const mockPush = jest.fn();
+// Toast/reanimated are covered in components/invoices/PostIssuePartnerNotice.test.tsx.
+jest.mock("@/components/invoices/PostIssuePartnerNotice", () => ({ PostIssuePartnerNotice: () => null }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn() },
 }));

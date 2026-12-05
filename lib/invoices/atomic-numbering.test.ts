@@ -189,6 +189,11 @@ jest.mock("@/db/transaction", () => ({
   }),
 }));
 
+// Partner auto-save runs after COMMIT in its own transaction; covered elsewhere.
+jest.mock("@/lib/clients/auto-save", () => ({
+  autoSavePartnerForInvoice: jest.fn().mockResolvedValue({ action: "skipped", reason: "no_name" }),
+}));
+
 jest.mock("@/lib/companies/service", () => ({
   getCompanyByUserId: jest.fn(),
 }));

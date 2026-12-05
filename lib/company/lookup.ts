@@ -21,6 +21,8 @@ export type CompanyLookupResult = {
   zipCode?: string;
   country: string;
   euVatNumber?: string;
+  /** NAV incorporation: ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON; undefined = unknown. */
+  incorporation?: string;
 };
 
 const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
@@ -32,6 +34,7 @@ const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
     zipCode: "1052",
     country: "HU",
     euVatNumber: "HU12345678",
+    incorporation: "ORGANIZATION",
   },
   "98765432-2-43": {
     name: "Sample Zrt.",
@@ -41,6 +44,7 @@ const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
     zipCode: "1061",
     country: "HU",
     euVatNumber: "HU98765432",
+    incorporation: "ORGANIZATION",
   },
 };
 
@@ -132,6 +136,7 @@ export async function lookupCompanyByTaxNumber(
           city: result.city,
           zipCode: result.zipCode,
           country: result.country ?? "HU",
+          incorporation: result.incorporation,
         };
         if (live.environment === "production" && directory && found.name) {
           await safely(() => directory.save(digits, found));
