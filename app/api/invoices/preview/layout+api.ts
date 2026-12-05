@@ -15,6 +15,9 @@ import { buildInvoicePdfContext } from "@/lib/invoices/build-pdf-context";
 import { parseDraftPreviewInvoice } from "@/lib/invoices/draft-preview";
 import { generateInvoiceDisplayList } from "@/lib/invoices/generate-pdf";
 
+const MAX_BODY_BYTES = 1_000_000;
+const MAX_LOGO_HASH_LENGTH = 128;
+
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -26,19 +29,26 @@ export async function POST(request: Request) {
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
 
+  // A composer draft is a few KB; refuse anything far bigger before parsing it.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return json({ error: "Request body too large." }, 413);
+
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) return json({ error: "Request body too large." }, 413);
+    body = JSON.parse(raw);
   } catch {
     return json({ error: "Invalid JSON body." }, 400);
   }
 
   const parsed = parseDraftPreviewInvoice(body);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
-  const knownLogoHash =
-    typeof (body as { knownLogoHash?: unknown }).knownLogoHash === "string"
-      ? (body as { knownLogoHash: string }).knownLogoHash
-      : undefined;
+  const rawHash = (body as { knownLogoHash?: unknown }).knownLogoHash;
+  if (typeof rawHash === "string" && rawHash.length > MAX_LOGO_HASH_LENGTH) {
+    return json({ error: "knownLogoHash is too long." }, 400);
+  }
+  const knownLogoHash = typeof rawHash === "string" ? rawHash : undefined;
 
   try {
     const ctx = await buildInvoicePdfContext(session.user.id, parsed.invoice);

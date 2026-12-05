@@ -279,7 +279,14 @@ export function createDisplayListTap(): DisplayListTap {
       if (typeof original !== "function") return;
       d[name] = function wrapped(...args: unknown[]) {
         const topLevel = depth === 0;
-        if (topLevel) observe(args, original);
+        if (topLevel) {
+          // The tap must never break a render: a failed observation is recorded as unsupported.
+          try {
+            observe(args, original);
+          } catch {
+            unsupp(name);
+          }
+        }
         depth += 1;
         try {
           return original.apply(doc, args);

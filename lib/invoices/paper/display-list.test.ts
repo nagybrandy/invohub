@@ -174,6 +174,35 @@ describe("createDisplayListTap", () => {
     expect(leaves(list.pages[1]!).length).toBeGreaterThan(0);
   });
 
+  it("an observation that throws is recorded as unsupported and the real call still runs", () => {
+    const tap = createDisplayListTap();
+    let drawn = false;
+    withPdfKitFonts(() => {
+      const doc = createPdfDocument({ size: "A4", bufferPages: true });
+      doc.on("data", () => {});
+      const real = doc.widthOfString.bind(doc);
+      let first = true;
+      doc.widthOfString = ((...args: Parameters<typeof real>) => {
+        if (first) {
+          first = false;
+          throw new Error("boom");
+        }
+        return real(...args);
+      }) as typeof doc.widthOfString;
+      tap.attach(doc);
+      const original = doc.rect.bind(doc);
+      doc.rect = ((...a: Parameters<typeof original>) => {
+        drawn = true;
+        return original(...a);
+      }) as typeof doc.rect;
+      doc.font("Helvetica").text("x", 0, 0, { lineBreak: false });
+      doc.rect(0, 0, 1, 1).fill("#000000");
+      doc.end();
+    });
+    expect(tap.unsupported).toContain("_fragment");
+    expect(drawn).toBe(true);
+  });
+
   it("marks regions on the page being drawn, or an explicit page", () => {
     const tap = createDisplayListTap();
     withPdfKitFonts(() => {

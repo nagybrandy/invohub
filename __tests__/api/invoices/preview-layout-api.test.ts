@@ -56,6 +56,25 @@ describe("POST /api/invoices/preview/layout", () => {
     expect(mockBuildContext).not.toHaveBeenCalled();
   });
 
+  it("rejects a body over about 1 MB (Content-Length and the read body) with 413", async () => {
+    const declared = new Request("https://app.test/api/invoices/preview/layout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": String(2 * 1024 * 1024) },
+      body: "{}",
+    });
+    expect((await POST(declared)).status).toBe(413);
+    const huge = JSON.stringify({ invoice: { lineItems: [], notes: "x".repeat(1_100_000) } });
+    expect((await POST(post(huge, true))).status).toBe(413);
+    expect(mockBuildContext).not.toHaveBeenCalled();
+  });
+
+  it("rejects a knownLogoHash longer than 128 characters with 400", async () => {
+    const response = await POST(post({ invoice: makeInvoice(), knownLogoHash: "a".repeat(129) }));
+    expect(response.status).toBe(400);
+    const ok = await POST(post({ invoice: makeInvoice(), knownLogoHash: "a".repeat(128) }));
+    expect(ok.status).toBe(200);
+  });
+
   it("returns the display list: pages of ops, regions, fonts and the logo, uncached", async () => {
     const invoice = makeInvoice({ lineItems: [{ id: "l1", description: "Munka", quantity: 1, unitPrice: 1000, vatRate: 27, vatCategory: "normal" }] });
     const response = await POST(post({ invoice }));
