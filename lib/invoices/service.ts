@@ -30,6 +30,7 @@ import { generateNextInvoiceNumber } from "@/lib/invoices/numbering";
 import { getPdfTemplate } from "@/lib/invoices/pdf-template/service";
 import type { InvoicePdfTemplate } from "@/lib/invoices/pdf-template/types";
 import { deriveInvoiceStatusFromPayment } from "@/lib/invoices/payment-status";
+import { computeReversedPayment, type PrePaymentSnapshot } from "@/lib/invoices/reverse-payment";
 import type { InvoiceListFilters } from "@/lib/invoices/list-query";
 import type {
   Invoice,
@@ -774,6 +775,45 @@ export type MarkInvoicePaidInput = {
    */
   paidAmount?: number;
 };
+
+export type ReverseInvoicePaymentResult =
+  | { ok: true; invoice: Invoice }
+  | { ok: false; reason: "not_found" | "cancelled" | "paid_amount_too_low" };
+
+/**
+ * Undoes one payment recorded by markInvoicePaid (bank-match undo). When the
+ * result is back at the snapshot's paid amount the pre-payment status / paidAt
+ * / method are restored exactly (so "sent" returns as "sent"); otherwise the
+ * status is re-derived. markInvoicePaid itself is unchanged.
+ */
+export async function reverseInvoicePayment(
+  userId: string,
+  id: string,
+  input: { amount: number; restore?: PrePaymentSnapshot }
+): Promise<ReverseInvoicePaymentResult> {
+  const existing = await getInvoiceById(userId, id);
+  if (!existing) return { ok: false, reason: "not_found" };
+  const totals = calculateInvoiceTotals(existing.lineItems);
+  const result = computeReversedPayment(
+    {
+      status: existing.status,
+      paidAmount: existing.paidAmount ?? 0,
+      paidAt: existing.paidAt,
+      paymentMethod: existing.paymentMethod,
+      dueDate: existing.dueDate,
+    },
+    totals.totalAmount,
+    input.amount,
+    input.restore
+  );
+  if (!result.ok) return result;
+  const saved = await upsertInvoice(userId, {
+    ...existing,
+    ...result.patch,
+    updatedAt: new Date().toISOString(),
+  });
+  return { ok: true, invoice: saved };
+}
 
 /** "Fizetettnek jelölés" — records payment and derives paid/partially_paid/unpaid/overdue. */
 export async function markInvoicePaid(

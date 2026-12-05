@@ -65,6 +65,7 @@ const ACCOUNTANT_WRITABLE = [
   /^\/api\/notifications(\/|$)/,
   /^\/api\/payments$/,
   /^\/api\/import(\/|$)/,
+  /^\/api\/bank(\/|$)/,
   /^\/api\/nav\/(submit|status|incoming)$/,
 ];
 

@@ -41,21 +41,36 @@ export function normalizeInvoiceNumber(invoiceNumber: string): string {
 }
 
 /**
- * True when the invoice number appears in the remittance as its own token:
- * both compacted strings are compared, and the hit must not be preceded or
- * followed by a digit (so INV-2026-0014 is not found inside INV-2026-00147).
+ * True when the invoice number appears in the remittance as its own token.
+ * Separators are ignored for matching (INV-2026-0014 == inv 2026/0014), but
+ * the hit must not touch a digit on either side — INV-2026-0014 is not found
+ * in INV-2026-00147 or INV-2026-0014-1. Whitespace counts as a hard boundary,
+ * so two numbers listed one after another are both found.
  */
 export function remittanceContainsInvoiceNumber(remittance: string, invoiceNumber: string): boolean {
-  const hay = compactRemittance(remittance);
   const needle = normalizeInvoiceNumber(invoiceNumber);
   if (!needle) return false;
+  const plain = stripDiacritics(remittance).toUpperCase();
+  let hay = "";
+  const gapBefore: boolean[] = []; // whitespace seen between previous alnum and this one
+  let sawSpace = false;
+  for (const ch of plain) {
+    if (/[A-Z0-9]/.test(ch)) {
+      hay += ch;
+      gapBefore.push(sawSpace);
+      sawSpace = false;
+    } else if (/\s/.test(ch)) {
+      sawSpace = true;
+    }
+  }
   let from = 0;
   for (;;) {
     const at = hay.indexOf(needle, from);
     if (at < 0) return false;
-    const before = at > 0 ? hay[at - 1] : "";
-    const after = hay[at + needle.length] ?? "";
-    if (!/[0-9]/.test(before) && !/[0-9]/.test(after)) return true;
+    const end = at + needle.length;
+    const beforeOk = at === 0 || gapBefore[at] || !/[0-9]/.test(hay[at - 1]);
+    const afterOk = end >= hay.length || gapBefore[end] || !/[0-9]/.test(hay[end]);
+    if (beforeOk && afterOk) return true;
     from = at + 1;
   }
 }

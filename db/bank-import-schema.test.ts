@@ -1,6 +1,6 @@
 // Sanity-checks the additive Phase 2 bank-import tables. No DB connection.
 import { getTableConfig } from "drizzle-orm/pg-core";
-import { bankMatch, bankStatementImport, bankTransaction, schema } from "@/db/schema";
+import { bankMatch, bankMatchEvent, bankStatementImport, bankTransaction, schema } from "@/db/schema";
 
 describe("db/schema bank import tables", () => {
   it("registers the three tables on the schema object", () => {
@@ -31,5 +31,27 @@ describe("db/schema bank import tables", () => {
     expect(bankMatch.decision).toBeDefined();
     expect(bankMatch.decidedByUserId).toBeDefined();
     expect(bankMatch.decidedAt).toBeDefined();
+  });
+
+  it("adds matching state to bank_transaction", () => {
+    expect(bankTransaction.status.default).toBe("unmatched");
+    expect(bankTransaction.ignoreReason).toBeDefined();
+    expect(bankTransaction.unallocatedAmount).toBeDefined();
+    expect(bankTransaction.hint).toBeDefined();
+  });
+
+  it("keeps a pre-payment snapshot and undo audit on bank_match", () => {
+    for (const col of ["prevInvoiceStatus", "prevPaidAmount", "prevPaidAt", "prevPaymentMethod", "undoneAt", "undoneByUserId", "appliedAmount", "kind", "reasons", "matcherVersion"] as const) {
+      expect(bankMatch[col]).toBeDefined();
+    }
+    expect(bankMatch.decision.default).toBe("pending");
+  });
+
+  it("has an append-only bank_match_event table", () => {
+    expect(schema.bankMatchEvent).toBe(bankMatchEvent);
+    for (const col of ["action", "actor", "actorUserId", "detail", "matchId", "invoiceId"] as const) {
+      expect(bankMatchEvent[col]).toBeDefined();
+    }
+    expect(bankMatchEvent.action.notNull).toBe(true);
   });
 });

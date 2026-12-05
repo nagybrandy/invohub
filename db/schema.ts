@@ -746,9 +746,20 @@ export const bankTransaction = pgTable(
     remittanceStructured: text("remittance_structured"),
     bankRef: text("bank_ref"),
     endToEndId: text("end_to_end_id"),
+    /** unmatched | needs_review | auto_confirmed | confirmed | ignored */
+    status: text("status").notNull().default("unmatched"),
+    /** "debit" | "user" when status = ignored */
+    ignoreReason: text("ignore_reason"),
+    ignoredAt: timestamp("ignored_at"),
+    ignoredByUserId: text("ignored_by_user_id"),
+    /** Part of a credit not applied to any invoice (overpayment). */
+    unallocatedAmount: numeric("unallocated_amount", { precision: 14, scale: 2 }),
+    /** referencesProforma | referencesCancelled */
+    hint: text("hint"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
+    index("bank_transaction_user_status_idx").on(table.userId, table.status),
     index("bank_transaction_user_idx").on(table.userId),
     index("bank_transaction_import_idx").on(table.importId),
     uniqueIndex("bank_transaction_user_dedupe_unique_idx").on(
@@ -786,6 +797,21 @@ export const bankMatch = pgTable(
       onDelete: "set null",
     }),
     decidedAt: timestamp("decided_at"),
+    /** Amount applied to the invoice (invoice currency). */
+    appliedAmount: numeric("applied_amount", { precision: 14, scale: 2 }),
+    appliedCurrency: text("applied_currency"),
+    /** full | partial | overpayment | split */
+    kind: text("kind"),
+    /** JSON array of match reasons. */
+    reasons: text("reasons"),
+    matcherVersion: text("matcher_version"),
+    /** Invoice state BEFORE this match was applied (for exact undo). */
+    prevInvoiceStatus: text("prev_invoice_status"),
+    prevPaidAmount: numeric("prev_paid_amount", { precision: 14, scale: 2 }),
+    prevPaidAt: timestamp("prev_paid_at"),
+    prevPaymentMethod: text("prev_payment_method"),
+    undoneAt: timestamp("undone_at"),
+    undoneByUserId: text("undone_by_user_id"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -795,6 +821,34 @@ export const bankMatch = pgTable(
       table.invoiceId
     ),
   ]
+);
+
+/**
+ * Append-only audit trail for bank matching. Application code only ever
+ * INSERTs into this table — never UPDATE or DELETE.
+ */
+export const bankMatchEvent = pgTable(
+  "bank_match_event",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => bankTransaction.id, { onDelete: "cascade" }),
+    matchId: text("match_id"),
+    invoiceId: text("invoice_id"),
+    /** imported | auto_confirmed | confirmed | rejected | ignored | restored | undone */
+    action: text("action").notNull(),
+    /** system | user */
+    actor: text("actor").notNull(),
+    actorUserId: text("actor_user_id"),
+    /** JSON: amounts, reasons, gate inputs. */
+    detail: text("detail"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("bank_match_event_tx_idx").on(table.userId, table.transactionId)]
 );
 
 export const schema = {
@@ -823,6 +877,7 @@ export const schema = {
   bankStatementImport,
   bankTransaction,
   bankMatch,
+  bankMatchEvent,
 };
 
 /**
