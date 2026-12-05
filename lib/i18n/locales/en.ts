@@ -2170,6 +2170,7 @@ export default {
       discardConfirmMessage: "The draft invoice is deleted. The shop's order is not affected.",
       discardConfirmButton: "Discard",
       issueFailed: "The invoice could not be issued.",
+      paidMarkFailed: "The invoice was issued, but marking it paid failed. Mark it paid by hand.",
       discardFailed: "The draft could not be discarded.",
       errors: {
         blocking: "The draft still has an issue to fix.",

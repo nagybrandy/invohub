@@ -5,6 +5,7 @@
 // and is never stored in plain text, logged, or part of the list view.
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { runInTransaction } from "@/db/transaction";
 import { apiKey, webshopConnection, webshopOrderLink } from "@/db/schema";
 import { createApiKey, revokeApiKey } from "@/lib/api-keys/service";
 import { createId } from "@/lib/id";
@@ -129,26 +130,47 @@ async function findOwned(userId: string, id: string) {
   return row ?? null;
 }
 
-/** New key in, old key deleted at once. Null when the connection is unknown or disconnected. */
+export class WebshopConflictError extends Error {
+  constructor() {
+    super("conflict");
+  }
+}
+
+/**
+ * New key in, old key deleted at once - in ONE transaction, with the swap
+ * guarded on the key we read (a concurrent rotate/disconnect makes the guard
+ * match nothing -> WebshopConflictError). Null when the connection is unknown
+ * or disconnected.
+ */
 export async function rotateConnectionKey(
   userId: string,
   id: string,
 ): Promise<{ publicKey: string; secretKey: string } | null> {
   const existing = await findOwned(userId, id);
-  if (!existing || existing.status === "disabled") return null;
+  if (!existing || existing.status === "disabled" || !existing.apiKeyId) return null;
+  const oldKeyId = existing.apiKeyId;
 
   const key = await createApiKey(userId, `Webshop: ${existing.name}`, { scopes: WEBSHOP_KEY_SCOPES });
   try {
-    await db
-      .update(webshopConnection)
-      .set({ apiKeyId: key.id, updatedAt: new Date() })
-      .where(and(eq(webshopConnection.id, id), eq(webshopConnection.userId, userId)))
-      .returning({ id: webshopConnection.id });
+    await runInTransaction(async (tx) => {
+      const swapped = await tx
+        .update(webshopConnection)
+        .set({ apiKeyId: key.id, updatedAt: new Date() })
+        .where(
+          and(
+            eq(webshopConnection.id, id),
+            eq(webshopConnection.userId, userId),
+            eq(webshopConnection.apiKeyId, oldKeyId),
+          ),
+        )
+        .returning({ id: webshopConnection.id });
+      if (swapped.length === 0) throw new WebshopConflictError();
+      await tx.delete(apiKey).where(and(eq(apiKey.id, oldKeyId), eq(apiKey.userId, userId)));
+    });
   } catch (error) {
     await revokeApiKey(userId, key.id);
     throw error;
   }
-  if (existing.apiKeyId) await revokeApiKey(userId, existing.apiKeyId);
   return { publicKey: key.publicKey, secretKey: key.secretKey };
 }
 

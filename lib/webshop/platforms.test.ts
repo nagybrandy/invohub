@@ -30,6 +30,10 @@ describe("normalizeShopUrl", () => {
     expect(normalizeShopUrl("http://minta-bolt.hu")).toBeNull();
     expect(normalizeShopUrl("http://localhost:8080")).toBe("http://localhost:8080");
   });
+  it("rejects URLs longer than 2048 characters", () => {
+    expect(normalizeShopUrl(`https://x.hu/${"a".repeat(2048)}`)).toBeNull();
+    expect(normalizeShopUrl(`https://x.hu/${"a".repeat(100)}`)).toBe("https://x.hu");
+  });
   it("rejects junk and other schemes", () => {
     expect(normalizeShopUrl("")).toBeNull();
     expect(normalizeShopUrl("javascript:alert(1)")).toBeNull();

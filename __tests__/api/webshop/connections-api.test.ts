@@ -18,8 +18,10 @@ jest.mock("@/lib/webshop/connections", () => {
       this.code = code;
     }
   }
+  class WebshopConflictError extends Error {}
   return {
     WebshopValidationError,
+    WebshopConflictError,
     listConnections: (...a: unknown[]) => mockList(...a),
     createConnection: (...a: unknown[]) => mockCreate(...a),
     rotateConnectionKey: (...a: unknown[]) => mockRotate(...a),
@@ -31,7 +33,7 @@ import { requireSession } from "@/lib/api/session";
 import { GET, POST } from "@/app/api/webshop/connections+api";
 import { DELETE } from "@/app/api/webshop/connections/[id]+api";
 import { POST as ROTATE } from "@/app/api/webshop/connections/[id]/rotate-key+api";
-import { WebshopValidationError } from "@/lib/webshop/connections";
+import { WebshopConflictError, WebshopValidationError } from "@/lib/webshop/connections";
 
 const mockSession = requireSession as jest.MockedFunction<typeof requireSession>;
 const as = (role: string) => mockSession.mockResolvedValue({ user: { id: "u1" }, scope: { role } } as never);
@@ -129,5 +131,11 @@ describe("POST /api/webshop/connections/:id/rotate-key", () => {
     expect(await ok.json()).toEqual({ publicKey: "ih_pk_n", secretKey: "ih_sk_n" });
     expect(ok.headers.get("cache-control")).toBe("no-store");
     expect((await ROTATE(req("POST"), params)).status).toBe(404);
+  });
+
+  it("maps a rotate conflict to 409", async () => {
+    as("owner");
+    mockRotate.mockRejectedValue(new WebshopConflictError());
+    expect((await ROTATE(req("POST"), params)).status).toBe(409);
   });
 });

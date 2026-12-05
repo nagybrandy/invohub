@@ -33,8 +33,12 @@ export function useWebshopReview(reason?: string) {
 
   const issue = React.useCallback(
     async (id: string) => {
-      await apiFetch(`/api/webshop/review/${id}/issue`, { method: "POST" });
+      const result = await apiFetch<{ invoiceId: string; paidMarkFailed?: boolean }>(
+        `/api/webshop/review/${id}/issue`,
+        { method: "POST" },
+      );
       await refresh();
+      return result;
     },
     [refresh],
   );

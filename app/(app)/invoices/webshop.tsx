@@ -30,13 +30,17 @@ export default function WebshopReviewScreen() {
   const [discardTarget, setDiscardTarget] = React.useState<ReviewItem | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   async function handleIssue() {
     if (!issueTarget) return;
     setBusy(true);
     setMessage(null);
+    setNotice(null);
     try {
-      await issue(issueTarget.id);
+      const result = await issue(issueTarget.id);
+      // Issued, but the order's payment could not be recorded: a notice, not an error.
+      if (result?.paidMarkFailed) setNotice(t("webshop.review.paidMarkFailed"));
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
       setMessage(code ? t(`webshop.review.errors.${code}`, { defaultValue: t("webshop.review.issueFailed") }) : t("webshop.review.issueFailed"));
@@ -131,6 +135,7 @@ export default function WebshopReviewScreen() {
   return (
     <ScreenLayout header={header}>
       {message ? <Text testID="webshop-review-error" className={`${type.body} text-err`}>{message}</Text> : null}
+      {notice ? <Text testID="webshop-review-notice" className={`${type.body} text-warn`}>{notice}</Text> : null}
       {filters}
       {body}
       <ConfirmDialog

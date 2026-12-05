@@ -71,6 +71,12 @@ describe("POST /api/webshop/review/:id/issue", () => {
     expect(mockIssue).toHaveBeenCalledWith("u1", "l1");
   });
 
+  it("passes the paidMarkFailed flag through", async () => {
+    as("owner");
+    mockIssue.mockResolvedValue({ ok: true, invoiceId: "inv1", paidMarkFailed: true });
+    expect(await (await ISSUE(req("POST"), params)).json()).toEqual({ invoiceId: "inv1", paidMarkFailed: true });
+  });
+
   it.each([
     ["not_found", 404],
     ["blocking", 409],

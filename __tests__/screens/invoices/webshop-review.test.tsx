@@ -109,6 +109,15 @@ describe("WebshopReviewScreen", () => {
     expect(mockIssue).toHaveBeenCalledWith("l1");
   });
 
+  it("shows a non-blocking notice when the invoice was issued but marking it paid failed", async () => {
+    mockIssue.mockResolvedValue({ invoiceId: "inv1", paidMarkFailed: true });
+    const { all, has } = render();
+    await press(all("webshop-issue-l1")[0]);
+    await press(all("webshop-issue-dialog-confirm")[0]);
+    expect(has("webshop-review-notice")).toBe(true);
+    expect(has("webshop-review-error")).toBe(false);
+  });
+
   it("shows an error when issuing is rejected", async () => {
     mockIssue.mockRejectedValue(new Error("x"));
     const { all, has } = render();

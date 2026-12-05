@@ -64,6 +64,8 @@ let mockSequenceQueue: number[] = [];
  * finalized by anyone else", so the finalize proceeds.
  */
 let mockLockQueue: unknown[][] = [];
+/** Rows returned by a guarded `delete ... returning`; default = one row deleted. */
+let mockDeleteReturning: unknown[][] = [];
 
 /**
  * `where()` result: awaitable (shifts mockSelectQueue lazily, on await) and
@@ -110,7 +112,14 @@ jest.mock("@/db", () => ({
       })),
     })),
     delete: jest.fn(() => ({
-      where: jest.fn(() => Promise.resolve(undefined)),
+      where: jest.fn(() => {
+        const resolved = Promise.resolve(undefined);
+        return {
+          then: resolved.then.bind(resolved),
+          catch: resolved.catch.bind(resolved),
+          returning: jest.fn(() => Promise.resolve(mockDeleteReturning.shift() ?? [{ id: "deleted" }])),
+        };
+      }),
     })),
   },
 }));
@@ -194,6 +203,7 @@ jest.mock("@/lib/id", () => ({
 
 beforeEach(() => {
   mockSelectQueue = [];
+  mockDeleteReturning = [];
   mockLockQueue = [];
   mockSequenceQueue = [];
   mockDb.select.mockClear();
@@ -761,6 +771,16 @@ describe("deleteDraftInvoiceById", () => {
     const result = await deleteDraftInvoiceById("user-1", "inv-1");
     expect(result).toBe("not_draft");
     expect(mockDb.delete).not.toHaveBeenCalled();
+  });
+
+  it("deletes nothing and returns not_draft when the status changed between check and delete", async () => {
+    mockDeleteReturning = [[]];
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "inv-1", status: "draft" })],
+      [dbLineItemRow({ invoiceId: "inv-1" })],
+    ];
+    const result = await deleteDraftInvoiceById("user-1", "inv-1");
+    expect(result).toBe("not_draft");
   });
 
   it("deletes a draft invoice", async () => {

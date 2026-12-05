@@ -3,7 +3,7 @@
 // returned once and is never retrievable again.
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { jsonResponse, requireSession, sessionRole, unauthorizedResponse } from "@/lib/api/session";
-import { rotateConnectionKey } from "@/lib/webshop/connections";
+import { rotateConnectionKey, WebshopConflictError } from "@/lib/webshop/connections";
 import { canManageWebshopConnections } from "@/lib/webshop/permissions";
 
 type Params = { id: string };
@@ -15,7 +15,13 @@ export async function POST(request: Request, { params }: { params?: Promise<Para
     return jsonResponse({ error: "Forbidden", code: "forbidden" }, 403);
   }
   const id = await resolveIdParam(request, params);
-  const key = await rotateConnectionKey(session.user.id, id);
+  let key;
+  try {
+    key = await rotateConnectionKey(session.user.id, id);
+  } catch (error) {
+    if (error instanceof WebshopConflictError) return jsonResponse({ error: "Conflict", code: "conflict" }, 409);
+    throw error;
+  }
   if (!key) return jsonResponse({ error: "Not found" }, 404);
   return Response.json(key, { headers: { "Cache-Control": "no-store" } });
 }

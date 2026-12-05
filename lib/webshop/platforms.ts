@@ -17,13 +17,14 @@ export function isAvailablePlatform(id: unknown): id is WebshopPlatformId {
   return WEBSHOP_PLATFORMS.some((p) => p.id === id && p.availability === "available");
 }
 
+export const MAX_SHOP_URL_LENGTH = 2048;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Normalized origin (https only; http allowed for localhost), or null when unusable. */
 export function normalizeShopUrl(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (!trimmed || trimmed.length > MAX_SHOP_URL_LENGTH || /\s/.test(trimmed)) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   let url: URL;
   try {

@@ -3,10 +3,11 @@
 // order is never finalized here without the user's explicit "Kiállítás".
 // Issuing goes through the same finalize path as the composer and keeps the
 // existing NAV auto-submit gating (lib/nav is not touched).
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { webshopConnection, webshopOrderLink } from "@/db/schema";
+import { invoice as invoiceTable, webshopConnection, webshopOrderLink } from "@/db/schema";
 import { deleteDraftInvoiceById, finalizeInvoice, getInvoiceById, markInvoicePaid } from "@/lib/invoices/service";
+import type { Invoice } from "@/lib/invoices/types";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
 import { hasBlocking, refreshReasons } from "@/lib/webshop/review-reasons";
 import type { ReviewReason } from "@/lib/webshop/types";
@@ -57,28 +58,97 @@ async function findDraftLink(userId: string, linkId: string) {
   return row as typeof webshopOrderLink.$inferSelect | undefined;
 }
 
+type ReviewInvoice = Pick<
+  Invoice,
+  "id" | "status" | "clientName" | "clientZipCode" | "clientCity" | "clientAddress" | "fulfillmentDate" | "updatedAt"
+>;
+
+/** One query for every linked invoice (no N+1). */
+async function loadInvoices(userId: string, ids: string[]): Promise<Map<string, ReviewInvoice>> {
+  if (ids.length === 0) return new Map();
+  const rows = (await db
+    .select({
+      id: invoiceTable.id,
+      status: invoiceTable.status,
+      clientName: invoiceTable.clientName,
+      clientZipCode: invoiceTable.clientZipCode,
+      clientCity: invoiceTable.clientCity,
+      clientAddress: invoiceTable.clientAddress,
+      fulfillmentDate: invoiceTable.fulfillmentDate,
+      updatedAt: invoiceTable.updatedAt,
+    })
+    .from(invoiceTable)
+    .where(and(eq(invoiceTable.userId, userId), inArray(invoiceTable.id, ids)))) as {
+    id: string;
+    status: string;
+    clientName: string;
+    clientZipCode: string | null;
+    clientCity: string | null;
+    clientAddress: string | null;
+    fulfillmentDate: string | null;
+    updatedAt: Date;
+  }[];
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        status: r.status as Invoice["status"],
+        clientName: r.clientName,
+        clientZipCode: r.clientZipCode ?? undefined,
+        clientCity: r.clientCity ?? undefined,
+        clientAddress: r.clientAddress ?? undefined,
+        fulfillmentDate: r.fulfillmentDate ?? undefined,
+        updatedAt: r.updatedAt.toISOString(),
+      },
+    ]),
+  );
+}
+
+async function setLinkState(userId: string, linkId: string, state: "finalized" | "discarded", extra: object = {}) {
+  await db
+    .update(webshopOrderLink)
+    .set({ state, ...extra, updatedAt: new Date() })
+    .where(and(eq(webshopOrderLink.id, linkId), eq(webshopOrderLink.userId, userId)));
+}
+
 export async function listReview(userId: string, filter: { reason?: string }): Promise<ReviewList> {
   const rows = await loadDraftLinks(userId);
-  const all: ReviewItem[] = await Promise.all(
-    rows.map(async ({ link, connectionName }) => {
-      const invoice = link.invoiceId ? await getInvoiceById(userId, link.invoiceId) : null;
-      const reasons = refreshReasons((link.reasons as ReviewReason[]) ?? [], invoice, link.updatedAt.toISOString());
-      return {
-        id: link.id,
-        invoiceId: link.invoiceId,
-        connectionId: link.connectionId,
-        shopName: connectionName,
-        orderNumber: link.externalOrderNumber,
-        buyerName: invoice?.clientName ?? "",
-        orderTotal: link.orderTotal,
-        currency: link.currency,
-        paid: Boolean(link.paidAt),
-        reasons,
-        blocking: hasBlocking(reasons),
-        createdAt: link.createdAt.toISOString(),
-      };
-    }),
+  const invoices = await loadInvoices(
+    userId,
+    rows.map((r) => r.link.invoiceId).filter((id): id is string => Boolean(id)),
   );
+
+  const all: ReviewItem[] = [];
+  for (const { link, connectionName } of rows) {
+    const invoice = link.invoiceId ? (invoices.get(link.invoiceId) ?? null) : null;
+    if (link.invoiceId) {
+      // Reconcile: the draft was finalized elsewhere (composer) or deleted.
+      if (!invoice) {
+        await setLinkState(userId, link.id, "discarded", { invoiceId: null });
+        continue;
+      }
+      if (invoice.status !== "draft") {
+        await setLinkState(userId, link.id, "finalized");
+        continue;
+      }
+    }
+    const reasons = refreshReasons((link.reasons as ReviewReason[]) ?? [], invoice as Invoice | null, link.updatedAt.toISOString());
+    all.push({
+      id: link.id,
+      invoiceId: link.invoiceId,
+      connectionId: link.connectionId,
+      shopName: connectionName,
+      orderNumber: link.externalOrderNumber,
+      buyerName: invoice?.clientName ?? "",
+      orderTotal: link.orderTotal,
+      currency: link.currency,
+      paid: Boolean(link.paidAt),
+      reasons,
+      blocking: hasBlocking(reasons),
+      createdAt: link.createdAt.toISOString(),
+    });
+  }
 
   const counts: Record<string, number> = {};
   for (const item of all) for (const r of item.reasons) counts[r.code] = (counts[r.code] ?? 0) + 1;
@@ -88,7 +158,7 @@ export async function listReview(userId: string, filter: { reason?: string }): P
 }
 
 export type IssueResult =
-  | { ok: true; invoiceId: string }
+  | { ok: true; invoiceId: string; paidMarkFailed?: true }
   | { ok: false; reason: "not_found" | "blocking" | "buyer_address_missing" | "company_profile_incomplete" | "not_draft" };
 
 export async function issueReviewItem(userId: string, linkId: string): Promise<IssueResult> {
@@ -104,19 +174,32 @@ export async function issueReviewItem(userId: string, linkId: string): Promise<I
   if (!result.ok) {
     if (result.reason === "buyer_address_missing") return { ok: false, reason: "buyer_address_missing" };
     if (result.reason === "company_profile_incomplete") return { ok: false, reason: "company_profile_incomplete" };
-    if (result.reason === "not_draft") return { ok: false, reason: "not_draft" };
+    if (result.reason === "not_draft") {
+      // Finalized elsewhere (e.g. in the composer): the order is done, only the link is stale.
+      const current = await getInvoiceById(userId, link.invoiceId);
+      if (current && current.status !== "draft") {
+        await setLinkState(userId, link.id, "finalized", { reasons: reasons.filter((r) => !r.blocking) });
+        return { ok: true, invoiceId: link.invoiceId };
+      }
+      return { ok: false, reason: "not_draft" };
+    }
     return { ok: false, reason: "not_found" };
   }
+
+  // The number is consumed: record that FIRST so nothing below can leave the
+  // link stuck in draft.
+  await setLinkState(userId, link.id, "finalized", { reasons: reasons.filter((r) => !r.blocking) });
 
   // Same step the composer's PATCH path runs after finalizing; it carries its
   // own NAV configuration/environment gating and never throws.
   await autoSubmitToNavOnFinalize(userId, before, result.invoice);
-  if (link.paidAt) await markInvoicePaid(userId, link.invoiceId, { paidAt: link.paidAt.toISOString() });
-
-  await db
-    .update(webshopOrderLink)
-    .set({ state: "finalized", reasons: reasons.filter((r) => !r.blocking), updatedAt: new Date() })
-    .where(and(eq(webshopOrderLink.id, link.id), eq(webshopOrderLink.userId, userId)));
+  if (link.paidAt) {
+    try {
+      await markInvoicePaid(userId, link.invoiceId, { paidAt: link.paidAt.toISOString() });
+    } catch {
+      return { ok: true, invoiceId: link.invoiceId, paidMarkFailed: true };
+    }
+  }
   return { ok: true, invoiceId: link.invoiceId };
 }
 

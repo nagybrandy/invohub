@@ -26,6 +26,10 @@ jest.mock("@/db", () => {
   return { db: make() };
 });
 
+jest.mock("@/db/transaction", () => ({
+  runInTransaction: (fn: (tx: unknown) => Promise<unknown>) => fn(jest.requireMock("@/db").db),
+}));
+
 const mockCreateApiKey = jest.fn();
 const mockRevokeApiKey = jest.fn();
 jest.mock("@/lib/api-keys/service", () => ({
@@ -38,6 +42,7 @@ import {
   disableConnection,
   listConnections,
   rotateConnectionKey,
+  WebshopConflictError,
   WebshopValidationError,
 } from "@/lib/webshop/connections";
 
@@ -140,15 +145,26 @@ describe("createConnection", () => {
 });
 
 describe("rotateConnectionKey", () => {
-  it("issues a new key, swaps it in, revokes the old one and returns the new secret once", async () => {
+  it("swaps the key (guarded on the old key) and deletes the old key in one transaction, returning the new secret once", async () => {
     queue.push([row()]); // lookup
     mockCreateApiKey.mockResolvedValue({ id: "k2", publicKey: "ih_pk_new", secretKey: "ih_sk_new" });
     queue.push([{ id: "c1" }]); // update returning
+    queue.push(undefined); // delete old key
     const out = await rotateConnectionKey("u1", "c1");
     expect(out).toEqual({ publicKey: "ih_pk_new", secretKey: "ih_sk_new" });
-    expect(mockRevokeApiKey).toHaveBeenCalledWith("u1", "k1");
     const set = calls.find((c) => c.op === "set")?.args[0] as Record<string, unknown>;
     expect(set).toMatchObject({ apiKeyId: "k2" });
+    expect(calls.some((c) => c.op === "delete")).toBe(true);
+    expect(mockRevokeApiKey).not.toHaveBeenCalled();
+  });
+
+  it("conflicts (and discards the fresh key) when the guard matches no row", async () => {
+    queue.push([row()]);
+    mockCreateApiKey.mockResolvedValue({ id: "k2", publicKey: "p", secretKey: "s" });
+    queue.push([]); // guarded update matched nothing
+    await expect(rotateConnectionKey("u1", "c1")).rejects.toBeInstanceOf(WebshopConflictError);
+    expect(calls.some((c) => c.op === "delete")).toBe(false);
+    expect(mockRevokeApiKey).toHaveBeenCalledWith("u1", "k2");
   });
 
   it("returns null for an unknown or disabled connection and creates nothing", async () => {

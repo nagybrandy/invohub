@@ -26,5 +26,5 @@ export async function POST(request: Request, { params }: { params?: Promise<Para
   if (!result.ok) {
     return jsonResponse({ error: "Cannot issue this draft.", code: result.reason }, STATUS[result.reason] ?? 409);
   }
-  return jsonResponse({ invoiceId: result.invoiceId });
+  return jsonResponse({ invoiceId: result.invoiceId, ...(result.paidMarkFailed ? { paidMarkFailed: true } : {}) });
 }

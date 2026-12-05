@@ -43,9 +43,11 @@ describe("useWebshopReview", () => {
     mockApiFetch
       .mockResolvedValueOnce({ invoiceId: "inv1" })
       .mockResolvedValueOnce({ items: [], counts: {}, total: 0 });
+    let result: unknown;
     await act(async () => {
-      await ref.current?.issue("l1");
+      result = await ref.current?.issue("l1");
     });
+    expect(result).toEqual({ invoiceId: "inv1" });
     expect(mockApiFetch).toHaveBeenCalledWith("/api/webshop/review/l1/issue", { method: "POST" });
     expect(ref.current?.items).toHaveLength(0);
   });

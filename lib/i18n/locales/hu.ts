@@ -2169,6 +2169,7 @@ export default {
       discardConfirmMessage: "A vázlatszámla törlődik. A bolt rendelését ez nem érinti.",
       discardConfirmButton: "Elvetés",
       issueFailed: "A számla nem állítható ki.",
+      paidMarkFailed: "A számla kiállítva, de a fizetettnek jelölés nem sikerült. Jelöld meg kézzel.",
       discardFailed: "A vázlat nem vethető el.",
       errors: {
         blocking: "Még van javítandó hiba a vázlaton.",
