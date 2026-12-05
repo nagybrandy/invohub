@@ -55,6 +55,12 @@ export type NextActionsCardProps = {
   onOpenInvoice: (id: string) => void;
   /** Opens the bank review queue. */
   onOpenBank?: () => void;
+  /**
+   * Show the "Következő lépések" title row (default). The Főoldal's
+   * three-column top row turns it off so this card starts level with the
+   * Kintlévőség and stat cards; the page header already states the to-do count.
+   */
+  showTitle?: boolean;
 };
 
 export function NextActionsCard({
@@ -67,6 +73,7 @@ export function NextActionsCard({
   onSelect,
   onOpenInvoice,
   onOpenBank,
+  showTitle = true,
 }: NextActionsCardProps) {
   const { t } = useTranslation();
   const { width, onLayout } = useMeasuredWidth();
@@ -101,8 +108,13 @@ export function NextActionsCard({
   }
 
   return (
-    <VStack space="md" testID="dashboard-next-steps">
-      <HStack className="items-center gap-2">
+    <VStack
+      space="md"
+      testID="dashboard-next-steps"
+      accessibilityLabel={showTitle ? undefined : t("dashboard.nextActions.title")}
+    >
+      {showTitle ? (
+      <HStack className="items-center gap-2" testID="dashboard-next-steps-title">
         <Heading className={type.sectionTitle}>{t("dashboard.nextActions.title")}</Heading>
         {!loading && summary.total > 0 ? (
           <Box
@@ -114,6 +126,7 @@ export function NextActionsCard({
           </Box>
         ) : null}
       </HStack>
+      ) : null}
 
       <Box onLayout={onLayout} className="w-full">
         {loading ? (

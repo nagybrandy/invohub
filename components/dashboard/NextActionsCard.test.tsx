@@ -131,6 +131,18 @@ describe("NextActionsCard bank card", () => {
 });
 
 describe("NextActionsCard", () => {
+  it("shows the title row by default", () => {
+    const { tree } = renderCard({ draftCount: 2 });
+    expect(hosts(tree, "dashboard-next-steps-title").length).toBeGreaterThan(0);
+  });
+
+  it("can drop the title row (three-column Főoldal) and keeps the section labelled", () => {
+    const { tree } = renderCard({ draftCount: 2, showTitle: false });
+    expect(hosts(tree, "dashboard-next-steps-title")).toHaveLength(0);
+    expect(hosts(tree, "next-actions-count")).toHaveLength(0);
+    expect(hosts(tree, "dashboard-next-steps")[0].props.accessibilityLabel).toBe("dashboard.nextActions.title");
+  });
+
   it("shows one all-clear card and no badge when there is nothing to do", () => {
     const { tree } = renderCard();
     expect(tree.root.findAllByProps({ testID: "next-actions-all-clear" }).length).toBeGreaterThan(0);
