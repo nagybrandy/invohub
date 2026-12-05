@@ -13,14 +13,3 @@ export function parseHuTaxNumber(raw: string): ParsedHuTaxNumber {
   if (check !== Number(digits[7])) return { ok: false };
   return { ok: true, normalized: `${digits.slice(0, 8)}-${digits[8]}-${digits.slice(9)}` };
 }
-
-/**
- * Owner decision "Companies only": NAV name/address are auto-filled only for
- * companies. An 8xxxxxxx base number is derived from a natural person's tax
- * id, i.e. an egyéni vállalkozó (EV) or other private person.
- * TODO(needs-human-review): confirm this heuristic; NAV queryTaxpayer does not
- * return an explicit EV flag.
- */
-export function isSoleProprietorTaxNumber(raw: string): boolean {
-  return raw.replace(/[\s-]/g, "").startsWith("8");
-}

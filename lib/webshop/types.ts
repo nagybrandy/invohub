@@ -84,5 +84,5 @@ export type ReviewReason = {
 
 /** Result of the seller-side NAV adószám lookup (null = not attempted / unavailable). */
 export type TaxpayerCheck =
-  | { status: "valid"; name?: string; zipCode?: string; city?: string; address?: string; country?: string }
+  | { status: "valid"; name?: string; zipCode?: string; city?: string; address?: string; country?: string; incorporation?: string }
   | { status: "invalid" };

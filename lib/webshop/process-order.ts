@@ -77,6 +77,7 @@ async function resolveTaxpayer(
       city: found.city,
       address: found.address,
       country: found.country,
+      incorporation: found.incorporation,
     };
   } catch {
     return null;

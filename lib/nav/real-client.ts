@@ -158,6 +158,7 @@ export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">
         valid: true,
         vatCode: (taxDetail && extractTag(taxDetail, "vatCode")) || undefined,
         countyCode: (taxDetail && extractTag(taxDetail, "countyCode")) || undefined,
+        incorporation: extractTag(text, "incorporation") ?? undefined,
         name: extractTag(text, "taxpayerName") ?? undefined,
         city: extractTag(addressBlock, "city") ?? undefined,
         zipCode: extractTag(addressBlock, "postalCode") ?? undefined,

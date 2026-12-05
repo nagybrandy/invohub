@@ -6,7 +6,7 @@
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { ExternalInvoiceInput, ExternalLineItemInput } from "@/lib/invoices/create-from-payload";
 import type { InvoiceCurrency, InvoiceLineItem, PaymentMethod, VatRate } from "@/lib/invoices/types";
-import { isSoleProprietorTaxNumber, parseHuTaxNumber } from "@/lib/webshop/hu-tax-number";
+import { parseHuTaxNumber } from "@/lib/webshop/hu-tax-number";
 import type { ReviewReason, TaxpayerCheck, WebshopLine, WebshopOrderV1 } from "@/lib/webshop/types";
 
 export type MapContext = {
@@ -94,10 +94,11 @@ export function orderToInvoice(order: WebshopOrderV1, ctx: MapContext): MapResul
         reasons.push({ code: "taxNumberUnverified", blocking: false });
       } else if (ctx.taxpayer.status === "invalid") {
         reasons.push({ code: "invalidTaxNumber", blocking: false });
-      } else if (!isSoleProprietorTaxNumber(parsed.normalized)) {
-        // Owner decision "Companies only": NAV name/address are auto-filled
-        // for companies. For an EV (or anyone else) the number is validated
-        // only and the shop's data is kept.
+      } else if (ctx.taxpayer.incorporation === "ORGANIZATION") {
+        // Owner decision "Companies only", fail closed: NAV name/address are
+        // auto-filled ONLY for incorporation === "ORGANIZATION". SELF_EMPLOYED
+        // (EV), TAXABLE_PERSON, missing or unknown values (incl. demo mode) are
+        // validated only and keep the shop's data.
         const t = ctx.taxpayer;
         clientName = t.name?.trim() || clientName;
         zip = t.zipCode?.trim() || zip;

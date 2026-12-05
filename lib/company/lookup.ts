@@ -21,6 +21,8 @@ export type CompanyLookupResult = {
   zipCode?: string;
   country: string;
   euVatNumber?: string;
+  /** NAV taxpayerData.incorporation, when NAV answered; absent for demo/legacy cached data. */
+  incorporation?: string;
 };
 
 const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
@@ -132,6 +134,7 @@ export async function lookupCompanyByTaxNumber(
           city: result.city,
           zipCode: result.zipCode,
           country: result.country ?? "HU",
+          incorporation: result.incorporation,
         };
         if (live.environment === "production" && directory && found.name) {
           await safely(() => directory.save(digits, found));

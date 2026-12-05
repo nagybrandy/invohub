@@ -17,7 +17,7 @@ function withCheck(seven: string): string {
   return seven + String((10 - (sum % 10)) % 10);
 }
 const COMPANY_TAX = `${withCheck("1357924")}-2-43`;
-const EV_TAX = `${withCheck("8357924")}-1-23`;
+const NAV_DATA = { name: "NAV NEVE", zipCode: "9999", city: "Máshol", address: "Más u. 1." };
 
 function company(tax: string | null, over: Partial<WebshopOrderV1["buyer"]> = {}): WebshopOrderV1 {
   const o = baseOrder();
@@ -203,7 +203,7 @@ describe("orderToInvoice", () => {
     it("verified company: takes NAV name and address", () => {
       const r = orderToInvoice(
         company(COMPANY_TAX),
-        ctx({ taxpayer: { status: "valid", name: "Minta Kereskedelmi Kft.", zipCode: "1051", city: "Budapest", address: "Váci u. 1." } })
+        ctx({ taxpayer: { status: "valid", incorporation: "ORGANIZATION", name: "Minta Kereskedelmi Kft.", zipCode: "1051", city: "Budapest", address: "Váci u. 1." } })
       );
       expect(r.invoice.clientName).toBe("Minta Kereskedelmi Kft.");
       expect(r.invoice.clientTaxNumber).toBe(COMPANY_TAX);
@@ -212,17 +212,19 @@ describe("orderToInvoice", () => {
       expect(r.reasons).toEqual([]);
     });
 
-    it("EV (owner decision 'companies only'): validates but keeps the shop's name and address", () => {
-      const r = orderToInvoice(
-        company(EV_TAX, { companyName: "Kovács Márta e.v." }),
-        ctx({ taxpayer: { status: "valid", name: "NAV NEVE", zipCode: "9999", city: "Máshol", address: "Más u. 1." } })
-      );
-      expect(r.invoice.clientName).toBe("Kovács Márta e.v.");
-      expect(r.invoice.clientZipCode).toBe("1117");
-      expect(r.invoice.clientAddress).toBe("Fehérvári út 12.");
-      expect(r.invoice.clientTaxNumber).toBe(EV_TAX);
-      expect(r.reasons).toEqual([]);
-    });
+    it.each([["SELF_EMPLOYED"], ["TAXABLE_PERSON"], ["SOMETHING_NEW"], [undefined]])(
+      "incorporation %s: validates only and keeps the shop's name and address (fail closed)",
+      (incorporation) => {
+        const r = orderToInvoice(
+          company(COMPANY_TAX, { companyName: "Kovács Márta e.v." }),
+          ctx({ taxpayer: { status: "valid", incorporation, ...NAV_DATA } })
+        );
+        expect(r.invoice.clientName).toBe("Kovács Márta e.v.");
+        expect(r.invoice.clientZipCode).toBe("1117");
+        expect(r.invoice.clientAddress).toBe("Fehérvári út 12.");
+        expect(r.reasons).toEqual([]);
+      }
+    );
 
     it("unverified / invalid / malformed numbers produce reasons and keep typed data", () => {
       const unverified = orderToInvoice(company(COMPANY_TAX), ctx({ taxpayer: null }));
