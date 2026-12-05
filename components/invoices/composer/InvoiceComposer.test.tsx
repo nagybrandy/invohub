@@ -58,15 +58,19 @@ const COMPLETE_COMPANY = {
   zipCode: "1011",
   city: "Budapest",
   address: "Fő utca 1.",
+  // The pre-redesign suites below exercise the table view (the sections);
+  // the PDF view has its own describe at the end of this file.
+  defaultComposerView: "table",
   createdAt: "",
   updatedAt: "",
 };
+const mockSaveCompany = jest.fn();
 let mockCompany: Record<string, unknown> | null = COMPLETE_COMPANY;
 jest.mock("@/hooks/useCompany", () => ({
   useCompany: () => ({
     company: mockCompany,
     loading: false,
-    save: jest.fn(),
+    save: (...args: unknown[]) => mockSaveCompany(...args),
     lookup: jest.fn(),
   }),
 }));
@@ -572,5 +576,90 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     expect(
       mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
     ).toEqual([]);
+  });
+});
+
+describe("InvoiceComposer — PDF / table view switch", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSaveCompany.mockResolvedValue({});
+    mockCompany = COMPLETE_COMPANY;
+    mockInvoices = [];
+  });
+  afterAll(() => {
+    mockCompany = COMPLETE_COMPANY;
+  });
+
+  const press = async (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+    act(async () => {
+      tree.root.findAll((n) => n.props?.testID === testID && typeof n.props.onPress === "function")[0].props.onPress();
+      await Promise.resolve();
+    });
+
+  it("a new user (no stored view) opens in the PDF view", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-pdf-view").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-section-items")).toHaveLength(0);
+    // the PDF view replaces the side preview and its button
+    expect(findByTestID(tree, "composer-open-preview")).toHaveLength(0);
+  });
+
+  it("opens in the table view when that is the stored default", async () => {
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-pdf-view")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+    // the table view renders its lines as the compact table
+    expect(findByTestID(tree, "composer-view-switch").length).toBeGreaterThan(0);
+  });
+
+  it("the switch changes the body, persists the same field and keeps entered data", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    await press(tree, "composer-view-table");
+    expect(findByTestID(tree, "composer-pdf-view")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+    expect(mockSaveCompany).toHaveBeenCalledWith({ name: "Acme Kft.", defaultComposerView: "table" });
+    await press(tree, "composer-view-pdf");
+    expect(findByTestID(tree, "composer-pdf-view").length).toBeGreaterThan(0);
+    expect(mockSaveCompany).toHaveBeenLastCalledWith({ name: "Acme Kft.", defaultComposerView: "pdf" });
+  });
+
+  it("a failing save keeps the chosen view", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    mockSaveCompany.mockRejectedValue(new Error("offline"));
+    const tree = await renderComposer({ mode: "create" });
+    await press(tree, "composer-view-table");
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+  });
+
+  it("a failed Kiállítás in the PDF view marks the regions and says how many to fix", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-missing-chip").length).toBeGreaterThan(0);
+    await press(tree, "composer-action-finalize");
+    expect(JSON.stringify(tree.toJSON())).toContain('composer.todo.fixCount');
+    const buyer = tree.root.findAll((n) => n.props?.testID === "composer-region-buyer" && n.props.accessibilityLabel)[0];
+    expect(buyer.props.accessibilityLabel).toContain("composer.region.state.error");
+  });
+
+  it("the missing-count chip is a button that jumps to the first missing region", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    const chip = tree.root.findAll((n) => n.props?.testID === "composer-missing-chip" && typeof n.props.onPress === "function");
+    expect(chip.length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-editor-popover")).toHaveLength(0);
+    await press(tree, "composer-missing-chip");
+    expect(findByTestID(tree, "composer-editor-popover").length).toBeGreaterThan(0);
+  });
+
+  it("an AAM company's bottom bar shows only the total", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, vatExempt: true };
+    const tree = await renderComposer({ mode: "create" });
+    const labels = (findByTestID(tree, "composer-bottom-totals")[0].findAllByType("Text") as TestRenderer.ReactTestInstance[]).map(
+      (n) => n.children.join("")
+    );
+    expect(labels).toContain("invoices.totals.grossTotal");
+    expect(labels).not.toContain("invoices.totals.netTotal");
   });
 });

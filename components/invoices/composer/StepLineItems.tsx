@@ -21,6 +21,7 @@ import { groupVatRows } from "@/components/invoices/composer/composer-logic";
 import { QUICK_PRODUCT_COUNT } from "@/components/invoices/composer/composer-view";
 import {
   COMPOSER_GRID_COLUMNS,
+  denseColumns,
   isCompactWidth,
   lineItemLayoutForWidth,
 } from "@/components/invoices/composer/grid-columns";
@@ -42,6 +43,8 @@ export function StepLineItems({
   error,
   focusField,
   onFocusHandled,
+  dense = false,
+  aam = false,
   t,
 }: {
   lineItems: InvoiceLineItem[];
@@ -62,13 +65,18 @@ export function StepLineItems({
   /** The composer's focusField; "lineItem-0-description" focuses the first description. */
   focusField?: string | null;
   onFocusHandled?: () => void;
+  /** Table view: the lines as a compact table (spec 2026-12-05 §2.5). */
+  dense?: boolean;
+  /** AAM user (company.vatExempt): one Összesen column, no ÁFA picker. Presentation only. */
+  aam?: boolean;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
   const totals = calculateInvoiceTotals(lineItems);
   const vatRows = groupVatRows(lineItems);
   const [priceMode, setPriceMode] = React.useState<UnitPriceMode>("net");
   const { width, onLayout } = useMeasuredWidth();
-  const layout = lineItemLayoutForWidth(width);
+  const layout = lineItemLayoutForWidth(width, dense);
+  const columns = dense ? denseColumns(aam) : COMPOSER_GRID_COLUMNS;
   const compact = layout === "stacked" && isCompactWidth(width);
   const quickProducts = products.slice(0, QUICK_PRODUCT_COUNT);
   const grossEntry = priceMode === "gross";
@@ -105,11 +113,11 @@ export function StepLineItems({
 
         {layout === "row" ? (
           <Box className="flex-row gap-2 pb-1" testID="line-items-grid-header">
-            {COMPOSER_GRID_COLUMNS.map((col) => (
+            {columns.map((col) => (
               <Box key={col.key} className={col.className}>
                 {col.labelKey ? (
                   <Text
-                    className={`text-xs text-muted-ink ${col.key === "total" ? "text-right" : ""} ${
+                    className={`${dense ? "text-[11px]" : "text-xs"} text-muted-ink ${col.key === "total" || col.key === "net" || col.key === "gross" ? "text-right" : ""} ${
                       col.key === "quantity" || col.key === "unitPrice" ? "pr-1" : ""
                     }`}
                   >
@@ -121,7 +129,7 @@ export function StepLineItems({
           </Box>
         ) : null}
 
-        <Box>
+        <Box testID={dense ? "line-items-table" : undefined}>
           {lineItems.map((item, index) => (
             <LineItemRow
               key={item.id}
@@ -134,6 +142,8 @@ export function StepLineItems({
               canDelete={lineItems.length > 1}
               allowNegativeQuantity={isModification}
               priceMode={priceMode}
+              dense={dense}
+              aam={aam}
               focusDescription={index === 0 && focusField === "lineItem-0-description"}
               onFocusHandled={onFocusHandled}
               onChange={(patch) => onUpdate(item.id, patch)}

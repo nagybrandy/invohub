@@ -143,6 +143,8 @@ export const company = pgTable(
     defaultLanguage: text("default_language"),
     defaultVatRate: integer("default_vat_rate"),
     defaultNote: text("default_note"),
+    /** pdf | table — the invoice composer view (null = pdf). */
+    defaultComposerView: text("default_composer_view"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

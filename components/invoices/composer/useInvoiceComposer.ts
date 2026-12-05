@@ -43,19 +43,16 @@ import type {
   InvoiceLineItem,
   PaymentMethod,
 } from "@/lib/invoices/types";
+import { addDaysIso, todayBudapestIso } from "@/lib/dates/iso-day";
 import { routes } from "@/lib/navigation";
 
 export const DEADLINE_QUICK_DAYS = [8, 15, 30];
 
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBudapestIso();
 }
 
-export function addDaysIso(base: string, days: number): string {
-  const date = new Date(`${base}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+export { addDaysIso };
 
 function currentTime(): string {
   return new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
@@ -101,7 +98,7 @@ export function useInvoiceComposer({
   const { t } = useTranslation();
   const { clients, refresh: refreshClients } = useClients();
   const { products, refresh: refreshProducts } = useProducts();
-  const { company, loading: companyLoading } = useCompany();
+  const { company, loading: companyLoading, save: saveCompany } = useCompany();
   const { addOrUpdate, invoices: allInvoices } = useInvoices();
   // "Másolás korábbi számlából" (presentation only): the newest invoices the
   // list the composer already loads. Nothing about saving reads this.
@@ -847,6 +844,10 @@ export function useInvoiceComposer({
     draftInvoice,
     /** The already-loaded company — for the unsaved-draft preview's issuer block (INV, AC20). */
     company,
+    /** True until the company has loaded (the view preference is read from it). */
+    companyLoading,
+    /** Saves the company row — the composer view preference rides on it. */
+    saveCompany,
     /** True once loaded and missing a required field — gates the finalize buttons (see InvoiceComposer.tsx). */
     companyProfileIncomplete,
 
