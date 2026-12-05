@@ -29,7 +29,7 @@ import {
   validateBillingSettings,
 } from "@/lib/companies/billing-settings";
 import { getCompanyByUserId, upsertCompany, type Company } from "@/lib/companies/service";
-import { NAV_ENVIRONMENTS } from "@/lib/nav/environment";
+import { isNavProductionEnabled, NAV_ENVIRONMENTS } from "@/lib/nav/environment";
 
 export const SETTINGS_COMPANY_ROUTE = "/settings/company";
 
@@ -160,11 +160,47 @@ const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 /** Account numbers compared ignoring spaces, dashes and case. */
 const normalizeAccount = (v: string) => v.replace(/[\s-]/g, "").toUpperCase();
 
-/** True when `value` appears in something the USER typed (not tool output, not a file). */
+const HU_CANDIDATE = /(?<![\d-])\d{8}(?:[ -]?\d{8}){1,2}(?![\d-])/g;
+const IBAN_CANDIDATE = /(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,3})?(?![A-Za-z0-9])/g;
+
+function cdvOk(digits: string, weights: number[]): boolean {
+  const body = digits.slice(0, -1);
+  const sum = [...body].reduce((acc, d, i) => acc + Number(d) * weights[i % weights.length]!, 0);
+  return (10 - (sum % 10)) % 10 === Number(digits.slice(-1));
+}
+
+/** Hungarian BBAN (16 or 24 digits) check digits. */
+export function validHuBban(account: string): boolean {
+  if (!/^\d{16}$|^\d{24}$/.test(account)) return false;
+  const w = [9, 7, 3, 1, 9, 7, 3];
+  if (!cdvOk(account.slice(0, 8), w)) return false;
+  return account.length === 16 ? cdvOk(account.slice(8), w) : cdvOk(account.slice(8), [9, 7, 3, 1]);
+}
+
+/** IBAN mod-97 check. */
+export function validIban(iban: string): boolean {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  let rem = 0;
+  for (const ch of rearranged) {
+    const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
+    for (const d of v) rem = (rem * 10 + Number(d)) % 97;
+  }
+  return rem === 1;
+}
+
+/**
+ * True when `value` is a VALID account number that the user typed, exactly, in the
+ * CURRENT message (the caller passes only that). Candidates are extracted as whole
+ * account-shaped tokens: no substrings, no digits stitched together across words.
+ */
 export function typedByUser(value: string, userTexts: string[] | undefined): boolean {
   const needle = normalizeAccount(value);
   if (!needle) return false;
-  return (userTexts ?? []).some((text) => normalizeAccount(text).includes(needle));
+  if (!(validIban(needle) || validHuBban(needle))) return false;
+  return (userTexts ?? []).some((text) =>
+    [...(text.match(HU_CANDIDATE) ?? []), ...(text.match(IBAN_CANDIDATE) ?? [])].some((c) => normalizeAccount(c) === needle),
+  );
 }
 
 type Patch = Record<string, string | number | boolean>;
@@ -275,6 +311,10 @@ function makeUpdateTool(args: {
       if (!checked.ok) return { status: "invalid", fields: checked.fields };
       const { changes, changed } = diffAgainst(company, checked.patch, fields);
       if (changes.length === 0) return { status: "no_change" };
+      // Production NAV stays behind the server-side kill switch, also through chat.
+      if (changed.navEnvironment === "production" && !isNavProductionEnabled()) {
+        return { status: "not_allowed", reason: "nav_production_disabled", hint: "NAV production mode is switched off on this server. Say so; do not retry." };
+      }
       // A new bank account must come from the user's own words in this conversation.
       const bank = changed.bankAccount;
       if (typeof bank === "string" && bank !== "" && !typedByUser(bank, ctx.userTexts)) {

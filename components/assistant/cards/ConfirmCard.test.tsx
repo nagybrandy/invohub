@@ -64,6 +64,27 @@ const idle = (c: ConfirmCardData) => <ConfirmCard card={c} status="idle" onConfi
 describe("ConfirmCard", () => {
   beforeEach(() => mockFocus.mockClear());
 
+  it("shows every executed field: payment date, method and receipt lines", () => {
+    const t = text(
+      render(
+        idle(
+          card(
+            { action: "receipt" },
+            {
+              paidAt: "2026-12-01",
+              paymentMethod: "cash",
+              lines: [{ description: "Konzultáció", quantity: 2, unitPrice: 10000, vatRate: 27 }],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(t).toContain(formatDateOnly("2026-12-01"));
+    expect(t).toContain("assistant.confirm.method.cash");
+    expect(t).toContain("Konzultáció");
+    expect(t).toContain("27");
+  });
+
   it("summarises what will happen: partner, total, formatted due date and the translated NAV mode", () => {
     const t = text(render(idle(card())));
     expect(t).toContain("DigitalConto Kft.");

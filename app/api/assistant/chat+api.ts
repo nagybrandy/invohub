@@ -80,7 +80,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    if ((await tokensUsedToday(userId)) >= assistantDailyTokenBudget()) {
+    const usedToday = await tokensUsedToday(userId);
+    if (usedToday >= assistantDailyTokenBudget()) {
       return jsonResponse({ error: "Daily assistant budget reached.", code: "token_budget" }, 429);
     }
 
@@ -105,6 +106,7 @@ export async function POST(request: Request) {
       ctx: { userId, actorId, role: session.user.role ?? undefined },
       conversationId,
       attachments,
+      tokenBudget: assistantDailyTokenBudget() - usedToday,
     }, { logAction });
 
     try {

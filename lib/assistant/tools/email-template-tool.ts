@@ -22,6 +22,9 @@ type Input = { type: EmailTemplateType; subject?: string; bodyText?: string };
 const HTML_LIKE = /<\s*[a-zA-Z!/]/;
 const URL_LIKE = /(https?:\/\/|www\.)[^\s]+/gi;
 const EMAIL_LIKE = /[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g;
+const DOMAIN_LIKE = /(?<![\p{L}\p{N}@.])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:hu|com|net|org|eu|io|info|biz|co|de|at|uk|us|ru|cn|app|xyz|online|site|top|shop|link|me|ly|to|cc|tk|ml|ga|cf|gq|pw|ro|sk|cz|pl|nl|fr|it|es)\b(?:\/\S*)?/giu;
+const IBAN_LIKE = /(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,3})?(?![A-Za-z0-9])/g;
+const HU_ACCOUNT_LIKE = /(?<![\d-])\d{8}(?:[ -]?\d{8}){1,2}(?![\d-])/g;
 const PLACEHOLDER = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 /** Markup a plain-text rewrite would destroy. */
 const RICH_MARKUP = /<\s*(a|img|table|tr|td|style|script|iframe|form|button)\b/i;
@@ -48,7 +51,14 @@ export function refuseReason(text: string, stored: string): string | null {
   const known = (re: RegExp) => new Set((stored.match(re) ?? []).map((m) => m.toLowerCase()));
   const storedUrls = known(URL_LIKE);
   const storedMails = known(EMAIL_LIKE);
+  const storedDomains = known(DOMAIN_LIKE);
   for (const m of text.match(URL_LIKE) ?? []) if (!storedUrls.has(m.toLowerCase())) return "link";
+  for (const m of text.match(DOMAIN_LIKE) ?? []) if (!storedDomains.has(m.toLowerCase())) return "link";
+  const squash = (v: string) => v.replace(/[\s-]/g, "").toUpperCase();
+  const storedAccounts = new Set([...(stored.match(IBAN_LIKE) ?? []), ...(stored.match(HU_ACCOUNT_LIKE) ?? [])].map(squash));
+  for (const m of [...(text.match(IBAN_LIKE) ?? []), ...(text.match(HU_ACCOUNT_LIKE) ?? [])]) {
+    if (!storedAccounts.has(squash(m))) return "account_number";
+  }
   for (const m of text.match(EMAIL_LIKE) ?? []) if (!storedMails.has(m.toLowerCase())) return "email_address";
   for (const m of text.matchAll(PLACEHOLDER)) {
     if (!(TEMPLATE_VARIABLE_KEYS as readonly string[]).includes(m[1]!)) return "unknown_placeholder";

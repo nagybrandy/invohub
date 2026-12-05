@@ -79,7 +79,32 @@ describe("confirmPendingAction", () => {
     expect(out).toMatchObject({ ok: false, code: "changed_since" });
     expect(deps.setStatus).toHaveBeenCalledWith("p1", "cancelled");
     expect(commit).not.toHaveBeenCalled();
-    expect(deps.claim).not.toHaveBeenCalled();
+  });
+
+  it("claims atomically BEFORE it reads the snapshot, so two clicks cannot both pass the hash check", async () => {
+    const order: string[] = [];
+    const { deps, tool } = setup();
+    deps.claim.mockImplementation(async () => (order.push("claim"), true));
+    (tool.snapshot as jest.Mock).mockImplementation(async () => (order.push("snapshot"), state));
+    await confirmPendingAction(args, deps);
+    expect(order).toEqual(["claim", "snapshot"]);
+  });
+
+  it("a lost claim never reads the snapshot or commits", async () => {
+    const { deps, tool, commit } = setup();
+    deps.claim.mockResolvedValue(false);
+    expect(await confirmPendingAction(args, deps)).toMatchObject({ ok: false, code: "not_pending" });
+    expect(tool.snapshot).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("logs only the tool name and error message when commit throws", async () => {
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const { deps, commit } = setup();
+    commit.mockRejectedValue(Object.assign(new Error("db down"), { secret: "S3cret!" }));
+    await confirmPendingAction(args, deps);
+    expect(spy.mock.calls[0]).toEqual(["[assistant confirm]", "issue_invoice", "db down"]);
+    spy.mockRestore();
   });
 
   it("rejects when the target no longer exists", async () => {

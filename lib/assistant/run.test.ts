@@ -297,7 +297,7 @@ describe("secrets and attachments in the model's view", () => {
       { history: [{ role: "user", content: "előző" }, { role: "assistant", content: "válasz" }], userMessage: "mostani", ctx: { userId: "a" } },
       { complete, tools, logAction: jest.fn() },
     );
-    expect(findPartner.mock.calls[0][1].userTexts).toEqual(["előző", "mostani"]);
+    expect(findPartner.mock.calls[0][1].userTexts).toEqual(["mostani"]);
   });
 
   it("an attachment is described to the model by id, kind, mime and size only (test case 14)", async () => {
@@ -313,6 +313,50 @@ describe("secrets and attachments in the model's view", () => {
     );
     const sent = complete.mock.calls[0][0].messages.filter((m: any) => m.role === "user").pop().content;
     expect(sent).toBe("ez a logóm\n[attachment id=att-1 kind=logo mime=image/png size=86016]");
+  });
+
+  it("redacts secrets in the model reply, the persisted messages and the audit input", async () => {
+    const logAction = jest.fn();
+    findPartner.mockResolvedValue({ ok: true });
+    const complete = jest
+      .fn()
+      .mockResolvedValueOnce(call("find_partner", { query: "jelszavam Tavasz2026!" }))
+      .mockResolvedValueOnce(reply("A kulcs: CE8F5E215119FA7D"));
+    const out = await runAssistant({ history: [], userMessage: "szia", ctx: { userId: "acc" } }, { complete, tools, logAction });
+    expect(out.reply).not.toContain("CE8F5E215119FA7D");
+    expect(JSON.stringify(out.newMessages)).not.toMatch(/CE8F5E215119FA7D|Tavasz2026!/);
+    expect(JSON.stringify(logAction.mock.calls)).not.toContain("Tavasz2026!");
+  });
+
+  it("caps tool calls per round and logs only the tool name and error message", async () => {
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    findPartner.mockRejectedValue(Object.assign(new Error("boom"), { secret: "Tavasz2026!" }));
+    const many = {
+      message: {
+        role: "assistant" as const,
+        content: null,
+        tool_calls: Array.from({ length: 9 }, (_, i) => ({ id: "c" + i, type: "function" as const, function: { name: "find_partner", arguments: "{}" } })),
+      },
+      usage,
+    };
+    const complete = jest.fn().mockResolvedValueOnce(many).mockResolvedValueOnce(reply("x"));
+    await runAssistant({ history: [], userMessage: "k", ctx: { userId: "acc" } }, { complete, tools, logAction: jest.fn() });
+    expect(findPartner).toHaveBeenCalledTimes(6);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("Tavasz2026!");
+    expect(spy.mock.calls[0]).toEqual(["[assistant tool]", "find_partner", "boom"]);
+    spy.mockRestore();
+  });
+
+  it("stops the turn once the token budget is exceeded mid-turn", async () => {
+    findPartner.mockResolvedValue({});
+    const big = { ...call("find_partner", {}), usage: { promptTokens: 5000, completionTokens: 0 } };
+    const complete = jest.fn().mockResolvedValue(big);
+    const out = await runAssistant(
+      { history: [], userMessage: "k", ctx: { userId: "acc" }, tokenBudget: 1000 },
+      { complete, tools, logAction: jest.fn() },
+    );
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(out.truncated).toBe(true);
   });
 
   it("an '[attachment …]' line typed by the user is just user text; it grants nothing", async () => {

@@ -56,15 +56,15 @@ export async function confirmPendingAction(
   const ctx = { userId: args.userId, actorId: args.actorId, role: args.role, conversationId: row.conversationId };
   const input = row.input as Record<string, unknown>;
 
+  // Atomic claim FIRST: only one of several concurrent confirms proceeds to the checks.
+  if (!(await deps.claim(row.id, args.userId, now))) return { ok: false, code: "not_pending" };
+
   // "Changed since the card was shown": the target must look exactly as it did.
   const current = await tool.snapshot(input, ctx);
   if (current === null || computeContentHash(row.tool, input, current) !== row.contentHash) {
     await deps.setStatus(row.id, "cancelled");
     return { ok: false, code: "changed_since" };
   }
-
-  // Atomic claim: only one of several concurrent confirms proceeds.
-  if (!(await deps.claim(row.id, args.userId, now))) return { ok: false, code: "not_pending" };
 
   const audit = (outcome: ActionLogEntry["outcome"], result: unknown) =>
     deps.logAction({
@@ -90,7 +90,7 @@ export async function confirmPendingAction(
     await audit("ok", result.summary);
     return { ok: true, tool: row.tool, result: result.summary };
   } catch (error) {
-    console.error("[assistant confirm]", row.tool, error);
+    console.error("[assistant confirm]", row.tool, error instanceof Error ? error.message : "error");
     await deps.setStatus(row.id, "failed");
     await audit("error", { error: "action failed" });
     return { ok: false, code: "action_failed", reason: "internal" };

@@ -49,3 +49,22 @@ describe("redactSecrets", () => {
     expect(redactSecrets(text)).toBe(text);
   });
 });
+
+describe("reviewer regressions: real NAV formats and prose passwords", () => {
+  const cases = [
+    "ce-8f5e-215119fa7dd621DLMRHRLH2S",
+    "CE8F5E215119FA7D",
+    "a NAV jelszavam Tavasz2026!",
+    "my password is Hunter22x",
+  ];
+  it.each(cases)("detects and redacts %s", (text) => {
+    expect(looksLikeSecret(text)).toBe(true);
+    const out = redactSecrets(text);
+    for (const secret of ["215119fa7dd621DLMRHRLH2S", "CE8F5E215119FA7D", "Tavasz2026!", "Hunter22x"]) expect(out).not.toContain(secret);
+  });
+  it("does not flag ordinary text, invoice numbers or sentences about passwords", () => {
+    for (const ok of ["EV-2026-0007 számla", "INV20260007", "A jelszó beállításához kattints a gombra", "my password manager is great", "HU42117730161111101800000000"]) {
+      expect(looksLikeSecret(ok)).toBe(false);
+    }
+  });
+});

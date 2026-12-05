@@ -136,6 +136,20 @@ export function ConfirmCard({ card, status, result, errorCode, onConfirm, onCanc
       {s.gross !== undefined ? <Row label={t("assistant.confirm.total")} value={money(s.gross)} strong /> : null}
       {s.paidAmount !== undefined ? <Row label={t("assistant.confirm.paidAmount")} value={money(s.paidAmount)} strong /> : null}
       {s.dueDate ? <Row label={t("assistant.confirm.due")} value={formatDateOnly(s.dueDate)} /> : null}
+      {s.paidAt ? <Row label={t("assistant.confirm.paidAt")} value={formatDateOnly(s.paidAt)} /> : null}
+      {s.paymentMethod ? (
+        <Row label={t("assistant.confirm.paymentMethod")} value={t(`assistant.confirm.method.${s.paymentMethod}`, { defaultValue: s.paymentMethod })} />
+      ) : null}
+      {(s.lines ?? []).length > 0 ? (
+        <Box testID="assistant-confirm-lines" className="gap-1">
+          <Text className="text-[13px] text-muted-ink">{t("assistant.confirm.items")}</Text>
+          {(s.lines ?? []).map((l, i) => (
+            <Text key={i} className="text-sm tabular-nums text-ink">
+              {`${l.description} · ${l.quantity} × ${money(l.unitPrice)} · ${l.vatRate}%`}
+            </Text>
+          ))}
+        </Box>
+      ) : null}
       {s.recipients && s.recipients.length > 0 ? <Row label={t("assistant.confirm.recipient")} value={s.recipients.join(", ")} /> : null}
       {(s.fields ?? []).map((f) => (
         <Row key={f.field} label={t(fieldLabelKey(f.field))} value={fieldValueText(f.field, f.value)} strong={f.field === "name"} testID={`assistant-field-${f.field}`} />

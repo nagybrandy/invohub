@@ -8,7 +8,7 @@
 // nothing runs. Every call is audited via `logAction`.
 import { chatCompletion, type ChatMessage, type CompletionRequest, type CompletionResult } from "@/lib/assistant/openai-client";
 import { isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
-import { redactSecrets } from "@/lib/assistant/secret-guard";
+import { redactDeep, redactSecrets } from "@/lib/assistant/secret-guard";
 import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
 import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
 
@@ -16,6 +16,7 @@ export const MAX_ROUNDS = 8;
 /** Per user message: at most this many draft-level and confirm-level calls (bounds junk drafts/pending cards). */
 export const MAX_DRAFT_CALLS_PER_TURN = 3;
 export const MAX_CONFIRM_CALLS_PER_TURN = 3;
+export const MAX_TOOL_CALLS_PER_ROUND = 6;
 
 export type ActionLogEntry = {
   conversationId?: string;
@@ -39,6 +40,8 @@ export type RunInput = {
   ctx: ToolContext;
   conversationId?: string;
   attachments?: RunAttachment[];
+  /** Tokens this account may still spend today; the turn stops once a round pushes past it. */
+  tokenBudget?: number;
 };
 
 export type RunDeps = {
@@ -81,10 +84,8 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   const toolCtx: ToolContext = {
     ...input.ctx,
     conversationId: input.conversationId,
-    userTexts: [
-      ...history.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content as string),
-      typed,
-    ],
+    // Provenance for typed-by-the-user checks: the CURRENT message only.
+    userTexts: [typed],
   };
 
   const newMessages: ChatMessage[] = [{ role: "user", content: userContent }];
@@ -92,7 +93,7 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   const usage = { promptTokens: 0, completionTokens: 0 };
 
   const log = (entry: Omit<ActionLogEntry, "userId" | "actorId" | "conversationId">) =>
-    logAction({ ...entry, userId: input.ctx.userId, actorId: input.ctx.actorId, conversationId: input.conversationId });
+    logAction({ ...entry, input: redactDeep(entry.input), result: redactDeep(entry.result), userId: input.ctx.userId, actorId: input.ctx.actorId, conversationId: input.conversationId });
 
   for (let round = 0; round < maxRounds; round++) {
     const result = await complete({
@@ -102,19 +103,23 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
     usage.promptTokens += result.usage.promptTokens;
     usage.completionTokens += result.usage.completionTokens;
     const message = result.message;
-    newMessages.push({ role: "assistant", content: message.content, tool_calls: message.tool_calls });
+    const safeContent = typeof message.content === "string" ? redactSecrets(message.content) : message.content;
+    const safeCalls = message.tool_calls?.map((c) => ({ ...c, function: { ...c.function, arguments: redactSecrets(c.function.arguments) } }));
+    newMessages.push({ role: "assistant", content: safeContent, tool_calls: safeCalls });
 
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
-      return { reply: message.content ?? "", toolsUsed, truncated: false, usage, newMessages, cards };
+      return { reply: safeContent ?? "", toolsUsed, truncated: false, usage, newMessages, cards };
     }
 
-    for (const call of calls) {
+    for (const [index, call] of calls.entries()) {
       const name = call.function.name;
       const tool = executable.find((t) => t.name === name);
       let content: string;
 
-      if (!tool) {
+      if (index >= MAX_TOOL_CALLS_PER_ROUND) {
+        content = wrapToolResult(name, { error: "Too many tool calls in one step; this one was skipped." });
+      } else if (!tool) {
         content = wrapToolResult(name, { error: "Error: unknown tool. This tool does not exist or is not available." });
         await log({ tool: name, level: "unknown", input: safeJson(call.function.arguments), outcome: "error", result: { error: "unknown tool" } });
       } else {
@@ -144,7 +149,7 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
             content = wrapToolResult(name, output);
             await log({ tool: name, level: tool.level, input: parsed.value, outcome: "ok", result: summarize(output) });
           } catch (error) {
-            console.error("[assistant tool]", name, error);
+            console.error("[assistant tool]", name, error instanceof Error ? error.message : "error");
             content = wrapToolResult(name, { error: "The tool failed." });
             await log({ tool: name, level: tool.level, input: parsed.value, outcome: "error", result: { error: "tool failed" } });
           }
@@ -152,6 +157,8 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
       }
       newMessages.push({ role: "tool", tool_call_id: call.id, content });
     }
+    // Budget check after the round's tool results are recorded, before another model call.
+    if (input.tokenBudget !== undefined && usage.promptTokens + usage.completionTokens >= input.tokenBudget) break;
   }
 
   return { reply: "", toolsUsed, truncated: true, usage, newMessages, cards };

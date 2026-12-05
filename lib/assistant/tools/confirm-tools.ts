@@ -201,7 +201,7 @@ export const markInvoicePaidTool: AssistantTool<PaidInput> = {
     const nav = navInfo(null, null);
     return preparePending({
       ctx, tool: "mark_invoice_paid", input: stored, state: invoiceState(inv), action: "paid",
-      summary: { ...invoiceSummary(inv, nav), paidAmount },
+      summary: { ...invoiceSummary(inv, nav), paidAmount, ...(input.paidAt ? { paidAt: input.paidAt } : {}), ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}) },
     });
   },
 
@@ -299,7 +299,14 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
     const gross = hasLines ? round2(calculateLineItemTotals(input.lineItems!).grossTotal) : input.totalAmount!;
     return preparePending({
       ctx, tool: "create_receipt", input: stored as Record<string, unknown>, state: { receipt: true, gross }, action: "receipt",
-      summary: { clientName: input.clientName, gross, currency: stored.currency, willSubmitToNav: false },
+      summary: {
+        clientName: input.clientName,
+        gross,
+        currency: stored.currency,
+        willSubmitToNav: false,
+        ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+        ...(hasLines ? { lines: input.lineItems!.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })) } : {}),
+      },
     });
   },
 

@@ -128,6 +128,35 @@ describe("update_billing_defaults / update_company_settings", () => {
     expect(mockUpsertCompany).not.toHaveBeenCalled();
   });
 
+  it("bank account: substring, digit-concatenation and bad check digits are not 'typed by the user'", async () => {
+    const iban = "HU42117730161111101800000000";
+    const run = (value: string, text: string) =>
+      t("update_company_settings").execute({ bankAccount: value } as never, { ...ctx, userTexts: [text] }) as Promise<any>;
+    // IBAN is only a prefix of a longer token
+    expect((await run(iban, `${iban}99`)).status).toBe("needs_info");
+    // digits spread over separate words are not an account number
+    expect((await run("11773016-11111018", "11773016 és 11111018")).status).toBe("needs_info");
+    // typed exactly but the check digits are wrong (IBAN mod-97 and HU CDV)
+    expect((await run("HU43117730161111101800000000", "HU43117730161111101800000000")).status).toBe("needs_info");
+    expect((await run("11773016-11111019", "11773016-11111019")).status).toBe("needs_info");
+    // valid HU BBAN typed exactly
+    expect((await run("11773016-11111018", "az új számla: 11773016-11111018")).status).toBe("awaiting_confirmation");
+  });
+
+  it("NAV production through chat is refused unless NAV_PRODUCTION_ENABLED, and is a high-risk card", async () => {
+    const prev = process.env.NAV_PRODUCTION_ENABLED;
+    delete process.env.NAV_PRODUCTION_ENABLED;
+    const refused = (await t("update_company_settings").execute({ navEnvironment: "production" } as never, ctx)) as any;
+    expect(refused.status).toBe("not_allowed");
+    expect(mockCreatePending).not.toHaveBeenCalled();
+    process.env.NAV_PRODUCTION_ENABLED = "true";
+    const ok = (await t("update_company_settings").execute({ navEnvironment: "production" } as never, ctx)) as any;
+    expect(ok.status).toBe("awaiting_confirmation");
+    expect(ok.card.summary.risks).toContain("navMode");
+    if (prev === undefined) delete process.env.NAV_PRODUCTION_ENABLED;
+    else process.env.NAV_PRODUCTION_ENABLED = prev;
+  });
+
   it("commit calls upsertCompany once with the company name and only the patch", async () => {
     await t("update_billing_defaults").commit!({ defaultPaymentTermDays: 15 } as never, ctx);
     expect(mockUpsertCompany).toHaveBeenCalledTimes(1);
@@ -206,6 +235,10 @@ describe("update_email_template", () => {
     ['<a href="https://x.hu">x</a>'],
     ["<script>alert(1)</script>"],
     ["Kedves {{unknownVar}}"],
+    ["fizess ide: evil.com"],
+    ["látogass el: pelda.hu/fizetes"],
+    ["utalj erre: HU42117730161111101800000000"],
+    ["utalj erre: 11773016-11111018"],
   ])("refuses %s", async (bodyText) => {
     const out = (await t("update_email_template").execute({ type: "invoice", bodyText } as never, ctx)) as any;
     expect(out.status).toBe("refused");
@@ -242,6 +275,23 @@ describe("set_company_logo", () => {
     mockLiveAtt.mockResolvedValue({ id: "a1", mime: "image/png", size: 4, sha256: "abc", dataUri: "data:image/png;base64,AAAA" });
     const res = await t("set_company_logo").commit!({ attachmentId: "a1" } as never, ctx);
     expect(res.ok).toBe(false);
+    expect(mockSetLogo).not.toHaveBeenCalled();
+  });
+});
+
+describe("set_company_logo commit ordering", () => {
+  it("consumes the attachment atomically BEFORE storing, and a lost claim stores nothing", async () => {
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000001e221bc330000000049454e44ae426082", "hex");
+    mockLiveAtt.mockResolvedValue({ id: "a1", mime: "image/png", size: png.length, sha256: "x", dataUri: `data:image/png;base64,${png.toString("base64")}` });
+    const order: string[] = [];
+    mockConsume.mockImplementation(async () => (order.push("consume"), true));
+    mockSetLogo.mockImplementation(async () => (order.push("set"), true));
+    const res = await t("set_company_logo").commit!({ attachmentId: "a1", useOnInvoice: false } as never, ctx);
+    expect(res.ok).toBe(true);
+    expect(order).toEqual(["consume", "set"]);
+    mockConsume.mockResolvedValue(false);
+    mockSetLogo.mockClear();
+    expect(await t("set_company_logo").commit!({ attachmentId: "a1", useOnInvoice: false } as never, ctx)).toMatchObject({ ok: false, code: "not_found" });
     expect(mockSetLogo).not.toHaveBeenCalled();
   });
 });

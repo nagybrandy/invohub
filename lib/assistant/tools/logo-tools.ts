@@ -81,6 +81,8 @@ export const setCompanyLogoTool: AssistantTool<SetInput> = {
     const payload = att.dataUri.replace(/^data:[^,]*;base64,/, "");
     const checked = validateLogoUpload(Buffer.from(payload, "base64"));
     if (!checked.ok) return { ok: false, code: checked.code };
+    // Single use: claim the upload atomically BEFORE storing, so two clicks cannot both write.
+    if (!(await consumeAttachment(att.id, ctx.userId))) return { ok: false, code: "not_found" };
     if (!(await setCompanyLogo(ctx.userId, checked.dataUri))) return { ok: false, code: "companyRequired" };
 
     let modeChanged = false;
@@ -98,7 +100,6 @@ export const setCompanyLogoTool: AssistantTool<SetInput> = {
         modeChanged = false;
       }
     }
-    await consumeAttachment(att.id, ctx.userId);
     return { ok: true, summary: { logoSaved: true, modeChanged: useOnInvoice ? modeChanged : true } };
   },
 };

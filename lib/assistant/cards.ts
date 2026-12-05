@@ -72,6 +72,10 @@ export type ConfirmCardData = {
     dueDate?: string;
     recipients?: string[];
     paidAmount?: number;
+    paidAt?: string;
+    paymentMethod?: string;
+    /** Receipt items the card executes. */
+    lines?: { description: string; quantity: number; unitPrice: number; vatRate: number }[];
     /** Whether the existing flow will report this to NAV, and in which mode. Absent for settings cards. */
     willSubmitToNav?: boolean;
     navMode?: string;
