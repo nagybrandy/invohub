@@ -145,6 +145,8 @@ describe("AppSidebar", () => {
   it("rows are 10px-radius-8 links with 9/12 padding expanded, centred 11/0 when collapsed", () => {
     expect(render().row("sidebar-nav-invoices").props.className).toContain("px-3 py-[9px]");
     expect(render({ collapsed: true }).row("sidebar-nav-invoices").props.className).toContain("justify-center");
+    // A fixed 44px square, so the active highlight is a tile, not a sliver.
+    expect(render({ collapsed: true }).row("sidebar-nav-invoices").props.className).toContain("h-11 w-11");
     expect(render().row("sidebar-nav-invoices").props.accessibilityRole).toBe("link");
   });
 

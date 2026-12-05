@@ -77,7 +77,7 @@ export function ComposerPage({
           className="flex-1"
           // The action bar (index 1) sticks to the top while the form scrolls.
           stickyHeaderIndices={[1]}
-          contentContainerClassName="mx-auto w-full max-w-[1240px] pb-10"
+          contentContainerClassName="w-full max-w-[1400px] pb-10"
           keyboardShouldPersistTaps="handled"
         >
           <Box className="px-4 pt-4 tab:px-6">

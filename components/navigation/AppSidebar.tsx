@@ -50,7 +50,7 @@ function SidebarNavRow({
       accessibilityState={{ selected: active }}
       aria-current={active ? "page" : undefined}
       className={`min-h-10 flex-row items-center gap-3 rounded-control ${
-        collapsed ? "justify-center px-0 py-[11px]" : "px-3 py-[9px]"
+        collapsed ? "h-11 w-11 justify-center px-0" : "px-3 py-[9px]"
       } ${active ? "bg-white/10" : "data-[hover=true]:bg-white/[0.11]"}`}
     >
       <Icon size={18} color={active ? icons.onNavyActive : icons.onNavy} />

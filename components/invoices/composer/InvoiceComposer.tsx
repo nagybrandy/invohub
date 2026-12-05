@@ -226,7 +226,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
         {toastOverlay}
         <ScrollView
           className="flex-1"
-          contentContainerClassName="mx-auto w-full max-w-[1240px] gap-5 px-4 pb-16 pt-4 tab:px-6"
+          contentContainerClassName="w-full max-w-[1400px] gap-5 px-4 pb-16 pt-4 tab:px-6"
         >
           <Breadcrumb items={breadcrumbItems} />
           <Heading className={type.pageTitle}>{title}</Heading>
