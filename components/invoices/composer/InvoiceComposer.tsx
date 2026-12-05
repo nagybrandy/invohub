@@ -32,7 +32,7 @@ import { StepDatesPayment } from "@/components/invoices/composer/StepDatesPaymen
 import { StepLineItems } from "@/components/invoices/composer/StepLineItems";
 import { StepPartner } from "@/components/invoices/composer/StepPartner";
 import { StepReview } from "@/components/invoices/composer/StepReview";
-import { composerRegions } from "@/components/invoices/composer/composer-regions";
+import { composerRegions, type RegionId } from "@/components/invoices/composer/composer-regions";
 import { useComposerView } from "@/components/invoices/composer/useComposerView";
 import {
   todayIso,
@@ -88,6 +88,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     save: composer.saveCompany,
   });
   const [exactPdfOpen, setExactPdfOpen] = React.useState(false);
+  const [openRequest, setOpenRequest] = React.useState<{ id: RegionId; nonce: number } | null>(null);
   // True after a failed Kiállítás / Piszkozat: missing regions turn from
   // "missing" to the stronger "error" state (spec §2.4).
   const [attempted, setAttempted] = React.useState(false);
@@ -366,12 +367,20 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
       ? t("composer.todo.fixCount", { count: missingCount })
       : errors.partner || errors.dueDate || errors.buyerAddress || errors.lineItems || saveError || undefined;
   const summary = pdfView ? (
-    <Text
-      className={`text-[13px] font-semibold ${missingCount > 0 ? "text-[#8C1D18]" : "text-ok"}`}
-      testID="composer-missing-chip"
-    >
-      {missingCount > 0 ? t("composer.todo.missingCount", { count: missingCount }) : t("composer.todo.allDone")}
-    </Text>
+    missingCount > 0 ? (
+      <Pressable
+        onPress={() => setOpenRequest((prev) => ({ id: regions.missingForIssue[0], nonce: (prev?.nonce ?? 0) + 1 }))}
+        accessibilityRole="button"
+        className="min-h-11 justify-center self-start"
+        testID="composer-missing-chip"
+      >
+        <Text className="text-[13px] font-semibold text-[#8C1D18]">{t("composer.todo.missingCount", { count: missingCount })}</Text>
+      </Pressable>
+    ) : (
+      <Text className="text-[13px] font-semibold text-ok" testID="composer-missing-chip">
+        {t("composer.todo.allDone")}
+      </Text>
+    )
   ) : undefined;
 
   const notices = finalizeBlockedByProfile ? (
@@ -493,7 +502,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     >
       {!viewReady ? null : pdfView ? (
         <>
-          <ComposerPdfView composer={composer} regions={regions} onOpenExactPdf={() => setExactPdfOpen(true)} />
+          <ComposerPdfView composer={composer} regions={regions} openRequest={openRequest} onOpenExactPdf={() => setExactPdfOpen(true)} />
           <Sheet
             open={exactPdfOpen}
             onClose={() => setExactPdfOpen(false)}

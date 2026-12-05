@@ -4,6 +4,7 @@
 // the red state is never colour only: red outline + a square "!" badge + a
 // visible message naming what is needed.
 import * as React from "react";
+import { View as RNView } from "react-native";
 import { Lock } from "lucide-react-native";
 import { Box } from "@/components/ui/box";
 import { Pressable } from "@/components/ui/pressable";
@@ -23,6 +24,8 @@ export type PaperRegionProps = {
   /** The "ALAP" tag text for the default state. */
   defaultTag?: string;
   active?: boolean;
+  /** Hit-area height in paper px: 44 / zoom, so the target is 44px on screen however far the paper is scaled down. */
+  minTargetPx?: number;
   onPress: () => void;
   children: React.ReactNode;
 };
@@ -36,7 +39,7 @@ const OUTLINE: Record<RegionStatus, string> = {
 };
 
 export const PaperRegion = React.forwardRef<unknown, PaperRegionProps>(function PaperRegion(
-  { id, label, status, stateText, message, defaultTag, active = false, onPress, children },
+  { id, label, status, stateText, message, defaultTag, active = false, minTargetPx = 44, onPress, children },
   ref
 ) {
   const red = status === "missing" || status === "error";
@@ -51,9 +54,11 @@ export const PaperRegion = React.forwardRef<unknown, PaperRegionProps>(function 
       aria-invalid={red || undefined}
       aria-required={red || undefined}
       testID={`composer-region-${id}`}
-      className={`relative min-h-[44px] justify-center rounded-sm ${active ? "border-2 border-solid border-primary" : OUTLINE[status]}`}
+      className={`relative justify-center rounded-sm ${active ? "border-2 border-solid border-primary" : OUTLINE[status]}`}
     >
-      {children}
+      <RNView style={{ minHeight: minTargetPx, justifyContent: "center" }} testID={`composer-region-target-${id}`}>
+        {children}
+      </RNView>
       {red ? (
         <Box
           className="absolute -right-1.5 -top-1.5 h-[18px] w-[18px] items-center justify-center rounded-sm bg-[#B3261E]"

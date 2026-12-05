@@ -643,6 +643,16 @@ describe("InvoiceComposer — PDF / table view switch", () => {
     expect(buyer.props.accessibilityLabel).toContain("composer.region.state.error");
   });
 
+  it("the missing-count chip is a button that jumps to the first missing region", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    const chip = tree.root.findAll((n) => n.props?.testID === "composer-missing-chip" && typeof n.props.onPress === "function");
+    expect(chip.length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-editor-popover")).toHaveLength(0);
+    await press(tree, "composer-missing-chip");
+    expect(findByTestID(tree, "composer-editor-popover").length).toBeGreaterThan(0);
+  });
+
   it("an AAM company's bottom bar shows only the total", async () => {
     mockCompany = { ...COMPLETE_COMPANY, vatExempt: true };
     const tree = await renderComposer({ mode: "create" });

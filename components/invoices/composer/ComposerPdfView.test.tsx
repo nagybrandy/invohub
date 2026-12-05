@@ -157,14 +157,15 @@ function regionsOf(c: TestComposer, attempted = false) {
 function render(c: TestComposer, { attempted = false, width = 1440 } = {}) {
   mockWidth.mockReturnValue({ width, height: 900, scale: 1, fontScale: 1 });
   const onOpenExactPdf = jest.fn();
-  const element = (next: TestComposer, att: boolean) => (
-    <ComposerPdfView composer={next as never} regions={regionsOf(next, att)} onOpenExactPdf={onOpenExactPdf} />
+  const element = (next: TestComposer, att: boolean, openRequest: { id: never; nonce: number } | null = null) => (
+    <ComposerPdfView composer={next as never} regions={regionsOf(next, att)} onOpenExactPdf={onOpenExactPdf} openRequest={openRequest} />
   );
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(element(c, attempted));
   });
-  return { tree, onOpenExactPdf, update: (next: TestComposer, att = attempted) => act(() => tree.update(element(next, att))) };
+  return { tree, onOpenExactPdf, update: (next: TestComposer, att = attempted) => act(() => tree.update(element(next, att))),
+    request: (next: TestComposer, id: string) => act(() => tree.update(element(next, attempted, { id: id as never, nonce: Math.random() }))) };
 }
 
 const find = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
@@ -352,5 +353,31 @@ describe("ComposerPdfView — Nyelv és kiküldés", () => {
     press(tree, "composer-region-dispatch");
     expect(find(tree, "editor-content-dispatch")).toHaveLength(1);
     expect(find(tree, "editor-content-more-settings")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — 375px", () => {
+  it("keeps every region's tap target at least 44px after the paper is scaled down", () => {
+    const { tree } = render(makeComposer(), { width: 375 });
+    const inner = tree.root.findAll((n) => n.props?.testID === "composer-region-target-buyer" && n.type === "View")[0];
+    const scale = (375 - 24) / 560;
+    expect(inner.props.style.minHeight * scale).toBeGreaterThanOrEqual(43.9);
+  });
+
+  it("puts a compact checklist above the paper on phones, beside/below it on desktop", () => {
+    const order = (width: number) => {
+      const { tree } = render(makeComposer(), { width });
+      const json = JSON.stringify(tree.toJSON());
+      return json.indexOf("composer-todo-rail") < json.indexOf("invoice-paper");
+    };
+    expect(order(375)).toBe(true);
+    expect(order(1440)).toBe(false);
+  });
+
+  it("opens the region an openRequest names (the missing-count chip)", () => {
+    const c = makeComposer();
+    const { tree, request } = render(c, { width: 375 });
+    request(c, "buyer");
+    expect(find(tree, "editor-content-buyer")).toHaveLength(1);
   });
 });

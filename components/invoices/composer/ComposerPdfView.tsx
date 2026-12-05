@@ -51,9 +51,11 @@ export type ComposerPdfViewProps = {
   regions: ComposerRegions;
   /** Opens the real draft PDF (the existing preview sheet). */
   onOpenExactPdf: () => void;
+  /** Asks the view to open a region (the missing-count chip); a new nonce re-opens the same one. */
+  openRequest?: { id: RegionId; nonce: number } | null;
 };
 
-export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerPdfViewProps) {
+export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest }: ComposerPdfViewProps) {
   const { t, focusField, clearFocusField, lineItems } = composer;
   const icons = useIconColors();
   const { width } = useWindowDimensions();
@@ -63,6 +65,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
   const [zoom, setZoom] = React.useState<number | null>(null);
   const presentation = editorPresentation(width);
   const railBeside = width >= RAIL_MIN_WIDTH;
+  const phone = presentation === "sheet";
   const scale = zoom ?? paperScaleForWidth(stage.measured ? stage.width : width);
 
   const content = React.useMemo(
@@ -116,6 +119,10 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
     clearFocusField?.();
   }, [focusField, lineItems, clearFocusField]);
 
+  React.useEffect(() => {
+    if (openRequest) setOpenId(openRequest.id);
+  }, [openRequest]);
+
   // Esc closes the open editor (web).
   React.useEffect(() => {
     if (!openId || Platform.OS !== "web" || typeof document === "undefined") return;
@@ -138,6 +145,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
         message={red && state.messageKey ? t(state.messageKey) : undefined}
         defaultTag={t("composer.region.state.defaultTag")}
         active={openId === id}
+        minTargetPx={44 / scale}
         onPress={() => open(id)}
       >
         {children}
@@ -184,6 +192,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
   return (
     <Box className={railBeside ? "flex-row items-start gap-6" : "gap-4"} testID="composer-pdf-view">
       <Box className="min-w-0 flex-1 gap-3" onLayout={stage.onLayout}>
+        {phone ? todo : null}
         {/* Stage toolbar */}
         <Box className="flex-row flex-wrap items-center justify-between gap-2">
           <Text className="min-w-0 flex-1 text-[13px] text-muted-ink">{t("composer.pdf.hint")}</Text>
@@ -265,7 +274,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf }: ComposerP
           <Text className="px-2 text-sm font-semibold text-primary">{t("composer.region.label.dispatch")}</Text>
         </PaperRegion>
 
-        {railBeside ? null : todo}
+        {railBeside || phone ? null : todo}
       </Box>
 
       {railBeside ? <Box className="w-[300px] shrink-0">{todo}</Box> : null}
