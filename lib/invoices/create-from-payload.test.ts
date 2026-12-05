@@ -60,6 +60,13 @@ describe("validateExternalInvoiceInput", () => {
     expect(validateExternalInvoiceInput(valid)).toBeNull();
   });
 
+  it("rejects non-finite quantity and unitPrice so Infinity can never be stored", () => {
+    for (const bad of [Infinity, -Infinity, NaN]) {
+      expect(validateExternalInvoiceInput({ ...valid, lineItems: [{ ...valid.lineItems[0], quantity: bad }] })).toMatch(/quantity/);
+      expect(validateExternalInvoiceInput({ ...valid, lineItems: [{ ...valid.lineItems[0], unitPrice: bad }] })).toMatch(/unitPrice/);
+    }
+  });
+
   it("requires clientName", () => {
     expect(validateExternalInvoiceInput({ ...valid, clientName: "" })).toContain(
       "clientName"

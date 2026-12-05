@@ -3,6 +3,8 @@ jest.mock("@/lib/api-keys/service", () => ({
   authenticateApiKey: jest.fn(),
 }));
 
+jest.mock("@/lib/webshop/auth-failure", () => ({ recordWebshopAuthFailure: jest.fn().mockResolvedValue(undefined) }));
+import { recordWebshopAuthFailure } from "@/lib/webshop/auth-failure";
 import { authenticateApiKey } from "@/lib/api-keys/service";
 import { requireApiKey, requireApiKeyForV1 } from "@/lib/api/api-key-auth";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
@@ -147,5 +149,34 @@ describe("requireApiKeyForV1", () => {
       })
     );
     expect(otherKey.ok).toBe(true);
+  });
+});
+
+describe("webshop auth-failure hook", () => {
+  const rec = recordWebshopAuthFailure as jest.Mock;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetRateLimitsForTests();
+  });
+
+  it("reports only the public part when authentication fails", async () => {
+    mockAuth.mockResolvedValue(null);
+    const r = await requireApiKey(new Request("http://x/api/v1/webshop/ping", { headers: { Authorization: "Bearer ih_pk_x:ih_sk_SECRET" } }));
+    expect(r.ok).toBe(false);
+    expect(rec).toHaveBeenCalledTimes(1);
+    expect(rec.mock.calls[0]).toEqual(["ih_pk_x"]);
+  });
+
+  it("reports a scope mismatch by public key", async () => {
+    mockAuth.mockResolvedValue({ id: "k9", userId: "u", publicKey: "ih_pk_y", scopes: ["webshop:taxpayer"] } as never);
+    const r = await requireApiKeyForV1(new Request("http://x/api/v1/webshop/ping", { headers: { Authorization: "Bearer ih_pk_y:ih_sk_z" } }), { scope: "webshop:orders" });
+    expect(r.ok).toBe(false);
+    expect(rec).toHaveBeenCalledWith("ih_pk_y");
+  });
+
+  it("does not report successful authentication", async () => {
+    mockAuth.mockResolvedValue({ id: "k1", userId: "u", publicKey: "ih_pk_y", scopes: null } as never);
+    await requireApiKeyForV1(new Request("http://x/api/v1/invoices", { headers: { Authorization: "Bearer ih_pk_y:ih_sk_z" } }));
+    expect(rec).not.toHaveBeenCalled();
   });
 });

@@ -34,6 +34,8 @@ export type NavTaxpayerQueryResult =
       /** From taxNumberDetail — together with the 8 digits they form the full 8-1-2 adószám. */
       vatCode?: string;
       countyCode?: string;
+      /** taxpayerData.incorporation: ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON (raw, unvalidated). */
+      incorporation?: string;
     };
 
 export type NavManageInvoiceResult = { transactionId: string };

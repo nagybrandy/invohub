@@ -35,6 +35,7 @@ import { StatusTabs, type StatusTab } from "@/components/lists/StatusTabs";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { StateView } from "@/components/layout/StateView";
+import { INVOICES_SUBNAV } from "@/lib/app-navigation";
 import type { OverflowMenuItem } from "@/components/layout/OverflowMenu";
 import { formatCurrency } from "@/lib/invoices/calculations";
 import type { Invoice, InvoiceStatus } from "@/lib/invoices/types";
@@ -447,9 +448,22 @@ export default function InvoiceListScreen() {
     <PageHeader
       title={t("invoices.title")}
       actions={
-        <Button testID="invoice-list-new" onPress={() => router.push(routes.newInvoice)}>
-          <ButtonText>{t("nav.newInvoice")}</ButtonText>
-        </Button>
+        <Box className="flex-row flex-wrap items-center gap-2">
+          {INVOICES_SUBNAV.map((entry) => (
+            <Button
+              key={entry.labelKey}
+              variant="secondary"
+              testID="invoice-list-webshop-review"
+              className="min-h-[44px]"
+              onPress={() => router.push(entry.href)}
+            >
+              <ButtonText>{t(entry.labelKey)}</ButtonText>
+            </Button>
+          ))}
+          <Button testID="invoice-list-new" onPress={() => router.push(routes.newInvoice)}>
+            <ButtonText>{t("nav.newInvoice")}</ButtonText>
+          </Button>
+        </Box>
       }
     />
   );

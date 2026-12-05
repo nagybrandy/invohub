@@ -560,7 +560,13 @@ export async function deleteDraftInvoiceById(
   const existing = await getInvoiceById(userId, id);
   if (!existing) return "not_found";
   if (existing.status !== "draft") return "not_draft";
-  await deleteInvoiceById(userId, id);
+  // The delete itself is conditional: the status may have changed (finalized
+  // in another tab/request) since the check above.
+  const deleted = await db
+    .delete(invoice)
+    .where(and(eq(invoice.id, id), eq(invoice.userId, userId), eq(invoice.status, "draft")))
+    .returning({ id: invoice.id });
+  if (deleted.length === 0) return "not_draft";
   return "deleted";
 }
 

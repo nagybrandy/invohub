@@ -113,6 +113,20 @@
       "when": 1793708603546,
       "tag": "0015_invoice-pdf-template-paper-layout",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796465411821,
+      "tag": "0020_webshop-w1",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796481390335,
+      "tag": "0025_webshop-pending-refund",
+      "breakpoints": true
     }
   ]
 }

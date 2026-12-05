@@ -12,6 +12,7 @@ import {
   Receipt,
   Settings,
   Shield,
+  ShoppingCart,
   Upload,
   Users,
   MailOpen,
@@ -57,6 +58,11 @@ export const SIDEBAR_SECONDARY_NAV: AppNavItem[] = [
   { href: routes.dataExport, labelKey: "nav.dataExport", icon: Download },
   { href: routes.bulkUpload, labelKey: "nav.bulkUpload", icon: Layers },
   { href: routes.import, labelKey: "nav.import", icon: Upload },
+];
+
+/** Sub-entries under Számlák (rendered as a link on the invoice list). */
+export const INVOICES_SUBNAV: AppNavItem[] = [
+  { href: routes.invoicesWebshopReview, labelKey: "webshop.review.navLabel", icon: ShoppingCart },
 ];
 
 /** Which flagged features this deploy shows; defaults read the env flags. */
@@ -164,6 +170,7 @@ const SETTINGS_SUBPAGES: { path: AppRoute; labelKey: string }[] = [
   { path: routes.settingsPdf, labelKey: "settings.pdf" },
   { path: routes.settingsReminders, labelKey: "settings.reminders" },
   { path: routes.settingsApiKeys, labelKey: "settings.apiKeys" },
+  { path: routes.settingsWebshop, labelKey: "webshop.settings.title" },
   { path: routes.settingsAppearance, labelKey: "nav.settingsAppearance" },
   { path: routes.settingsNav, labelKey: "nav.settingsNav" },
 ];
@@ -245,6 +252,11 @@ export function getBreadcrumb(
   const settingsKey = getSettingsBreadcrumbLabelKey(path);
   if (settingsKey) {
     return [...home, { label: t("nav.settings"), href: routes.settings }, { label: options.currentLabel ?? t(settingsKey) }];
+  }
+
+  // The webshop review list lives under /invoices/ but is not an invoice record.
+  if (path === (routes.invoicesWebshopReview as string)) {
+    return [...home, { label: t("nav.invoices"), href: routes.invoices }, { label: options.currentLabel ?? t("webshop.review.title") }];
   }
 
   for (const section of BREADCRUMB_SECTIONS) {

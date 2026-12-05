@@ -65,6 +65,9 @@ const ACCOUNTANT_WRITABLE = [
   /^\/api\/notifications(\/|$)/,
   /^\/api\/payments$/,
   /^\/api\/import(\/|$)/,
+  // Issuing/discarding webshop drafts is invoice work. Connections (API keys)
+  // are NOT listed: managing them stays owner/admin only.
+  /^\/api\/webshop\/review(\/|$)/,
   /^\/api\/nav\/(submit|status|incoming)$/,
 ];
 

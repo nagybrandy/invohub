@@ -13,6 +13,7 @@ import {
   Mail,
   MessageSquare,
   ShieldCheck,
+  ShoppingCart,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
@@ -27,6 +28,7 @@ export type SettingsNavKey =
   | "nav"
   | "access"
   | "appearance"
+  | "webshop"
   | "apiKeys";
 
 export type SettingsNavItem = {
@@ -48,6 +50,7 @@ export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   { key: "nav", href: routes.settingsNav, path: "/settings/nav", icon: ShieldCheck, group: "main" },
   { key: "access", href: routes.settingsAccess, path: "/settings/access", icon: Users, group: "main" },
   { key: "appearance", href: routes.settingsAppearance, path: "/settings/appearance", icon: Globe, group: "main" },
+  { key: "webshop", href: routes.settingsWebshop, path: "/settings/webshop", icon: ShoppingCart, group: "main" },
   { key: "apiKeys", href: routes.settingsApiKeys, path: "/settings/api-keys", icon: KeyRound, group: "after" },
 ];
 

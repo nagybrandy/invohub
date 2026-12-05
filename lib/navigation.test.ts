@@ -34,6 +34,11 @@ describe("routes", () => {
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
   });
 
+  it("exposes the webshop routes (settings + invoices review list)", () => {
+    expect(routes.settingsWebshop).toBe("/settings/webshop");
+    expect(routes.invoicesWebshopReview).toBe("/invoices/webshop");
+  });
+
   it("exposes every required public legal route", () => {
     expect(routes.terms).toBe("/aszf");
     expect(routes.privacy).toBe("/adatkezeles");

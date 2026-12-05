@@ -52,6 +52,10 @@ export const routes = {
   settingsPdf: "/settings/pdf" as Href,
   settingsReminders: "/settings/reminders" as Href,
   settingsApiKeys: "/settings/api-keys" as Href,
+  /** Settings > Webshop kapcsolatok (W1d). */
+  settingsWebshop: "/settings/webshop" as Href,
+  /** Invoices > "Webshopból érkezett, ellenőrizendő" — webshop drafts awaiting review (W1d). */
+  invoicesWebshopReview: "/invoices/webshop" as Href,
   /** Settings > Nyelv és megjelenés (language dropdown + theme cards). The page itself is built by the settings track. */
   settingsAppearance: "/settings/appearance" as Href,
   /** Settings > NAV (the NAV section moved out of the company page). The page itself is built by the settings track. */
