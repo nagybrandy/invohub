@@ -39,6 +39,13 @@ describe("GET /api/webshop/review", () => {
     const res = await GET(req("GET", "http://localhost/api/webshop/review?reason=thirdCountry"));
     expect(res.status).toBe(200);
     expect(mockList).toHaveBeenCalledWith("u1", { reason: "thirdCountry" });
+    expect((await res.json()).canAct).toBe(false);
+  });
+
+  it("tells an accountant they can act", async () => {
+    as("accountant");
+    mockList.mockResolvedValue({ items: [], counts: {}, total: 0 });
+    expect((await (await GET(req("GET"))).json()).canAct).toBe(true);
   });
 
   it("ignores an unknown reason filter", async () => {
