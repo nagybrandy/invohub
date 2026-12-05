@@ -2295,6 +2295,24 @@ builds, Opus reviews.
         invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
         draws the screens on the canvas.
 
+- [ ] **Publikus árlap (`/arak`, en: `/pricing`)** (owner, 2026-12-05).
+      - Külön nyilvános oldal a négy csomaggal: Ingyenes, Alap, Pro, Üzlet.
+      - Havi és éves váltó; a nettó ár mellett a bruttó is (+27% ÁFA).
+      - Funkciónként pipás összehasonlító táblázat.
+      - A `lib/billing/comparison.ts` leírókat használja, ugyanazokat, mint az
+        Előfizetés képernyő; a vizuális minta a vásznon az Előfizetés-tábla.
+      - A még nem éles funkció a `lib/features/status` alapján csak
+        „hamarosan” jelzést kap, pipát soha (CLAUDE.md marketingszabály).
+      - A béta alatti ingyenes hozzáférés jelzése: 2027-06-30-ig, utána
+        30 nappal előbb értesítünk.
+      - Link a landing fejlécéből és láblécéből; bekerül a sitemapba.
+      - Teljes hu/en fordítás.
+      - Review: i18n-claims-checker és ux-reviewer.
+      - A fizetős csomagok vásárlása csak a Stripe élesítése és az
+        ÁSZF-módosítás után nyílik meg. Addig a gomb „Regisztráció” /
+        „Hamarosan”.
+      - #131 merge után, a main-ről ágazik.
+
 - [ ] **Fizetési oldal a számlához, választható fizetési kapukkal** (owner,
       2026-12-05).
       - **Beállítások → Fizetési kapuk:** a felhasználó egy vagy több kaput
