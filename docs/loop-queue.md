@@ -2295,6 +2295,28 @@ builds, Opus reviews.
         invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
         draws the screens on the canvas.
 
+- [ ] **Fizetési oldal a számlához, választható fizetési kapukkal** (owner,
+      2026-12-05).
+      - **Beállítások → Fizetési kapuk:** a felhasználó egy vagy több kaput
+        köthet be a saját fiókjával. Sorrend: Stripe Connect (Standard
+        fiók, a pénz közvetlenül az EV-hez megy), Revolut Merchant, Wise
+        (fizetési link vagy bankadatok), átutalás MNB QR-kóddal (HU) és
+        EPC QR-kóddal (EUR). A SimplePay és a Barion később jön, mert
+        szerződést igényel.
+      - **Kiállításkor** a kiállító választja ki, mely kapuk jelenjenek meg.
+      - **Nyilvános fizetési oldal** (`/pay/<token>`, kitalálhatatlan
+        token): számlaösszesítő, PDF, és a fizető választ a felajánlott
+        kapuk közül. A link az e-mailben és a PDF-en is szerepel (QR).
+      - **Fizetéskor** a szolgáltató aláírt webhookja „fizetve” állapotra
+        állítja a számlát; ez pontos egyezés. Az átutalás a bankpárosításon
+        megy át.
+      - A meglévő `lib/payments/*` stubokat le kell cserélni fiókonkénti
+        hitelesítésre: OAuth vagy titkosan tárolt kulcs, soha nem
+        platformszintű env-kulcs.
+      - **Előtte:** Opus kutatás forrásokkal (Stripe Connect HU, Revolut
+        Merchant API, Wise, MNB QR-szabvány), Fable spec és vászon,
+        security review, ÁSZF-kiegészítés.
+
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
 CSV / camt.053 import ships **before** any live bank/PSD2 connection.
