@@ -26,6 +26,12 @@ jest.mock("react-native-safe-area-context", () => {
   return { SafeAreaView: View };
 });
 
+// The assistant host (own tests) is a pass-through here.
+jest.mock("@/components/assistant/AssistantHost", () => ({
+  AssistantHostProvider: ({ children }: { children: React.ReactNode }) => children,
+  useAssistantHost: () => null,
+}));
+
 for (const m of ["box", "hstack", "vstack"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
 
 const mockSignOut = jest.fn();

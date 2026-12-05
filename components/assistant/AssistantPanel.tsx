@@ -9,6 +9,7 @@ import { AlertTriangle, Check, ChevronRight, Sparkles } from "lucide-react-nativ
 import { useTranslation } from "react-i18next";
 import { ScrollView } from "react-native";
 import { MessageBubble } from "@/components/assistant/MessageBubble";
+import { SourceCard } from "@/components/assistant/SourceCard";
 import { ThinkingRow } from "@/components/assistant/ThinkingRow";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
 import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
@@ -133,7 +134,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
   }
 
   const empty = messages.length === 0 && !sending;
-  const warnTone = error === "rate_limited" || error === "token_budget";
+  const warnTone = error === "rate_limited" || error === "token_budget" || error === "conversation_gone";
   const canRetry = error === "generic";
 
   return (
@@ -174,10 +175,11 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
           const trail = [...new Set((m.toolsUsed ?? []).filter((tool) => TRAIL_TOOLS.has(tool)))];
           return (
             <VStack key={i} className="gap-2">
-              {m.content.trim() !== "" || m.attachment ? (
+              {m.content.trim() !== "" || m.attachment || m.notice ? (
                 <MessageBubble
                   role={m.role}
-                  text={m.content}
+                  // A fixed server notice (no FAQ match / FAQ unavailable) replaces model text.
+                  text={m.notice ? t(`assistant.faq.${m.notice}`) : m.content}
                   attachment={m.attachment}
                   previewUri={m.attachment ? logoUris?.[m.attachment.id] : undefined}
                 />
@@ -190,6 +192,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
                   </Text>
                 </HStack>
               ) : null}
+              {m.sources?.length || m.disclaimer ? <SourceCard sources={m.sources ?? []} disclaimer={m.disclaimer} /> : null}
               {(m.cards ?? []).map((card, c) => (
                 <Box key={`${i}-${c}`} className="self-stretch">
                   {renderCard(card, `${i}-${c}`, i === messages.length - 1)}
@@ -210,7 +213,9 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
             <HStack className="items-start gap-2">
               <AlertTriangle size={14} color={warnTone ? icons.warn : icons.destructive} />
               <Text className={`min-w-0 flex-1 text-[13px] ${warnTone ? "text-warn" : "text-err"}`}>
-                {t(`assistant.errors.${error}`, { defaultValue: t("assistant.errors.generic") })}
+                {error === "conversation_gone"
+                  ? t("assistant.chats.deletedElsewhere")
+                  : t(`assistant.errors.${error}`, { defaultValue: t("assistant.errors.generic") })}
               </Text>
             </HStack>
             {canRetry ? (

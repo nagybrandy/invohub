@@ -17,7 +17,39 @@ export type AssistantMessage = {
   toolsUsed?: string[];
   /** A file the user attached to this message (read-only chip). */
   attachment?: AttachmentInfo;
+  /** DigitalConto FAQ entries this answer cites (built by the server from the knowledge file). */
+  sources?: FaqSource[];
+  /** "tax" when a cited FAQ entry is in a tax section: shows the "not tax advice" notice. */
+  disclaimer?: "tax";
+  /** Fixed server-side notice shown instead of text: no FAQ match, or FAQ unavailable. */
+  notice?: "noMatch" | "unavailable";
 };
+
+export type FaqSource = { id: string; question: string; url: string; sectionTitle: string; fetchedAt: string };
+
+type ChatResponse = {
+  conversationId: string;
+  reply: string;
+  cards?: AssistantCard[];
+  toolsUsed?: string[];
+  sources?: FaqSource[];
+  disclaimer?: "tax";
+  notice?: "noMatch" | "unavailable";
+  title?: string;
+};
+
+type StoredUi = Partial<Pick<AssistantMessage, "cards" | "toolsUsed" | "sources" | "disclaimer" | "notice">>;
+
+/** Optional fields only when present, so a plain answer stays { role, content }. */
+function answerExtras(src: StoredUi | ChatResponse | null | undefined) {
+  return {
+    ...(src?.cards?.length ? { cards: src.cards } : {}),
+    ...(src?.toolsUsed?.length ? { toolsUsed: src.toolsUsed } : {}),
+    ...(src?.sources?.length ? { sources: src.sources } : {}),
+    ...(src?.disclaimer ? { disclaimer: src.disclaimer } : {}),
+    ...(src?.notice ? { notice: src.notice } : {}),
+  };
+}
 
 export type SendOptions = {
   /** Visible bubble text when it differs from what is sent (e.g. a choice carrying a server id). */
@@ -51,42 +83,52 @@ export type ConfirmState = {
   code?: string;
 };
 
-export function useAssistant() {
+export type UseAssistantOptions = {
+  /** Called after an answer when the server created or titled the conversation (refresh the chat list). */
+  onSaved?: (info: { conversationId: string; title?: string }) => void;
+};
+
+export function useAssistant(options: UseAssistantOptions = {}) {
+  const onSavedRef = React.useRef(options.onSaved);
+  onSavedRef.current = options.onSaved;
   // Per pending action: what happened after the user pressed a card button.
   const [actions, setActions] = React.useState<Record<string, ConfirmState>>({});
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [sending, setSending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const conversationId = React.useRef<string | undefined>(undefined);
+  const [currentId, setCurrentId] = React.useState<string | undefined>(undefined);
+  const [title, setTitle] = React.useState<string | undefined>(undefined);
   const lastSent = React.useRef<{ text: string; options?: SendOptions } | null>(null);
 
   const post = React.useCallback(async (message: string, attachment?: AttachmentInfo) => {
     setError(null);
     setSending(true);
     try {
-      const res = await apiFetch<{ conversationId: string; reply: string; cards?: AssistantCard[]; toolsUsed?: string[] }>(
-        "/api/assistant/chat",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            message,
-            conversationId: conversationId.current,
-            ...(attachment ? { attachmentIds: [attachment.id] } : {}),
-          }),
-        },
-      );
+      const res = await apiFetch<ChatResponse>("/api/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message,
+          conversationId: conversationId.current,
+          ...(attachment ? { attachmentIds: [attachment.id] } : {}),
+        }),
+      });
       conversationId.current = res.conversationId;
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: res.reply,
-          ...(res.cards?.length ? { cards: res.cards } : {}),
-          ...(res.toolsUsed?.length ? { toolsUsed: res.toolsUsed } : {}),
-        },
-      ]);
+      setCurrentId(res.conversationId);
+      if (res.title) setTitle(res.title);
+      setMessages((prev) => [...prev, { role: "assistant", content: res.reply, ...answerExtras(res) }]);
+      onSavedRef.current?.({ conversationId: res.conversationId, ...(res.title ? { title: res.title } : {}) });
     } catch (err) {
-      setError((err as { code?: string })?.code ?? "generic");
+      const status = (err as { status?: number })?.status;
+      if (status === 404 && conversationId.current) {
+        // Deleted elsewhere (another tab or device): the next message starts a new conversation.
+        conversationId.current = undefined;
+        setCurrentId(undefined);
+        setTitle(undefined);
+        setError("conversation_gone");
+      } else {
+        setError((err as { code?: string })?.code ?? "generic");
+      }
     } finally {
       setSending(false);
     }
@@ -155,13 +197,37 @@ export function useAssistant() {
     setMessages((prev) => [...prev, { role: "assistant", content: "", cards: [{ type: "secureForm", kind }] }]);
   }, []);
 
+  /** Loads a saved chat into the transcript; later messages continue it. */
+  const open = React.useCallback(async (id: string) => {
+    setError(null);
+    setActions({});
+    lastSent.current = null;
+    try {
+      const res = await apiFetch<{
+        conversation: { id: string; title: string | null; messages: { role: "user" | "assistant"; content: string; ui: StoredUi | null }[] };
+      }>(`/api/assistant/conversations/${encodeURIComponent(id)}`);
+      conversationId.current = res.conversation.id;
+      setCurrentId(res.conversation.id);
+      setTitle(res.conversation.title ?? undefined);
+      setMessages(res.conversation.messages.map((m) => ({ role: m.role, content: m.content, ...(m.role === "assistant" ? answerExtras(m.ui) : {}) })));
+    } catch (err) {
+      conversationId.current = undefined;
+      setCurrentId(undefined);
+      setTitle(undefined);
+      setMessages([]);
+      setError((err as { status?: number })?.status === 404 ? "conversation_gone" : ((err as { code?: string })?.code ?? "generic"));
+    }
+  }, []);
+
   const reset = React.useCallback(() => {
     setActions({});
+    setCurrentId(undefined);
+    setTitle(undefined);
     conversationId.current = undefined;
     lastSent.current = null;
     setMessages([]);
     setError(null);
   }, []);
 
-  return { messages, sending, error, send, retry, uploadAttachment, showSecureForm, reset, actions, confirm, cancel };
+  return { messages, sending, error, send, retry, uploadAttachment, showSecureForm, reset, open, conversationId: currentId, title, actions, confirm, cancel };
 }

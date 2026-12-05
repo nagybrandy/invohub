@@ -34,6 +34,11 @@ export type AssistantComposerProps = {
   budgetExhausted?: boolean;
   attach?: ComposerAttach;
   onSecureFormRequest?: (kind: SecureFormKind) => void;
+  /**
+   * Text handed over from the top-bar field when it looked like a secret: it is NOT sent. It sits in
+   * the input with the usual warning and secure-form offer.
+   */
+  seedText?: string;
 };
 
 type Staged =
@@ -41,12 +46,18 @@ type Staged =
   | { state: "ready"; info: AttachmentInfo; previewUri?: string }
   | { state: "error"; code: string };
 
-export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest }: AssistantComposerProps) {
+export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText }: AssistantComposerProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const [draft, setDraft] = React.useState("");
   const [staged, setStaged] = React.useState<Staged | null>(null);
   const [blocked, setBlocked] = React.useState<SecureFormKind | null>(null);
+
+  React.useEffect(() => {
+    if (!seedText) return;
+    setDraft(seedText);
+    if (looksLikeSecret(seedText)) setBlocked(guessSecureKind(seedText));
+  }, [seedText]);
 
   const ready = staged?.state === "ready" ? staged.info : undefined;
   const canSend = !sending && !budgetExhausted && staged?.state !== "uploading" && (draft.trim() !== "" || !!ready);

@@ -199,4 +199,29 @@ describe("AssistantPanel", () => {
     const r = render(api({ messages: [{ role: "assistant", content: "[x](https://evil.example) <img src=x onerror=1>" }] }));
     expect(r.root.findAll((n) => n.props?.accessibilityRole === "link" || n.props?.accessibilityRole === "image")).toHaveLength(0);
   });
+
+  describe("FAQ answers and saved chats", () => {
+    const source = { id: "faq-a", question: "Melyik árfolyam?", url: "https://digitalconto.hu/hu/gyik/#faq-a", sectionTitle: "S", fetchedAt: "2026-12-05T12:00:00Z" };
+
+    it("renders the source card (with the disclaimer) under the cited answer", () => {
+      const r = render(api({ messages: [{ role: "assistant", content: "MNB.", sources: [source], disclaimer: "tax" }] }));
+      expect(byId(r, "faq-source-card").length).toBeGreaterThan(0);
+      expect(json(r)).toContain("assistant.faq.disclaimer");
+    });
+
+    it("shows the fixed no-match notice instead of model text, with no source card", () => {
+      const r = render(api({ messages: [{ role: "assistant", content: "", notice: "noMatch" }] }));
+      expect(json(r)).toContain("assistant.faq.noMatch");
+      expect(byId(r, "faq-source-card")).toHaveLength(0);
+    });
+
+    it("shows the unavailable notice", () => {
+      expect(json(render(api({ messages: [{ role: "assistant", content: "", notice: "unavailable" }] })))).toContain("assistant.faq.unavailable");
+    });
+
+    it("says so when the chat was deleted elsewhere", () => {
+      const r = render(api({ error: "conversation_gone" }));
+      expect(json(r)).toContain("assistant.chats.deletedElsewhere");
+    });
+  });
 });

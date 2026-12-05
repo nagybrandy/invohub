@@ -148,4 +148,11 @@ describe("AssistantComposer", () => {
       expect(JSON.stringify(r.toJSON())).toContain("settings.pdfScreen.logoErrors.tooLarge");
     });
   });
+
+  it("a secret-looking text handed over from the top-bar field is not sent: it shows the warning and secure-form offer, text stays in the field", () => {
+    const { r, onSend } = render({ seedText: "a jelszavam: hunter2hunter2" });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(byId(r, "assistant-secret-blocked").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-input")[0].props.value).toBe("a jelszavam: hunter2hunter2");
+  });
 });
