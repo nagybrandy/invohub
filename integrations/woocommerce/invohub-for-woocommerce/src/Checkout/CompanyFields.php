@@ -27,7 +27,8 @@ class CompanyFields {
 		add_action( 'woocommerce_checkout_create_order', array( $this, 'save' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
 		// Block checkout (server-side format validation only; no live NAV states).
-		// TODO(W2c): verify the additional-checkout-field API names against a real WooCommerce in wp-env.
+		// API names checked against WooCommerce 11.3 (Blocks\Domain\Services\CheckoutFields): the
+		// registration function, the woocommerce_init timing and the woocommerce_validate_additional_field action.
 		add_action( 'woocommerce_init', array( $this, 'register_block_fields' ) );
 		add_action( 'woocommerce_validate_additional_field', array( $this, 'validate_block_field' ), 10, 3 );
 	}
@@ -143,22 +144,27 @@ class CompanyFields {
 		if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
 			return;
 		}
-		woocommerce_register_additional_checkout_field(
-			array(
-				'id'       => 'invohub/is-company',
-				'label'    => __( 'I am buying as a company', 'invohub-for-woocommerce' ),
-				'location' => 'contact',
-				'type'     => 'checkbox',
-			)
-		);
-		woocommerce_register_additional_checkout_field(
-			array(
-				'id'       => 'invohub/tax-number',
-				'label'    => __( 'Tax number (companies)', 'invohub-for-woocommerce' ),
-				'location' => 'contact',
-				'type'     => 'text',
-			)
-		);
+		// The function throws on a bad definition; never let that break the whole site.
+		try {
+			woocommerce_register_additional_checkout_field(
+				array(
+					'id'       => 'invohub/is-company',
+					'label'    => __( 'I am buying as a company', 'invohub-for-woocommerce' ),
+					'location' => 'contact',
+					'type'     => 'checkbox',
+				)
+			);
+			woocommerce_register_additional_checkout_field(
+				array(
+					'id'       => 'invohub/tax-number',
+					'label'    => __( 'Tax number (companies)', 'invohub-for-woocommerce' ),
+					'location' => 'contact',
+					'type'     => 'text',
+				)
+			);
+		} catch ( \Exception $e ) {
+			return;
+		}
 	}
 
 	/**
