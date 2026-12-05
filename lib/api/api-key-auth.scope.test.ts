@@ -48,29 +48,48 @@ describe("requireApiKeyForV1 scopes", () => {
   });
 });
 
-// Route sweep: no v1 route outside webshop/ may declare a scope, so a
-// restricted webshop key can never reach it. Adding a scope to an existing
-// route (or a webshop route without one) fails the build.
+// Behavioural route sweep: every v1 handler outside webshop/ is called with a
+// webshop-scoped (restricted) key and must answer 403 insufficientScope. The
+// routes are enumerated from the filesystem, so a new v1 route that a webshop
+// key could reach fails the build.
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : p.endsWith("+api.ts") ? [p] : [];
   });
 }
-describe("v1 route sweep", () => {
+const METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"] as const;
+
+describe("v1 route sweep (behavioural)", () => {
   const files = walk(join(process.cwd(), "app/api/v1"));
-  it("finds routes", () => expect(files.length).toBeGreaterThan(3));
-  for (const f of files) {
-    const src = readFileSync(f, "utf8");
-    const isWebshop = f.includes("/v1/webshop/");
-    it(`${f.split("/api/v1/")[1]} ${isWebshop ? "declares webshop scope" : "is closed to scoped keys"}`, () => {
-      const usesAuth = /requireApiKeyForV1\(/.test(src);
-      if (isWebshop) {
-        expect(usesAuth).toBe(true);
-        expect(src).toMatch(/scope:\s*"webshop:/);
-      } else if (usesAuth) {
-        expect(src).not.toMatch(/scope:\s*"/);
+  const outside = files.filter((f) => !f.includes("/v1/webshop/"));
+  it("finds routes", () => expect(outside.length).toBeGreaterThan(5));
+
+  for (const f of outside) {
+    const name = f.split("/api/v1/")[1];
+    it(`${name}: every handler rejects a webshop-scoped key with 403`, async () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const mod = require(f) as Record<string, unknown>;
+      const handlers = METHODS.filter((m) => typeof mod[m] === "function");
+      expect(handlers.length).toBeGreaterThan(0);
+      for (const m of handlers) {
+        auth.mockResolvedValue(record(["webshop:orders", "webshop:taxpayer"]));
+        const res = await (mod[m] as (r: Request, c: unknown) => Promise<Response>)(
+          new Request("http://x/api/v1/y", {
+            method: m,
+            headers: { Authorization: "Bearer pk:sk", "content-type": "application/json" },
+            body: m === "GET" || m === "DELETE" ? undefined : "{}",
+          }),
+          { id: "x" }
+        );
+        expect([name, m, res.status]).toEqual([name, m, 403]);
+        expect((await res.json()).code).toBe("insufficientScope");
       }
     });
   }
+
+  it("webshop routes are reachable with a webshop key (declared scope passes auth)", async () => {
+    auth.mockResolvedValue(record(["webshop:orders"]));
+    expect((await requireApiKeyForV1(req(), { scope: "webshop:orders" })).ok).toBe(true);
+  });
 });

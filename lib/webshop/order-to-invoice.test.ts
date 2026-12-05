@@ -123,14 +123,14 @@ describe("orderToInvoice", () => {
     expect(r.reasons).toEqual([]);
   });
 
-  it("negative fee line stays negative; coupons are only listed in notes", () => {
+  it("positive fee lines are kept; coupons are only listed in notes (no negative line)", () => {
     const o = baseOrder({
-      order: { ...baseOrder().order, total: 12700 - 127 },
-      lines: [...baseOrder().lines, { type: "fee", name: "Jóváírás", quantity: 1, netTotal: -100, taxTotal: -27 }],
+      order: { ...baseOrder().order, total: 12700 + 127 },
+      lines: [...baseOrder().lines, { type: "fee", name: "Utánvét díja", quantity: 1, netTotal: 100, taxTotal: 27 }],
       discounts: [{ code: "NYAR10", netAmount: 0, taxAmount: 0 }],
     });
     const r = orderToInvoice(o, ctx());
-    expect(r.invoice.lineItems[1]).toMatchObject({ unitPrice: -100, vatRate: 27 });
+    expect(r.invoice.lineItems[1]).toMatchObject({ unitPrice: 100, vatRate: 27 });
     expect(r.invoice.lineItems).toHaveLength(2);
     expect(r.invoice.notes).toContain("Kupon: NYAR10");
     expect(r.reasons).toEqual([]);

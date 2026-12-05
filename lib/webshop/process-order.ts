@@ -34,8 +34,9 @@ export type ProcessDeps = {
   finalize: (userId: string, id: string) => Promise<FinalizeInvoiceResult>;
   markPaid: (userId: string, id: string, input: { paidAt: string }) => Promise<Invoice | null>;
   autoSubmitNav: (userId: string, before: Invoice | null, after: Invoice) => Promise<NavAutoSubmitResult | null>;
-  /** Optional: used to enrich duplicate responses. */
-  getInvoice?: (userId: string, id: string) => Promise<Invoice | null>;
+  getInvoice: (userId: string, id: string) => Promise<Invoice | null>;
+  /** Removes a draft this request created but then lost the claim for (orphan cleanup). */
+  deleteDraft: (userId: string, id: string) => Promise<void>;
   /** Hook for partner auto-save (see TODO above). */
   afterFinalize?: (userId: string, invoice: Invoice) => Promise<void>;
 };
@@ -98,7 +99,7 @@ function invoiceSummary(inv: Pick<Invoice, "id" | "invoiceNumber" | "status"> & 
 }
 
 async function duplicateResult(link: LinkRecord, order: WebshopOrderV1, deps: ProcessDeps): Promise<ProcessResult> {
-  const inv = link.invoiceId && deps.getInvoice ? await deps.getInvoice(link.userId, link.invoiceId) : null;
+  const inv = link.invoiceId ? await deps.getInvoice(link.userId, link.invoiceId) : null;
   const outcome = link.state === "finalized" ? "finalized" : link.state === "discarded" ? "discarded" : "draft";
   return {
     status: 200,
@@ -164,106 +165,140 @@ export async function processWebshopOrder(
   }
 
   // ---- Claim (permanent idempotency on connection + order id) ----------
+  // Ownership token = claimedAt: every later write is a compare-and-set on it,
+  // so a stale owner can never delete or overwrite a newer owner's claim.
+  const inProgress = (): ProcessResult => ({
+    status: 409,
+    headers: { "Retry-After": "5" },
+    body: { error: "Order is already being processed.", code: "orderInProgress" },
+  });
   let forceDraft = false;
-  const inserted = await store.claim(connection.id, connection.userId, order.order.id, order.order.number, now);
-  let link: LinkRecord | null = await store.findLink(connection.id, order.order.id);
-  if (!link) throw new Error("webshop order claim vanished");
-  if (!inserted) {
-    if (link.state === "processing") {
-      const age = now.getTime() - Date.parse(link.claimedAt);
-      if (age < STALE_CLAIM_MS || !(await store.takeOverClaim(link, now))) {
-        return {
-          status: 409,
-          headers: { "Retry-After": "5" },
-          body: { error: "Order is already being processed.", code: "orderInProgress" },
-        };
-      }
-    } else if (link.state === "discarded" && order.force === true) {
+  let owned: LinkRecord | null = await store.claim(connection.id, connection.userId, order.order.id, order.order.number, now);
+  if (!owned) {
+    const existing = await store.findLink(connection.id, order.order.id);
+    if (!existing) throw new Error("webshop order claim vanished");
+    if (existing.state === "processing") {
+      // Takeover when the claim is stale, or when its owner recorded a failure
+      // (nobody is running it). Either way a created draft is resumed, not re-created.
+      const age = now.getTime() - Date.parse(existing.claimedAt);
+      if (age < STALE_CLAIM_MS && !existing.lastError) return inProgress();
+      owned = await store.takeOverClaim(existing, now);
+      if (!owned) return inProgress();
+    } else if (existing.state === "discarded" && order.force === true) {
       // The plugin's manual "Számla készítése": reopen as a draft, never auto-finalized.
-      if (!(await store.takeOverClaim(link, now))) {
-        return {
-          status: 409,
-          headers: { "Retry-After": "5" },
-          body: { error: "Order is already being processed.", code: "orderInProgress" },
-        };
-      }
+      owned = await store.takeOverClaim(existing, now);
+      if (!owned) return inProgress();
       forceDraft = true;
     } else {
-      return duplicateResult(link, order, deps);
+      return duplicateResult(existing, order, deps);
     }
   }
+  let link: LinkRecord = owned;
+  const userId = connection.userId;
 
   try {
     const taxpayer = await resolveTaxpayer(order, company, deps);
     const mapped = orderToInvoice(order, mapCtx(taxpayer));
 
-    // Always a draft first; finalize is a separate, gated step.
-    const input: ExternalInvoiceInput = {
-      ...mapped.invoice,
-      status: "draft",
-      clientName: mapped.invoice.clientName || "Webshop vásárló",
-    };
-    const draft = await deps.createDraft(connection.userId, input);
-
-    const exchangeRateKnown = order.order.currency === "HUF" || (draft.exchangeRate ?? 0) > 0;
-    const decision = decideOrder(order, mapped, {
-      autoFinalizeEnabled: gate && !forceDraft,
-      sellerProfileComplete: deps.isProfileComplete(company),
-      today,
-      connectionCreatedAt: connection.createdAt,
-      exchangeRateKnown,
-    });
-
-    let reasons: ReviewReason[] = decision.reasons;
-    let invoice: Invoice = draft;
-    let state: "finalized" | "draft" = "draft";
-    let nav: NavAutoSubmitResult | null = null;
-
-    if (decision.outcome === "finalize") {
-      const fin = await deps.finalize(connection.userId, draft.id);
-      if (fin.ok) {
-        invoice = fin.invoice;
-        state = "finalized";
-        nav = await deps.autoSubmitNav(connection.userId, draft, fin.invoice);
-        if (deps.afterFinalize) await deps.afterFinalize(connection.userId, fin.invoice);
-        if (mapped.markPaidAt && order.order.paidAt) {
-          invoice = (await deps.markPaid(connection.userId, draft.id, { paidAt: order.order.paidAt })) ?? invoice;
-        }
-      } else if (fin.reason === "company_profile_incomplete") {
-        reasons = [{ code: "companyProfileIncomplete", blocking: true }];
-      } else if (fin.reason === "buyer_address_missing") {
-        reasons = [{ code: "missingAddress", blocking: true }];
-      } else {
-        reasons = [{ code: "unsupportedOrder", blocking: true }];
+    // Resume from the persisted invoice when a previous owner got past createDraft.
+    let draft: Invoice | null = link.invoiceId ? await deps.getInvoice(userId, link.invoiceId) : null;
+    if (!draft) {
+      // Always a draft first; finalize is a separate, gated step.
+      const input: ExternalInvoiceInput = {
+        ...mapped.invoice,
+        status: "draft",
+        clientName: mapped.invoice.clientName || "Webshop vásárló",
+      };
+      const created = await deps.createDraft(userId, input);
+      // Persist the invoice id IMMEDIATELY; from here on the claim is never released.
+      if (!(await store.attachInvoice(link, created.id))) {
+        // We lost the claim while creating (stale takeover): drop our orphan, touch nothing else.
+        await deps.deleteDraft(userId, created.id).catch(() => undefined);
+        return inProgress();
       }
+      draft = created;
     }
 
-    await store.complete(link, {
-      state,
-      invoiceId: draft.id,
-      reasons,
-      orderSnapshot: order,
-      orderTotal: order.order.total,
-      currency: order.order.currency,
-      paidAt: order.order.paidAt ? new Date(order.order.paidAt) : null,
-    });
-    await store.touchConnection(connection.id, { mode: order.mode, now, orderReceived: true });
+    try {
+      const alreadyIssued = draft.status !== "draft";
+      const exchangeRateKnown = order.order.currency === "HUF" || (draft.exchangeRate ?? 0) > 0;
+      const decision = decideOrder(order, mapped, {
+        autoFinalizeEnabled: gate && !forceDraft,
+        sellerProfileComplete: deps.isProfileComplete(company),
+        today,
+        connectionCreatedAt: connection.createdAt,
+        exchangeRateKnown,
+      });
 
-    return {
-      status: 201,
-      body: {
-        outcome: state,
-        duplicate: false,
-        wouldBe: null,
-        order: { id: order.order.id, number: order.order.number ?? null },
-        invoice: { ...invoiceSummary(invoice, mapped.grossTotal), nav: nav ? { status: nav.submission?.status ?? null } : null },
+      let reasons: ReviewReason[] = decision.reasons;
+      let invoice: Invoice = draft;
+      let state: "finalized" | "draft" = "draft";
+      let nav: NavAutoSubmitResult | null = null;
+      const paidIso = mapped.markPaidAt ? order.order.paidAt : null;
+
+      if (alreadyIssued) {
+        // A previous attempt already finalized it (resume): never finalize twice.
+        state = "finalized";
+        reasons = [];
+      } else if (decision.outcome === "finalize") {
+        const fin = await deps.finalize(userId, draft.id);
+        if (fin.ok) {
+          invoice = fin.invoice;
+          state = "finalized";
+          nav = await deps.autoSubmitNav(userId, draft, fin.invoice);
+          if (deps.afterFinalize) await deps.afterFinalize(userId, fin.invoice);
+        } else if (fin.reason === "company_profile_incomplete") {
+          reasons = [{ code: "companyProfileIncomplete", blocking: true }];
+        } else if (fin.reason === "buyer_address_missing") {
+          reasons = [{ code: "missingAddress", blocking: true }];
+        } else if (fin.reason === "not_draft") {
+          // Raced with another finalize: treat as issued.
+          invoice = (await deps.getInvoice(userId, draft.id)) ?? draft;
+          state = "finalized";
+          reasons = [];
+        } else {
+          reasons = [{ code: "unsupportedOrder", blocking: true }];
+        }
+      }
+
+      if (state === "finalized" && paidIso && invoice.status !== "paid") {
+        invoice = (await deps.markPaid(userId, draft.id, { paidAt: paidIso })) ?? invoice;
+      }
+
+      const completed = await store.complete(link, {
+        state,
+        invoiceId: draft.id,
         reasons,
-        ...(state === "draft" ? { reviewUrl: "/invoices/webshop-review" } : {}),
-      },
-    };
+        orderSnapshot: order,
+        orderTotal: order.order.total,
+        currency: order.order.currency,
+        paidAt: order.order.paidAt ? new Date(order.order.paidAt) : null,
+      });
+      if (!completed) return inProgress(); // a newer owner took over; it finishes the job
+      await store.touchConnection(connection.id, { mode: order.mode, now, orderReceived: true });
+
+      return {
+        status: 201,
+        body: {
+          outcome: state,
+          duplicate: false,
+          wouldBe: null,
+          order: { id: order.order.id, number: order.order.number ?? null },
+          invoice: { ...invoiceSummary(invoice, mapped.grossTotal), nav: nav ? { status: nav.submission?.status ?? null } : null },
+          reasons,
+          ...(state === "draft" ? { reviewUrl: "/invoices/webshop-review" } : {}),
+        },
+      };
+    } catch (error) {
+      // The invoice exists: keep the claim, record the failure, let the retry resume.
+      await store
+        .recordError(link, error instanceof Error ? error.message.slice(0, 500) : "unknown error")
+        .catch(() => false);
+      throw error;
+    }
   } catch (error) {
-    // Release so the plugin's retry can run; business problems never reach here.
-    await store.release(connection.id, order.order.id);
+    // No invoice was created yet (release is a no-op once invoice_id is set or ownership moved).
+    await store.release(link).catch(() => undefined);
     throw error;
   }
 }

@@ -14,34 +14,51 @@ const CONNECTION = {
 function memoryStore() {
   const links = new Map<string, LinkRecord>();
   const touches: unknown[] = [];
+  const key = (c: string, o: string) => `${c}/${o}`;
+  // Compare-and-set on the claim token (claimedAt), like the Postgres store.
+  const owned = (link: LinkRecord) => links.get(key(link.connectionId, link.externalOrderId))?.claimedAt === link.claimedAt;
+  const cur = (link: LinkRecord) => links.get(key(link.connectionId, link.externalOrderId))!;
   const store: WebshopStore = {
     async touchConnection(_id, t) {
       touches.push(t);
     },
     async claim(c, userId, orderId, number, now) {
-      if (links.has(`${c}/${orderId}`)) return false;
-      links.set(`${c}/${orderId}`, {
-        id: `l-${orderId}`, connectionId: c, userId, externalOrderId: orderId, externalOrderNumber: number,
-        invoiceId: null, state: "processing", reasons: [], claimedAt: now.toISOString(),
-      });
-      return true;
+      if (links.has(key(c, orderId))) return null;
+      const rec: LinkRecord = {
+        id: `l-${orderId}`, connectionId: c, userId, externalOrderId: orderId, externalOrderNumber: number ?? null,
+        invoiceId: null, state: "processing", reasons: [], claimedAt: now.toISOString(), lastError: null,
+      };
+      links.set(key(c, orderId), rec);
+      return { ...rec };
     },
     async findLink(c, orderId) {
-      return links.get(`${c}/${orderId}`) ?? null;
+      const l = links.get(key(c, orderId));
+      return l ? { ...l } : null;
     },
     async takeOverClaim(link, now) {
-      const cur = links.get(`${link.connectionId}/${link.externalOrderId}`);
-      if (!cur || cur.claimedAt !== link.claimedAt) return false;
-      cur.claimedAt = now.toISOString();
-      cur.state = "processing";
+      if (!owned(link)) return null;
+      Object.assign(cur(link), { claimedAt: now.toISOString(), state: "processing", lastError: null });
+      return { ...cur(link) };
+    },
+    async release(link) {
+      if (owned(link) && cur(link).invoiceId === null && cur(link).state === "processing") {
+        links.delete(key(link.connectionId, link.externalOrderId));
+      }
+    },
+    async attachInvoice(link, invoiceId) {
+      if (!owned(link)) return false;
+      cur(link).invoiceId = invoiceId;
       return true;
     },
-    async release(c, orderId) {
-      links.delete(`${c}/${orderId}`);
+    async recordError(link, message) {
+      if (!owned(link)) return false;
+      cur(link).lastError = message;
+      return true;
     },
     async complete(link, patch) {
-      const cur = links.get(`${link.connectionId}/${link.externalOrderId}`)!;
-      Object.assign(cur, patch);
+      if (!owned(link)) return false;
+      Object.assign(cur(link), patch);
+      return true;
     },
     async list() {
       return { items: [...links.values()], total: links.size };
@@ -52,6 +69,7 @@ function memoryStore() {
 
 function deps(over: Partial<ProcessDeps> = {}) {
   const m = memoryStore();
+  const invoices = new Map<string, Record<string, unknown>>();
   const calls = { create: 0, finalize: 0, markPaid: 0, nav: 0 };
   const d: ProcessDeps = {
     store: m.store,
@@ -63,15 +81,25 @@ function deps(over: Partial<ProcessDeps> = {}) {
     lookupTaxpayer: async () => null,
     createDraft: async (_u, input) => {
       calls.create += 1;
-      return { id: "inv1", invoiceNumber: "", status: "draft", currency: input.currency, exchangeRate: input.currency === "HUF" ? undefined : 380, lineItems: [], issueDate: "2026-12-05" } as never;
+      const inv = { id: `inv${calls.create}`, invoiceNumber: "", status: "draft", currency: input.currency, exchangeRate: input.currency === "HUF" ? undefined : 380, lineItems: [], issueDate: "2026-12-05" };
+      invoices.set(inv.id, inv);
+      return inv as never;
     },
-    finalize: async () => {
+    getInvoice: async (_u, id) => (invoices.get(id) as never) ?? null,
+    deleteDraft: async (_u, id) => {
+      invoices.delete(id);
+    },
+    finalize: async (_u, id) => {
       calls.finalize += 1;
-      return { ok: true, invoice: { id: "inv1", invoiceNumber: "INV-1", status: "unpaid" } as never };
+      const inv = { ...invoices.get(id), invoiceNumber: "INV-1", status: "unpaid" };
+      invoices.set(id, inv);
+      return { ok: true, invoice: inv as never };
     },
-    markPaid: async () => {
+    markPaid: async (_u, id) => {
       calls.markPaid += 1;
-      return { id: "inv1", invoiceNumber: "INV-1", status: "paid" } as never;
+      const inv = { ...invoices.get(id), status: "paid" };
+      invoices.set(id, inv);
+      return inv as never;
     },
     autoSubmitNav: async () => {
       calls.nav += 1;
@@ -79,7 +107,7 @@ function deps(over: Partial<ProcessDeps> = {}) {
     },
     ...over,
   };
-  return { d, calls, ...m };
+  return { d, calls, invoices, ...m };
 }
 
 describe("processWebshopOrder", () => {
@@ -134,7 +162,7 @@ describe("processWebshopOrder", () => {
     expect(t.calls.create).toBe(1);
   });
 
-  it("an unexpected error releases the claim so a retry can run", async () => {
+  it("an error BEFORE any draft exists releases the claim so a retry can run", async () => {
     const t = deps({
       createDraft: async () => {
         throw new Error("boom");
@@ -220,5 +248,67 @@ describe("processWebshopOrder", () => {
     );
     expect(res.status).toBe(201);
     expect((res.body as { reasons: { code: string }[] }).reasons.map((r) => r.code)).toContain("taxNumberUnverified");
+  });
+});
+
+describe("claim ownership and exactly-once draft creation", () => {
+  it("a throw after createDraft keeps the claim and the retry resumes: exactly one draft", async () => {
+    let fail = true;
+    const t = deps({
+      env: { WEBSHOP_AUTO_FINALIZE_ENABLED: "true" },
+      finalize: async (_u, id) => {
+        if (fail) throw new Error("finalize blew up");
+        return { ok: true, invoice: { ...(t.invoices.get(id) as object), invoiceNumber: "INV-1", status: "unpaid" } as never };
+      },
+    });
+    await expect(processWebshopOrder(CONNECTION, baseOrder(), t.d)).rejects.toThrow("finalize blew up");
+    const link = t.links.get("conn1/1241")!;
+    expect(link).toMatchObject({ state: "processing", invoiceId: "inv1", lastError: "finalize blew up" });
+
+    fail = false;
+    // Immediate retry is allowed because the previous owner recorded an error.
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), t.d);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ outcome: "finalized", invoice: { id: "inv1" } });
+    expect(t.calls.create).toBe(1);
+    expect(t.invoices.size).toBe(1);
+  });
+
+  it("a stale takeover racing the first request still yields exactly one invoice", async () => {
+    let releaseA!: () => void;
+    const gate = new Promise<void>((r) => (releaseA = r));
+    let first = true;
+    const t = deps();
+    const baseCreate = t.d.createDraft;
+    t.d.createDraft = async (u, input) => {
+      if (first) {
+        first = false;
+        const inv = await baseCreate(u, input); // A's draft exists but A is slow to attach
+        await gate;
+        return inv;
+      }
+      return baseCreate(u, input);
+    };
+    const a = processWebshopOrder(CONNECTION, baseOrder(), t.d);
+    await new Promise((r) => setTimeout(r, 0));
+    // 3 minutes later the plugin retries; B finds A's claim stale and takes over.
+    const later = { ...t.d, now: () => new Date(NOW.getTime() + 3 * 60_000) };
+    const b = await processWebshopOrder(CONNECTION, baseOrder(), later);
+    expect(b.status).toBe(201);
+    releaseA();
+    const aRes = await a;
+    expect(aRes.status).toBe(409); // A lost the claim and did not touch the link
+    expect(t.invoices.size).toBe(1); // A's orphan draft was removed
+    expect(t.links.get("conn1/1241")?.state).toBe("draft");
+  });
+
+  it("a stale owner can neither release nor complete a newer owner's claim", async () => {
+    const t = deps();
+    const old = (await t.store.claim("conn1", "u1", "9", "9", NOW))!;
+    const fresh = (await t.store.takeOverClaim(old, new Date(NOW.getTime() + 1000)))!;
+    await t.store.release(old);
+    expect(t.links.has("conn1/9")).toBe(true);
+    expect(await t.store.complete(old, { state: "draft" })).toBe(false);
+    expect(await t.store.complete(fresh, { state: "draft" })).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 {
-  "id": "892b2c83-6096-49da-b073-482d1482c005",
+  "id": "30d09eb7-3689-4755-99db-4746f181e9f0",
   "prevId": "11696b97-67f4-4b97-b85a-313f4fe3561e",
   "version": "7",
   "dialect": "postgresql",
@@ -3385,6 +3385,12 @@
         "refund_payload": {
           "name": "refund_payload",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

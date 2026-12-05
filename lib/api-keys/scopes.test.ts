@@ -1,4 +1,4 @@
-import { isApiKeyScope, keyAllows, parseScopes } from "@/lib/api-keys/scopes";
+import { isApiKeyScope, isWebshopKeyScopes, keyAllows, parseScopes } from "@/lib/api-keys/scopes";
 
 describe("api key scopes", () => {
   it("knows the closed scope list", () => {
@@ -29,5 +29,18 @@ describe("api key scopes", () => {
   });
   it("unknown strings stored on a key are ignored at check time", () => {
     expect(keyAllows(["bogus"], "webshop:orders")).toBe(false);
+  });
+
+  describe("isWebshopKeyScopes (which keys a webshop connection may bind)", () => {
+    it("accepts only restricted keys limited to webshop scopes", () => {
+      expect(isWebshopKeyScopes(["webshop:orders"])).toBe(true);
+      expect(isWebshopKeyScopes(["webshop:orders", "webshop:taxpayer"])).toBe(true);
+    });
+    it("rejects legacy NULL-scope, empty, orders-less and mixed/unknown keys", () => {
+      expect(isWebshopKeyScopes(null)).toBe(false);
+      expect(isWebshopKeyScopes([])).toBe(false);
+      expect(isWebshopKeyScopes(["webshop:taxpayer"])).toBe(false);
+      expect(isWebshopKeyScopes(["webshop:orders", "bogus"])).toBe(false);
+    });
   });
 });

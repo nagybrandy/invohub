@@ -16,6 +16,8 @@ export type LinkRecord = {
   reasons: ReviewReason[];
   /** ISO timestamp; also the optimistic-lock token for stale-claim takeover. */
   claimedAt: string;
+  /** Last post-draft failure; a retry resumes from invoiceId instead of re-creating. */
+  lastError?: string | null;
   orderTotal?: string | null;
   currency?: string | null;
   paidAt?: string | null;
@@ -53,13 +55,22 @@ export interface WebshopStore {
     id: string,
     touch: { mode: "live" | "test"; pluginVersion?: string; now: Date; orderReceived?: boolean }
   ): Promise<void>;
-  /** INSERT ... ON CONFLICT DO NOTHING; true when this call inserted the claim. */
-  claim(connectionId: string, userId: string, orderId: string, orderNumber: string | undefined, now: Date): Promise<boolean>;
+  /** INSERT ... ON CONFLICT DO NOTHING; returns the inserted (owned) link, or null when it already existed. */
+  claim(connectionId: string, userId: string, orderId: string, orderNumber: string | undefined, now: Date): Promise<LinkRecord | null>;
   findLink(connectionId: string, orderId: string): Promise<LinkRecord | null>;
-  /** Conditional UPDATE ... WHERE claimed_at = <seen>; false when another request won. */
-  takeOverClaim(link: LinkRecord, now: Date): Promise<boolean>;
-  /** Deletes a still-processing claim so the plugin's retry can run. */
-  release(connectionId: string, orderId: string): Promise<void>;
-  complete(link: LinkRecord, patch: LinkPatch): Promise<void>;
+  /** Conditional UPDATE ... WHERE claimed_at = <seen>; returns the newly owned link, null when another request won. */
+  takeOverClaim(link: LinkRecord, now: Date): Promise<LinkRecord | null>;
+  /**
+   * Compare-and-set on claimedAt (ownership) AND invoice_id IS NULL: deletes a
+   * still-processing claim that never produced an invoice. Never deletes a
+   * newer owner's claim, nor one that already holds an invoice.
+   */
+  release(link: LinkRecord): Promise<void>;
+  /** Persists the draft invoice id right after creation. False = claim was lost. */
+  attachInvoice(link: LinkRecord, invoiceId: string): Promise<boolean>;
+  /** Records a post-draft failure on the link (claim kept). False = claim was lost. */
+  recordError(link: LinkRecord, message: string): Promise<boolean>;
+  /** Final write, compare-and-set on claimedAt. False = claim was lost. */
+  complete(link: LinkRecord, patch: LinkPatch): Promise<boolean>;
   list(userId: string, filter: LinkListFilter): Promise<{ items: LinkRecord[]; total: number }>;
 }

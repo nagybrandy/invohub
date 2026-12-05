@@ -12,6 +12,12 @@ export type ValidateResult =
   | { ok: true; order: WebshopOrderV1 }
   | { ok: false; errors: ValidationError[]; unsupportedSchemaVersion?: boolean };
 
+const MAX_AMOUNT = 1e9;
+const MAX_QUANTITY = 1e6;
+const MAX_COUPONS = 20;
+const MAX_COUPON_CODE = 64;
+// Negative values are never valid: coupons are already inside the line totals.
+const MONEY = { min: 0, max: MAX_AMOUNT } as const;
 const ORDER_ID = /^[A-Za-z0-9_.:-]{1,64}$/;
 const OFFSET_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const LINE_TYPES = ["product", "shipping", "fee"] as const;
@@ -48,12 +54,13 @@ export function validateWebshopOrder(body: unknown): ValidateResult {
     if (required && !t) err(path, "Required.");
     return t;
   };
-  const num = (v: unknown, path: string, opts: { min?: number; gt?: number } = {}): number => {
+  const num = (v: unknown, path: string, opts: { min?: number; gt?: number; max?: number } = {}): number => {
     if (typeof v !== "number" || !Number.isFinite(v)) {
       err(path, "Must be a finite number.");
       return 0;
     }
     if (opts.min !== undefined && v < opts.min) err(path, `Must be >= ${opts.min}.`);
+    if (opts.max !== undefined && v > opts.max) err(path, `Must be <= ${opts.max}.`);
     if (opts.gt !== undefined && v <= opts.gt) err(path, `Must be > ${opts.gt}.`);
     return v;
   };
@@ -98,8 +105,8 @@ export function validateWebshopOrder(body: unknown): ValidateResult {
     fulfilledAt: date(o.fulfilledAt, "order.fulfilledAt", false),
     currency: currency ?? "",
     pricesIncludeTax: typeof o.pricesIncludeTax === "boolean" ? o.pricesIncludeTax : undefined,
-    total: num(o.total, "order.total", { min: 0 }),
-    totalTax: num(o.totalTax, "order.totalTax"),
+    total: num(o.total, "order.total", MONEY),
+    totalTax: num(o.totalTax, "order.totalTax", MONEY),
     customerNote: str(o.customerNote, "order.customerNote", 2000),
   };
 
@@ -128,27 +135,29 @@ export function validateWebshopOrder(body: unknown): ValidateResult {
       if (!isRec(raw)) return err(p, "Must be an object.");
       const type = LINE_TYPES.find((t) => t === raw.type);
       if (!type) err(`${p}.type`, "Must be product, shipping or fee.");
-      const quantity = type === "product" ? num(raw.quantity, `${p}.quantity`, { gt: 0 }) : 1;
-      const feeLike = type === "fee";
+      const quantity = type === "product" ? num(raw.quantity, `${p}.quantity`, { gt: 0, max: MAX_QUANTITY }) : 1;
       lines.push({
         type: type ?? "product",
         name: str(raw.name, `${p}.name`, 500, true) ?? "",
         sku: str(raw.sku, `${p}.sku`),
         quantity,
         unit: str(raw.unit, `${p}.unit`, 32),
-        netTotal: num(raw.netTotal, `${p}.netTotal`, feeLike ? {} : { min: 0 }),
-        taxTotal: num(raw.taxTotal, `${p}.taxTotal`, feeLike ? {} : { min: 0 }),
-        netSubtotal: typeof raw.netSubtotal === "number" ? raw.netSubtotal : undefined,
+        netTotal: num(raw.netTotal, `${p}.netTotal`, MONEY),
+        taxTotal: num(raw.taxTotal, `${p}.taxTotal`, MONEY),
+        netSubtotal: typeof raw.netSubtotal === "number" && Number.isFinite(raw.netSubtotal) ? raw.netSubtotal : undefined,
         taxRatePercent: typeof raw.taxRatePercent === "number" ? raw.taxRatePercent : null,
       });
     });
   }
 
+  if (Array.isArray(body.discounts) && body.discounts.length > MAX_COUPONS) {
+    err("discounts", `At most ${MAX_COUPONS} coupon codes.`);
+  }
   const discounts = Array.isArray(body.discounts)
-    ? body.discounts.filter(isRec).map((d, i) => ({
-        code: str(d.code, `discounts[${i}].code`, 255) ?? "",
-        netAmount: typeof d.netAmount === "number" ? d.netAmount : undefined,
-        taxAmount: typeof d.taxAmount === "number" ? d.taxAmount : undefined,
+    ? body.discounts.slice(0, MAX_COUPONS).filter(isRec).map((d, i) => ({
+        code: str(d.code, `discounts[${i}].code`, MAX_COUPON_CODE) ?? "",
+        netAmount: typeof d.netAmount === "number" && Number.isFinite(d.netAmount) ? d.netAmount : undefined,
+        taxAmount: typeof d.taxAmount === "number" && Number.isFinite(d.taxAmount) ? d.taxAmount : undefined,
       }))
     : [];
 

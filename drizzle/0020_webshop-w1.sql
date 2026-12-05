@@ -31,6 +31,7 @@ CREATE TABLE "webshop_order_link" (
 	"paid_at" timestamp,
 	"refund_state" text DEFAULT 'none' NOT NULL,
 	"refund_payload" jsonb,
+	"last_error" text,
 	"claimed_at" timestamp DEFAULT now() NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL

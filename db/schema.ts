@@ -686,6 +686,8 @@ export const webshopOrderLink = pgTable(
     paidAt: timestamp("paid_at"),
     refundState: text("refund_state").notNull().default("none"),
     refundPayload: jsonb("refund_payload"),
+    // Last post-draft failure (finalize/markPaid/...); set so a retry resumes from invoice_id.
+    lastError: text("last_error"),
     claimedAt: timestamp("claimed_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

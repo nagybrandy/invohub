@@ -7,6 +7,7 @@
 //   GET  - minimal listing of the key's webshop orders (default: drafts).
 // Restricted keys need the `webshop:orders` scope.
 import { jsonApiResponse, requireApiKeyForV1 } from "@/lib/api/api-key-auth";
+import { isWebshopKeyScopes } from "@/lib/api-keys/scopes";
 import { defaultProcessDeps } from "@/lib/webshop/default-deps";
 import { MAX_WEBSHOP_BODY_BYTES, validateWebshopOrder } from "@/lib/webshop/order-schema";
 import { processWebshopOrder } from "@/lib/webshop/process-order";
@@ -24,21 +25,36 @@ function intParam(url: URL, name: string, fallback: number, min: number, max: nu
   return Math.min(Math.max(min, parsed), max);
 }
 
+/** Resolves the key's connection; only restricted webshop-scoped keys may be bound to one. */
+async function connectionForKey(apiKey: { id: string; scopes?: string[] | null }) {
+  if (!isWebshopKeyScopes(apiKey.scopes ?? null)) return null;
+  return findConnectionByApiKeyId(apiKey.id);
+}
+
+function noConnection() {
+  return jsonApiResponse(
+    { error: "This API key has no webshop connection.", code: "noWebshopConnection" },
+    403
+  );
+}
+
+function disabled() {
+  return jsonApiResponse({ error: "This webshop connection is disabled.", code: "connectionDisabled" }, 403);
+}
+
 export async function POST(request: Request) {
   const auth = await requireApiKeyForV1(request, { scope: "webshop:orders" });
   if (!auth.ok) return auth.response;
 
-  const connection = await findConnectionByApiKeyId(auth.apiKey.id);
-  if (!connection) {
-    return jsonApiResponse(
-      { error: "This API key has no webshop connection.", code: "noWebshopConnection" },
-      403
-    );
-  }
-  if (connection.status === "disabled") {
-    return jsonApiResponse({ error: "This webshop connection is disabled.", code: "connectionDisabled" }, 403);
-  }
+  const connection = await connectionForKey(auth.apiKey);
+  if (!connection) return noConnection();
+  if (connection.status === "disabled") return disabled();
 
+  // Reject on the declared length before buffering the body.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_WEBSHOP_BODY_BYTES) {
+    return jsonApiResponse({ error: "Payload too large.", code: "payloadTooLarge" }, 413);
+  }
   const text = await request.text();
   if (new TextEncoder().encode(text).length > MAX_WEBSHOP_BODY_BYTES) {
     return jsonApiResponse({ error: "Payload too large.", code: "payloadTooLarge" }, 413);
@@ -74,13 +90,9 @@ export async function GET(request: Request) {
   const auth = await requireApiKeyForV1(request, { scope: "webshop:orders" });
   if (!auth.ok) return auth.response;
 
-  const connection = await findConnectionByApiKeyId(auth.apiKey.id);
-  if (!connection) {
-    return jsonApiResponse(
-      { error: "This API key has no webshop connection.", code: "noWebshopConnection" },
-      403
-    );
-  }
+  const connection = await connectionForKey(auth.apiKey);
+  if (!connection) return noConnection();
+  if (connection.status === "disabled") return disabled();
 
   const url = new URL(request.url);
   const stateParam = url.searchParams.get("state") ?? "draft";
@@ -101,5 +113,7 @@ export async function GET(request: Request) {
     limit,
     offset,
   });
-  return jsonApiResponse({ ...result, limit, offset });
+  // Never expose the owner's userId (or other internals) to the plugin.
+  const items = result.items.map(({ userId: _userId, ...rest }) => rest);
+  return jsonApiResponse({ items, total: result.total, limit, offset });
 }

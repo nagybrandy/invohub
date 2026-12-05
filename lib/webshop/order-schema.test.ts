@@ -39,13 +39,23 @@ describe("validateWebshopOrder", () => {
     expect(errPaths({ ...o, lines: [{ ...o.lines[0], type: "gift" }] })).toContain("lines[0].type");
   });
 
-  it("allows a negative fee line", () => {
+  it("rejects negative fee lines, negative totals and out-of-range amounts", () => {
     const o = baseOrder();
-    const r = validateWebshopOrder({
-      ...o,
-      lines: [...o.lines, { type: "fee", name: "Kredit", quantity: 1, netTotal: -100, taxTotal: -27 }],
-    });
-    expect(r.ok).toBe(true);
+    const fee = { type: "fee", name: "Kredit", quantity: 1, netTotal: -100, taxTotal: -27 };
+    expect(errPaths({ ...o, lines: [...o.lines, fee] })).toEqual(expect.arrayContaining(["lines[1].netTotal", "lines[1].taxTotal"]));
+    expect(errPaths({ ...o, order: { ...o.order, totalTax: -1 } })).toContain("order.totalTax");
+    expect(errPaths({ ...o, order: { ...o.order, total: 1e9 + 1 } })).toContain("order.total");
+    expect(errPaths({ ...o, lines: [{ ...o.lines[0], netTotal: 1e9 + 1 }] })).toContain("lines[0].netTotal");
+    expect(errPaths({ ...o, lines: [{ ...o.lines[0], quantity: 1e6 + 1 }] })).toContain("lines[0].quantity");
+    expect(errPaths({ ...o, lines: [{ ...o.lines[0], quantity: 1e6, netTotal: 1e9, taxTotal: 0 }] })).toEqual([]);
+  });
+
+  it("caps coupon codes at 20 codes of 64 characters", () => {
+    const o = baseOrder();
+    const code = (n: number) => ({ code: "x".repeat(n) });
+    expect(errPaths({ ...o, discounts: Array.from({ length: 21 }, () => code(5)) })).toContain("discounts");
+    expect(errPaths({ ...o, discounts: [code(65)] })).toContain("discounts[0].code");
+    expect(errPaths({ ...o, discounts: Array.from({ length: 20 }, () => code(64)) })).toEqual([]);
   });
 
   it("does not 400 on an incomplete billing address (that is a draft)", () => {

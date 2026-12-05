@@ -1,8 +1,9 @@
 // lib/webshop/store.ts
 // Postgres implementation of WebshopStore (Drizzle). Tests mock `@/db`.
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { webshopConnection, webshopOrderLink } from "@/db/schema";
+import { apiKey, webshopConnection, webshopOrderLink } from "@/db/schema";
+import { isWebshopKeyScopes } from "@/lib/api-keys/scopes";
 import { createId } from "@/lib/id";
 import type {
   ConnectionRecord,
@@ -24,6 +25,7 @@ function mapLink(row: typeof webshopOrderLink.$inferSelect): LinkRecord {
     state: row.state as LinkState,
     reasons: (row.reasons as ReviewReason[]) ?? [],
     claimedAt: row.claimedAt.toISOString(),
+    lastError: row.lastError,
     orderTotal: row.orderTotal,
     currency: row.currency,
     paidAt: row.paidAt?.toISOString() ?? null,
@@ -31,9 +33,20 @@ function mapLink(row: typeof webshopOrderLink.$inferSelect): LinkRecord {
   };
 }
 
+/**
+ * Resolves the connection bound to an API key. Only restricted keys whose
+ * scopes are all webshop scopes qualify - a legacy NULL-scope (full access)
+ * key is ignored even if a row points at it.
+ */
 export async function findConnectionByApiKeyId(apiKeyId: string): Promise<ConnectionRecord | null> {
-  const [row] = await db.select().from(webshopConnection).where(eq(webshopConnection.apiKeyId, apiKeyId)).limit(1);
-  if (!row) return null;
+  const [found] = await db
+    .select({ connection: webshopConnection, scopes: apiKey.scopes })
+    .from(webshopConnection)
+    .innerJoin(apiKey, eq(apiKey.id, webshopConnection.apiKeyId))
+    .where(eq(webshopConnection.apiKeyId, apiKeyId))
+    .limit(1);
+  if (!found || !isWebshopKeyScopes(found.scopes ?? null)) return null;
+  const row = found.connection;
   return {
     id: row.id,
     userId: row.userId,
@@ -41,6 +54,11 @@ export async function findConnectionByApiKeyId(apiKeyId: string): Promise<Connec
     settings: (row.settings as ConnectionRecord["settings"]) ?? {},
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/** Compare-and-set predicate: the row is still held by this claim (same claimedAt token). */
+function owns(link: LinkRecord) {
+  return and(eq(webshopOrderLink.id, link.id), eq(webshopOrderLink.claimedAt, new Date(link.claimedAt)));
 }
 
 export const webshopStore: WebshopStore = {
@@ -74,8 +92,8 @@ export const webshopStore: WebshopStore = {
         updatedAt: now,
       })
       .onConflictDoNothing()
-      .returning({ id: webshopOrderLink.id });
-    return inserted.length > 0;
+      .returning();
+    return inserted[0] ? mapLink(inserted[0]) : null;
   },
 
   async findLink(connectionId, orderId) {
@@ -90,26 +108,39 @@ export const webshopStore: WebshopStore = {
   async takeOverClaim(link, now) {
     const updated = await db
       .update(webshopOrderLink)
-      .set({ state: "processing", claimedAt: now, updatedAt: now })
-      .where(and(eq(webshopOrderLink.id, link.id), eq(webshopOrderLink.claimedAt, new Date(link.claimedAt))))
+      .set({ state: "processing", claimedAt: now, lastError: null, updatedAt: now })
+      .where(owns(link))
+      .returning();
+    return updated[0] ? mapLink(updated[0]) : null;
+  },
+
+  async release(link) {
+    // Ownership AND "no invoice yet": never deletes a newer claim or one with a draft.
+    await db
+      .delete(webshopOrderLink)
+      .where(and(owns(link), eq(webshopOrderLink.state, "processing"), isNull(webshopOrderLink.invoiceId)));
+  },
+
+  async attachInvoice(link, invoiceId) {
+    const updated = await db
+      .update(webshopOrderLink)
+      .set({ invoiceId, updatedAt: new Date() })
+      .where(owns(link))
       .returning({ id: webshopOrderLink.id });
     return updated.length > 0;
   },
 
-  async release(connectionId, orderId) {
-    await db
-      .delete(webshopOrderLink)
-      .where(
-        and(
-          eq(webshopOrderLink.connectionId, connectionId),
-          eq(webshopOrderLink.externalOrderId, orderId),
-          eq(webshopOrderLink.state, "processing")
-        )
-      );
+  async recordError(link, message) {
+    const updated = await db
+      .update(webshopOrderLink)
+      .set({ lastError: message, updatedAt: new Date() })
+      .where(owns(link))
+      .returning({ id: webshopOrderLink.id });
+    return updated.length > 0;
   },
 
   async complete(link, patch) {
-    await db
+    const updated = await db
       .update(webshopOrderLink)
       .set({
         ...(patch.state !== undefined ? { state: patch.state } : {}),
@@ -119,9 +150,12 @@ export const webshopStore: WebshopStore = {
         ...(patch.orderTotal !== undefined ? { orderTotal: String(patch.orderTotal) } : {}),
         ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
         ...(patch.paidAt !== undefined ? { paidAt: patch.paidAt } : {}),
+        lastError: null,
         updatedAt: new Date(),
       })
-      .where(eq(webshopOrderLink.id, link.id));
+      .where(owns(link))
+      .returning({ id: webshopOrderLink.id });
+    return updated.length > 0;
   },
 
   async list(userId, filter: LinkListFilter) {

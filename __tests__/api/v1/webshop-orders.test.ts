@@ -51,6 +51,26 @@ describe("POST /api/v1/webshop/orders", () => {
     expect((await b.json()).code).toBe("connectionDisabled");
   });
 
+  it("rejects on Content-Length before reading the body", async () => {
+    const req = new Request("http://x/api/v1/webshop/orders", {
+      method: "POST",
+      body: "{}",
+      headers: { "content-length": String(300 * 1024) },
+    });
+    const textSpy = jest.spyOn(req, "text");
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    expect(textSpy).not.toHaveBeenCalled();
+  });
+
+  it("ignores a legacy NULL-scope key even if a connection row points at it", async () => {
+    auth.mockResolvedValue({ ok: true, userId: "u1", apiKey: { id: "k1", userId: "u1", scopes: null } });
+    const res = await post(baseOrder());
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("noWebshopConnection");
+    expect(process_).not.toHaveBeenCalled();
+  });
+
   it("400 invalidJson, validationFailed, unsupportedSchemaVersion; 413 payloadTooLarge", async () => {
     const a = await post("not json", true);
     expect([a.status, (await a.json()).code]).toEqual([400, "invalidJson"]);
@@ -88,6 +108,17 @@ describe("GET /api/v1/webshop/orders (draft listing)", () => {
     expect(res.status).toBe(200);
     expect(list).toHaveBeenCalledWith("u1", { connectionId: "c1", state: "draft", reason: "unknownVat", limit: 5, offset: 2 });
     expect(await res.json()).toEqual({ items: [{ id: "l1" }], total: 1, limit: 5, offset: 2 });
+  });
+
+  it("rejects a disabled connection with 403 and never leaks userId", async () => {
+    findConn.mockResolvedValue({ id: "c1", userId: "u1", status: "disabled", settings: {}, createdAt: "" });
+    const res = await GET(new Request("http://x/api/v1/webshop/orders"));
+    expect([res.status, (await res.json()).code]).toEqual([403, "connectionDisabled"]);
+
+    findConn.mockResolvedValue({ id: "c1", userId: "u1", status: "active", settings: {}, createdAt: "" });
+    list.mockResolvedValue({ items: [{ id: "l1", userId: "u1", state: "draft" }], total: 1 });
+    const ok = await GET(new Request("http://x/api/v1/webshop/orders"));
+    expect((await ok.json()).items).toEqual([{ id: "l1", state: "draft" }]);
   });
 
   it("rejects unknown states and unknown reason codes with 400", async () => {

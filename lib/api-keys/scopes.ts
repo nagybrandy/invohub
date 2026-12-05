@@ -22,3 +22,12 @@ export function keyAllows(scopes: readonly string[] | null, required: ApiKeyScop
   if (!required) return false;
   return scopes.filter(isApiKeyScope).includes(required);
 }
+
+/**
+ * A webshop connection may bind only a restricted key whose scopes are all
+ * webshop scopes and include webshop:orders. Legacy (NULL) keys never qualify.
+ */
+export function isWebshopKeyScopes(scopes: readonly string[] | null): boolean {
+  if (!scopes || scopes.length === 0) return false;
+  return scopes.every((s) => s.startsWith("webshop:") && isApiKeyScope(s)) && scopes.includes("webshop:orders");
+}
