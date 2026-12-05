@@ -12,6 +12,7 @@ const mockSave = jest.fn(async (input: unknown) => input);
 const mockPreview = jest.fn(async () => new Blob());
 let mockTemplate: InvoicePdfTemplate | null = null;
 let mockPanelProps: { draft: InvoicePdfTemplate } | null = null;
+let mockLogoField: { onChange: (l: unknown) => void; onUploaded: () => void } | null = null;
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, opts?: Record<string, string>) => (opts?.hex ? `${key}:${opts.hex}` : key) }),
@@ -28,6 +29,13 @@ jest.mock("@/components/settings/PdfPreviewPanel", () => ({
     mockPanelProps = props;
     const { View } = require("react-native");
     return <View testID="pdf-preview-panel" />;
+  },
+}));
+jest.mock("@/components/settings/CompanyLogoField", () => ({
+  CompanyLogoField: (props: { onChange: (l: unknown) => void; onUploaded: () => void }) => {
+    mockLogoField = props;
+    const { View } = require("react-native");
+    return <View testID="company-logo-field" />;
   },
 }));
 jest.mock("@/lib/ui/use-measured-width", () => ({
@@ -89,14 +97,24 @@ describe("PdfSettingsScreen", () => {
     }
   });
 
-  it("disables Saját logó and says why", () => {
-    const { radio, byId, press, tree } = render();
-    const own = radio("pdf-logo-mode-own");
-    expect(own.props.accessibilityState.disabled).toBe(true);
-    press(own);
+  it("Saját logó is disabled until a logo is uploaded, then selectable", () => {
+    const { radio, byId, press } = render();
+    expect(byId("company-logo-field")).toBeDefined();
+    expect(radio("pdf-logo-mode-own").props.accessibilityState.disabled).toBe(true);
+    press(radio("pdf-logo-mode-own"));
     expect(radio("pdf-logo-mode-monogram").props.accessibilityState.checked).toBe(true);
-    expect(byId("pdf-logo-own-hint")).toBeDefined();
-    expect(JSON.stringify(tree.toJSON())).toContain("settings.pdfScreen.logoOwnHint");
+
+    act(() => mockLogoField!.onChange({ dataUri: "data:image/png;base64,AAAA", mime: "image/png", size: 3 }));
+    expect(radio("pdf-logo-mode-own").props.accessibilityState.disabled).toBeFalsy();
+  });
+
+  it("uploading a logo selects Saját logó in the draft; removing it falls back to the monogram", () => {
+    const { radio } = render();
+    act(() => mockLogoField!.onChange({ dataUri: "data:image/png;base64,AAAA", mime: "image/png", size: 3 }));
+    act(() => mockLogoField!.onUploaded());
+    expect(radio("pdf-logo-mode-own").props.accessibilityState.checked).toBe(true);
+    act(() => mockLogoField!.onChange(null));
+    expect(radio("pdf-logo-mode-monogram").props.accessibilityState.checked).toBe(true);
   });
 
   it("hides logo size and position when the logo is off", () => {

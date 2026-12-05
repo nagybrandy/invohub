@@ -1,0 +1,227 @@
+import TestRenderer, { act } from "react-test-renderer";
+import { ScrollView } from "react-native";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+
+jest.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) => (opts ? `${key}:${JSON.stringify(opts)}` : key),
+  }),
+}));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
+jest.mock("lucide-react-native", () => {
+  const { View } = require("react-native");
+  return new Proxy({}, { get: () => View });
+});
+for (const m of ["box", "hstack", "text", "pressable", "vstack", "button", "heading"]) {
+  jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
+}
+jest.mock("@/lib/theme/icon-colors", () => ({
+  useIconColors: () => ({ primary: "#1", muted: "#2", destructive: "#3", ok: "#4", warn: "#5" }),
+}));
+jest.mock("@/lib/ui/focus-element", () => ({ focusElement: jest.fn() }));
+jest.mock("@/lib/assistant/secure-update", () => ({ submitSecureUpdate: jest.fn() }));
+jest.mock("@/lib/assistant/open-look-preview", () => ({ openLookPreview: jest.fn() }));
+jest.mock("@/components/ui/input", () => {
+  const { View, TextInput } = require("react-native");
+  return { Input: View, InputField: TextInput };
+});
+
+const send = jest.fn();
+const retry = jest.fn();
+const confirm = jest.fn();
+const cancel = jest.fn();
+
+function api(over: Record<string, unknown> = {}) {
+  return {
+    messages: [] as any[],
+    sending: false,
+    error: null as string | null,
+    actions: {} as Record<string, unknown>,
+    send,
+    retry,
+    confirm,
+    cancel,
+    ...over,
+  } as any;
+}
+
+const mounted: TestRenderer.ReactTestRenderer[] = [];
+function render(assistant = api(), props = {}) {
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    r = TestRenderer.create(<AssistantPanel assistant={assistant} {...props} />);
+  });
+  mounted.push(r);
+  return r;
+}
+afterEach(() => act(() => void mounted.splice(0).forEach((m) => m.unmount())));
+beforeEach(() => jest.clearAllMocks());
+
+const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAllByProps({ testID: id });
+const json = (r: TestRenderer.ReactTestRenderer) => JSON.stringify(r.toJSON());
+
+describe("AssistantPanel", () => {
+  describe("empty state (F7)", () => {
+    it("shows the title, the read-only note and three 44 px suggestion rows", () => {
+      const r = render();
+      expect(json(r)).toContain("assistant.empty.title");
+      expect(json(r)).toContain("assistant.readOnlyNote");
+      const row = byId(r, "assistant-suggestion-unpaid")[0];
+      expect(row.props.className).toContain("min-h-[44px]");
+      act(() => row.props.onPress());
+      expect(send).toHaveBeenCalledWith("assistant.suggestions.unpaid");
+    });
+
+    it("drops the read-only note once there are messages", () => {
+      const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+      expect(json(r)).not.toContain("assistant.readOnlyNote");
+    });
+  });
+
+  it("the transcript scrolls (F1) and follows new content", () => {
+    const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+    const scroll = r.root.findByType(ScrollView);
+    expect(typeof scroll.props.onContentSizeChange).toBe("function");
+    expect(scroll.props.contentContainerClassName).toContain("gap-3");
+  });
+
+  describe("live regions only on assistant output (F4)", () => {
+    it("user bubbles are not live; assistant bubbles and the trail are polite", () => {
+      const r = render(
+        api({
+          messages: [
+            { role: "user", content: "q" },
+            { role: "assistant", content: "a", toolsUsed: ["list_invoices"] },
+          ],
+        }),
+      );
+      expect(byId(r, "assistant-message-user")[0].props.accessibilityLiveRegion).toBeUndefined();
+      expect(byId(r, "assistant-message-assistant")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(byId(r, "assistant-trail")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(byId(r, "assistant-transcript")[0].props.accessibilityLiveRegion).toBeUndefined();
+    });
+
+    it("thinking row is polite", () => {
+      const r = render(api({ sending: true }));
+      expect(byId(r, "assistant-thinking")[0].props.accessibilityLiveRegion).toBe("polite");
+      expect(json(r)).toContain("assistant.thinking");
+    });
+  });
+
+  it("tool trail lists de-duplicated read/draft tools and leaves confirm tools to their card (F14)", () => {
+    const r = render(
+      api({
+        messages: [{ role: "assistant", content: "a", toolsUsed: ["list_invoices", "list_invoices", "create_invoice_draft", "issue_invoice"] }],
+      }),
+    );
+    expect(json(r)).toContain("assistant.trail.lead");
+    expect(json(r)).toContain("assistant.trail.tools.list_invoices");
+    expect(json(r)).toContain("assistant.trail.tools.create_invoice_draft");
+    expect(json(r)).not.toContain("issue_invoice");
+  });
+
+  describe("errors (F6)", () => {
+    it("generic: an alert box with a retry that re-sends the last message", () => {
+      const r = render(api({ error: "generic", messages: [{ role: "user", content: "q" }] }));
+      expect(byId(r, "assistant-error")[0].props.accessibilityRole).toBe("alert");
+      expect(json(r)).toContain("assistant.errors.generic");
+      act(() => byId(r, "assistant-retry")[0].props.onPress());
+      expect(retry).toHaveBeenCalled();
+    });
+
+    it.each(["rate_limited", "token_budget", "assistant_unavailable"])("%s: no retry button", (code) => {
+      const r = render(api({ error: code, messages: [{ role: "user", content: "q" }] }));
+      expect(byId(r, "assistant-retry")).toHaveLength(0);
+      expect(json(r)).toContain(`assistant.errors.${code}`);
+    });
+
+    it("the warn tone is used for rate limit and budget", () => {
+      expect(json(render(api({ error: "rate_limited" })))).toContain("bg-warn-wash");
+    });
+  });
+
+  it("opens a draft in the composer and closes the sheet", () => {
+    const onNavigate = jest.fn();
+    const r = render(
+      api({
+        messages: [
+          { role: "assistant", content: "", cards: [{ type: "draft", id: "inv-1", documentType: "invoice", clientName: "X", currency: "HUF", gross: 1, dueDate: "2026-12-12", lineCount: 1 }] },
+        ],
+      }),
+      { onNavigate },
+    );
+    act(() => byId(r, "assistant-draft-open")[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith("/invoices/inv-1/edit");
+    expect(onNavigate).toHaveBeenCalled();
+  });
+
+  describe("choice cards (F8, F15)", () => {
+    const options = [{ id: "n1", label: "Nagy A" }, { id: "n2", label: "Nagy B" }];
+    const messages = [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }];
+
+    it("sends the id-bearing text but shows only the label, then marks the chosen row", () => {
+      const r = render(api({ messages }));
+      act(() => byId(r, "assistant-choice-n2")[0].props.onPress());
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toContain('"id":"n2"');
+      expect(send.mock.calls[0][1]).toEqual({ display: 'assistant.choice.partnerChosen:{"name":"Nagy B"}' });
+      expect(byId(r, "assistant-choice-n2")[0].props.accessibilityState).toMatchObject({ selected: true });
+    });
+
+    it("an older choice card is inert", () => {
+      const r = render(api({ messages: [...messages, { role: "user", content: "x" }] }));
+      act(() => byId(r, "assistant-choice-n1")[0].props.onPress?.());
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  it("confirm card buttons go to the confirm endpoint, never to the model", () => {
+    const r = render(
+      api({
+        messages: [
+          {
+            role: "assistant",
+            content: "Kattints.",
+            cards: [{ type: "confirm", pendingId: "p1", action: "issue", expiresAt: new Date(Date.now() + 600_000).toISOString(), summary: { clientName: "X", gross: 1, currency: "HUF", willSubmitToNav: false } }],
+          },
+        ],
+      }),
+    );
+    act(() => byId(r, "assistant-confirm-primary")[0].props.onPress());
+    expect(confirm).toHaveBeenCalledWith("p1");
+    expect(send).not.toHaveBeenCalled();
+    act(() => byId(r, "assistant-confirm-cancel")[0].props.onPress());
+    expect(cancel).toHaveBeenCalledWith("p1");
+  });
+
+  it("assistant text is plain: no link or image role is ever produced from model output", () => {
+    const r = render(api({ messages: [{ role: "assistant", content: "[x](https://evil.example) <img src=x onerror=1>" }] }));
+    expect(r.root.findAll((n) => n.props?.accessibilityRole === "link" || n.props?.accessibilityRole === "image")).toHaveLength(0);
+  });
+
+  describe("FAQ answers and saved chats", () => {
+    const source = { id: "faq-a", question: "Melyik árfolyam?", url: "https://digitalconto.hu/hu/gyik/#faq-a", sectionTitle: "S", fetchedAt: "2026-12-05T12:00:00Z" };
+
+    it("renders the source card (with the disclaimer) under the cited answer", () => {
+      const r = render(api({ messages: [{ role: "assistant", content: "MNB.", sources: [source], disclaimer: "tax" }] }));
+      expect(byId(r, "faq-source-card").length).toBeGreaterThan(0);
+      expect(json(r)).toContain("assistant.faq.disclaimer");
+    });
+
+    it("shows the fixed no-match notice instead of model text, with no source card", () => {
+      const r = render(api({ messages: [{ role: "assistant", content: "", notice: "noMatch" }] }));
+      expect(json(r)).toContain("assistant.faq.noMatch");
+      expect(byId(r, "faq-source-card")).toHaveLength(0);
+    });
+
+    it("shows the unavailable notice", () => {
+      expect(json(render(api({ messages: [{ role: "assistant", content: "", notice: "unavailable" }] })))).toContain("assistant.faq.unavailable");
+    });
+
+    it("says so when the chat was deleted elsewhere", () => {
+      const r = render(api({ error: "conversation_gone" }));
+      expect(json(r)).toContain("assistant.chats.deletedElsewhere");
+    });
+  });
+});

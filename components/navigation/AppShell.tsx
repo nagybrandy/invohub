@@ -10,6 +10,7 @@ import * as React from "react";
 import { useWindowDimensions } from "react-native";
 import { Slot, usePathname, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AssistantHostProvider } from "@/components/assistant/AssistantHost";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
@@ -39,7 +40,19 @@ export type AppShellProps = {
   viewportWidthForTest?: number;
 };
 
-export function AppShell({ viewportWidthForTest }: AppShellProps = {}) {
+/**
+ * The assistant host sits above the shell so the top-bar field, the phone header pill and the
+ * Főoldal card all open one shared dialog (it renders nothing when the assistant is off).
+ */
+export function AppShell(props: AppShellProps = {}) {
+  return (
+    <AssistantHostProvider>
+      <AppShellContent {...props} />
+    </AssistantHostProvider>
+  );
+}
+
+function AppShellContent({ viewportWidthForTest }: AppShellProps = {}) {
   const { width: measuredWidth } = useWindowDimensions();
   const width = viewportWidthForTest ?? measuredWidth;
   const pathname = usePathname();

@@ -8,12 +8,12 @@ import { MobileAppHeader } from "@/components/navigation/MobileAppHeader";
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ foreground: "#000" }) }));
+jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ foreground: "#000", primary: "#00f" }) }));
 jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   return new Proxy({}, { get: () => View });
 });
-for (const m of ["box", "pressable"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
+for (const m of ["box", "pressable", "text"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/navigation/GlobalSearchField", () => ({
   GlobalSearchField: (props: { variant: string; autoFocus?: boolean; onClose?: () => void }) => {
     const { Pressable, Text } = require("@/__tests__/mocks/gluestack-ui");
@@ -34,6 +34,12 @@ jest.mock("@/components/navigation/NotificationBell", () => ({
     );
   },
 }));
+
+let mockHost: Record<string, unknown> | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+beforeEach(() => {
+  mockHost = null;
+});
 
 function render() {
   const onOpenNotifications = jest.fn();
@@ -92,5 +98,29 @@ describe("MobileAppHeader", () => {
   it("has no logo, language switcher or theme toggle", () => {
     const json = JSON.stringify(render().tree.toJSON()).toLowerCase();
     for (const gone of ["language", "theme", "brandlogo"]) expect(json).not.toContain(gone);
+  });
+
+  describe("assistant pill", () => {
+    it("shows a prompt pill between the account button and the search icon when the assistant is on, and opens a new chat", () => {
+      const newChat = jest.fn();
+      mockHost = { available: true, newChat };
+      const { tree } = render();
+      const pill = tree.root.findAllByProps({ testID: "mobile-assistant-pill" })[0];
+      expect(pill.props.accessibilityRole).toBe("button");
+      expect(pill.props.accessibilityLabel).toBe("assistant.topbar.label");
+      expect(pill.props.className).toContain("rounded-full");
+      expect(pill.props.className).toContain("h-10");
+      act(() => pill.props.onPress());
+      expect(newChat).toHaveBeenCalled();
+      expect(tree.root.findByProps({ testID: "mobile-search-button" })).toBeTruthy();
+      expect(tree.root.findByProps({ testID: "stub-bell" })).toBeTruthy();
+    });
+
+    it("is absent when the assistant is off or there is no host", () => {
+      mockHost = { available: false, newChat: jest.fn() };
+      expect(render().tree.root.findAllByProps({ testID: "mobile-assistant-pill" })).toHaveLength(0);
+      mockHost = null;
+      expect(render().tree.root.findAllByProps({ testID: "mobile-assistant-pill" })).toHaveLength(0);
+    });
   });
 });

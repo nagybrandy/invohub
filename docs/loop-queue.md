@@ -257,6 +257,45 @@ before or alongside Phase 1 items that depend on it.
       screenshot. Give review worktrees a non-production/test DB (seeded,
       throwaway) so `ux-reviewer`/`continuous-audit` can capture real
       screenshots without touching prod credentials.
+- [x] AI assistant, slice 1 "Alapok" (owner request 2026-12-03; plan
+      `docs/plans/2026-12-03-ai-assistant-and-company-data.md` on
+      `origin/docs/ai-assistant-plan`) — additive tables
+      (`assistant_conversation|message|pending_action|action`, migration
+      `0016`), `lib/assistant/openai-client.ts` (fetch, `store:false`,
+      timeout, token cap), read-only tool registry (`list_invoices`,
+      `unpaid_summary`, `find_partner`, `lookup_company`), `POST/GET
+      /api/assistant/chat` (single JSON response; session, per-account rate
+      limit, daily token budget, `ASSISTANT_ENABLED` +
+      `ASSISTANT_ALLOWED_ACCOUNTS`, off when unset), and the Főoldal
+      "Mit szeretnél csinálni?" bar + panel, rendered only when enabled.
+      Registry has no write/draft/confirm tool; a test proves injected
+      tool output cannot trigger one. **Not live until the owner sets the
+      env vars and a lawyer/DPO signs off the OpenAI data-processor step
+      (plan §3).** Next: slice 2 (drafts).
+- [x] AI assistant, slice 2 "Piszkozatok" (branch `feat/assistant-drafts`,
+      stacked on slice 1) — draft-level tools `create_invoice_draft`
+      (invoice / díjbekérő / előlegszámla) and `update_invoice_draft`, both
+      through `createInvoiceFromPayload` / `updateDraftInvoiceFromPayload`;
+      read tool `find_product`; asks back via `needs_info` / `needs_choice`;
+      server-built `ChoiceCard` and draft card (opens the composer).
+      Registry allows only levels read + draft; tools accept no status,
+      numbering, VAT category, exemption or NAV fields. No migration.
+      Not done: nyugta draft (receipts have no draft state, only
+      `createReceipt` = issued) and partner creation (no draft state; a
+      write-level action, slice 4).
+- [x] AI assistant, slice 3 "Megerősítéses műveletek" (branch
+      `feat/assistant-confirm`, stacked on slice 2) — **NAV-gated: needs
+      owner sign-off before merge.** Confirm-level tools `issue_invoice`,
+      `send_invoice_email`, `storno_invoice`, `mark_invoice_paid`,
+      `create_receipt` only PREPARE an `assistant_pending_action` (resolved
+      input + content hash over input and the target's state, 10 min expiry)
+      and return a confirm card; `POST /api/assistant/confirm` (the user's
+      click) re-checks ownership/expiry/hash, claims atomically (single use)
+      and runs the existing service (finalizeInvoice + auto-submit,
+      sendInvoiceNotificationEmail, performStorno, markInvoicePaid,
+      createReceipt). No new NAV path; no NAV production in tests. Also:
+      `get_invoice` read tool, 3 draft + 3 confirm calls per turn, and the
+      draft tool now asks for a missing due date. No migration.
 
 ## Phase 1 — Core invoicing, NAV-compliant
 
@@ -2010,6 +2049,17 @@ Remaining for the launch gate:
       - The buyer tax number is always printed on the new invoice layouts.
       - Status filter is single-choice, because the API takes one status.
       - Főoldal has no quarter switcher and no NAV-resend or reminder buttons.
+
+- [x] **Own logo upload on invoices** — PNG/JPEG/SVG up to 500 KB, preview /
+      replace / remove in Settings > Számla testreszabása, drawn on the invoice
+      PDF (the same PDF is the preview and detail view). Stored in the existing
+      `company.logo_url` column as a validated data: URI (no migration).
+      `POST/GET/DELETE /api/company/logo`, magic-byte sniffing, SVG reject
+      list (`lib/companies/logo-validation.ts`). `PUT /api/companies` no longer
+      accepts `logoUrl`; the PDF renderer never fetches a URL. Shipped on
+      `feat/invoice-logo-upload`; the settings block is deliberately minimal
+      (design pass to follow). Open: SVG is not drawn in the PDF (pdfkit; falls
+      back to the monogram) and native has no file picker dependency yet.
 
 ### Owner feedback 2026-11-06 (screenshots of Főoldal and Új számla, desktop)
 

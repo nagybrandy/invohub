@@ -13,7 +13,8 @@ import { buildDocumentContent, type DocumentContent } from "@/lib/invoices/docum
 import { toWinAnsiSafe } from "@/lib/invoices/document-labels";
 import { documentInk } from "@/lib/invoices/document-ink";
 import type { InvoicePdfContext } from "@/lib/invoices/generate-pdf";
-import { parseLogoDataUri, paperInitials } from "@/lib/invoices/paper/logo";
+import { paperInitials } from "@/lib/invoices/paper/logo";
+import { loadLogoImage } from "@/lib/invoices/pdf-layout";
 import { sanitizePaperText } from "@/lib/invoices/paper/text-sanitize";
 import {
   A4_HEIGHT_PT,
@@ -172,7 +173,7 @@ export async function renderPaperPdf(ctx: PaperInput): Promise<Buffer> {
   // (logoMode "own"), not the image or the issuer name behind it; both are
   // read from the live company row, as the legacy renderer always did. The logo
   // upload item must settle this before shipping.
-  const logoBuffer = variant.logo.mode === "own" ? parseLogoDataUri(ctx.company?.logoUrl) : null;
+  const logoBuffer = variant.logo.mode === "own" ? await loadLogoImage(ctx.company?.logoUrl) : null;
 
   return withPdfKitFonts(
     () =>
