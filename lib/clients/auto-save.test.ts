@@ -152,6 +152,36 @@ describe("planPartnerAutoSave", () => {
     expect((plan as { target: { id: string } }).target.id).toBe("c1");
   });
 
+  it("linked company (tax key) vs a private person at the same address → not overwritten, new partner", () => {
+    const plan = planPartnerAutoSave({
+      invoice: inv({ clientTaxNumber: undefined, clientName: "Kovács János" }),
+      linked: row() as never,
+      keyed: null,
+      nameRow: null,
+    });
+    expect(plan.action).toBe("create");
+  });
+
+  it("linked private person (no tax key) vs a company at the same address → not overwritten", () => {
+    const plan = planPartnerAutoSave({
+      invoice: inv({ clientName: "Másik Kft." }),
+      linked: row({ taxNumber: null, name: "Kovács János", dedupeKey: "na:x" }) as never,
+      keyed: null,
+      nameRow: null,
+    });
+    expect(plan.action).toBe("create");
+  });
+
+  it("one-sided tax key but same normalized name → still the linked row", () => {
+    const plan = planPartnerAutoSave({
+      invoice: inv({ clientTaxNumber: undefined, clientAddress: "Új utca 7" }),
+      linked: row() as never,
+      keyed: null,
+      nameRow: null,
+    });
+    expect(plan).toMatchObject({ action: "update", changed: ["address"] });
+  });
+
   it("linked A but invoice carries B's adószám → A untouched, B created", () => {
     const plan = planPartnerAutoSave({
       invoice: inv({ clientTaxNumber: "87654321-2-13" }),

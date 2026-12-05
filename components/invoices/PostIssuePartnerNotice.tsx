@@ -7,6 +7,8 @@ import * as React from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { PartnerAutoSaveNote } from "@/components/invoices/PartnerAutoSaveNote";
+import { Pressable } from "@/components/ui/pressable";
+import { Text } from "@/components/ui/text";
 import { Toast, ToastDescription, ToastTitle, useToast } from "@/components/ui/toast";
 import { routes } from "@/lib/navigation";
 import {
@@ -48,6 +50,18 @@ export function PostIssuePartnerNotice({ invoiceId }: { invoiceId: string }) {
         <Toast nativeID={`toast-${id}`} action="success" variant="solid">
           <ToastTitle>{title}</ToastTitle>
           <ToastDescription>{body}</ToastDescription>
+          <Pressable
+            testID="partner-autosave-toast-open"
+            onPress={() => {
+              toast.close(id);
+              openPartner();
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={t("invoices.partnerAutoSave.openPartner")}
+            className="min-h-10 justify-center self-start"
+          >
+            <Text className="text-sm font-semibold text-primary">{t("invoices.partnerAutoSave.open")}</Text>
+          </Pressable>
         </Toast>
       ),
     });
@@ -58,8 +72,9 @@ export function PostIssuePartnerNotice({ invoiceId }: { invoiceId: string }) {
   return (
     <PartnerAutoSaveNote
       testID="invoice-partner-autosave-note"
+      withIcon
       text={t("invoices.partnerAutoSave.inlineNote", { name: notice.name })}
-      actionLabel={t("invoices.partnerAutoSave.open")}
+      actionLabel={t("invoices.partnerAutoSave.openPartner")}
       actionAccessibilityLabel={t("invoices.partnerAutoSave.openPartner")}
       onAction={openPartner}
     />

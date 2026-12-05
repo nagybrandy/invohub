@@ -52,7 +52,7 @@ function setupApiFetch(overrides: Partial<Record<string, unknown>> = {}) {
   mockApiFetch.mockImplementation((path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
 
-    if (path === "/api/clients") return jsonResponse({ clients: [CLIENT] });
+    if (path === "/api/clients" && method === "GET") return jsonResponse({ clients: overrides.clients ?? [CLIENT] });
     if (path === "/api/products") return jsonResponse({ products: [] });
     if (path === "/api/companies") {
       return jsonResponse({
@@ -281,6 +281,36 @@ describe("useInvoiceComposer", () => {
     const invoiceCall = mockApiFetch.mock.calls.find(([path]) => path === "/api/invoices");
     const id = JSON.parse((invoiceCall![1] as RequestInit).body as string).id;
     expect(takePartnerAutoSaveNotice(id)).toMatchObject({ kind: "created", clientId: "c-new", name: "Acme Kft." });
+  });
+
+  async function issueWithEmail(clients: Client[]) {
+    setupApiFetch({ clients, partnerAutoSave: { action: "unchanged", clientId: "client-1" } });
+    const ref = await renderComposer({ mode: "create" });
+    act(() => {
+      ref.current!.setClientName("Tech Solutions Kft.");
+      ref.current!.setClientEmail("new@example.com");
+      ref.current!.setClientZip("1011");
+      ref.current!.setClientCity("Budapest");
+      ref.current!.setClientAddress("Fő utca 1.");
+      ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás", unitPrice: 1000 })]);
+    });
+    await act(async () => {
+      await ref.current!.save("finalize");
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return mockApiFetch.mock.calls.filter(([p, init]) => p === "/api/clients/client-1" && (init as RequestInit | undefined)?.method === "PATCH");
+  }
+
+  it("fills the typed e-mail on an existing partner that has none", async () => {
+    const patches = await issueWithEmail([{ ...CLIENT, email: undefined }]);
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse((patches[0][1] as RequestInit).body as string)).toEqual({ email: "new@example.com" });
+  });
+
+  it("never overwrites an existing partner's e-mail", async () => {
+    expect(await issueWithEmail([CLIENT])).toHaveLength(0);
   });
 
   it("'finalizeAndSend' saves status sent and calls the send endpoint (INV-15)", async () => {

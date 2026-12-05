@@ -79,6 +79,9 @@ export function linkedIsTarget(invoice: Invoice, linked: ClientRow | null): bool
   const rowKey = partnerTaxKey({ taxNumber: linked.taxNumber });
   if (invKey && rowKey) return invKey === rowKey;
   const nameSame = normalizePartnerText(snap.name) === normalizePartnerText(linked.name);
+  // Only one side has a tax id: a shared address alone must not turn a
+  // company into a private person (or back) — require the same name.
+  if (invKey || rowKey) return nameSame;
   const addrSame = normalizePartnerAddress(snap) === normalizePartnerAddress(rowKeyInput(linked));
   return nameSame || addrSame;
 }

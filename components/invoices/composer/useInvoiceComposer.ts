@@ -562,7 +562,11 @@ export function useInvoiceComposer({
       // The invoice carries no e-mail, so a freshly created partner gets the
       // one typed in the composer.
       const auto = saved.partnerAutoSave;
-      if (auto?.action === "created" && clientEmail.trim()) {
+      // Spec §3.5: an existing partner gets the e-mail only when it has none —
+      // a non-empty saved e-mail is never overwritten.
+      const savedPartner = auto && auto.action !== "skipped" ? clients.find((c) => c.id === auto.clientId) : undefined;
+      const fillEmail = auto?.action === "created" || (!!savedPartner && !savedPartner.email?.trim());
+      if (auto && auto.action !== "skipped" && fillEmail && clientEmail.trim()) {
         await apiFetch(`/api/clients/${auto.clientId}`, { method: "PATCH", body: JSON.stringify({ email: clientEmail.trim() }) });
       }
       if (auto && (auto.action === "created" || auto.action === "updated")) void refreshClients();

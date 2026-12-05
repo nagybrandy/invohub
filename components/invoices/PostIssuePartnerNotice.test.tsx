@@ -11,11 +11,16 @@ jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, o?: Record<string, string>) => (o ? `${key}|${JSON.stringify(o)}` : key) }),
 }));
 jest.mock("@/components/ui/toast", () => ({
-  useToast: () => ({ show: mockShow }),
-  Toast: () => null,
-  ToastTitle: () => null,
-  ToastDescription: () => null,
+  useToast: () => ({ show: mockShow, close: jest.fn() }),
+  Toast: ({ children }: { children?: React.ReactNode }) => children ?? null,
+  ToastTitle: ({ children }: { children?: React.ReactNode }) => children ?? null,
+  ToastDescription: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
+jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ primary: "#4f46e5", muted: "#666", foreground: "#000" }) }));
+jest.mock("lucide-react-native", () => {
+  const { View } = require("react-native");
+  return new Proxy({}, { get: () => View });
+});
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/pressable", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/text", () => require("@/__tests__/mocks/gluestack-ui"));
@@ -47,8 +52,26 @@ describe("PostIssuePartnerNotice", () => {
     expect(mockShow).toHaveBeenCalledTimes(1);
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain("invoices.partnerAutoSave.inlineNote");
+    // Link text is "Partner megnyitása"; the toast carries the short "Megnyitás".
+    expect(json).toContain("invoices.partnerAutoSave.openPartner");
+    expect(json).toContain("partner-autosave-icon");
     act(() => {
       tree.root.findAll((n) => n.props?.accessibilityRole === "link")[0].props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalled();
+  });
+
+  it("puts an open action on the toast that goes to the partner", () => {
+    rememberPartnerAutoSaveNotice("inv1", notice({ kind: "updated", changed: ["name"] }));
+    render();
+    const el = mockShow.mock.calls[0][0].render({ id: "1" }) as React.ReactElement;
+    let toastTree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      toastTree = TestRenderer.create(el);
+    });
+    expect(JSON.stringify(toastTree.toJSON())).toContain("invoices.partnerAutoSave.open");
+    act(() => {
+      toastTree.root.findAll((n) => n.props?.testID === "partner-autosave-toast-open")[0].props.onPress();
     });
     expect(mockPush).toHaveBeenCalled();
   });
