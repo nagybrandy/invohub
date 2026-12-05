@@ -18,6 +18,10 @@ export function normalizeDecimal(raw: string, opts: DecimalOptions = {}): string
   }
   // Drop a currency suffix/prefix (Ft, HUF, EUR, €, ...); other letters are junk.
   s = s.replace(/^(Ft|HUF|EUR|USD|GBP|[€$£])|(Ft|HUF|EUR|USD|GBP|[€$£])$/gi, "");
+  if (s.endsWith("-") || s.endsWith("\u2212")) {
+    negative = !negative;
+    s = s.slice(0, -1);
+  }
   if (s.startsWith("-") || s.startsWith("−")) {
     negative = !negative;
     s = s.slice(1);

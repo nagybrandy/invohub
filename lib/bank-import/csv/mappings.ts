@@ -64,7 +64,7 @@ const HU_GENERIC: CsvColumns = {
   counterpartyName: ["Partner neve", "Ellenpartner neve", "Ellenoldali név", "Kedvezményezett neve", "Név"],
   counterpartyAccount: ["Partner számlaszáma", "Ellenpartner számlaszáma", "Ellenoldali számlaszám", "Számlaszám"],
   remittance: ["Közlemény", "Megjegyzés", "Tranzakció leírása"],
-  bankRef: ["Tranzakció azonosító", "Tranzakcióazonosító", "Bankszámla-kivonat azonosító", "Referencia"],
+  bankRef: ["Tranzakció azonosító", "Tranzakcióazonosító", "Bankszámla-kivonat azonosító"],
   endToEndId: ["EndToEndId", "Végpontok közötti azonosító"],
 };
 

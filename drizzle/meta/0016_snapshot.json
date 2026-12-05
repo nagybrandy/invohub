@@ -1,5 +1,5 @@
 {
-  "id": "b3fdba1d-f882-4256-a1fb-59e703424a40",
+  "id": "e8910521-ae4a-4f48-ba1f-aeb0577694e5",
   "prevId": "11696b97-67f4-4b97-b85a-313f4fe3561e",
   "version": "7",
   "dialect": "postgresql",
@@ -550,9 +550,16 @@
         },
         "amount": {
           "name": "amount",
-          "type": "numeric(14, 2)",
+          "type": "numeric(18, 5)",
           "primaryKey": false,
           "notNull": true
+        },
+        "own_account": {
+          "name": "own_account",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "currency": {
           "name": "currency",
@@ -640,6 +647,12 @@
           "columns": [
             {
               "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "own_account",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

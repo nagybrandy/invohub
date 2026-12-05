@@ -31,7 +31,8 @@ CREATE TABLE "bank_transaction" (
 	"dedupe_key" text NOT NULL,
 	"booking_date" text NOT NULL,
 	"value_date" text,
-	"amount" numeric(14, 2) NOT NULL,
+	"amount" numeric(18, 5) NOT NULL,
+	"own_account" text DEFAULT '' NOT NULL,
 	"currency" text NOT NULL,
 	"counterparty_name" text,
 	"counterparty_account" text,
@@ -54,4 +55,4 @@ CREATE UNIQUE INDEX "bank_match_transaction_invoice_unique_idx" ON "bank_match" 
 CREATE INDEX "bank_statement_import_user_idx" ON "bank_statement_import" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "bank_transaction_user_idx" ON "bank_transaction" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "bank_transaction_import_idx" ON "bank_transaction" USING btree ("import_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "bank_transaction_user_dedupe_unique_idx" ON "bank_transaction" USING btree ("user_id","dedupe_key");
+CREATE UNIQUE INDEX "bank_transaction_user_dedupe_unique_idx" ON "bank_transaction" USING btree ("user_id","own_account","dedupe_key");

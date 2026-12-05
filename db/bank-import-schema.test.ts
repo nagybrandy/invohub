@@ -9,7 +9,7 @@ describe("db/schema bank import tables", () => {
     expect(schema.bankMatch).toBe(bankMatch);
   });
 
-  it("has a unique (user_id, dedupe_key) index on bank_transaction", () => {
+  it("has a unique (user_id, own_account, dedupe_key) index on bank_transaction", () => {
     const cfg = getTableConfig(bankTransaction);
     const idx = cfg.indexes.find(
       (i) => i.config.name === "bank_transaction_user_dedupe_unique_idx"
@@ -17,12 +17,13 @@ describe("db/schema bank import tables", () => {
     expect(idx?.config.unique).toBe(true);
     expect(idx?.config.columns.map((c) => (c as { name: string }).name)).toEqual([
       "user_id",
+      "own_account",
       "dedupe_key",
     ]);
   });
 
   it("stores amount as numeric and source defaults to file", () => {
-    expect(bankTransaction.amount.getSQLType()).toMatch(/numeric/);
+    expect(bankTransaction.amount.getSQLType()).toMatch(/numeric\(18, ?5\)/);
     expect(bankTransaction.source.default).toBe("file");
   });
 

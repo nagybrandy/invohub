@@ -10,7 +10,7 @@ export const CAMT_001_02 = `<?xml version="1.0" encoding="UTF-8"?>
       <Ntry>
         <NtryRef>NTRY-1</NtryRef>
         <Amt Ccy="HUF">125000.00</Amt>
-        <CdtDrtInd>CRDT</CdtDrtInd>
+        <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts>BOOK</Sts>
         <BookgDt><Dt>2026-11-03</Dt></BookgDt>
         <ValDt><Dt>2026-11-03</Dt></ValDt>
@@ -32,7 +32,7 @@ export const CAMT_001_02 = `<?xml version="1.0" encoding="UTF-8"?>
       <Ntry>
         <NtryRef>NTRY-2</NtryRef>
         <Amt Ccy="HUF">9990.50</Amt>
-        <CdtDrtInd>DBIT</CdtDrtInd>
+        <CdtDbtInd>DBIT</CdtDbtInd>
         <Sts>BOOK</Sts>
         <BookgDt><Dt>2026-11-04</Dt></BookgDt>
         <ValDt><Dt>2026-11-05</Dt></ValDt>
@@ -48,7 +48,7 @@ export const CAMT_001_02 = `<?xml version="1.0" encoding="UTF-8"?>
       </Ntry>
       <Ntry>
         <Amt Ccy="HUF">1.00</Amt>
-        <CdtDrtInd>CRDT</CdtDrtInd>
+        <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts>PDNG</Sts>
         <BookgDt><Dt>2026-11-06</Dt></BookgDt>
       </Ntry>
@@ -63,7 +63,7 @@ export const CAMT_001_08 = `<?xml version="1.0" encoding="UTF-8"?>
       <Ntry>
         <NtryRef>ENTRY-1</NtryRef>
         <Amt Ccy="EUR">100.10</Amt>
-        <CdtDrtInd>CRDT</CdtDrtInd>
+        <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts><Cd>BOOK</Cd></Sts>
         <BookgDt><DtTm>2026-11-10T09:30:00+01:00</DtTm></BookgDt>
         <ValDt><Dt>2026-11-10</Dt></ValDt>
@@ -81,7 +81,7 @@ export const CAMT_001_08 = `<?xml version="1.0" encoding="UTF-8"?>
       <Ntry>
         <NtryRef>ENTRY-2</NtryRef>
         <Amt Ccy="EUR">30.00</Amt>
-        <CdtDrtInd>CRDT</CdtDrtInd>
+        <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts><Cd>BOOK</Cd></Sts>
         <BookgDt><Dt>2026-11-11</Dt></BookgDt>
         <NtryDtls>
@@ -90,14 +90,14 @@ export const CAMT_001_08 = `<?xml version="1.0" encoding="UTF-8"?>
           </TxDtls>
           <TxDtls>
             <AmtDtls><TxAmt><Amt Ccy="EUR">20.00</Amt></TxAmt></AmtDtls>
-            <CdtDrtInd>DBIT</CdtDrtInd>
+            <CdtDbtInd>DBIT</CdtDbtInd>
           </TxDtls>
         </NtryDtls>
       </Ntry>
       <Ntry>
         <NtryRef>ENTRY-3</NtryRef>
         <Amt Ccy="EUR">5.00</Amt>
-        <CdtDrtInd>DBIT</CdtDrtInd>
+        <CdtDbtInd>CRDT</CdtDbtInd>
         <RvslInd>true</RvslInd>
         <Sts><Cd>BOOK</Cd></Sts>
         <BookgDt><Dt>2026-11-12</Dt></BookgDt>

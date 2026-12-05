@@ -20,6 +20,8 @@ describe("parseCamt053 (001.02)", () => {
       remittanceStructured: "RF18539007547034",
       bankRef: "BANKREF-1",
       endToEndId: "E2E-1",
+      ownAccount: null,
+      reversal: false,
     });
   });
 
@@ -29,7 +31,7 @@ describe("parseCamt053 (001.02)", () => {
     expect(debit.counterpartyName).toBe("Szolgáltató Zrt.");
     expect(debit.counterpartyAccount).toBe("117730161111111800000000");
     expect(debit.endToEndId).toBeNull();
-    expect(debit.bankRef).toBe("NTRY-2");
+    expect(debit.bankRef).toBeNull();
   });
 
   it("skips pending entries", () => {
@@ -49,14 +51,14 @@ describe("parseCamt053 (001.08)", () => {
   it("splits multiple TxDtls with their own amounts and distinct refs", () => {
     expect(result.transactions.map((t) => t.amount)).toEqual(["100.10", "50.00", "-20.00", "5.00"]);
     expect(result.transactions[0].bankRef).toBe("ACC-SVCR-1");
-    expect(result.transactions[1].bankRef).toBe("ENTRY-2#0");
-    expect(result.transactions[2].bankRef).toBe("ENTRY-2#1");
-    expect(result.transactions[1].bankRef).not.toBe(result.transactions[2].bankRef);
+    // NtryRef is never a global reference; no AcctSvcrRef -> no bankRef.
+    expect(result.transactions[1].bankRef).toBeNull();
+    expect(result.transactions[2].bankRef).toBeNull();
   });
 
-  it("flips the sign on reversals and ignores NOTPROVIDED end-to-end ids", () => {
+  it("keeps the sign on reversals and ignores NOTPROVIDED end-to-end ids", () => {
     expect(result.transactions[3].amount).toBe("5.00");
-    expect(result.transactions[3].bankRef).toBe("ENTRY-3");
+    expect(result.transactions[3].bankRef).toBeNull();
     expect(result.transactions[0].endToEndId).toBeNull();
   });
 });

@@ -31,16 +31,36 @@ function localName(name: string): string {
   return i >= 0 ? name.slice(i + 1) : name;
 }
 
+/** Linear-time attribute scanner (no regex backtracking on hostile input). */
 function parseAttrs(src: string): Record<string, string> {
   const attrs: Record<string, string> = {};
-  const re = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(src))) attrs[m[1]] = decodeEntities(m[2] ?? m[3] ?? "");
+  const isWs = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
+  const n = src.length;
+  let i = 0;
+  while (i < n) {
+    while (i < n && isWs(src[i])) i++;
+    const start = i;
+    while (i < n && !isWs(src[i]) && src[i] !== "=") i++;
+    const name = src.slice(start, i);
+    while (i < n && isWs(src[i])) i++;
+    if (src[i] !== "=") continue; // valueless token: ignore
+    i++;
+    while (i < n && isWs(src[i])) i++;
+    const q = src[i];
+    if (q !== '"' && q !== "'") continue;
+    const end = src.indexOf(q, i + 1);
+    if (end < 0) break;
+    if (name) attrs[name] = decodeEntities(src.slice(i + 1, end));
+    i = end + 1;
+  }
   return attrs;
 }
 
+export const MAX_XML_BYTES = 10 * 1024 * 1024;
+
 /** Parses a document and returns its root element. Throws on malformed input. */
 export function parseXml(input: string): XmlNode {
+  if (input.length > MAX_XML_BYTES) throw new Error("XML input too large");
   const src = input.replace(/^﻿/, "");
   const root: XmlNode = { name: "#root", attrs: {}, children: [], text: "" };
   const stack: XmlNode[] = [root];

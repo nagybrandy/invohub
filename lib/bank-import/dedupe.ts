@@ -21,8 +21,10 @@ function normalizeRemittance(tx: BankTransaction): string {
 }
 
 export function dedupeKey(tx: BankTransaction): string {
-  if (tx.bankRef) return `ref:${tx.bankRef}`;
+  const own = normalizeAccount(tx.ownAccount) ?? "";
+  if (tx.bankRef) return `ref:${own}|${tx.bankRef}`;
   const material = [
+    own,
     tx.bookingDate,
     canonicalAmount(tx.amount),
     tx.currency.toUpperCase(),

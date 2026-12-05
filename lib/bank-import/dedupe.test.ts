@@ -16,7 +16,7 @@ const base: BankTransaction = {
 
 describe("dedupeKey", () => {
   it("uses the bank ref when present", () => {
-    expect(dedupeKey({ ...base, bankRef: "ABC" })).toBe("ref:ABC");
+    expect(dedupeKey({ ...base, bankRef: "ABC" })).toBe("ref:|ABC");
   });
 
   it("falls back to a stable sha256 over the content", () => {

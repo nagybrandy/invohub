@@ -20,6 +20,10 @@ export type BankTransaction = {
   /** The bank's own reference (AcctSvcrRef / NtryRef / CSV id). */
   bankRef: string | null;
   endToEndId: string | null;
+  /** The user's own account the statement belongs to (IBAN/BBAN), when the source says. */
+  ownAccount?: string | null;
+  /** camt.053 RvslInd: informational only; the sign comes from CdtDbtInd. */
+  reversal?: boolean;
 };
 
 export type SkippedRow = { row: number; reason: string };

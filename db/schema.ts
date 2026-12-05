@@ -736,7 +736,9 @@ export const bankTransaction = pgTable(
     bookingDate: text("booking_date").notNull(),
     valueDate: text("value_date"),
     /** Signed decimal; credits positive. */
-    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    amount: numeric("amount", { precision: 18, scale: 5 }).notNull(),
+    /** The user's own account (IBAN/BBAN) the line belongs to; "" when unknown. */
+    ownAccount: text("own_account").notNull().default(""),
     currency: text("currency").notNull(),
     counterpartyName: text("counterparty_name"),
     counterpartyAccount: text("counterparty_account"),
@@ -749,7 +751,11 @@ export const bankTransaction = pgTable(
   (table) => [
     index("bank_transaction_user_idx").on(table.userId),
     index("bank_transaction_import_idx").on(table.importId),
-    uniqueIndex("bank_transaction_user_dedupe_unique_idx").on(table.userId, table.dedupeKey),
+    uniqueIndex("bank_transaction_user_dedupe_unique_idx").on(
+      table.userId,
+      table.ownAccount,
+      table.dedupeKey
+    ),
   ]
 );
 
