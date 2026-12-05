@@ -143,7 +143,7 @@ describe("Settings start page", () => {
   it("lists every settings page with a title and a one-line description", async () => {
     const { tree, all } = await render();
     const json = JSON.stringify(tree.toJSON());
-    for (const key of ["company", "billing", "pdf", "templates", "reminders", "nav", "access", "appearance", "apiKeys"]) {
+    for (const key of ["company", "billing", "pdf", "templates", "reminders", "nav", "access", "subscription", "appearance", "apiKeys"]) {
       expect(all(`settings-start-${key}`).length).toBeGreaterThan(0);
       expect(json).toContain(`settingsPages.items.${key}.title`);
       expect(json).toContain(`settingsPages.items.${key}.description`);

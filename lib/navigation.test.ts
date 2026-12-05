@@ -21,6 +21,7 @@ describe("routes", () => {
     expect(routes.settingsCompany).toBe("/settings/company");
     expect(routes.settingsBilling).toBe("/settings/billing");
     expect(routes.settingsAccess).toBe("/settings/access");
+    expect(routes.settingsSubscription).toBe("/settings/subscription");
     expect(routes.invite).toBe("/invite");
     expect(routes.receipts).toBe("/receipts");
     expect(routes.dataExport).toBe("/export");

@@ -47,6 +47,8 @@ export const routes = {
   settingsCompany: "/settings/company" as Href,
   settingsBilling: "/settings/billing" as Href,
   settingsAccess: "/settings/access" as Href,
+  /** Settings > Előfizetés (plan, monthly usage, Stripe payment). Not "billing": that is the invoice defaults page. */
+  settingsSubscription: "/settings/subscription" as Href,
   invite: "/invite" as Href,
   settingsTemplates: "/settings/templates" as Href,
   settingsPdf: "/settings/pdf" as Href,
