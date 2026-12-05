@@ -356,6 +356,36 @@ describe("ComposerPdfView — Nyelv és kiküldés", () => {
   });
 });
 
+describe("ComposerPdfView — popover is anchored to the clicked region", () => {
+  function renderMeasured(rects: { area: number[]; region: number[] }) {
+    mockWidth.mockReturnValue({ width: 1440, height: 900, scale: 1, fontScale: 1 });
+    // The jest View mock is a class: give its instances a measureInWindow.
+    const RNView = require("react-native").View;
+    RNView.prototype.measureInWindow = function (this: { props: { testID?: string } }, cb: (...n: number[]) => void) {
+      cb(...(this.props.testID === "composer-region-buyer" ? rects.region : rects.area));
+    };
+    const c = makeComposer();
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(<ComposerPdfView composer={c as never} regions={regionsOf(c)} onOpenExactPdf={jest.fn()} />);
+    });
+    return tree;
+  }
+
+  it("opens below the region", () => {
+    const tree = renderMeasured({ area: [100, 50, 900, 2000], region: [300, 200, 150, 40] });
+    press(tree, "composer-region-buyer");
+    const style = find(tree, "composer-editor-popover")[0].props.style;
+    expect(style).toEqual({ top: 200 + 40 - 50 + 6, left: 200 });
+  });
+
+  it("flips above near the bottom edge", () => {
+    const tree = renderMeasured({ area: [100, 50, 900, 2000], region: [300, 800, 150, 40] });
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-popover")[0].props.style.top).toBe(800 - 50 - 480 - 6);
+  });
+});
+
 describe("ComposerPdfView — 375px", () => {
   it("keeps every region's tap target at least 44px after the paper is scaled down", () => {
     const { tree } = render(makeComposer(), { width: 375 });

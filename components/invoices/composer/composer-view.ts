@@ -24,6 +24,31 @@ export function editorPresentation(windowWidth: number): EditorPresentation {
   return windowWidth <= LAYOUT.phoneMax ? "sheet" : "popover";
 }
 
+export type PopoverPosition = { placement: "below" | "above"; left: number; top: number };
+
+const POPOVER_GAP = 6;
+
+/**
+ * Where the region editor popover goes, in the container's coordinates: under
+ * the clicked region, flipped above it when it would run off the bottom of the
+ * window (and there is room above). Anchor and container are window rects.
+ */
+export function popoverPosition(args: {
+  anchor: { x: number; y: number; width: number; height: number };
+  container: { x: number; y: number; width: number };
+  windowHeight: number;
+  popover: { width: number; height: number };
+}): PopoverPosition {
+  const { anchor, container, windowHeight, popover } = args;
+  const left = Math.max(0, Math.min(anchor.x - container.x, container.width - popover.width));
+  const belowBottom = anchor.y + anchor.height + POPOVER_GAP + popover.height;
+  const roomAbove = anchor.y - POPOVER_GAP - popover.height >= 0;
+  if (belowBottom > windowHeight && roomAbove) {
+    return { placement: "above", left, top: anchor.y - container.y - popover.height - POPOVER_GAP };
+  }
+  return { placement: "below", left, top: anchor.y + anchor.height - container.y + POPOVER_GAP };
+}
+
 /** The stored view of a user; anything unknown (or not stored yet) is the PDF view. */
 export function resolveComposerView(stored: unknown): ComposerView {
   return isComposerView(stored) ? stored : "pdf";

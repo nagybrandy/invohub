@@ -8,7 +8,7 @@
 // "Kiállításhoz még kell" rail. State, validation and saving stay in
 // useInvoiceComposer; the region statuses come from composer-regions.ts.
 import * as React from "react";
-import { Platform, ScrollView, useWindowDimensions } from "react-native";
+import { Platform, ScrollView, View, useWindowDimensions } from "react-native";
 import { Minus, Plus } from "lucide-react-native";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
@@ -28,6 +28,8 @@ import {
   RAIL_MIN_WIDTH,
   editorPresentation,
   paperScaleForWidth,
+  popoverPosition,
+  type PopoverPosition,
 } from "@/components/invoices/composer/composer-view";
 import type { InvoiceComposerState } from "@/components/invoices/composer/useInvoiceComposer";
 import { InvoicePaper, type RenderRegion } from "@/components/invoices/paper/InvoicePaper";
@@ -40,6 +42,8 @@ import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
 const ZOOM_STEP = 0.1;
+const POPOVER_WIDTH = 440;
+const POPOVER_HEIGHT = 480;
 
 /** `line:<id>` shares the "line" label; every other id is its own label key. */
 function labelKeyOf(id: string): string {
@@ -58,11 +62,17 @@ export type ComposerPdfViewProps = {
 export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest }: ComposerPdfViewProps) {
   const { t, focusField, clearFocusField, lineItems } = composer;
   const icons = useIconColors();
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   const stage = useMeasuredWidth();
   const { template } = usePdfTemplate();
   const [openId, setOpenId] = React.useState<RegionId | null>(null);
   const [zoom, setZoom] = React.useState<number | null>(null);
+  const regionRefs = React.useRef<Record<string, { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null>>({});
+  const areaRef = React.useRef<{ measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null>(null);
+  const [popoverPos, setPopoverPos] = React.useState<PopoverPosition | null>(null);
+  const refFor = (id: string) => (node: unknown) => {
+    regionRefs.current[id] = node as never;
+  };
   const presentation = editorPresentation(width);
   const railBeside = width >= RAIL_MIN_WIDTH;
   const phone = presentation === "sheet";
@@ -123,6 +133,43 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     if (openRequest) setOpenId(openRequest.id);
   }, [openRequest]);
 
+  // Anchor the popover to the clicked region: under it, flipped above near the
+  // bottom edge of the window (falls back to the stage's top-right corner when
+  // the region cannot be measured).
+  React.useEffect(() => {
+    setPopoverPos(null);
+    if (!openId || presentation !== "popover") return;
+    const anchor = regionRefs.current[openId];
+    const area = areaRef.current;
+    if (!anchor?.measureInWindow || !area?.measureInWindow) return;
+    area.measureInWindow((cx, cy, cw) => {
+      anchor.measureInWindow!((ax, ay, aw, ah) => {
+        setPopoverPos(
+          popoverPosition({
+            anchor: { x: ax, y: ay, width: aw, height: ah },
+            container: { x: cx, y: cy, width: cw },
+            windowHeight,
+            popover: { width: POPOVER_WIDTH, height: POPOVER_HEIGHT },
+          })
+        );
+      });
+    });
+  }, [openId, presentation, windowHeight, scale]);
+
+  // Web: scroll the popover into view and move focus into it (Esc / Kész
+  // return focus to the region, see close()).
+  React.useEffect(() => {
+    if (!openId || presentation !== "popover" || Platform.OS !== "web" || typeof document === "undefined") return;
+    const timer = setTimeout(() => {
+      const panel = document.querySelector('[data-testid="composer-editor-popover"]') as HTMLElement | null;
+      if (!panel) return;
+      panel.scrollIntoView?.({ block: "nearest" });
+      const first = panel.querySelector("input, textarea, select, button, [tabindex='0']") as HTMLElement | null;
+      (first ?? panel).focus?.();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [openId, popoverPos, presentation]);
+
   // Esc closes the open editor (web).
   React.useEffect(() => {
     if (!openId || Platform.OS !== "web" || typeof document === "undefined") return;
@@ -138,6 +185,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     const red = state.status === "missing" || state.status === "error";
     return (
       <PaperRegion
+        ref={refFor(id)}
         id={id}
         label={t(labelKeyOf(id))}
         status={state.status}
@@ -223,7 +271,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         </Box>
 
         {/* The paper (one growing sheet) */}
-        <Box className="relative rounded-card bg-neutral-wash p-3">
+        <View ref={areaRef as never} collapsable={false} className="relative rounded-card bg-neutral-wash p-3">
           <ScrollView horizontal={scale * PAPER_DESIGN_WIDTH > stage.width && stage.measured} contentContainerClassName="items-start">
             <InvoicePaper
               content={content}
@@ -237,24 +285,26 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
           </ScrollView>
 
           {presentation === "popover" && openId ? (
-            <Box
+            <View
               role="dialog"
               accessibilityLabel={title}
               accessibilityViewIsModal
               testID="composer-editor-popover"
-              className="absolute right-4 top-4 z-30 max-h-[560px] w-[440px] max-w-full gap-3 rounded-menu border border-line-strong bg-surface p-4 shadow-menu"
+              className="absolute z-30 max-h-[560px] w-[440px] max-w-full gap-3 rounded-menu border border-line-strong bg-surface p-4 shadow-menu"
+              style={popoverPos ? { top: popoverPos.top, left: popoverPos.left } : { top: 16, right: 16 }}
             >
               <Heading className="text-sm font-semibold text-ink">{title}</Heading>
               <ScrollView keyboardShouldPersistTaps="handled" className="max-h-[420px]">
                 <RegionEditorBody id={openId} composer={composer} />
               </ScrollView>
               <Box className="flex-row justify-end">{done}</Box>
-            </Box>
+            </View>
           ) : null}
-        </Box>
+        </View>
 
         {/* Editor chrome: not printed */}
         <PaperRegion
+          ref={refFor("addLine")}
           id="addLine"
           label={t("composer.region.label.addLine")}
           status={addLineState}
@@ -265,6 +315,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
         </PaperRegion>
 
         <PaperRegion
+          ref={refFor("dispatch")}
           id="dispatch"
           label={t("composer.region.label.dispatch")}
           status="filled"
