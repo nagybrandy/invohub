@@ -1,6 +1,7 @@
 // lib/invoices/pdf-layout.ts
 // Layout helpers for readable invoice PDFs (no overlapping text).
 import type PDFDocument from "pdfkit";
+import { parseLogoDataUri } from "@/lib/invoices/paper/logo";
 import { documentFontNames } from "@/lib/invoices/pdf-fonts";
 import { normalizeHexColor } from "@/lib/invoices/pdf-template/defaults";
 
@@ -32,22 +33,13 @@ export function drawLogoBadge(
   doc.fillColor("#000000");
 }
 
+/**
+ * The PNG / JPEG bytes of a stored data: URI logo. Never fetches a URL (the
+ * server must not make requests while rendering a legal document), and SVG is
+ * not drawable by pdfkit - both return null so the caller draws the badge.
+ */
 export async function loadLogoImage(logoUrl?: string): Promise<Buffer | null> {
-  if (!logoUrl?.trim()) return null;
-
-  if (logoUrl.startsWith("data:")) {
-    const base64 = logoUrl.split(",")[1];
-    if (!base64) return null;
-    return Buffer.from(base64, "base64");
-  }
-
-  try {
-    const response = await fetch(logoUrl);
-    if (!response.ok) return null;
-    return Buffer.from(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
+  return parseLogoDataUri(logoUrl);
 }
 
 export function drawLogoImage(
