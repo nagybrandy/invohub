@@ -2089,6 +2089,8 @@ export default {
       yearly: "{{net}} + 27% ÁFA / év",
       gross: "bruttó {{gross}}",
       free: "0 Ft / hó",
+      vatMonthly: "+ 27% ÁFA / hó",
+      vatYearly: "+ 27% ÁFA / év",
       freeShort: "nincs havidíj",
       netNote: "Nettó árak, 27% ÁFA adódik hozzájuk.",
       yearlyCompare: "Havi fizetéssel {{amount}} / év lenne.",

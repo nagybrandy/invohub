@@ -2090,6 +2090,8 @@ export default {
       yearly: "{{net}} + 27% VAT / year",
       gross: "{{gross}} incl. VAT",
       free: "HUF 0 / month",
+      vatMonthly: "+ 27% VAT / month",
+      vatYearly: "+ 27% VAT / year",
       freeShort: "no monthly fee",
       netNote: "Prices are net; 27% VAT is added.",
       yearlyCompare: "Paying monthly would be {{amount}} / year.",
