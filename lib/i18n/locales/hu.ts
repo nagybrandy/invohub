@@ -1933,7 +1933,7 @@ export default {
       auth: {
         title: "Hitelesítés",
         body: "A hitelesítés API kulcspárral történik: egy nyilvános (`ih_pk_...`) és egy titkos (`ih_sk_...`) kulcsból áll. Létrehozni az alkalmazásban tudod: Beállítások → API kulcsok. Adj nevet a kulcsnak, generáld, és másold ki a titkos kulcsot, mert az csak egyszer jelenik meg. Ugyanitt vonhatod vissza a kulcsot; a visszavont kulcs azonnal érvénytelen.",
-        scope: "A kulcs a létrehozó felhasználó fiókjához kötődik (cégprofil, e-mail beállítások, NAV-beállítás), és a felhasználó minden v1 végpontját eléri; szűkebb jogosultságot nem lehet megadni. A végpontok csak a kulcshoz tartozó felhasználó adatait látják: másik felhasználó rekordjának azonosítójára mindig 404 a válasz.",
+        scope: "A teljes hozzáférésű kulcs (a Beállítások → API kulcsok oldalon létrehozott kulcs) a létrehozó felhasználó fiókjához kötődik (cégprofil, e-mail beállítások, NAV-beállítás), és a felhasználó minden v1 végpontját eléri. Az alkalmazás egyes integrációkhoz korlátozott hatókörű kulcsot is kiállíthat: az ilyen kulcs csak a saját hatóköréhez tartozó végpontokat éri el, minden mást `403` státusszal és `code: \"insufficientScope\"` kóddal utasít vissza (a `requiredScope` mező a szükséges hatókört nevezi meg, vagy `null`, ha a végpontot csak teljes hozzáférésű kulcs hívhatja). A végpontok csak a kulcshoz tartozó felhasználó adatait látják: másik felhasználó rekordjának azonosítójára mindig 404 a válasz.",
         bearer: "Ajánlott: Bearer fejléc, a két kulcs kettősponttal összefűzve.",
         custom: "Alternatíva: két külön fejléc.",
         secret: "A titkos kulcsot ne commitold, ne naplózd, és ne küldd lekérdezési paraméterben. A példák környezeti változókból olvassák a kulcsokat.",
@@ -1945,6 +1945,7 @@ export default {
         meaning: "Jelentés",
         s400: "Hibás JSON vagy érvénytelen mező. Az `error` megnevezi a hibát.",
         s401: "Hiányzó, hibás vagy visszavont API kulcs.",
+        s403: "Korlátozott hatókörű kulcs olyan végpontot hívott, amelyhez nincs jogosultsága (`code: \"insufficientScope\"`).",
         s404: "Az erőforrás nem létezik, vagy másik felhasználóé.",
         s409: "Állapotütközés: például nem draft számla módosítása, már konvertált díjbekérő, vagy még futó Idempotency-Key kérés.",
         s422: "A kérés érthető, de nem teljesíthető: például hiányzó vevőcím vagy hiányos cégprofil véglegesítéskor, illetve újrahasznált Idempotency-Key.",

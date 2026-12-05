@@ -1935,7 +1935,7 @@ export default {
       auth: {
         title: "Authentication",
         body: "Authentication uses an API key pair: a public key (`ih_pk_...`) and a secret key (`ih_sk_...`). Create one in the app under Settings → API keys. Name the key, generate it and copy the secret key, because it is shown only once. You can revoke a key on the same page; a revoked key stops working immediately.",
-        scope: "A key is tied to the account of the user who created it (company profile, email settings, NAV settings) and reaches every v1 endpoint of that user; narrower permissions cannot be set. Endpoints only see the key owner's data: the id of another user's record always returns 404.",
+        scope: "A full-access key (one created under Settings → API keys) is tied to the account of the user who created it (company profile, email settings, NAV settings) and reaches every v1 endpoint of that user. The app can also issue a restricted key for a specific integration: such a key reaches only the endpoints of its own scope and is refused everywhere else with `403` and `code: \"insufficientScope\"` (the `requiredScope` field names the scope that is needed, or is `null` when only a full-access key may call the endpoint). Endpoints only see the key owner's data: the id of another user's record always returns 404.",
         bearer: "Recommended: a Bearer header with the two keys joined by a colon.",
         custom: "Alternative: two separate headers.",
         secret: "Do not commit or log the secret key, and never send it in a query string. The examples read the keys from environment variables.",
@@ -1947,6 +1947,7 @@ export default {
         meaning: "Meaning",
         s400: "Invalid JSON or an invalid field. `error` names the problem.",
         s401: "Missing, wrong or revoked API key.",
+        s403: "A restricted key called an endpoint outside its scope (`code: \"insufficientScope\"`).",
         s404: "The resource does not exist or belongs to another user.",
         s409: "State conflict: for example editing a non-draft invoice, an already converted proforma, or a request with the same Idempotency-Key still running.",
         s422: "The request is understood but cannot be done: for example a missing buyer address or an incomplete company profile when finalizing, or a reused Idempotency-Key.",

@@ -33,7 +33,7 @@ Minden végpont: `{BASE_URL}/api/v1/...`
 3. Adj nevet az integrációnak, majd **Új kulcspár generálása**.
 4. Mentsd el a **secret key**-t — csak egyszer jelenik meg.
 
-A kulcs a bejelentkezett felhasználó számláihoz kötődik (cégprofil, e-mail beállítások, NAV adatok). **Minden végpont csak a kulcshoz tartozó user adatait éri el** — egy másik user rekordjára mutató id mindig `404`-et ad, soha nem `403`-at (nincs létezés-leak).
+A kulcs a bejelentkezett felhasználó számláihoz kötődik (cégprofil, e-mail beállítások, NAV adatok). **Minden végpont csak a kulcshoz tartozó user adatait éri el** — egy másik user rekordjára mutató id mindig `404`-et ad (nincs létezés-leak). A Beállítások → API kulcsok oldalon létrehozott kulcs teljes hozzáférésű; az alkalmazás integrációkhoz korlátozott hatókörű kulcsot is kiállíthat, ami a hatókörén kívüli végpontra `403` + `code: "insufficientScope"` választ kap.
 
 ### Kérés fejlécek
 
@@ -65,7 +65,7 @@ A `code` mező nem mindig van jelen (pl. egy egyszerű 404-nél elég az `error`
 | HTTP | Jelentés |
 |------|----------|
 | `400` | Validációs hiba / hibás JSON body |
-| `401` | Hiányzó, érvénytelen vagy visszavont/letiltott kulcs (a törzsben nincs `code`; a v1 végpontok soha nem adnak `403`-at) |
+| `401` | Hiányzó, érvénytelen vagy visszavont/letiltott kulcs (a törzsben nincs `code`; a `403` csak korlátozott hatókörű kulcsnál fordul elő: `insufficientScope`) |
 | `404` | Erőforrás nem található (ide tartozik: másik user rekordja) |
 | `409` | Állapotütközés (pl. nem-draft számla módosítása/törlése, dupla konverzió, még futó Idempotency-Key kérés) |
 | `422` | Érthető, de nem teljesíthető kérés (pl. hiányzó vevő cím vagy hiányos cégprofil véglegesítéskor, újrahasznált Idempotency-Key) |

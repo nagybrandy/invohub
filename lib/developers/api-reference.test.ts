@@ -6,20 +6,18 @@ import {
   API_BASE_URL,
   API_ENDPOINTS,
   API_ENDPOINT_GROUPS,
+  PUBLIC_API_ENDPOINTS,
+  PUBLIC_API_ENDPOINT_GROUPS,
   buildCurlSnippet,
   routeFileForPath,
 } from "@/lib/developers/api-reference";
 
 const V1_DIR = path.join(process.cwd(), "app", "api", "v1");
-// Routes that are deliberately NOT in the public developer docs: scoped
-// plugin-only endpoints, not yet shipped/gated (no public claims for them).
-const INTERNAL_V1_DIRS = [path.join("app", "api", "v1", "webshop")];
 const HTTP_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE"];
 
 function listRouteFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (INTERNAL_V1_DIRS.some((d) => full.endsWith(d))) return [];
     if (entry.isDirectory()) return listRouteFiles(full);
     return entry.name.endsWith("+api.ts") ? [full] : [];
   });
@@ -51,6 +49,32 @@ describe("developer API reference", () => {
       .sort();
     const documented = API_ENDPOINTS.map((e) => `${e.method} ${e.path}`).sort();
     expect(documented).toEqual(actual);
+  });
+
+  it("keeps every webshop endpoint gated as coming_soon and out of the public list", () => {
+    const webshop = API_ENDPOINTS.filter((e) => e.path.startsWith("/api/v1/webshop/"));
+    expect(webshop.map((e) => `${e.method} ${e.path}`).sort()).toEqual([
+      "GET /api/v1/webshop/orders",
+      "GET /api/v1/webshop/orders/{id}",
+      "GET /api/v1/webshop/orders/{id}/pdf",
+      "POST /api/v1/webshop/orders",
+      "POST /api/v1/webshop/orders/{id}/refund",
+      "POST /api/v1/webshop/ping",
+      "POST /api/v1/webshop/taxpayer-lookup",
+    ]);
+    for (const e of webshop) expect(e.status).toBe("coming_soon");
+    expect(PUBLIC_API_ENDPOINTS.some((e) => e.path.includes("/webshop/"))).toBe(false);
+    expect(PUBLIC_API_ENDPOINT_GROUPS.map((g) => g.id)).not.toContain("webshop");
+  });
+
+  it("every documented non-gated v1 route has a route file under app/api/v1", () => {
+    expect(PUBLIC_API_ENDPOINTS.length).toBeGreaterThan(0);
+    for (const e of PUBLIC_API_ENDPOINTS) {
+      expect(e.status ?? "live").toBe("live");
+      const file = routeFileForPath(e.path);
+      expect(file.startsWith("app/api/v1/")).toBe(true);
+      expect(fs.existsSync(path.join(process.cwd(), file))).toBe(true);
+    }
   });
 
   it("has unique ids, group membership and bilingual copy for every endpoint", () => {
