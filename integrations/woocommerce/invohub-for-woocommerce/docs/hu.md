@@ -12,7 +12,7 @@ Tartalom: [Követelmények](#követelmények) · [Telepítés](#telepítés) · 
 - WooCommerce 8.9 vagy újabb, aktiválva. Ez tartalmazza az Action Schedulert, amit a bővítmény a háttérben küldéshez használ; a beállítások oldalon látszik, elérhető-e.
 - A bővítmény jelzi a kompatibilitást a High-Performance Order Storage (HPOS) tárolással és a blokk-alapú kosár/pénztár oldallal.
 - InvoHub fiók, amelyben **tulajdonos vagy adminisztrátor** vagy (webshop-kapcsolatot csak ők hozhatnak létre és kezelhetnek), kitöltött cégprofillal. Hiányos cégprofil esetén a rendelések vázlatok maradnak.
-- A szervered tudjon kimenő HTTPS-kérést indítani a `https://app.invohub.hu` felé.
+- A szervered tudjon kimenő HTTPS-kérést indítani a `https://www.invohub.hu` felé.
 
 ## Telepítés
 
@@ -46,7 +46,7 @@ Minden beállítás a **WooCommerce → InvoHub számlázás → Beállítások*
 | Beállítás | Értékek | Alapérték | Mit csinál |
 |---|---|---|---|
 | API-kulcs | `ih_pk_...:ih_sk_...` | üres | Minden kérést ezzel hitelesít. Mentéskor üresen hagyva a tárolt kulcs megmarad. Felülírja a `wp-config.php`-beli `INVOHUB_API_KEY`. |
-| InvoHub címe | csak olvasható | `https://app.invohub.hu` | Nem beállítás. Teszt/staging környezethez a `wp-config.php`-ban add meg az `INVOHUB_API_BASE` állandót (csak https; sima http csak `localhost` és `.test` gépnévre). Minden más az alapértelmezésre esik vissza. |
+| InvoHub címe | csak olvasható | `https://www.invohub.hu` | Nem beállítás. Teszt/staging környezethez a `wp-config.php`-ban add meg az `INVOHUB_API_BASE` állandót (csak https; sima http csak `localhost` és `.test` gépnévre). Minden más az alapértelmezésre esik vissza. |
 | Számla készüljön, amikor a rendelés | Feldolgozás alatt / Teljesítve | Teljesítve | Melyik rendelésállapot indítja a küldést. |
 | Küldés | Automatikus / Kézi (gomb a rendelésen) | Automatikus | Kézi módban semmi nem megy ki, amíg meg nem nyomod a rendelés oldalán a gombot. |
 | Teszt mód | be / ki | **be** | Szárazfutás: az InvoHub csak ellenőrzi a rendelést. Lásd: [Teszt mód](#teszt-mód). |
@@ -101,7 +101,7 @@ Tartsd bekapcsolva a teszt módot, amíg a próbarendelések rendben nem néznek
 
 ## Az InvoHubnak küldött adatok
 
-Ez megegyezik a bővítmény `readme.txt` fájljának „External services” szakaszával. A bővítmény az InvoHub szolgáltatáshoz kapcsolódik (alapértelmezett cím: `https://app.invohub.hu`) a számlák létrehozásához.
+Ez megegyezik a bővítmény `readme.txt` fájljának „External services” szakaszával. A bővítmény az InvoHub szolgáltatáshoz kapcsolódik (alapértelmezett cím: `https://www.invohub.hu`) a számlák létrehozásához.
 
 - **Amikor a rendelés eléri a választott állapotot**, vagy megnyomod a rendelésen a gombot: rendelésazonosító, sorszám, állapot, dátumok (létrehozás, fizetés, teljesítés), pénznem, végösszeg és összes áfa, az árak bruttó/nettó jellege, a vevő megjegyzése, a tételek (név, cikkszám, mennyiség, összegek, adókulcs), kuponkódok és összegek, fizetési mód, annak neve és tranzakcióazonosítója, a vevő vezeték- és keresztneve, cégneve, adószáma és uniós adószáma, e-mail-címe, számlázási és szállítási címe, a bolt webcíme, a bővítmény verziója és a teszt mód jelzője.
 - **A pénztárban**, amikor a vevő magyar adószámot ír be: az adószám, a cég adóhatósági nyilvántartásban való kereséséhez.
@@ -109,7 +109,7 @@ Ez megegyezik a bővítmény `readme.txt` fájljának „External services” sz
 - **A „Kapcsolat tesztelése”** csak a bővítmény verzióját és a teszt mód jelzőjét küldi.
 - A kéréseket az API-kulcsod hitelesíti, amely csak az `Authorization` fejlécben megy ki. A kulcs a WordPress options táblában tárolódik (nem automatikusan betöltve), és soha nem látszik teljesen. A vevői számla-PDF a boltodon át streamelődik, lemezre nem íródik.
 
-Szolgáltató: InvoHub. Általános szerződési feltételek: `TODO(owner)`: ÁSZF webcíme. Adatkezelési tájékoztató: `TODO(owner)`: adatkezelési tájékoztató webcíme.
+Szolgáltató: InvoHub. Általános szerződési feltételek: <https://www.invohub.hu/aszf>. Adatkezelési tájékoztató: <https://www.invohub.hu/adatkezeles>.
 
 ## Hibaelhárítás
 
@@ -127,7 +127,7 @@ Szolgáltató: InvoHub. Általános szerződési feltételek: `TODO(owner)`: ÁS
 | `payloadTooLarge` (413) | A rendelés meghaladja a 256 KB-ot. | Nem próbálkozik újra; fordulj az ügyfélszolgálathoz. |
 | `orderInProgress` (409) | Ugyanazt a rendelést éppen feldolgozzák. | Automatikusan újrapróbálja. |
 | `rateLimited` (429), HTTP 5xx vagy hálózati hiba | Átmeneti. | Automatikusan újrapróbálja. |
-| „Could not reach InvoHub” | A tárhely tiltja a kimenő HTTPS-t, vagy DNS/TLS gond van. | Ellenőrizd a tűzfalat, és hogy a szerverről elérhető-e a `https://app.invohub.hu`. |
+| „Could not reach InvoHub” | A tárhely tiltja a kimenő HTTPS-t, vagy DNS/TLS gond van. | Ellenőrizd a tűzfalat, és hogy a szerverről elérhető-e a `https://www.invohub.hu`. |
 
 **Beragadt, sorban álló rendelések.** A rendelés **Sorban** állapotban maradhat, ha a háttérfeladatok nem futnak (letiltott vagy blokkolt WP-Cron, hibás Action Scheduler). Ha egy rendelés legalább 30 perce sorban áll, és nincs hozzá ütemezett feladat, a dobozában megjelenik a **Számla újraküldése** gomb. Először ellenőrizd, hogy a WordPress cron vagy egy valódi cron indítja-e a `wp-cron.php`-t, és nézd meg a **WooCommerce → Állapot → Ütemezett műveletek** listát (`invohub` csoport).
 

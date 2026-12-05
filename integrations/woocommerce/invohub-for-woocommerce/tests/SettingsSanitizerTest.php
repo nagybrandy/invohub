@@ -40,7 +40,7 @@ ihwc_test( 'Settings: allow-list sanitizers fall back to defaults', function () 
 } );
 
 ihwc_test( 'Settings: base URL must be https unless localhost or .test', function () {
-	assert_same( 'https://app.invohub.hu', Settings::validate_base_url( 'https://app.invohub.hu/' ) );
+	assert_same( 'https://www.invohub.hu', Settings::validate_base_url( 'https://www.invohub.hu/' ) );
 	assert_same( 'http://localhost:8081', Settings::validate_base_url( 'http://localhost:8081' ) );
 	assert_same( 'http://shop.test', Settings::validate_base_url( 'http://shop.test' ) );
 	assert_same( Settings::DEFAULT_BASE_URL, Settings::validate_base_url( 'http://evil.example' ) );

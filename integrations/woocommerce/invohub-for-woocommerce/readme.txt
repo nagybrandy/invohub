@@ -26,11 +26,11 @@ The plugin forwards completed or processing orders to your InvoHub account in th
 
 == External services ==
 
-This plugin connects to the InvoHub service (default address: https://app.invohub.hu) to create invoices.
+This plugin connects to the InvoHub service (default address: https://www.invohub.hu) to create invoices.
 
 **What is sent and when:** when an order reaches the status you chose (Processing or Completed), or when you press "Create invoice" on an order, the plugin sends the order data to InvoHub: order id, number, status, dates (created, paid, completed), currency, totals and total tax, whether prices include tax, the customer note, line items (name, SKU, quantity, amounts, tax rate), coupon codes and amounts, payment method, payment method title and transaction id, the buyer's first and last name, company name, tax number and EU VAT number, e-mail address, billing and shipping address, and your shop address, the plugin version and the test-mode flag. When a shopper enters a Hungarian tax number at the classic checkout, the number is sent to InvoHub (through your shop, never directly from the browser) to look up the company in the tax authority register. When an order is refunded or cancelled, the refund id, amount, currency and reason text are sent. "Test connection" sends only the plugin version and test-mode flag. Requests are authenticated with the API key you enter; the key is stored in your WordPress options table and never shown in full.
 
-**Service provider:** InvoHub. Terms of service: [TODO(owner): terms of service URL - placeholder, to be provided]. Privacy policy: [TODO(owner): privacy policy URL - placeholder, to be provided].
+**Service provider:** InvoHub. Terms of service: https://www.invohub.hu/aszf. Privacy policy: https://www.invohub.hu/adatkezeles.
 
 == Installation ==
 

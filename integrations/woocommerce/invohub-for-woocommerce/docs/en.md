@@ -12,7 +12,7 @@ Contents: [Requirements](#requirements) · [Install](#install) · [Connect a web
 - WooCommerce 8.9 or newer, active. It ships Action Scheduler, which the plugin uses for background sending. The settings page shows whether Action Scheduler is available.
 - The plugin declares compatibility with High-Performance Order Storage (HPOS) and with the block-based cart and checkout.
 - An InvoHub account where you are the **owner or an admin** (only those roles can create and manage webshop connections), with the company profile filled in. An incomplete company profile keeps orders as drafts.
-- Your server must be able to make outgoing HTTPS requests to `https://app.invohub.hu`.
+- Your server must be able to make outgoing HTTPS requests to `https://www.invohub.hu`.
 
 ## Install
 
@@ -46,7 +46,7 @@ All settings live under **WooCommerce → InvoHub számlázás → Settings**.
 | Setting | Values | Default | What it does |
 |---|---|---|---|
 | API key | `ih_pk_...:ih_sk_...` | empty | Authenticates every request. Leave the field empty on save to keep the stored key. Overridden by `INVOHUB_API_KEY` in `wp-config.php`. |
-| InvoHub address | read-only | `https://app.invohub.hu` | Not a setting. For staging, define `INVOHUB_API_BASE` in `wp-config.php` (https only; plain http only for `localhost` and `.test` hosts). Anything else falls back to the default. |
+| InvoHub address | read-only | `https://www.invohub.hu` | Not a setting. For staging, define `INVOHUB_API_BASE` in `wp-config.php` (https only; plain http only for `localhost` and `.test` hosts). Anything else falls back to the default. |
 | Create the invoice when the order is | Processing / Completed | Completed | The order status that triggers sending. |
 | Sending | Automatic / Manual (button on the order) | Automatic | In manual mode nothing is sent until you press the button on the order screen. |
 | Test mode | on / off | **on** | Dry run: InvoHub only checks the order. See [Test mode](#test-mode). |
@@ -101,7 +101,7 @@ Keep test mode on until the test orders look right, then switch it off. Orders t
 
 ## Data sent to InvoHub
 
-This matches the plugin's `readme.txt` ("External services"). The plugin connects to InvoHub (default `https://app.invohub.hu`) to create invoices.
+This matches the plugin's `readme.txt` ("External services"). The plugin connects to InvoHub (default `https://www.invohub.hu`) to create invoices.
 
 - **When an order reaches the status you chose**, or when you press the button on an order: order id, number, status, dates (created, paid, completed), currency, totals and total tax, whether prices include tax, the customer note, line items (name, SKU, quantity, amounts, tax rate), coupon codes and amounts, payment method, its title and transaction id, the buyer's first and last name, company name, tax number and EU VAT number, e-mail address, billing and shipping address, your shop address (URL), the plugin version and the test-mode flag.
 - **At checkout**, when a shopper enters a Hungarian tax number: the number, to look the company up in the tax-authority register.
@@ -109,7 +109,7 @@ This matches the plugin's `readme.txt` ("External services"). The plugin connect
 - **"Test connection"** sends only the plugin version and the test-mode flag.
 - Requests are authenticated with your API key, sent only in the `Authorization` header. The key is stored in the WordPress options table (not autoloaded) and never shown in full. Invoice PDFs for customers are streamed through your shop and are never written to disk.
 
-Service provider: InvoHub. Terms of service: `TODO(owner)`: terms of service URL. Privacy policy: `TODO(owner)`: privacy policy URL.
+Service provider: InvoHub. Terms of service: <https://www.invohub.hu/aszf>. Privacy policy: <https://www.invohub.hu/adatkezeles>.
 
 ## Troubleshooting
 
@@ -127,7 +127,7 @@ Service provider: InvoHub. Terms of service: `TODO(owner)`: terms of service URL
 | `payloadTooLarge` (413) | The order exceeds 256 KB. | Not retried; contact support. |
 | `orderInProgress` (409) | The same order is being processed. | Retried automatically. |
 | `rateLimited` (429) or HTTP 5xx or network error | Temporary. | Retried automatically. |
-| "Could not reach InvoHub" | Hosting blocks outgoing HTTPS, or DNS/TLS trouble. | Check the firewall and that `https://app.invohub.hu` is reachable from the server. |
+| "Could not reach InvoHub" | Hosting blocks outgoing HTTPS, or DNS/TLS trouble. | Check the firewall and that `https://www.invohub.hu` is reachable from the server. |
 
 **Stale queued orders.** An order can stay in **Queued** if background jobs do not run (WP-Cron disabled or blocked, Action Scheduler broken). If an order has been queued for 30 minutes or more and nothing is scheduled for it, its box shows **Resend to InvoHub**. First check that WordPress cron or a real cron job triggers `wp-cron.php`, and look at **WooCommerce → Status → Scheduled Actions** (group `invohub`).
 

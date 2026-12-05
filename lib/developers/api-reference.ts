@@ -63,7 +63,7 @@ export type ApiEndpoint = {
   errors: ApiError[];
 };
 
-export const API_BASE_URL = "https://app.invohub.hu";
+export const API_BASE_URL = "https://www.invohub.hu";
 
 export const API_ENDPOINT_GROUPS: { id: ApiEndpointGroupId; title: Localized }[] = [
   { id: "invoices", title: { hu: "Számlák", en: "Invoices" } },
@@ -792,7 +792,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       order: { id: "EXAMPLE_ORDER_1", number: "1001" },
       invoice: { id: "EXAMPLE_INVOICE_ID", number: null, status: "draft", currency: "HUF", grossTotal: 19050, pdfPath: null, nav: null },
       reasons: [{ code: "autoFinalizeDisabled", blocking: false }],
-      reviewUrl: "https://app.invohub.hu/invoices/webshop",
+      reviewUrl: "https://www.invohub.hu/invoices/webshop",
     }),
     errors: [
       { status: 400, code: "invalidJson", description: { hu: "A törzs nem JSON.", en: "The body is not JSON." } },

@@ -74,7 +74,7 @@ describe("DeveloperDocsScreen", () => {
     expect(text).toContain("demó vagy teszt mód");
     expect(text).toContain("A demó mód szimuláció: semmit nem küld a NAV-nak.");
     expect(text).not.toMatch(/[Dd]raft(ot|ból|nál|os)/);
-    expect(text).toContain("https://app.invohub.hu/api/v1/...");
+    expect(text).toContain("https://www.invohub.hu/api/v1/...");
   });
 
   it("shows the English copy when the language is English", () => {

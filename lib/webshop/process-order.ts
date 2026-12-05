@@ -49,7 +49,7 @@ export type ProcessResult = { status: number; body: unknown; headers?: Record<st
 
 /** Trusted app origin (never the request Host header). */
 export function webshopReviewUrl(env: Record<string, string | undefined>): string {
-  const base = (env.BETTER_AUTH_URL?.trim() || "https://app.invohub.hu").replace(/\/+$/, "");
+  const base = (env.BETTER_AUTH_URL?.trim() || env.EXPO_PUBLIC_AUTH_BASE_URL?.trim() || "https://www.invohub.hu").replace(/\/+$/, "");
   return `${base}/invoices/webshop`;
 }
 

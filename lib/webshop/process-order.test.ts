@@ -347,8 +347,14 @@ describe("reviewUrl", () => {
     expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://app.example.test/invoices/webshop");
   });
 
+  it("uses EXPO_PUBLIC_AUTH_BASE_URL when BETTER_AUTH_URL is unset", async () => {
+    const t = deps({ env: { EXPO_PUBLIC_AUTH_BASE_URL: "https://staging.example.test" } });
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), t.d);
+    expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://staging.example.test/invoices/webshop");
+  });
+
   it("falls back to the production app origin, never a request host", async () => {
     const res = await processWebshopOrder(CONNECTION, baseOrder(), deps().d);
-    expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://app.invohub.hu/invoices/webshop");
+    expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://www.invohub.hu/invoices/webshop");
   });
 });

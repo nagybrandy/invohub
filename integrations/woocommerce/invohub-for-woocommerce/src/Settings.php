@@ -23,8 +23,8 @@ class Settings {
 	const OPT_CONNECTION      = 'invohub_wc_connection';
 	const OPT_DB_VERSION      = 'invohub_wc_db_version';
 
-	/** TODO(owner): confirm the production API host (same host as the app). */
-	const DEFAULT_BASE_URL = 'https://app.invohub.hu';
+	/** Production API host (same host as the app). */
+	const DEFAULT_BASE_URL = 'https://www.invohub.hu';
 
 	const KEY_PATTERN = '/^ih_pk_[0-9a-f]{32}:ih_sk_[0-9a-f]{64}$/';
 
