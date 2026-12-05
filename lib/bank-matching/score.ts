@@ -1,9 +1,8 @@
 // lib/bank-matching/score.ts
 // Deterministic invoice↔transaction scoring; never auto-finalize uncertain matches.
 import {
-  compactRemittance,
-  normalizeInvoiceNumber,
   normalizePartyName,
+  remittanceContainsInvoiceNumber,
 } from "@/lib/bank-matching/normalize";
 import type {
   BankTransaction,
@@ -56,8 +55,9 @@ function confidenceFromScore(
   const hasExactName = reasons.includes("counterparty_exact");
 
   if (hasInvoiceRef && hasAmount) return "exact";
+  // Name + date without the invoice number is never "exact" (owner rule 2026-12-03).
   if (hasAmount && hasExactName && reasons.includes("date_in_window")) {
-    return "exact";
+    return "high";
   }
   if (score >= 80) return "high";
   if (score >= 55) return "medium";
@@ -75,7 +75,7 @@ export function scoreTransactionAgainstInvoice(
   let score = 0;
 
   const epsilon = amountEpsilon(transaction.currency);
-  const amountDiff = Math.abs(transaction.amount - invoice.totalAmount);
+  const amountDiff = Math.abs(transaction.amount - (invoice.outstandingAmount ?? invoice.totalAmount));
   if (amountDiff <= epsilon) {
     reasons.push("amount_equal");
     score += 45;
@@ -86,9 +86,7 @@ export function scoreTransactionAgainstInvoice(
     return null;
   }
 
-  const remittance = compactRemittance(transaction.remittanceInfo ?? "");
-  const invoiceRef = normalizeInvoiceNumber(invoice.invoiceNumber);
-  if (invoiceRef && remittance.includes(invoiceRef)) {
+  if (remittanceContainsInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
     reasons.push("invoice_number_in_remittance");
     score += 40;
   }

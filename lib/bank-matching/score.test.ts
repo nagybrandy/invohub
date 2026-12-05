@@ -41,13 +41,26 @@ describe("scoreTransactionAgainstInvoice", () => {
     );
   });
 
-  it("marks amount + exact name + date as exact without remittance", () => {
+  it("never returns exact without an invoice number: amount + name + date is high", () => {
     const candidate = scoreTransactionAgainstInvoice(
       { ...baseTx, remittanceInfo: undefined },
       invoice,
     );
-    expect(candidate?.confidence).toBe("exact");
-    expect(candidate?.autoFinalize).toBe(true);
+    expect(candidate?.confidence).toBe("high");
+    expect(candidate?.autoFinalize).toBe(false);
+  });
+
+  it("matches the invoice number on boundaries, not as a raw substring", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0014" };
+    const hit = (remittance: string) =>
+      scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: remittance }, inv)?.reasons.includes(
+        "invoice_number_in_remittance",
+      );
+    expect(hit("INV-2026-00147")).toBe(false);
+    expect(hit("inv 2026/0014 fizetes")).toBe(true);
+    expect(hit("Szamla INV-2026-0014")).toBe(true);
+    expect(hit("INV-2026-0014-1")).toBe(false);
+    expect(hit("1INV-2026-0014")).toBe(false);
   });
 
   it("keeps amount-only matches in review (not auto-finalize)", () => {

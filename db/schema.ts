@@ -697,6 +697,168 @@ export const exchangeRate = pgTable(
   ]
 );
 
+/**
+ * Phase 2 bank statement import (docs/plans/2026-12-04-bank-integration.md).
+ * One row per uploaded statement file (camt.053 / bank CSV).
+ */
+export const bankStatementImport = pgTable(
+  "bank_statement_import",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "camt053" | "csv" */
+    format: text("format").notNull(),
+    /** Bank id for CSV imports (otp, revolut, ...); null for camt.053. */
+    bank: text("bank"),
+    fileName: text("file_name"),
+    /** Transactions parsed / newly stored / skipped as duplicates. */
+    totalCount: integer("total_count").notNull().default(0),
+    newCount: integer("new_count").notNull().default(0),
+    duplicateCount: integer("duplicate_count").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("bank_statement_import_user_idx").on(table.userId)]
+);
+
+/**
+ * A normalized statement line. `dedupeKey` is the bank's own ref or a content
+ * hash (lib/bank-import/dedupe.ts); unique per user so re-importing the same
+ * file inserts nothing. `source` leaves room for provider-synced rows later.
+ */
+export const bankTransaction = pgTable(
+  "bank_transaction",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    importId: text("import_id").references(() => bankStatementImport.id, {
+      onDelete: "set null",
+    }),
+    /** "file" | "provider" */
+    source: text("source").notNull().default("file"),
+    dedupeKey: text("dedupe_key").notNull(),
+    bookingDate: text("booking_date").notNull(),
+    valueDate: text("value_date"),
+    /** Signed decimal; credits positive. */
+    amount: numeric("amount", { precision: 18, scale: 5 }).notNull(),
+    /** The user's own account (IBAN/BBAN) the line belongs to; "" when unknown. */
+    ownAccount: text("own_account").notNull().default(""),
+    currency: text("currency").notNull(),
+    counterpartyName: text("counterparty_name"),
+    counterpartyAccount: text("counterparty_account"),
+    remittanceUnstructured: text("remittance_unstructured"),
+    remittanceStructured: text("remittance_structured"),
+    bankRef: text("bank_ref"),
+    endToEndId: text("end_to_end_id"),
+    /** unmatched | needs_review | auto_confirmed | confirmed | ignored */
+    status: text("status").notNull().default("unmatched"),
+    /** "debit" | "user" when status = ignored */
+    ignoreReason: text("ignore_reason"),
+    ignoredAt: timestamp("ignored_at"),
+    ignoredByUserId: text("ignored_by_user_id"),
+    /** Part of a credit not applied to any invoice (overpayment). */
+    unallocatedAmount: numeric("unallocated_amount", { precision: 14, scale: 2 }),
+    /** referencesProforma | referencesCancelled */
+    hint: text("hint"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("bank_transaction_user_status_idx").on(table.userId, table.status),
+    index("bank_transaction_user_idx").on(table.userId),
+    index("bank_transaction_import_idx").on(table.importId),
+    uniqueIndex("bank_transaction_user_dedupe_unique_idx").on(
+      table.userId,
+      table.ownAccount,
+      table.dedupeKey
+    ),
+  ]
+);
+
+/**
+ * Candidate/decision linking a bank transaction to an invoice. Uncertain
+ * matches stay "pending" until a human decides; only exact, unambiguous
+ * matches may be auto-confirmed (decision "auto", decidedByUserId null).
+ */
+export const bankMatch = pgTable(
+  "bank_match",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => bankTransaction.id, { onDelete: "cascade" }),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoice.id, { onDelete: "cascade" }),
+    /** "exact" | "high" | "medium" | "low" (lib/bank-matching) */
+    confidence: text("confidence").notNull(),
+    score: integer("score").notNull().default(0),
+    /** "pending" | "confirmed" | "rejected" | "auto" */
+    decision: text("decision").notNull().default("pending"),
+    decidedByUserId: text("decided_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: timestamp("decided_at"),
+    /** Amount applied to the invoice (invoice currency). */
+    appliedAmount: numeric("applied_amount", { precision: 14, scale: 2 }),
+    appliedCurrency: text("applied_currency"),
+    /** full | partial | overpayment | split */
+    kind: text("kind"),
+    /** JSON array of match reasons. */
+    reasons: text("reasons"),
+    matcherVersion: text("matcher_version"),
+    /** Invoice state BEFORE this match was applied (for exact undo). */
+    prevInvoiceStatus: text("prev_invoice_status"),
+    prevPaidAmount: numeric("prev_paid_amount", { precision: 14, scale: 2 }),
+    prevPaidAt: timestamp("prev_paid_at"),
+    prevPaymentMethod: text("prev_payment_method"),
+    undoneAt: timestamp("undone_at"),
+    undoneByUserId: text("undone_by_user_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("bank_match_user_idx").on(table.userId),
+    uniqueIndex("bank_match_transaction_invoice_unique_idx").on(
+      table.transactionId,
+      table.invoiceId
+    ),
+  ]
+);
+
+/**
+ * Append-only audit trail for bank matching. Application code only ever
+ * INSERTs into this table — never UPDATE or DELETE.
+ */
+export const bankMatchEvent = pgTable(
+  "bank_match_event",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // Deliberately NO foreign key to bank_transaction: audit events must survive
+    // the deletion of a transaction. They still vanish with the user (cascade
+    // above) for account erasure.
+    transactionId: text("transaction_id").notNull(),
+    matchId: text("match_id"),
+    invoiceId: text("invoice_id"),
+    /** imported | auto_confirmed | confirmed | rejected | ignored | restored | undone */
+    action: text("action").notNull(),
+    /** system | user */
+    actor: text("actor").notNull(),
+    actorUserId: text("actor_user_id"),
+    /** JSON: amounts, reasons, gate inputs. */
+    detail: text("detail"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("bank_match_event_tx_idx").on(table.userId, table.transactionId)]
+);
+
 export const schema = {
   user,
   session,
@@ -720,6 +882,10 @@ export const schema = {
   apiKey,
   idempotencyKey,
   exchangeRate,
+  bankStatementImport,
+  bankTransaction,
+  bankMatch,
+  bankMatchEvent,
 };
 
 /**

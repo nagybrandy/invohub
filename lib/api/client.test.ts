@@ -110,4 +110,12 @@ describe("apiFetch — selected billing account", () => {
     await apiFetch("/api/invoices", { headers: { "x-invohub-account": "other-9999" } });
     expect(headersOfLastCall()["x-invohub-account"]).toBe("other-9999");
   });
+
+  it("does not force a JSON Content-Type on a FormData body (fetch sets the multipart boundary)", async () => {
+    mockFetchOnce(201, {});
+    const body = new FormData();
+    body.append("file", "x");
+    await apiFetch("/api/bank/imports", { method: "POST", body });
+    expect(Object.keys(headersOfLastCall()).map((k) => k.toLowerCase())).not.toContain("content-type");
+  });
 });

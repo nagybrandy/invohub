@@ -28,6 +28,12 @@ describe("routes", () => {
     expect(routes.admin).toBe("/admin");
   });
 
+  it("builds the bank statement routes under Számlák", () => {
+    expect(routes.bankStatement).toBe("/invoices/bank");
+    expect(routes.bankReview).toBe("/invoices/bank/review");
+    expect(routes.bankTransaction("t1")).toBe("/invoices/bank/t1");
+  });
+
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {
     expect(routes.settingsAppearance).toBe("/settings/appearance");
     expect(routes.settingsNav).toBe("/settings/nav");
