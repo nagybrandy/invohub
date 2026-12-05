@@ -7,7 +7,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: invohub-for-woocommerce\n"
-# TODO(owner): align wording with the Claude Design boards WooAdminSettings; .mo not compiled yet.
+# TODO(owner): align wording with the Claude Design boards WooAdminSettings; the .mo is compiled by build-zip.sh.
 
 msgid "InvoHub invoicing"
 msgstr "InvoHub számlázás"
