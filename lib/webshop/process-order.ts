@@ -47,6 +47,12 @@ export type ProcessDeps = {
 
 export type ProcessResult = { status: number; body: unknown; headers?: Record<string, string> };
 
+/** Trusted app origin (never the request Host header). */
+export function webshopReviewUrl(env: Record<string, string | undefined>): string {
+  const base = (env.BETTER_AUTH_URL?.trim() || "https://app.invohub.hu").replace(/\/+$/, "");
+  return `${base}/invoices/webshop`;
+}
+
 export const STALE_CLAIM_MS = 2 * 60_000;
 const LOOKUP_TIMEOUT_MS = 5_000;
 
@@ -299,7 +305,7 @@ export async function processWebshopOrder(
           order: { id: order.order.id, number: order.order.number ?? null },
           invoice: { ...invoiceSummary(invoice, mapped.grossTotal), nav: nav ? { status: nav.submission?.status ?? null } : null },
           reasons,
-          ...(state === "draft" ? { reviewUrl: "/invoices/webshop-review" } : {}),
+          ...(state === "draft" ? { reviewUrl: webshopReviewUrl(deps.env) } : {}),
         },
       };
     } catch (error) {

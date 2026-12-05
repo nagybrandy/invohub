@@ -28,8 +28,9 @@ export function OneTimeKey({ title, publicKey, secretKey, connected, showScopes,
       <SettingsNote tone="warn" testID="webshop-secret-once">
         {t("webshop.connect.secretOnce")}
       </SettingsNote>
-      <CopyableCredential label={t("webshop.connect.publicKeyLabel")} value={publicKey} />
-      <CopyableCredential label={t("webshop.connect.secretKeyLabel")} value={secretKey} hint={t("webshop.connect.pasteHint")} />
+      <Box testID="webshop-combined-key">
+        <CopyableCredential label={t("webshop.connect.combinedKeyLabel")} value={`${publicKey}:${secretKey}`} hint={t("webshop.connect.pasteHint")} />
+      </Box>
       {showScopes ? (
         <Box className="gap-3 sm:flex-row" testID="webshop-scope-list">
           <Box className="min-w-0 flex-1 gap-1">

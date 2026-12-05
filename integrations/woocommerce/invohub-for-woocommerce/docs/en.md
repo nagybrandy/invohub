@@ -27,14 +27,8 @@ If WooCommerce is not active, the plugin only shows an error notice in the admin
 
 1. In InvoHub open **Settings → Webshop kapcsolatok**. Only the workspace owner and admins can create connections; other roles see the list read-only.
 2. On the WooCommerce card press **Összekötés**. Enter the shop name and its `https://` web address, then press **Kulcs létrehozása**.
-3. InvoHub shows the key **once**: a public key (`ih_pk_...`) and a secret key (`ih_sk_...`). The secret cannot be retrieved later; if you lose it you must rotate the key (**Kulcs cseréje**), which invalidates the old one immediately. The key can only submit orders to this connection (and run the checkout tax-number lookup); it cannot list or download invoices or read your settings.
-4. In WordPress open **WooCommerce → InvoHub számlázás** and paste the key into **API key** (**API-kulcs**). **Important:** the plugin expects both parts in one field, joined by a colon, with the public key first:
-
-   ```
-   ih_pk_xxx:ih_sk_xxx
-   ```
-
-   InvoHub shows the two values separately, so type the colon yourself. A value that does not match this shape is rejected ("That does not look like an InvoHub API key. The previous key was kept.").
+3. InvoHub shows the key **once** as a single value in the form `ih_pk_xxx:ih_sk_xxx`, labelled "Key to paste into the plugin", with one **Másolás** (copy) button. The secret part cannot be retrieved later; if you lose it you must rotate the key (**Kulcs cseréje**), which invalidates the old one immediately. The key can only submit orders to this connection (and run the checkout tax-number lookup); it cannot list or download invoices or read your settings.
+4. In WordPress open **WooCommerce → InvoHub számlázás** and paste the copied value as it is into **API key** (**API-kulcs**). A value that does not have the right shape is rejected ("That does not look like an InvoHub API key. The previous key was kept.").
 5. Save, then press **Test connection** (**Kapcsolat tesztelése**). "Connection works." means the key is valid; InvoHub then flips the connection from "Várakozik az első kapcsolatra" to **Aktív**. "Invalid API key or disabled connection." means the key is wrong or the connection was disconnected. "Could not reach InvoHub. Try again later." is a network problem.
 
 Alternative: define the key in `wp-config.php` instead of the database:

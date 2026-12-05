@@ -792,7 +792,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       order: { id: "EXAMPLE_ORDER_1", number: "1001" },
       invoice: { id: "EXAMPLE_INVOICE_ID", number: null, status: "draft", currency: "HUF", grossTotal: 19050, pdfPath: null, nav: null },
       reasons: [{ code: "autoFinalizeDisabled", blocking: false }],
-      reviewUrl: "/invoices/webshop-review",
+      reviewUrl: "https://app.invohub.hu/invoices/webshop",
     }),
     errors: [
       { status: 400, code: "invalidJson", description: { hu: "A törzs nem JSON.", en: "The body is not JSON." } },

@@ -120,7 +120,10 @@ describe("WebshopSettingsScreen", () => {
     expect(mockCreate).toHaveBeenCalledWith({ platform: "woocommerce", name: "Minta Bolt", shopUrl: "minta.hu" });
     expect(has("webshop-one-time-key")).toBe(true);
     expect(has("webshop-secret-once")).toBe(true);
-    expect(JSON.stringify(tree.toJSON())).toContain("ih_sk_topsecret");
+    expect(JSON.stringify(tree.toJSON())).toContain("ih_pk_abc:ih_sk_topsecret");
+    // One combined, copyable value: no separate public/secret rows.
+    expect(all("webshop-combined-key").length).toBeGreaterThan(0);
+    expect(JSON.stringify(tree.toJSON())).not.toContain("Nyilvános kulcs");
     // Dismissing removes the secret from the screen for good.
     await press(all("webshop-key-done")[0]);
     expect(JSON.stringify(tree.toJSON())).not.toContain("ih_sk_topsecret");
@@ -143,7 +146,7 @@ describe("WebshopSettingsScreen", () => {
     await press(all("webshop-rotate-dialog-confirm")[0]);
     expect(mockRotate).toHaveBeenCalledWith("c1");
     expect(has("webshop-one-time-key")).toBe(true);
-    expect(JSON.stringify(tree.toJSON())).toContain("ih_sk_newsecret");
+    expect(JSON.stringify(tree.toJSON())).toContain("ih_pk_new:ih_sk_newsecret");
   });
 
   it("disconnecting needs the confirm dialog", async () => {

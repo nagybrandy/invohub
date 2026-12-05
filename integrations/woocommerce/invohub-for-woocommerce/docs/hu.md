@@ -27,14 +27,8 @@ Ha a WooCommerce nincs aktív, a bővítmény csak egy hibaüzenetet mutat az ad
 
 1. Az InvoHubban nyisd meg a **Beállítások → Webshop kapcsolatok** oldalt. Kapcsolatot csak a munkaterület tulajdonosa és az adminisztrátorok hozhatnak létre; a többi szerepkör csak olvashatja a listát.
 2. A WooCommerce kártyán nyomd meg az **Összekötés** gombot. Add meg a bolt nevét és `https://` webcímét, majd nyomd meg a **Kulcs létrehozása** gombot.
-3. Az InvoHub a kulcsot **csak egyszer** mutatja: egy nyilvános (`ih_pk_...`) és egy titkos (`ih_sk_...`) kulcsot. A titkos kulcs később nem kérhető le; ha elveszted, cserélni kell (**Kulcs cseréje**), amivel a régi azonnal érvénytelen lesz. A kulcs csak rendelést tud beküldeni ehhez a kapcsolathoz (és a pénztári adószám-ellenőrzést futtatni); számlákat nem listázhat és nem tölthet le, a beállításaidat nem olvashatja.
-4. WordPressben nyisd meg a **WooCommerce → InvoHub számlázás** oldalt, és illeszd be a kulcsot az **API-kulcs** mezőbe. **Fontos:** a bővítmény a két részt egyetlen mezőben, kettősponttal összefűzve várja, elöl a nyilvános kulccsal:
-
-   ```
-   ih_pk_xxx:ih_sk_xxx
-   ```
-
-   Az InvoHub a két értéket külön mutatja, ezért a kettőspontot te írd be. Ha az érték nem ilyen alakú, a bővítmény elutasítja („That does not look like an InvoHub API key. The previous key was kept.”).
+3. Az InvoHub a kulcsot **csak egyszer** mutatja, egyetlen `ih_pk_xxx:ih_sk_xxx` alakú értékként, „A bővítménybe másolandó kulcs” felirattal és egy **Másolás** gombbal. A titkos rész később nem kérhető le; ha elveszted, cserélni kell (**Kulcs cseréje**), amivel a régi azonnal érvénytelen lesz. A kulcs csak rendelést tud beküldeni ehhez a kapcsolathoz (és a pénztári adószám-ellenőrzést futtatni); számlákat nem listázhat és nem tölthet le, a beállításaidat nem olvashatja.
+4. WordPressben nyisd meg a **WooCommerce → InvoHub számlázás** oldalt, és a kimásolt értéket változtatás nélkül illeszd be az **API-kulcs** mezőbe. Ha az érték alakja nem megfelelő, a bővítmény elutasítja („That does not look like an InvoHub API key. The previous key was kept.”).
 5. Mentsd el, majd nyomd meg a **Kapcsolat tesztelése** gombot. „A kapcsolat működik.” esetén a kulcs érvényes, és az InvoHubban a kapcsolat „Várakozik az első kapcsolatra” állapotból **Aktív**ra vált. Az „Invalid API key or disabled connection.” hibás kulcsot vagy bontott kapcsolatot jelent; a „Could not reach InvoHub. Try again later.” hálózati hiba.
 
 Alternatíva: a kulcsot az adatbázis helyett a `wp-config.php`-ban is megadhatod:

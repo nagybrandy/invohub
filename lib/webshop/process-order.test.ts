@@ -339,3 +339,16 @@ describe("claim ownership and exactly-once draft creation", () => {
     expect(t.calls.finalize).toBe(0);
   });
 });
+
+describe("reviewUrl", () => {
+  it("is an absolute URL to the real review route, built from BETTER_AUTH_URL", async () => {
+    const t = deps({ env: { BETTER_AUTH_URL: "https://app.example.test/" } });
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), t.d);
+    expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://app.example.test/invoices/webshop");
+  });
+
+  it("falls back to the production app origin, never a request host", async () => {
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), deps().d);
+    expect((res.body as { reviewUrl: string }).reviewUrl).toBe("https://app.invohub.hu/invoices/webshop");
+  });
+});
