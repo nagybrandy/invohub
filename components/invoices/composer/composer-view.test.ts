@@ -4,6 +4,7 @@ import {
   PAPER_MAX_SCALE,
   hotspotHitSlop,
   nearestHotspotIndex,
+  tapPointInLayer,
   popoverPosition,
   daysBetween,
   editorPresentation,
@@ -224,5 +225,25 @@ describe("nearestHotspotIndex (touch)", () => {
 
   it("overlapping rects: the smaller one wins inside both", () => {
     expect(nearestHotspotIndex({ x: 5, y: 5 }, [{ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 10, h: 10 }])).toBe(1);
+  });
+});
+
+describe("tapPointInLayer (touch layer, native and web events)", () => {
+  it("uses locationX/Y when the platform gives them (native)", () => {
+    expect(tapPointInLayer({ nativeEvent: { locationX: 12, locationY: 34 } })).toEqual({ x: 12, y: 34 });
+  });
+
+  it("on web falls back to clientX/Y minus the layer's bounding box", () => {
+    const currentTarget = { getBoundingClientRect: () => ({ left: 100, top: 200 }) };
+    expect(tapPointInLayer({ nativeEvent: { clientX: 130, clientY: 245 }, currentTarget })).toEqual({ x: 30, y: 45 });
+  });
+
+  it("ignores NaN locations and uses offsetX/Y when there is no bounding box", () => {
+    expect(tapPointInLayer({ nativeEvent: { locationX: Number.NaN, locationY: Number.NaN, offsetX: 7, offsetY: 9 } })).toEqual({ x: 7, y: 9 });
+  });
+
+  it("returns null when the event carries no usable coordinates", () => {
+    expect(tapPointInLayer({ nativeEvent: {} })).toBeNull();
+    expect(tapPointInLayer({})).toBeNull();
   });
 });

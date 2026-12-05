@@ -174,6 +174,34 @@ export function parseVatSelectValue(value: string): { category: string; rate: nu
  * point is inside (the smaller one when several), else the nearest one within
  * `maxPx`. -1 when none is close. Pure.
  */
+type TapCoordinates = {
+  locationX?: number;
+  locationY?: number;
+  clientX?: number;
+  clientY?: number;
+  offsetX?: number;
+  offsetY?: number;
+};
+
+/**
+ * Where a press landed, in the tap layer's own px. Native gives
+ * locationX/Y; react-native-web click events don't, so on web it is the
+ * viewport point minus the layer's bounding box (offsetX/Y as a last resort).
+ */
+export function tapPointInLayer(event: {
+  nativeEvent?: TapCoordinates;
+  currentTarget?: unknown;
+}): { x: number; y: number } | null {
+  const n = event.nativeEvent ?? {};
+  const finite = (a?: number, b?: number): a is number => Number.isFinite(a) && Number.isFinite(b);
+  if (finite(n.locationX, n.locationY)) return { x: n.locationX, y: n.locationY as number };
+  const box = (event.currentTarget as { getBoundingClientRect?: () => { left: number; top: number } } | undefined)
+    ?.getBoundingClientRect?.();
+  if (box && finite(n.clientX, n.clientY)) return { x: n.clientX - box.left, y: (n.clientY as number) - box.top };
+  if (finite(n.offsetX, n.offsetY)) return { x: n.offsetX, y: n.offsetY as number };
+  return null;
+}
+
 export function nearestHotspotIndex(point: { x: number; y: number }, rects: readonly HotspotRect[], maxPx = 22): number {
   let best = -1;
   let bestDistance = Infinity;

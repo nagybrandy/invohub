@@ -33,6 +33,7 @@ import {
   PAPER_MAX_SCALE,
   RAIL_MIN_WIDTH,
   nearestHotspotIndex,
+  tapPointInLayer,
   editorPresentation,
   hotspotHitSlop,
   paperScaleForWidth,
@@ -227,8 +228,10 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
       return regionView(spot.id, spot.testID, spot.rect, slop, undefined, spot.testID !== `composer-region-${spot.id}`);
     });
     if (!phone) return nodes;
-    const onTap = (event: { nativeEvent: { locationX: number; locationY: number } }) => {
-      const hit = nearestHotspotIndex({ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }, here.map((o) => o.rect));
+    const onTap = (event: Parameters<typeof tapPointInLayer>[0]) => {
+      const point = tapPointInLayer(event);
+      if (!point) return;
+      const hit = nearestHotspotIndex(point, here.map((o) => o.rect));
       const spot = hit >= 0 ? here[hit] : undefined;
       if (!spot) return;
       if (spot.id === "seller" && (regions.regions.seller?.status ?? "filled") === "error") router.push(routes.settingsCompany);
