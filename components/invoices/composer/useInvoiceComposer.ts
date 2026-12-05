@@ -101,7 +101,7 @@ export function useInvoiceComposer({
   const { t } = useTranslation();
   const { clients, refresh: refreshClients } = useClients();
   const { products, refresh: refreshProducts } = useProducts();
-  const { company, loading: companyLoading } = useCompany();
+  const { company, loading: companyLoading, save: saveCompany } = useCompany();
   const { addOrUpdate, invoices: allInvoices } = useInvoices();
   // "Másolás korábbi számlából" (presentation only): the newest invoices the
   // list the composer already loads. Nothing about saving reads this.
@@ -847,6 +847,10 @@ export function useInvoiceComposer({
     draftInvoice,
     /** The already-loaded company — for the unsaved-draft preview's issuer block (INV, AC20). */
     company,
+    /** True until the company has loaded (the view preference is read from it). */
+    companyLoading,
+    /** Saves the company row — the composer view preference rides on it. */
+    saveCompany,
     /** True once loaded and missing a required field — gates the finalize buttons (see InvoiceComposer.tsx). */
     companyProfileIncomplete,
 

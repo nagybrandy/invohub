@@ -1,0 +1,300 @@
+// The composer's PDF view: every region of the in-app paper is a button that
+// opens that field's editor (popover on desktop, bottom sheet on a 375px
+// phone); empty required fields carry a red outline + "!" badge + an accessible
+// state that clear once the field is filled; locked regions point at Settings.
+import * as React from "react";
+import { useWindowDimensions } from "react-native";
+import TestRenderer, { act } from "react-test-renderer";
+import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
+import { ComposerPdfView } from "@/components/invoices/composer/ComposerPdfView";
+import { composerRegions } from "@/components/invoices/composer/composer-regions";
+import { addDaysIso } from "@/components/invoices/composer/useInvoiceComposer";
+import { routes } from "@/lib/navigation";
+
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("lucide-react-native", () => {
+  const { View } = require("react-native");
+  return new Proxy({}, { get: () => View });
+});
+jest.mock("react-native-safe-area-context", () => {
+  const { View } = require("react-native");
+  return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
+});
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("@/hooks/usePdfTemplate", () => ({
+  usePdfTemplate: () => ({ template: require("@/lib/invoices/pdf-template/defaults").DEFAULT_PDF_TEMPLATE }),
+}));
+
+// The editors' content has its own coverage; stub the heavy section components.
+jest.mock("@/components/invoices/composer/StepPartner", () => ({
+  StepPartner: () => {
+    const { View } = require("react-native");
+    return <View testID="editor-content-buyer" />;
+  },
+}));
+jest.mock("@/components/invoices/composer/StepDatesPayment", () => ({
+  StepDatesPayment: () => {
+    const { View } = require("react-native");
+    return <View testID="editor-content-dates" />;
+  },
+}));
+let lastLineRowProps: Record<string, unknown> = {};
+jest.mock("@/components/invoices/composer/LineItemRow", () => ({
+  LineItemRow: (props: Record<string, unknown>) => {
+    lastLineRowProps = props;
+    const { View } = require("react-native");
+    return <View testID="editor-content-line" />;
+  },
+}));
+jest.mock("@/components/ui/sheet", () => ({
+  Sheet: ({ open, children, footer, presentation }: { open: boolean; children: React.ReactNode; footer?: React.ReactNode; presentation?: string }) => {
+    const { View } = require("react-native");
+    return open ? (
+      <View testID="composer-editor-sheet" accessibilityHint={`presentation:${presentation}`}>
+        {children}
+        {footer}
+      </View>
+    ) : null;
+  },
+}));
+
+const mockWidth = useWindowDimensions as jest.Mock;
+const t = (key: string, opts?: Record<string, unknown>) => (opts ? `${key}:${JSON.stringify(opts)}` : key);
+const TODAY = new Date().toISOString().slice(0, 10);
+
+type Fields = {
+  clientName: string;
+  clientZip: string;
+  clientCity: string;
+  clientAddress: string;
+  description: string;
+  vatExempt: boolean;
+  focusField: string | null;
+};
+
+function makeComposer(f: Partial<Fields> = {}) {
+  const fields: Fields = {
+    clientName: "",
+    clientZip: "",
+    clientCity: "",
+    clientAddress: "",
+    description: "",
+    vatExempt: false,
+    focusField: null,
+    ...f,
+  };
+  const lineItems = [makeLineItem({ id: "l1", description: fields.description, unitPrice: 100 })];
+  const composer = {
+    t,
+    mode: "create" as const,
+    documentType: "invoice" as const,
+    documentTabsDisabled: false,
+    issueDate: TODAY,
+    fulfillmentDate: TODAY,
+    dueDate: addDaysIso(TODAY, 8),
+    paymentMethod: "transfer" as const,
+    currency: "HUF" as const,
+    language: "hu" as const,
+    exchangeRate: "",
+    clientName: fields.clientName,
+    clientZip: fields.clientZip,
+    clientCity: fields.clientCity,
+    clientAddress: fields.clientAddress,
+    clientCountry: "Magyarország",
+    clientTaxNumber: "",
+    clientEuVatNumber: "",
+    clientEmail: "",
+    emailOnSend: false,
+    lineItems,
+    products: [],
+    notes: "",
+    recentInvoices: [],
+    company: { name: "Acme Kft.", vatExempt: fields.vatExempt, address: "Fő u. 1.", city: "Budapest", zipCode: "1011" },
+    companyProfileIncomplete: false,
+    focusField: fields.focusField,
+    clearFocusField: jest.fn(),
+    draftInvoice: makeInvoice({
+      invoiceNumber: "",
+      status: "draft",
+      clientName: fields.clientName || "—",
+      lineItems,
+    }),
+    addLineItem: jest.fn(),
+    updateLineItem: jest.fn(),
+    removeLineItem: jest.fn(),
+    setNotes: jest.fn(),
+    setDocumentType: jest.fn(),
+  };
+  return composer;
+}
+
+type TestComposer = ReturnType<typeof makeComposer>;
+
+function regionsOf(c: TestComposer, attempted = false) {
+  return composerRegions({ ...(c as never), today: TODAY, attempted, company: c.company as never });
+}
+
+function render(c: TestComposer, { attempted = false, width = 1440 } = {}) {
+  mockWidth.mockReturnValue({ width, height: 900, scale: 1, fontScale: 1 });
+  const onOpenExactPdf = jest.fn();
+  const element = (next: TestComposer, att: boolean) => (
+    <ComposerPdfView composer={next as never} regions={regionsOf(next, att)} onOpenExactPdf={onOpenExactPdf} />
+  );
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(element(c, attempted));
+  });
+  return { tree, onOpenExactPdf, update: (next: TestComposer, att = attempted) => act(() => tree.update(element(next, att))) };
+}
+
+const find = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+  tree.root.findAll((n) => n.props?.testID === testID && typeof n.type === "string");
+const press = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+  act(() => {
+    tree.root.findAll((n) => n.props?.testID === testID && typeof n.props.onPress === "function")[0].props.onPress();
+  });
+
+beforeEach(() => {
+  mockPush.mockClear();
+  lastLineRowProps = {};
+});
+
+describe("ComposerPdfView — regions open their editor", () => {
+  it("clicking the buyer opens the buyer editor", () => {
+    const { tree } = render(makeComposer());
+    expect(find(tree, "composer-editor-popover")).toHaveLength(0);
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-popover")).toHaveLength(1);
+    expect(find(tree, "editor-content-buyer")).toHaveLength(1);
+  });
+
+  it("a date region opens the dates editor, a line opens the line editor", () => {
+    const { tree } = render(makeComposer());
+    press(tree, "composer-region-dueDate");
+    expect(find(tree, "editor-content-dates")).toHaveLength(1);
+    press(tree, "composer-region-line:l1");
+    expect(find(tree, "editor-content-line")).toHaveLength(1);
+    expect(find(tree, "editor-content-dates")).toHaveLength(0); // one editor at a time
+  });
+
+  it("'Kész' closes the editor", () => {
+    const { tree } = render(makeComposer());
+    press(tree, "composer-region-buyer");
+    press(tree, "composer-editor-done");
+    expect(find(tree, "composer-editor-popover")).toHaveLength(0);
+  });
+
+  it("a locked region shows the Settings link", () => {
+    const { tree } = render(makeComposer());
+    press(tree, "composer-region-seller");
+    expect(find(tree, "composer-locked-seller")).toHaveLength(1);
+    press(tree, "composer-locked-seller-link");
+    expect(mockPush).toHaveBeenCalledWith(routes.settingsCompany);
+  });
+
+  it("'+ Tétel' adds a line", () => {
+    const c = makeComposer();
+    const { tree } = render(c);
+    press(tree, "composer-region-addLine");
+    expect(c.addLineItem).toHaveBeenCalled();
+  });
+
+  it("'Pontos PDF megnyitása' opens the real PDF", () => {
+    const { tree, onOpenExactPdf } = render(makeComposer());
+    press(tree, "composer-open-exact-pdf");
+    expect(onOpenExactPdf).toHaveBeenCalled();
+  });
+
+  it("a failed Kiállítás (attempted + focusField) opens the first failing region", () => {
+    const { tree } = render(makeComposer({ focusField: "clientName" }), { attempted: true });
+    expect(find(tree, "editor-content-buyer")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — required fields are red, not colour only", () => {
+  it("an empty buyer and first line get the '!' badge, an accessible state and a message", () => {
+    const { tree } = render(makeComposer());
+    for (const id of ["buyer", "line:l1"]) {
+      expect(find(tree, `composer-region-badge-${id}`)).toHaveLength(1);
+      const button = tree.root.findAll((n) => n.props?.testID === `composer-region-${id}` && n.props.accessibilityLabel)[0];
+      expect(button.props.accessibilityLabel).toContain("composer.region.state.missing");
+      expect(find(tree, `composer-region-message-${id}`)).toHaveLength(1);
+    }
+    // a prefilled default is quiet: tag, no badge
+    expect(find(tree, "composer-region-badge-issueDate")).toHaveLength(0);
+    expect(find(tree, "composer-region-default-issueDate")).toHaveLength(1);
+  });
+
+  it("the badge clears once the field is filled", () => {
+    const empty = makeComposer();
+    const { tree, update } = render(empty);
+    expect(find(tree, "composer-region-badge-buyer")).toHaveLength(1);
+    update(makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" }));
+    expect(find(tree, "composer-region-badge-buyer")).toHaveLength(0);
+    expect(find(tree, "composer-region-badge-line:l1")).toHaveLength(0);
+  });
+
+  it("a name without an address is still red for Kiállítás", () => {
+    const { tree } = render(makeComposer({ clientName: "Acme", description: "Munka" }));
+    expect(find(tree, "composer-region-badge-buyer")).toHaveLength(1);
+  });
+
+  it("a failed attempt escalates every missing region to the error state", () => {
+    const { tree } = render(makeComposer(), { attempted: true });
+    const buyer = tree.root.findAll((n) => n.props?.testID === "composer-region-buyer" && n.props.accessibilityLabel)[0];
+    expect(buyer.props.accessibilityLabel).toContain("composer.region.state.error");
+    expect(find(tree, "composer-region-badge-line:l1")).toHaveLength(1);
+  });
+
+  it("the rail lists what is still needed and opens that region", () => {
+    const { tree } = render(makeComposer());
+    expect(find(tree, "composer-todo-buyer")).toHaveLength(1);
+    press(tree, "composer-todo-buyer");
+    expect(find(tree, "editor-content-buyer")).toHaveLength(1);
+  });
+
+  it("says everything is there when nothing is missing", () => {
+    const { tree } = render(
+      makeComposer({ clientName: "Acme", clientZip: "1011", clientCity: "Budapest", clientAddress: "Fő u. 1.", description: "Munka" })
+    );
+    expect(JSON.stringify(tree.toJSON())).toContain("composer.todo.allDone");
+  });
+});
+
+describe("ComposerPdfView — layout", () => {
+  it("at 375px an editor is a bottom sheet, not a popover", () => {
+    const { tree } = render(makeComposer(), { width: 375 });
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-popover")).toHaveLength(0);
+    const sheet = find(tree, "composer-editor-sheet");
+    expect(sheet).toHaveLength(1);
+    expect(sheet[0].props.accessibilityHint).toBe("presentation:sheet");
+  });
+
+  it("on desktop an editor is a popover, not a sheet", () => {
+    const { tree } = render(makeComposer(), { width: 1440 });
+    press(tree, "composer-region-buyer");
+    expect(find(tree, "composer-editor-sheet")).toHaveLength(0);
+    expect(find(tree, "composer-editor-popover")).toHaveLength(1);
+  });
+});
+
+describe("ComposerPdfView — AAM", () => {
+  it("the line editor has no ÁFA picker until 'Eltérés'", () => {
+    const { tree } = render(makeComposer({ vatExempt: true, description: "Munka" }));
+    press(tree, "composer-region-line:l1");
+    expect(lastLineRowProps.aam).toBe(true);
+    expect(find(tree, "composer-aam-line")).toHaveLength(1);
+    press(tree, "composer-aam-deviate");
+    expect(lastLineRowProps.aam).toBe(false);
+  });
+
+  it("a non-AAM line editor shows the ÁFA picker and no AAM line", () => {
+    const { tree } = render(makeComposer({ description: "Munka" }));
+    press(tree, "composer-region-line:l1");
+    expect(lastLineRowProps.aam).toBe(false);
+    expect(find(tree, "composer-aam-line")).toHaveLength(0);
+  });
+});

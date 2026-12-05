@@ -1,7 +1,11 @@
 // components/invoices/composer/composer-view.test.ts
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import {
+  PAPER_MAX_SCALE,
   daysBetween,
+  editorPresentation,
+  paperScaleForWidth,
+  resolveComposerView,
   highlightParts,
   parseVatSelectValue,
   previewPresentation,
@@ -85,5 +89,32 @@ describe("VAT select values", () => {
     expect(parseVatSelectValue("normal:27")).toEqual({ category: "normal", rate: 27 });
     expect(vatSelectValue("AAM", 0)).toBe("AAM");
     expect(parseVatSelectValue("AAM")).toEqual({ category: "AAM", rate: null });
+  });
+});
+
+describe("paperScaleForWidth", () => {
+  it("fits the 560px paper to a phone minus 24px of gutter", () => {
+    expect(paperScaleForWidth(375)).toBeCloseTo(0.627, 3);
+  });
+  it("is capped at 130% on wide stages", () => {
+    expect(paperScaleForWidth(1440)).toBe(PAPER_MAX_SCALE);
+  });
+});
+
+describe("editorPresentation", () => {
+  it("chooses bottom sheets at 375px and popovers on desktop", () => {
+    expect(editorPresentation(375)).toBe("sheet");
+    expect(editorPresentation(700)).toBe("sheet");
+    expect(editorPresentation(701)).toBe("popover");
+    expect(editorPresentation(1440)).toBe("popover");
+  });
+});
+
+describe("resolveComposerView", () => {
+  it("defaults to the PDF view and honours a stored table choice", () => {
+    expect(resolveComposerView(undefined)).toBe("pdf");
+    expect(resolveComposerView(null)).toBe("pdf");
+    expect(resolveComposerView("table")).toBe("table");
+    expect(resolveComposerView("junk")).toBe("pdf");
   });
 });

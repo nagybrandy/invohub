@@ -30,6 +30,8 @@ export type ComposerPageProps = {
    * frame height that fits the current presentation. Omit for no preview button.
    */
   renderPreview?: (args: { onClose: () => void; height: number }) => React.ReactNode;
+  /** Extra controls in the action bar, left of the preview button (the view switch). */
+  headerActions?: React.ReactNode;
   /** Rendered between the action bar and the sections (notices, banners). */
   notices?: React.ReactNode;
   /** The sections of the form. */
@@ -45,6 +47,7 @@ export function ComposerPage({
   breadcrumb,
   title,
   status,
+  headerActions,
   renderPreview,
   notices,
   children,
@@ -93,6 +96,7 @@ export function ComposerPage({
               </Heading>
               <HStack className="items-center gap-3">
                 {status && !phone ? <Box>{status}</Box> : null}
+                {headerActions}
                 {hasPreview ? (
                   <Button
                     variant="secondary"

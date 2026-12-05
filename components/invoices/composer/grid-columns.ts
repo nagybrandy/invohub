@@ -13,7 +13,7 @@
 export type LineItemLayout = "row" | "stacked";
 
 export type ComposerGridColumn = {
-  key: "description" | "quantity" | "unit" | "unitPrice" | "vat" | "total" | "actions";
+  key: "index" | "description" | "quantity" | "unit" | "unitPrice" | "vat" | "net" | "gross" | "total" | "actions";
   /** i18n key for the header label ("" for the delete column). */
   labelKey: string;
   /** Column width in px (the description column has none: it grows). */
@@ -32,19 +32,50 @@ export const COMPOSER_GRID_COLUMNS: ComposerGridColumn[] = [
   { key: "actions", labelKey: "", width: 34, className: "w-[34px] items-center" },
 ];
 
+/**
+ * The dense table view's columns (spec 2026-12-05 §2.5): `#` 28, Megnevezés
+ * (min 160), Menny. 64, Egység 68, Egységár 108, ÁFA 76, Nettó 108, Bruttó 116,
+ * delete 32. Nettó and Bruttó are read-only.
+ */
+export const DENSE_GRID_COLUMNS: ComposerGridColumn[] = [
+  { key: "index", labelKey: "composer.table.lineNumber", width: 28, className: "w-[28px]" },
+  { key: "description", labelKey: "invoices.lineItemEditor.description", className: "min-w-[160px] flex-1" },
+  { key: "quantity", labelKey: "invoices.lineItemEditor.quantity", width: 64, className: "w-[64px]" },
+  { key: "unit", labelKey: "invoices.lineItemEditor.unitShort", width: 68, className: "w-[68px]" },
+  { key: "unitPrice", labelKey: "invoices.lineItemEditor.unitPrice", width: 108, className: "w-[108px]" },
+  { key: "vat", labelKey: "invoices.fields.vat", width: 76, className: "w-[76px]" },
+  { key: "net", labelKey: "composer.table.net", width: 108, className: "w-[108px] items-end" },
+  { key: "gross", labelKey: "composer.table.gross", width: 116, className: "w-[116px] items-end" },
+  { key: "actions", labelKey: "", width: 32, className: "w-[32px] items-center" },
+];
+
+/** AAM users: no ÁFA, Nettó or Bruttó — one Összesen column (presentation only). */
+const DENSE_GRID_COLUMNS_AAM: ComposerGridColumn[] = [
+  ...DENSE_GRID_COLUMNS.filter((c) => ["index", "description", "quantity", "unit", "unitPrice"].includes(c.key)),
+  { key: "total", labelKey: "composer.table.total", width: 116, className: "w-[116px] items-end" },
+  DENSE_GRID_COLUMNS[DENSE_GRID_COLUMNS.length - 1],
+];
+
+export function denseColumns(aam: boolean): ComposerGridColumn[] {
+  return aam ? DENSE_GRID_COLUMNS_AAM : DENSE_GRID_COLUMNS;
+}
+
 /** Gap between the cells of a row, in px (gap-2). */
 export const GRID_COLUMN_GAP = 8;
 
 /** Container width from which each item is a single row (the design's 820px). */
 export const ROW_LAYOUT_MIN_WIDTH = 820;
 
+/** Dense table: the fixed columns + gaps + the 160px Megnevezés minimum (re-derived from DENSE_GRID_COLUMNS). */
+export const DENSE_ROW_LAYOUT_MIN_WIDTH = 824;
+
 /** Below this container width the line total moves to its own line and the cells shrink. */
 export const COMPACT_MAX_WIDTH = 560;
 
 /** Row layout when the measured container fits it; stacked otherwise (and while unmeasured: it cannot overflow). */
-export function lineItemLayoutForWidth(width: number | null): LineItemLayout {
+export function lineItemLayoutForWidth(width: number | null, dense = false): LineItemLayout {
   if (!width || width <= 0) return "stacked";
-  return width >= ROW_LAYOUT_MIN_WIDTH ? "row" : "stacked";
+  return width >= (dense ? DENSE_ROW_LAYOUT_MIN_WIDTH : ROW_LAYOUT_MIN_WIDTH) ? "row" : "stacked";
 }
 
 /** True for a narrow container: cells shrink and Összesen gets its own line. Unmeasured counts as narrow. */

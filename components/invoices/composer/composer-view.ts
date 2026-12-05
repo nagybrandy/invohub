@@ -1,7 +1,33 @@
 // components/invoices/composer/composer-view.ts
 // Pure presentation helpers of the single-page composer (redesign 2026-11):
 // nothing here touches the composer's state, validation or API payloads.
+import { isComposerView, type ComposerView } from "@/lib/companies/billing-settings";
 import type { Invoice } from "@/lib/invoices/types";
+import { LAYOUT } from "@/lib/theme/layout";
+
+/** The paper is designed as a 560px-wide box (lib/invoices/paper/tokens.ts). */
+export const PAPER_DESIGN_WIDTH = 560;
+/** Largest zoom of the PDF view's paper on a wide stage. */
+export const PAPER_MAX_SCALE = 1.3;
+/** The "Kiállításhoz még kell" rail sits beside the paper from this window width. */
+export const RAIL_MIN_WIDTH = 1100;
+
+/** Scale that fits the paper into a window of `windowWidth` (24px gutter), capped at 130%. */
+export function paperScaleForWidth(windowWidth: number): number {
+  return Math.min(PAPER_MAX_SCALE, (windowWidth - 24) / PAPER_DESIGN_WIDTH);
+}
+
+export type EditorPresentation = "popover" | "sheet";
+
+/** Phones (<= 700px) edit a region in a bottom sheet, wider windows in a popover. */
+export function editorPresentation(windowWidth: number): EditorPresentation {
+  return windowWidth <= LAYOUT.phoneMax ? "sheet" : "popover";
+}
+
+/** The stored view of a user; anything unknown (or not stored yet) is the PDF view. */
+export function resolveComposerView(stored: unknown): ComposerView {
+  return isComposerView(stored) ? stored : "pdf";
+}
 
 /** The page uses the side preview column from this window width (SPEC §3, wide). */
 export const PREVIEW_SIDE_MIN_WIDTH = 1100;
