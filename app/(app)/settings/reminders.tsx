@@ -2,6 +2,7 @@
 // Kiküldés és emlékeztetők: who an invoice e-mail goes to by default (the
 // company's invoiceEmailTo / invoiceEmailCc, moved here from the company page)
 // and the overdue-invoice reminder schedule (GET/POST /api/reminders).
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ButtonText } from "@/components/ui/button";
@@ -130,7 +131,7 @@ export default function RemindersSettingsScreen() {
   const max = Number(maxReminders) || 3;
 
   return (
-    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} testID="settings-reminders">
+    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} actions={<HelpLink />} testID="settings-reminders">
       {loading ? (
         <Text className={type.meta}>{t("common.loading")}</Text>
       ) : (

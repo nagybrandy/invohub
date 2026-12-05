@@ -2,6 +2,7 @@
 // Számlázófiókok és hozzáférés: switch between billing accounts, create a new
 // one, and — for the account you are in — invite an accountant or colleague,
 // change roles, withdraw access. The logout row closes the page.
+import { HelpLink } from "@/components/help/HelpLink";
 import * as React from "react";
 import { Platform } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -164,7 +165,7 @@ export default function AccessSettingsScreen() {
   const roleOptions = INVITABLE_ROLES.map((value) => ({ value, label: t(`accounts.roles.${value}`) }));
 
   return (
-    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} testID="settings-access">
+    <SettingsPage title={t(keys.title)} lead={t(keys.lead)} actions={<HelpLink />} testID="settings-access">
       <SettingsSheet>
         <SettingsSection
           title={t("accounts.yourAccounts")}
