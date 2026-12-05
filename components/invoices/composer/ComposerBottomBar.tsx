@@ -39,7 +39,7 @@ export function ComposerBottomBar({
       className="relative z-20 border-t border-line bg-surface px-4 pb-3 pt-3 tab:px-6"
       testID={testID}
     >
-      <Box className="mx-auto w-full max-w-[1240px] gap-3">
+      <Box className="w-full max-w-[1400px] gap-3">
         {error ? (
           <Text
             accessibilityRole="alert"
