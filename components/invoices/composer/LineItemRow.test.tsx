@@ -273,6 +273,14 @@ describe("LineItemRow — stacked (container < 820)", () => {
     expect(byTestID(tree.root, "lineItem-0-delete").length).toBeGreaterThan(0);
   });
 
+  it("never squeezes Egységár to nothing in a narrow editor: a minimum width, and the numbers wrap", () => {
+    const { tree } = render({ layout: "stacked" });
+    const numbers = byTestID(tree.root, "lineItem-0-numbers")[0]!;
+    expect(numbers.props.className).toContain("flex-wrap");
+    const price = byTestID(tree.root, "lineItem-0-unitPrice-box")[0]!;
+    expect(price.props.className).toContain("min-w-[96px]");
+  });
+
   it("labels the unit price with net or gross entry", () => {
     expect(texts(render({ layout: "stacked", priceMode: "net" }).tree)).toContain("invoices.lineItemEditor.priceNet");
     expect(texts(render({ layout: "stacked", priceMode: "gross" }).tree)).toContain("invoices.lineItemEditor.priceGross");
