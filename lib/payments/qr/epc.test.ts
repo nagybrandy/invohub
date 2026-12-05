@@ -46,6 +46,10 @@ describe("buildEpcQrPayload", () => {
     expect(codeOf({ amountEur: 1000000000 })).toBe("invalid_amount");
     expect(codeOf({ amountEur: 1.234 })).toBe("invalid_amount");
     expect(codeOf({ iban: "DE89370400440532013001" })).toBe("invalid_iban");
+    expect(codeOf({ iban: "BR1800360305000010009795493C1" })).toBe("invalid_iban"); // valid mod-97, non-SEPA
+    expect(codeOf({ beneficiaryName: "Иван Иванов" })).toBe("invalid_characters");
+    expect(codeOf({ beneficiaryName: "山田" })).toBe("invalid_characters");
+    expect(codeOf({ reference: "Invoice 🙂" })).toBe("invalid_characters");
     expect(codeOf({ bic: "bad" })).toBe("invalid_bic");
     expect(codeOf({ beneficiaryName: "n".repeat(71) })).toBe("field_too_long");
     expect(codeOf({ reference: "r".repeat(141) })).toBe("field_too_long");

@@ -8,11 +8,18 @@ const box = createSecretBox({
   keyEnv: "PAYMENT_CREDENTIALS_KEY",
   keyIdEnv: "PAYMENT_CREDENTIALS_KEY_ID",
   previousKeysEnv: "PAYMENT_CREDENTIALS_PREVIOUS_KEYS",
-  prefix: "pgs1",
+  prefix: "pgs2",
 });
 
-export const encryptPaymentSecret = box.encrypt;
-export const decryptPaymentSecret = box.decrypt;
+/** AAD context binding a secret to its row: payment_gateway:<companyId>:<provider>. */
+export function paymentSecretContext(companyId: string, provider: string): string {
+  return `payment_gateway:${companyId}:${provider}`;
+}
+
+export const encryptPaymentSecret = (plainText: string, companyId: string, provider: string) =>
+  box.encrypt(plainText, paymentSecretContext(companyId, provider));
+export const decryptPaymentSecret = (stored: string, companyId: string, provider: string) =>
+  box.decrypt(stored, paymentSecretContext(companyId, provider));
 export const isPaymentCredentialsEncryptionConfigured = box.isConfigured;
 export const isEncryptedPaymentSecret = box.isEncrypted;
 export const needsPaymentSecretReencryption = box.needsReencryption;

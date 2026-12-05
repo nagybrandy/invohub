@@ -28,6 +28,8 @@ export interface MnbQrInput {
   validUntil?: Date;
   /** Only HUF is supported; anything else throws. */
   currency?: string;
+  /** Clock for the validity check; defaults to the current time. Injectable for tests. */
+  now?: Date;
 }
 
 function budapestParts(d: Date): { stamp: string; offsetHours: number } {
@@ -49,10 +51,13 @@ function budapestParts(d: Date): { stamp: string; offsetHours: number } {
   return { stamp, offsetHours };
 }
 
-function formatValidity(d: Date | undefined): string {
+function formatValidity(d: Date | undefined, now: Date): string {
   if (d === undefined) return "";
   if (!(d instanceof Date) || Number.isNaN(d.getTime())) {
     throw new QrPayloadError("invalid_validity", "Érvénytelen érvényességi időpont.");
+  }
+  if (d.getTime() <= now.getTime()) {
+    throw new QrPayloadError("invalid_validity", "Az érvényességi időpont nem lehet a múltban.");
   }
   const { stamp, offsetHours } = budapestParts(d);
   // UNVERIFIED: doc §4.1 — "+<óra-offset>" rendered as "+1"/"+2" (no zero padding, no minutes), from the reference implementation's example.
@@ -92,7 +97,7 @@ export function buildMnbQrPayload(input: MnbQrInput): string {
     name,
     iban,
     `HUF${input.amountHuf}`,
-    formatValidity(input.validUntil),
+    formatValidity(input.validUntil, input.now ?? new Date()),
     "", // 9 payment situation id (optional)
     reference, // 10 közlemény
     "", // 11 shop id

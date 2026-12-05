@@ -5,7 +5,8 @@
 //
 // NOTE: lib/nav/credentials.ts keeps its own (older, gcm1/gcm2) implementation
 // untouched; this box is for new consumers (payment gateway secrets) and uses
-// the same scheme and parameters. Error messages never include plaintext or
+// the same scheme and parameters, plus AAD context binding: a value only
+// decrypts under the context it was encrypted with. Error messages never include plaintext or
 // stored values.
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
 
@@ -95,14 +96,15 @@ export function createSecretBox(config: SecretBoxConfig) {
     },
     currentKeyId,
     isEncrypted,
-    encrypt(plainText: string): string {
+    encrypt(plainText: string, context: string): string {
       const { id, key } = loadCurrent();
       const iv = randomBytes(IV_LENGTH);
       const cipher = createCipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
+      cipher.setAAD(Buffer.from(context, "utf8"));
       const ct = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
       return [prefix, id, iv.toString("base64"), cipher.getAuthTag().toString("base64"), ct.toString("base64")].join(":");
     },
-    decrypt(stored: string): string {
+    decrypt(stored: string, context: string): string {
       const parts = stored.split(":");
       if (parts.length !== 5 || parts[0] !== prefix) {
         throw new SecretBoxError("A tárolt titok formátuma nem a várt titkosított formátum.");
@@ -110,13 +112,17 @@ export function createSecretBox(config: SecretBoxConfig) {
       const [, kid, ivB64, tagB64, dataB64] = parts;
       const current = loadCurrent();
       const key = kid === current.id ? current.key : loadPrevious().get(kid);
-      if (!key) throw new SecretBoxError(`A(z) "${kid}" azonosítójú titkosítási kulcs nincs beállítva (${previousKeysEnv}).`);
+      if (!key) {
+        const shown = KEY_ID_PATTERN.test(kid) ? `"${kid}" azonosítójú` : "ismeretlen azonosítójú";
+        throw new SecretBoxError(`A(z) ${shown} titkosítási kulcs nincs beállítva (${previousKeysEnv}).`);
+      }
       const iv = Buffer.from(ivB64, "base64");
       const tag = Buffer.from(tagB64, "base64");
       if (iv.length !== IV_LENGTH || tag.length !== AUTH_TAG_LENGTH) throw new SecretBoxError(unreadable);
       try {
         const d = createDecipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
         d.setAuthTag(tag);
+        d.setAAD(Buffer.from(context, "utf8"));
         return Buffer.concat([d.update(Buffer.from(dataB64, "base64")), d.final()]).toString("utf8");
       } catch {
         throw new SecretBoxError(unreadable);

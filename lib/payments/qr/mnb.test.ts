@@ -1,6 +1,8 @@
 import { buildMnbQrPayload, QrPayloadError } from "./mnb";
 
+const NOW = new Date("2026-06-01T00:00:00Z");
 const base = {
+  now: NOW,
   beneficiaryBic: "OTPVHUHB",
   beneficiaryName: "Kovács János EV",
   account: "11773016-11111018",
@@ -78,5 +80,7 @@ describe("buildMnbQrPayload", () => {
     expect(codeOf({ reference: "a\nb" })).toBe("invalid_characters");
     expect(codeOf({ beneficiaryName: "a\u0000b" })).toBe("invalid_characters");
     expect(codeOf({ validUntil: new Date("nope") })).toBe("invalid_validity");
+    expect(codeOf({ validUntil: new Date("2026-05-31T00:00:00Z") })).toBe("invalid_validity");
+    expect(codeOf({ validUntil: NOW })).toBe("invalid_validity");
   });
 });

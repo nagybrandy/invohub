@@ -32,11 +32,26 @@ function expandLetters(s: string): string {
   return out;
 }
 
+const HU_WEIGHTS = [9, 7, 3, 1];
+
+/** Hungarian 9-7-3-1 weighted block check: digit sum must be divisible by 10. */
+function huBlockOk(digits: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) sum += Number(digits[i]) * HU_WEIGHTS[i % 4];
+  return sum % 10 === 0;
+}
+
+/** Block 1 (first 8 digits) and the remainder (8 or 16 digits) must each pass the check. */
+function huBbanOk(bban: string): boolean {
+  return huBlockOk(bban.slice(0, 8)) && huBlockOk(bban.slice(8));
+}
+
 export function isValidIban(raw: string | null | undefined): boolean {
   if (!raw) return false;
   const iban = normalizeIban(raw);
   if (!/^[A-Z]{2}[0-9]{2}[0-9A-Z]{11,30}$/.test(iban)) return false;
   if (iban.startsWith("HU") && iban.length !== 28) return false;
+  if (iban.startsWith("HU") && !huBbanOk(iban.slice(4))) return false;
   const rearranged = iban.slice(4) + iban.slice(0, 4);
   return mod97(expandLetters(rearranged)) === 1;
 }
@@ -50,6 +65,9 @@ export function huAccountToIban(raw: string): string {
   const digits = raw.replace(/[\s-]/g, "");
   if (!/^[0-9]{16}$|^[0-9]{24}$/.test(digits)) {
     throw new IbanError("invalid_hu_account", "A magyar számlaszám 16 vagy 24 számjegy kell legyen.");
+  }
+  if (!huBbanOk(digits)) {
+    throw new IbanError("invalid_hu_account", "A magyar számlaszám ellenőrző számjegye hibás.");
   }
   const bban = digits.length === 16 ? `${digits}00000000` : digits;
   // check digits: 98 - ((bban + "HU00") mod 97); H=17, U=30 -> "1730" + "00"

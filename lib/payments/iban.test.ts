@@ -41,6 +41,19 @@ describe("huAccountToIban", () => {
   });
 });
 
+describe("HU 9-7-3-1 check digits", () => {
+  it("rejects single-digit typos in either block", () => {
+    expect(() => huAccountToIban("11773017-11111018")).toThrow(IbanError);
+    expect(() => huAccountToIban("11773016-11111019")).toThrow(IbanError);
+    expect(() => huAccountToIban("11773016-11111018-00000001")).toThrow(IbanError);
+  });
+  it("rejects an IBAN whose mod-97 is right but BBAN check digit is wrong", () => {
+    const bban = "117730171111101800000000";
+    const check = 98 - Number(BigInt(`${bban}173000`) % BigInt(97));
+    expect(isValidIban(`HU${String(check).padStart(2, "0")}${bban}`)).toBe(false);
+  });
+});
+
 describe("toIbanFromAnyAccount", () => {
   it("passes a valid IBAN through normalised", () => {
     expect(toIbanFromAnyAccount("de89 3704 0044 0532 0130 00")).toBe("DE89370400440532013000");

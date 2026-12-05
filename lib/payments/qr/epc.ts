@@ -8,6 +8,24 @@ import { checkBic, checkSize, checkText, QrPayloadError } from "./common";
 
 export const EPC_QR_MAX_BYTES = 331;
 
+// SEPA scheme countries (EU/EEA + CH, GB, MC, SM, AD, VA, ME).
+// UNVERIFIED: doc §4.2 — list from general knowledge of the EPC register; recheck against the current EPC list of SEPA scheme countries.
+const SEPA_COUNTRIES = new Set(
+  "AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT MC NL NO PL PT RO SM SK SI ES SE CH GB AD VA ME".split(" ")
+);
+
+// Latin-script letters, digits, space and a conservative punctuation set.
+// UNVERIFIED: doc §4.2 — EPC069-12 allows a Latin UTF-8 subset; this is a stricter approximation.
+const EPC_TEXT = /^[\p{Script=Latin}\p{Nd} /\-?:().,'+&_#@!%*=;]*$/u;
+
+function checkEpcText(value: string | undefined, field: string, max: number, required: boolean): string {
+  const v = checkText(value, field, max, required);
+  if (!EPC_TEXT.test(v)) {
+    throw new QrPayloadError("invalid_characters", `${field} az EPC QR-ban nem engedélyezett karaktert tartalmaz.`);
+  }
+  return v;
+}
+
 export interface EpcQrInput {
   beneficiaryName: string;
   iban: string;
@@ -41,11 +59,11 @@ export function buildEpcQrPayload(input: EpcQrInput): string {
   }
 
   const bic = checkBic(input.bic, false);
-  const name = checkText(input.beneficiaryName, "A kedvezményezett neve", 70, true);
-  const reference = checkText(input.reference, "A közlemény", 140, false);
+  const name = checkEpcText(input.beneficiaryName, "A kedvezményezett neve", 70, true);
+  const reference = checkEpcText(input.reference, "A közlemény", 140, false);
 
   const iban = normalizeIban(input.iban ?? "");
-  if (!isValidIban(iban) || iban.length > 34) throw new QrPayloadError("invalid_iban", "Érvénytelen IBAN.");
+  if (!isValidIban(iban) || iban.length > 34 || !SEPA_COUNTRIES.has(iban.slice(0, 2))) throw new QrPayloadError("invalid_iban", "Érvénytelen IBAN.");
 
   const elements = [
     "BCD",
