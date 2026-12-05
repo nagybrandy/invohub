@@ -52,7 +52,7 @@ export async function findDeductedAdvanceIds(
  */
 export async function listOpenAdvances(
   userId: string,
-  target: { clientId?: string; clientName: string; currency: string },
+  target: { clientId?: string; clientName: string; clientTaxNumber?: string; currency: string },
   exceptInvoiceId?: string
 ): Promise<Invoice[]> {
   const rows = await db

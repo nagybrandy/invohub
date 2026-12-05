@@ -14,7 +14,7 @@ import type { Invoice } from "@/lib/invoices/types";
 export type PerformCreateFinalInvoiceResult =
   | { ok: true; invoice: Invoice }
   | { ok: false; reason: "not_found" }
-  | { ok: false; reason: "notAdvance" | "notIssued" | "currencyMismatch" | "partnerMismatch" }
+  | { ok: false; reason: "notAdvance" | "notIssued" | "currencyMismatch" | "partnerMismatch" | "exchangeRateMissing" }
   | { ok: false; reason: "already_deducted"; advanceInvoiceIds: string[] };
 
 function todayIsoDate(): string {
@@ -68,7 +68,7 @@ export type { OpenAdvanceOffer };
 
 export async function listOpenAdvanceOffers(
   userId: string,
-  target: { clientId?: string; clientName: string; currency: string },
+  target: { clientId?: string; clientName: string; clientTaxNumber?: string; currency: string },
   exceptInvoiceId?: string
 ): Promise<OpenAdvanceOffer[]> {
   const advances = await listOpenAdvances(userId, target, exceptInvoiceId);

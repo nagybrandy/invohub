@@ -63,7 +63,7 @@ describe("buildDeductionLines", () => {
     expect(totals.vatTotal).toBe(-27000);
   });
 
-  it("emits one line per VAT rate for a mixed-rate advance", () => {
+  it("emits one deduction line per advance line, so the deduction cancels each line exactly", () => {
     const lines = buildDeductionLines(
       advance({
         lineItems: [
@@ -73,10 +73,12 @@ describe("buildDeductionLines", () => {
         ],
       })
     );
-    expect(lines).toHaveLength(2);
-    const byRate = Object.fromEntries(lines.map((l) => [l.vatRate, l.unitPrice]));
-    expect(byRate[27]).toBe(-140000);
-    expect(byRate[5]).toBe(-50000);
+    expect(lines).toHaveLength(3);
+    expect(lines.map((l) => [l.vatRate, l.unitPrice])).toEqual([
+      [27, -100000],
+      [5, -50000],
+      [27, -40000],
+    ]);
     expect(lines.every((l) => l.advanceDeduction?.advanceInvoiceId === "adv-1")).toBe(true);
   });
 
@@ -168,12 +170,27 @@ describe("checkAdvanceDeductible", () => {
     expect(checkAdvanceDeductible(advance({ status: "cancelled" }), target)).toEqual({ ok: false, reason: "notIssued" });
   });
 
+  it("refuses a foreign-currency advance with no usable exchange rate (never deducted at rate 1)", () => {
+    expect(checkAdvanceDeductible(advance({ currency: "EUR", exchangeRate: undefined }), { ...target, currency: "EUR" })).toEqual({ ok: false, reason: "exchangeRateMissing" });
+    expect(checkAdvanceDeductible(advance({ currency: "EUR", exchangeRate: 0 }), { ...target, currency: "EUR" })).toEqual({ ok: false, reason: "exchangeRateMissing" });
+    expect(checkAdvanceDeductible(advance({ currency: "EUR", exchangeRate: 390 }), { ...target, currency: "EUR" })).toEqual({ ok: true });
+  });
+
+  it("without a client id matches the partner by tax number, not by name", () => {
+    const adv = (taxNumber?: string, name = "Acme Kft.") => advance({ clientId: undefined, clientName: name, clientTaxNumber: taxNumber });
+    const tgt = (taxNumber?: string, name = "Acme Kft.") => ({ clientName: name, clientTaxNumber: taxNumber, currency: "HUF" });
+    expect(checkAdvanceDeductible(adv("11111111-2-41"), tgt("22222222-2-41"))).toEqual({ ok: false, reason: "partnerMismatch" });
+    expect(checkAdvanceDeductible(adv("11111111-2-41", "Acme"), tgt("11111111241", "ACME Kft."))).toEqual({ ok: true });
+    expect(checkAdvanceDeductible(adv("11111111-2-41"), tgt(undefined))).toEqual({ ok: false, reason: "partnerMismatch" });
+    expect(checkAdvanceDeductible(adv(undefined, "Kiss Anna"), tgt(undefined, "kiss anna"))).toEqual({ ok: true });
+  });
+
   it("rejects a different currency or partner", () => {
     expect(checkAdvanceDeductible(advance({ currency: "EUR" }), target)).toEqual({ ok: false, reason: "currencyMismatch" });
     expect(checkAdvanceDeductible(advance({ clientId: "c2" }), target)).toEqual({ ok: false, reason: "partnerMismatch" });
   });
 
-  it("falls back to the partner name when no client id is linked", () => {
+  it("falls back to the partner name only when neither side has a tax number", () => {
     expect(checkAdvanceDeductible(advance({ clientId: undefined, clientName: " acme kft. " }), { clientName: "Acme Kft.", currency: "HUF" })).toEqual({ ok: true });
     expect(checkAdvanceDeductible(advance({ clientId: undefined, clientName: "Other" }), { clientName: "Acme Kft.", currency: "HUF" })).toEqual({ ok: false, reason: "partnerMismatch" });
   });

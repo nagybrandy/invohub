@@ -489,6 +489,7 @@ export function useInvoiceComposer({
     let cancelled = false;
     const query = new URLSearchParams({ clientName: clientName.trim(), currency });
     if (clientId) query.set("clientId", clientId);
+    if (clientTaxNumber.trim()) query.set("clientTaxNumber", clientTaxNumber.trim());
     if (invoice?.id) query.set("invoiceId", invoice.id);
     Promise.resolve(apiFetch<{ advances?: OpenAdvanceOffer[] }>(`/api/invoices/open-advances?${query.toString()}`))
       .then((data) => {
@@ -500,7 +501,7 @@ export function useInvoiceComposer({
     return () => {
       cancelled = true;
     };
-  }, [documentType, clientId, clientName, currency, invoice?.id, invoice?.status]);
+  }, [documentType, clientId, clientName, clientTaxNumber, currency, invoice?.id, invoice?.status]);
 
   const openAdvances = React.useMemo(() => {
     const deducted = new Set(lineItems.map((l) => l.advanceDeduction?.advanceInvoiceId).filter(Boolean));

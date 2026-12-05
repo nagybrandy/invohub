@@ -89,6 +89,7 @@ const ERROR_CODE_I18N_KEY: Record<string, string> = {
   notIssued: "invoices.finalInvoice.notDeductible",
   currencyMismatch: "invoices.finalInvoice.notDeductible",
   partnerMismatch: "invoices.finalInvoice.notDeductible",
+  exchangeRateMissing: "invoices.finalInvoice.notDeductible",
   proformaNotStornoable: "invoices.errors.proformaNotStornoable",
   advanceDeducted: "invoices.errors.advanceDeducted",
   // Defense in depth: the overflow menu already hides Revolut/Barion when

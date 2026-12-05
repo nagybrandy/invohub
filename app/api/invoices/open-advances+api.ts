@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const clientName = url.searchParams.get("clientName")?.trim() ?? "";
   const clientId = url.searchParams.get("clientId")?.trim() || undefined;
+  const clientTaxNumber = url.searchParams.get("clientTaxNumber")?.trim() || undefined;
   const currency = url.searchParams.get("currency")?.trim() || "HUF";
   const invoiceId = url.searchParams.get("invoiceId")?.trim() || undefined;
 
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
 
   const advances = await listOpenAdvanceOffers(
     session.user.id,
-    { clientId, clientName, currency },
+    { clientId, clientName, clientTaxNumber, currency },
     invoiceId
   );
   return jsonResponse({ advances });

@@ -48,7 +48,7 @@ export type AdvanceGuardDeps = {
  * deduction lines is returned as-is without touching the deps.
  */
 export async function resolveAdvanceDeductions(
-  invoice: Pick<Invoice, "id" | "documentType" | "clientId" | "clientName" | "currency" | "lineItems">,
+  invoice: Pick<Invoice, "id" | "documentType" | "clientId" | "clientName" | "clientTaxNumber" | "currency" | "lineItems">,
   deps: AdvanceGuardDeps
 ): Promise<InvoiceLineItem[]> {
   const submitted = deductionLines(invoice.lineItems);

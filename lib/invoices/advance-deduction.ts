@@ -14,7 +14,7 @@ import { createId } from "@/lib/id";
 import { dueDateSpanDays } from "@/lib/invoices/convert-proforma";
 import { documentLabels, type DocumentLocale } from "@/lib/invoices/document-labels";
 import { lineItemGrossTotal, lineItemNetTotal } from "@/lib/invoices/calculations";
-import { resolveExchangeRate } from "@/lib/invoices/exchange-rate";
+import { requiresExchangeRate, resolveExchangeRate } from "@/lib/invoices/exchange-rate";
 import type { Invoice, InvoiceLineItem } from "@/lib/invoices/types";
 
 /** "Előleg levonása – ELO-…" (hu) / "Advance deduction – …" (en). */
@@ -45,20 +45,14 @@ export function hasAdvanceDeductions(lineItems: InvoiceLineItem[]): boolean {
 }
 
 /**
- * Deduction lines for one advance: its net amount grouped by VAT treatment
- * (category + rate), negated. Quantity 1, unit price = -net, so a deduction's
- * VAT is exactly minus the advance's VAT at that rate.
+ * Deduction lines for one advance: ONE negative line per advance line (same
+ * net, VAT category and rate), so each deduction cancels exactly what that
+ * advance line reported — including the per-line HUF rounding NAV sums. A line
+ * with quantity 1 and unit price = -net keeps the VAT exactly minus the
+ * advance's. (Callers have already checked the advance with
+ * checkAdvanceDeductible, so a foreign-currency advance has a usable rate.)
  */
 export function buildDeductionLines(advance: Invoice): InvoiceLineItem[] {
-  const groups = new Map<string, { net: number; sample: InvoiceLineItem }>();
-  for (const item of advance.lineItems) {
-    const key = `${item.vatCategory}:${item.vatRate}`;
-    const net = lineItemNetTotal(item);
-    const existing = groups.get(key);
-    if (existing) existing.net += net;
-    else groups.set(key, { net, sample: item });
-  }
-
   const rate = resolveExchangeRate(advance);
   const snapshot = {
     advanceInvoiceId: advance.id,
@@ -68,14 +62,14 @@ export function buildDeductionLines(advance: Invoice): InvoiceLineItem[] {
     advanceExchangeRate: rate.ok ? rate.rate : 1,
   };
 
-  return Array.from(groups.values()).map(({ net, sample }) => ({
+  return advance.lineItems.map((item) => ({
     id: createId(),
     description: advanceDeductionLabel(advance.invoiceNumber, "hu"),
     quantity: 1,
-    unitPrice: -net,
-    vatRate: sample.vatRate,
-    vatCategory: sample.vatCategory,
-    vatExemptionReason: sample.vatExemptionReason,
+    unitPrice: -lineItemNetTotal(item),
+    vatRate: item.vatRate,
+    vatCategory: item.vatCategory,
+    vatExemptionReason: item.vatExemptionReason,
     advanceDeduction: { ...snapshot },
   }));
 }
@@ -111,9 +105,29 @@ export function summarizeFinalInvoice(lineItems: InvoiceLineItem[]): FinalInvoic
 
 export type AdvanceDeductibleResult =
   | { ok: true }
-  | { ok: false; reason: "notAdvance" | "notIssued" | "currencyMismatch" | "partnerMismatch" };
+  | {
+      ok: false;
+      reason: "notAdvance" | "notIssued" | "currencyMismatch" | "partnerMismatch" | "exchangeRateMissing";
+    };
 
 const normalizeName = (name: string | undefined) => (name ?? "").trim().toLowerCase();
+const normalizeTax = (tax: string | undefined) => (tax ?? "").replace(/\D/g, "");
+
+/**
+ * Same partner? By linked client id when both sides have one. Otherwise by
+ * tax number (a name is not an identity: two companies can share one); only
+ * when NEITHER side has a tax number (private buyers) does the exact name decide.
+ */
+function samePartner(
+  a: { clientId?: string; clientName: string; clientTaxNumber?: string },
+  b: { clientId?: string; clientName: string; clientTaxNumber?: string }
+): boolean {
+  if (a.clientId && b.clientId) return a.clientId === b.clientId;
+  const taxA = normalizeTax(a.clientTaxNumber);
+  const taxB = normalizeTax(b.clientTaxNumber);
+  if (taxA || taxB) return taxA !== "" && taxA === taxB;
+  return normalizeName(a.clientName) !== "" && normalizeName(a.clientName) === normalizeName(b.clientName);
+}
 
 /**
  * Whether `advance` may be deducted on a final invoice for `target`: an issued
@@ -122,19 +136,22 @@ const normalizeName = (name: string | undefined) => (name ?? "").trim().toLowerC
  * by name otherwise.
  */
 export function checkAdvanceDeductible(
-  advance: Pick<Invoice, "documentType" | "status" | "invoiceNumber" | "currency" | "clientId" | "clientName">,
-  target: { clientId?: string; clientName: string; currency: string }
+  advance: Pick<
+    Invoice,
+    "documentType" | "status" | "invoiceNumber" | "currency" | "exchangeRate" | "clientId" | "clientName" | "clientTaxNumber"
+  >,
+  target: { clientId?: string; clientName: string; clientTaxNumber?: string; currency: string }
 ): AdvanceDeductibleResult {
   if (advance.documentType !== "advance") return { ok: false, reason: "notAdvance" };
   if (advance.status === "draft" || advance.status === "cancelled" || !advance.invoiceNumber.trim()) {
     return { ok: false, reason: "notIssued" };
   }
   if (advance.currency !== target.currency) return { ok: false, reason: "currencyMismatch" };
-  const samePartner =
-    advance.clientId && target.clientId
-      ? advance.clientId === target.clientId
-      : normalizeName(advance.clientName) === normalizeName(target.clientName);
-  if (!samePartner) return { ok: false, reason: "partnerMismatch" };
+  // Deducting at an assumed rate of 1 would corrupt the HUF VAT base.
+  if (requiresExchangeRate(advance.currency) && !resolveExchangeRate(advance).ok) {
+    return { ok: false, reason: "exchangeRateMissing" };
+  }
+  if (!samePartner(advance, target)) return { ok: false, reason: "partnerMismatch" };
   return { ok: true };
 }
 
