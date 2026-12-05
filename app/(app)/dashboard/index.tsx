@@ -37,6 +37,7 @@ import {
 } from "@/lib/support/contact";
 import { breakpointForWidth, LAYOUT } from "@/lib/theme/layout";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
+import { useBankSummary } from "@/hooks/useBank";
 import { useDashboardSummary } from "@/hooks/useDashboardSummary";
 
 const CURRENCY = "HUF" as const;
@@ -44,6 +45,7 @@ const CURRENCY = "HUF" as const;
 export default function DashboardScreen() {
   const { t, i18n } = useTranslation();
   const { summary, draftCount, outstandingCount, loading, refresh } = useDashboardSummary();
+  const { needsReview: bankReviewCount } = useBankSummary();
   const { width: windowWidth } = useWindowDimensions();
   const breakpoint = breakpointForWidth(windowWidth);
   // The top row decides from its own (container) width, not the window: the
@@ -61,6 +63,7 @@ export default function DashboardScreen() {
     navFailedCount: summary.navFailedCount,
     overdueCount: summary.overdueCount,
     draftCount,
+    bankReviewCount,
   });
 
   function openList(status: InvoiceStatus | "all" | NextActionTarget) {
@@ -145,9 +148,11 @@ export default function DashboardScreen() {
       overdueCount={summary.overdueCount}
       overdueTotal={summary.overdueTotal}
       draftCount={draftCount}
+      bankReviewCount={bankReviewCount}
       loading={loading}
       onSelect={openList}
       onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
+      onOpenBank={() => router.push(routes.bankReview)}
     />
   );
 

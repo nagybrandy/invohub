@@ -75,6 +75,7 @@ function renderCard(props: Partial<Props> = {}) {
     draftCount: 0,
     onSelect: jest.fn(),
     onOpenInvoice: jest.fn(),
+    onOpenBank: jest.fn(),
     ...props,
   };
   let tree!: TestRenderer.ReactTestRenderer;
@@ -105,6 +106,29 @@ function collectText(node: TestRenderer.ReactTestInstance | string): string {
   return node.children.map(collectText).join("");
 }
 const textOf = (tree: TestRenderer.ReactTestRenderer, testID: string) => collectText(hosts(tree, testID)[0]);
+
+describe("NextActionsCard bank card", () => {
+  it("shows the bank card only when transfers wait, with the count in the title", () => {
+    const none = renderCard({ bankReviewCount: 0, draftCount: 1 });
+    expect(none.tree.root.findAllByProps({ testID: "next-step-bank" })).toHaveLength(0);
+
+    const { tree, props } = renderCard({ bankReviewCount: 3 });
+    expect(hosts(tree, "next-step-bank").length).toBeGreaterThan(0);
+    expect(JSON.stringify(tree.toJSON())).toContain("home.nextSteps.bank.title");
+    expect(JSON.stringify(tree.toJSON())).toContain("count");
+    expect(tree.root.findAllByProps({ testID: "next-actions-all-clear" })).toHaveLength(0);
+    press(tree, "next-step-bank-open");
+    expect(props.onOpenBank).toHaveBeenCalled();
+  });
+
+  it("lists the bank card after the NAV error and before the overdue card", () => {
+    const { tree } = renderCard({ navFailedCount: 1, bankReviewCount: 2, overdueCount: 1, overdueTotal: 10 });
+    const order = tree.root
+      .findAll((n) => typeof n.type === "string" && /^next-step-(nav|bank|overdue)$/.test(String(n.props.testID)))
+      .map((n) => n.props.testID);
+    expect(order).toEqual(["next-step-nav", "next-step-bank", "next-step-overdue"]);
+  });
+});
 
 describe("NextActionsCard", () => {
   it("shows one all-clear card and no badge when there is nothing to do", () => {
