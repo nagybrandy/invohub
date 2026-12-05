@@ -37,6 +37,10 @@ export type ProcessDeps = {
   getInvoice: (userId: string, id: string) => Promise<Invoice | null>;
   /** Removes a draft this request created but then lost the claim for (orphan cleanup). */
   deleteDraft: (userId: string, id: string) => Promise<void>;
+  /** Refund notices that reached InvoHub before this order did (parked, not yet applied). */
+  pendingRefunds?: (connectionId: string, orderId: string) => Promise<{ refundId: string }[]>;
+  /** Applies parked notices to the created link (records refundState) and removes them. */
+  applyPendingRefunds?: (link: LinkRecord, connectionId: string, orderId: string, notices: { refundId: string }[]) => Promise<void>;
   /** Hook for partner auto-save (see TODO above). */
   afterFinalize?: (userId: string, invoice: Invoice) => Promise<void>;
 };
@@ -221,6 +225,11 @@ export async function processWebshopOrder(
 
     try {
       const alreadyIssued = draft.status !== "draft";
+      // A refund/cancel that arrived first (parked, or recorded on this link while it was
+      // processing) keeps the order a draft and flags it: never auto-finalize a refunded order.
+      const parked = deps.pendingRefunds ? await deps.pendingRefunds(connection.id, order.order.id) : [];
+      const fresh = await store.findLink(connection.id, order.order.id);
+      const refundedEarly = !alreadyIssued && (parked.length > 0 || fresh?.refundState === "reported");
       const exchangeRateKnown = order.order.currency === "HUF" || (draft.exchangeRate ?? 0) > 0;
       const decision = decideOrder(order, mapped, {
         autoFinalizeEnabled: gate && !forceDraft,
@@ -231,6 +240,9 @@ export async function processWebshopOrder(
       });
 
       let reasons: ReviewReason[] = decision.reasons;
+      if (refundedEarly && !reasons.some((r) => r.code === "orderRefunded")) {
+        reasons = [...reasons, { code: "orderRefunded", blocking: false }];
+      }
       let invoice: Invoice = draft;
       let state: "finalized" | "draft" = "draft";
       let nav: NavAutoSubmitResult | null = null;
@@ -240,7 +252,7 @@ export async function processWebshopOrder(
         // A previous attempt already finalized it (resume): never finalize twice.
         state = "finalized";
         reasons = [];
-      } else if (decision.outcome === "finalize") {
+      } else if (decision.outcome === "finalize" && !refundedEarly) {
         const fin = await deps.finalize(userId, draft.id);
         if (fin.ok) {
           invoice = fin.invoice;
@@ -275,6 +287,7 @@ export async function processWebshopOrder(
         paidAt: order.order.paidAt ? new Date(order.order.paidAt) : null,
       });
       if (!completed) return inProgress(); // a newer owner took over; it finishes the job
+      if (parked.length > 0 && deps.applyPendingRefunds) await deps.applyPendingRefunds(link, connection.id, order.order.id, parked);
       await store.touchConnection(connection.id, { mode: order.mode, now, orderReceived: true });
 
       return {

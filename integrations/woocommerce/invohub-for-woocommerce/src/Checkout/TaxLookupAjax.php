@@ -45,11 +45,9 @@ class TaxLookupAjax {
 			wp_send_json( array( 'status' => 'invalid' ) );
 		}
 
-		$key  = 'ihwc_tl_' . md5( $this->caller_id() );
-		$hits = get_transient( $key );
-		$res  = Throttle::check( is_array( $hits ) ? $hits : array(), time() );
-		set_transient( $key, $res['hits'], Throttle::WINDOW );
-		if ( ! $res['allowed'] ) {
+		// Per visitor (session + address), then shop-wide so one crowd cannot burn the key's budget.
+		if ( ! $this->allow( 'ihwc_tl_' . md5( $this->caller_id() ), Throttle::LIMIT, Throttle::WINDOW )
+			|| ! $this->allow( 'ihwc_tl_global', Throttle::GLOBAL_LIMIT, Throttle::GLOBAL_WINDOW ) ) {
 			wp_send_json( array( 'status' => 'unavailable' ), 429 );
 		}
 
@@ -58,12 +56,36 @@ class TaxLookupAjax {
 	}
 
 	/**
-	 * Session id (if any) plus IP, hashed by the caller.
+	 * Register one hit against a transient-backed window.
+	 *
+	 * @param string $key    Transient key.
+	 * @param int    $limit  Max hits.
+	 * @param int    $window Window seconds.
+	 * @return bool Allowed.
+	 */
+	private function allow( $key, $limit, $window ) {
+		$hits = get_transient( $key );
+		$res  = Throttle::check( is_array( $hits ) ? $hits : array(), time(), $limit, $window );
+		set_transient( $key, $res['hits'], $window );
+		return $res['allowed'];
+	}
+
+	/**
+	 * Session id (if any) plus the connecting address. Forwarding headers are
+	 * client-controlled, so they count only when the owner opts in with the
+	 * INVOHUB_TRUST_PROXY constant or the invohub_wc_trust_proxy_headers filter.
 	 *
 	 * @return string
 	 */
 	private function caller_id() {
 		$session = ( function_exists( 'WC' ) && WC()->session ) ? (string) WC()->session->get_customer_id() : '';
-		return wp_salt( 'nonce' ) . '|' . $session . '|' . \WC_Geolocation::get_ip_address();
+		$trust   = ( defined( 'INVOHUB_TRUST_PROXY' ) && INVOHUB_TRUST_PROXY ) || (bool) apply_filters( 'invohub_wc_trust_proxy_headers', false );
+		$server  = array();
+		foreach ( array( 'REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ) as $k ) {
+			if ( isset( $_SERVER[ $k ] ) ) {
+				$server[ $k ] = sanitize_text_field( wp_unslash( $_SERVER[ $k ] ) );
+			}
+		}
+		return wp_salt( 'nonce' ) . '|' . $session . '|' . ClientIp::resolve( $server, $trust );
 	}
 }

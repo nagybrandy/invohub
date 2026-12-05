@@ -56,6 +56,10 @@ describe("POST /api/v1/webshop/taxpayer-lookup", () => {
     expect((await POST(req({ taxNumber: "12345676-2-41" }))).status).toBe(403);
   });
 
+  it("is never cached", async () => {
+    expect((await POST(req({ taxNumber: "12345676-2-41" }))).headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("has its own 30/min limit per key", async () => {
     for (let i = 0; i < 30; i++) expect((await POST(req({ taxNumber: "12345676-2-41" }))).status).toBe(200);
     const res = await POST(req({ taxNumber: "12345676-2-41" }));

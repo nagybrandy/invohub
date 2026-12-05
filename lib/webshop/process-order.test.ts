@@ -311,4 +311,31 @@ describe("claim ownership and exactly-once draft creation", () => {
     expect(await t.store.complete(old, { state: "draft" })).toBe(false);
     expect(await t.store.complete(fresh, { state: "draft" })).toBe(true);
   });
+
+  it("a refund parked before the order arrived keeps it a draft with orderRefunded and is applied", async () => {
+    const applied: unknown[] = [];
+    const { d, calls, links } = deps({
+      env: { WEBSHOP_AUTO_FINALIZE_ENABLED: "true" },
+      pendingRefunds: async () => [{ refundId: "r_1" }],
+      applyPendingRefunds: async (_l, c, o, n) => void applied.push([c, o, n]),
+    });
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), d);
+    expect(res.body).toMatchObject({ outcome: "draft" });
+    expect((res.body as { reasons: { code: string; blocking: boolean }[] }).reasons).toContainEqual({ code: "orderRefunded", blocking: false });
+    expect(calls.finalize).toBe(0);
+    expect(links.get("conn1/1241")?.state).toBe("draft");
+    expect(applied).toEqual([["conn1", "1241", [{ refundId: "r_1" }]]]);
+  });
+
+  it("a refund recorded on the processing link also forces a draft", async () => {
+    const t = deps({ env: { WEBSHOP_AUTO_FINALIZE_ENABLED: "true" } });
+    const realFind = t.store.findLink;
+    t.store.findLink = async (c, o) => {
+      const l = await realFind(c, o);
+      return l ? { ...l, refundState: "reported" } : l;
+    };
+    const res = await processWebshopOrder(CONNECTION, baseOrder(), t.d);
+    expect(res.body).toMatchObject({ outcome: "draft" });
+    expect(t.calls.finalize).toBe(0);
+  });
 });

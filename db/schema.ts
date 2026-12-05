@@ -700,6 +700,28 @@ export const webshopOrderLink = pgTable(
 );
 
 /**
+ * A shop refund/cancel notice that arrived before the order itself reached
+ * InvoHub. Applied (as `orderRefunded`, forcing a draft) when the order's draft
+ * is created, then deleted. Additive table; one row per (connection, order, refund id).
+ */
+export const webshopPendingRefund = pgTable(
+  "webshop_pending_refund",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    refundId: text("refund_id").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_pending_refund_uq").on(t.connectionId, t.externalOrderId, t.refundId),
+  ]
+);
+
+/**
  * Idempotency-Key replay store for the state-creating v1 endpoints (create,
  * finalize, storno, modify, convert, send — see lib/api/idempotency.ts). A
  * row is scoped to (userId, key); the same pair with a matching

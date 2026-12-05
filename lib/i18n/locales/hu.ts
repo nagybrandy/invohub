@@ -2042,6 +2042,8 @@ export default {
     // no access to the viewer's locale. Rendered at view time through
     // translateNotificationText(). See lib/notifications/i18n.ts.
     content: {
+      webshopRefundTitle: "A(z) {{order}} webshop-rendelést visszatérítették",
+      webshopRefundBody: "A(z) {{number}} számlát sztornózni kell. Nyisd meg a számlát - az InvoHub nem sztornóz automatikusan.",
       overdueInvoiceTitle: "Lejárt: {{number}}",
       overdueInvoiceBody: "{{clientName}} — a fizetési határidő lejárt.",
       invoiceSentTitle: "Fizetésre vár: {{number}}",
@@ -2163,6 +2165,10 @@ export default {
       blockedHint: "Előbb javítsd a piros jelzéseket (Szerkesztés), utána állítható ki.",
       issueConfirmTitle: "Kiállítod a számlát?",
       issueConfirmMessage: "A számla sorszámot kap, és a szokásos módon véglegesedik.",
+      refundsTitle: "Sztornó szükséges",
+      refundsLead: "Ezeket a rendeléseket a boltban visszatérítették. A számlát nem sztornóztuk automatikusan.",
+      refundRow: "{{order}} rendelés ({{shop}}) – {{number}} számla",
+      refundOpen: "Számla megnyitása",
       issueConfirmReasons: "Figyelj erre:",
       issueConfirmButton: "Kiállítás",
       discardConfirmTitle: "Elveted a vázlatot?",

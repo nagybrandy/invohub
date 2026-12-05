@@ -25,6 +25,10 @@ class CompanyFieldsValidator {
 		if ( ! $is_company || '' === $tax_number || TaxNumber::is_foreign( $tax_number ) ) {
 			return null;
 		}
+		if ( TaxNumber::is_eu_hu_format( $tax_number ) ) {
+			// EU VAT format (HU + 8 digits): validate the base checksum instead of a generic "malformed".
+			return null !== TaxNumber::eu_hu_base( $tax_number ) ? null : 'invalid_tax_number';
+		}
 		return TaxNumber::is_valid( $tax_number ) ? null : 'invalid_tax_number';
 	}
 }

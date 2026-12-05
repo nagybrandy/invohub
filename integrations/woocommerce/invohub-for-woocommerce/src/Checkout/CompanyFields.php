@@ -98,7 +98,7 @@ class CompanyFields {
 		$tax  = isset( $_POST['invohub_tax_number'] ) ? sanitize_text_field( wp_unslash( $_POST['invohub_tax_number'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$name = isset( $_POST['invohub_company_name'] ) ? sanitize_text_field( wp_unslash( $_POST['invohub_company_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$order->update_meta_data( '_invohub_is_company', '1' );
-		if ( TaxNumber::is_foreign( $tax ) ) {
+		if ( TaxNumber::is_foreign( $tax ) || TaxNumber::is_eu_hu_format( $tax ) ) {
 			$order->update_meta_data( '_invohub_eu_vat_number', strtoupper( preg_replace( '/\s+/', '', $tax ) ) );
 		} else {
 			$order->update_meta_data( '_invohub_tax_number', TaxNumber::format( $tax ) );
@@ -129,6 +129,7 @@ class CompanyFields {
 					'invalid'       => __( 'The tax number is not valid. Check the digits.', 'invohub-for-woocommerce' ),
 					'notFound'      => __( 'We could not find this tax number. You can still place the order.', 'invohub-for-woocommerce' ),
 					'unavailable'   => __( 'The tax register is not available now. You can still place the order.', 'invohub-for-woocommerce' ),
+					'euHu'          => __( 'Please enter the full tax number (12345678-1-23) so we can look the company up.', 'invohub-for-woocommerce' ),
 					'foreign'       => __( 'Foreign company: please fill in the details.', 'invohub-for-woocommerce' ),
 				),
 			)

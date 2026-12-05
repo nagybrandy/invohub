@@ -36,6 +36,20 @@ class SendOrderJob {
 			return;
 		}
 
+		// A cancelled or fully refunded order InvoHub never received must not become an invoice.
+		if ( SendGate::should_skip(
+			(string) $order->get_status(),
+			(float) $order->get_total(),
+			(float) $order->get_total_refunded(),
+			(string) $order->get_meta( '_invohub_state' )
+		) ) {
+			$order->update_meta_data( '_invohub_state', 'skipped' );
+			$order->add_order_note( __( 'InvoHub: not sent because the order was cancelled or fully refunded.', 'invohub-for-woocommerce' ) );
+			$order->save();
+			Logger::log( $order->get_id(), 'send', 'skipped', 0, '', 0 );
+			return;
+		}
+
 		$attempt = (int) $order->get_meta( '_invohub_attempts' ) + 1;
 		$payload = PayloadBuilder::build( ( new OrderAdapter() )->to_dto( $order ), Settings::payload_settings() );
 		if ( $force ) {

@@ -99,7 +99,18 @@ describe("listReview", () => {
     expect(out.items[1].blocking).toBe(true);
     expect(out.counts).toEqual({ euConsumerOss: 1, missingAddress: 1 });
     expect(mockGetInvoice).not.toHaveBeenCalled();
-    expect(calls.filter((c) => c.op === "select")).toHaveLength(2);
+    expect(calls.filter((c) => c.op === "select")).toHaveLength(3); // drafts, invoices, refund links
+  });
+
+  it("lists finalized, refunded links as storno-needed with the invoice number", async () => {
+    queue.push([]); // no drafts
+    queue.push([{ link: link({ id: "l9", invoiceId: "inv9", state: "finalized", externalOrderNumber: "#1228" }), connectionName: "Minta Bolt" }]);
+    queue.push([{ id: "inv9", invoiceNumber: "INV-2026-0139" }]);
+    const out = await listReview("u1", {});
+    expect(out.items).toEqual([]);
+    expect(out.refunds).toEqual([
+      { id: "l9", invoiceId: "inv9", shopName: "Minta Bolt", orderNumber: "#1228", invoiceNumber: "INV-2026-0139" },
+    ]);
   });
 
   it("drops a reason the edit resolved", async () => {

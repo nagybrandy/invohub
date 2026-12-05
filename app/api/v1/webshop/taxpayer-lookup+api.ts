@@ -4,8 +4,9 @@
 // credentials; 5 s timeout; its own 30/min limit per key. Company details are
 // returned only for ORGANIZATION taxpayers (see lib/webshop/taxpayer-lookup.ts).
 // The tax number is never logged.
-import { jsonApiResponse, requireApiKeyForV1 } from "@/lib/api/api-key-auth";
+import { requireApiKeyForV1 } from "@/lib/api/api-key-auth";
 import { checkRateLimit } from "@/lib/api/rate-limit";
+import { jsonNoStore } from "@/lib/webshop/no-store";
 import { isWebshopKeyScopes } from "@/lib/api-keys/scopes";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { companyDirectory } from "@/lib/company/directory";
@@ -23,23 +24,24 @@ export async function POST(request: Request) {
 
   const connection = isWebshopKeyScopes(auth.apiKey.scopes ?? null) ? await findConnectionByApiKeyId(auth.apiKey.id) : null;
   if (!connection) {
-    return jsonApiResponse({ error: "This API key has no webshop connection.", code: "noWebshopConnection" }, 403);
+    return jsonNoStore({ error: "This API key has no webshop connection.", code: "noWebshopConnection" }, 403);
   }
   if (connection.status === "disabled") {
-    return jsonApiResponse({ error: "This webshop connection is disabled.", code: "connectionDisabled" }, 403);
+    return jsonNoStore({ error: "This webshop connection is disabled.", code: "connectionDisabled" }, 403);
   }
 
   const limited = checkRateLimit(`webshop-taxpayer:${auth.apiKey.id}`, LIMIT, WINDOW_MS);
   if (!limited.allowed) {
-    return Response.json(
+    return jsonNoStore(
       { error: "Rate limit exceeded. Try again later.", code: "rateLimited" },
-      { status: 429, headers: { "Retry-After": String(Math.max(1, limited.retryAfterSeconds)) } }
+      429,
+      { "Retry-After": String(Math.max(1, limited.retryAfterSeconds)) }
     );
   }
 
   const body = (await request.json().catch(() => null)) as { taxNumber?: unknown } | null;
   if (!body || typeof body.taxNumber !== "string" || body.taxNumber.length > 64) {
-    return jsonApiResponse({ error: "taxNumber is required.", code: "validationFailed" }, 400);
+    return jsonNoStore({ error: "taxNumber is required.", code: "validationFailed" }, 400);
   }
 
   const company = await getCompanyByUserId(connection.userId);
@@ -50,5 +52,5 @@ export async function POST(request: Request) {
         allowProduction: isNavProductionEnabled(),
       }),
   });
-  return jsonApiResponse(result);
+  return jsonNoStore(result);
 }

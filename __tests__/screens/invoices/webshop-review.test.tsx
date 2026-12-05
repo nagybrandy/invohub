@@ -84,6 +84,20 @@ describe("WebshopReviewScreen", () => {
     expect(JSON.stringify(render().tree.toJSON())).toContain("webshop.review.emptyTitle");
   });
 
+  it("shows a separate storno-needed section whose button opens the invoice (never auto-storno)", () => {
+    mockState.refunds = [{ id: "l9", invoiceId: "inv9", shopName: "Minta Bolt", orderNumber: "#1228", invoiceNumber: "INV-2026-0139" }];
+    const { has, all } = render();
+    expect(has("webshop-refund-section")).toBe(true);
+    expect(has("webshop-refund-l9")).toBe(true);
+    act(() => all("webshop-refund-open-l9")[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith("/invoices/inv9");
+  });
+
+  it("hides the storno section when nothing was refunded", () => {
+    mockState.refunds = [];
+    expect(render().has("webshop-refund-section")).toBe(false);
+  });
+
   it("shows the order with its reason chip and a filter chip with a count", () => {
     const { has } = render();
     expect(has("webshop-review-l1")).toBe(true);

@@ -99,21 +99,24 @@ class RefundNotifier {
 		$result  = ( new Client() )->notify_refund( (string) $order->get_id(), $payload );
 		$order->update_meta_data( '_invohub_refund_attempts', $attempt );
 
-		if ( $result->ok || 404 === $result->status ) {
+		$next = RefundRetry::classify( $result->status, $result->retryable, $attempt, $result->retry_after );
+		if ( 'done' === $next['action'] ) {
 			$order->update_meta_data( '_invohub_refund_notified', '1' );
 			$order->update_meta_data( '_invohub_refund_attempts', 0 );
-			if ( $result->ok ) {
-				$order->add_order_note( __( 'InvoHub: refund reported - the storno must be done in InvoHub.', 'invohub-for-woocommerce' ) );
-			}
+			$dry = ! empty( $result->data['dryRun'] );
+			$order->add_order_note(
+				$dry
+					? __( 'InvoHub (test mode): refund check only, nothing was recorded.', 'invohub-for-woocommerce' )
+					: __( 'InvoHub: refund reported - the storno must be done in InvoHub.', 'invohub-for-woocommerce' )
+			);
 			$order->save();
 			Logger::log( $order->get_id(), 'refund', 'ok', $result->status, $result->code, $attempt );
 			return;
 		}
 
-		$delay = $result->retryable ? Backoff::delay( $attempt, $result->retry_after ) : null;
 		$order->save();
-		if ( null !== $delay && function_exists( 'as_schedule_single_action' ) ) {
-			as_schedule_single_action( time() + $delay, self::HOOK, array( $order->get_id(), $refund_id ), Dispatcher::GROUP );
+		if ( 'retry' === $next['action'] && function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action( time() + (int) $next['delay'], self::HOOK, array( $order->get_id(), $refund_id ), Dispatcher::GROUP );
 			Logger::log( $order->get_id(), 'refund', 'retry', $result->status, $result->code, $attempt );
 			return;
 		}

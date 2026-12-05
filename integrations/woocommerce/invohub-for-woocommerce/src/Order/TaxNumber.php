@@ -64,6 +64,34 @@ class TaxNumber {
 	}
 
 	/**
+	 * Shape of the Hungarian EU VAT number: HU + 8 digits.
+	 *
+	 * @param string $raw Raw input.
+	 * @return bool
+	 */
+	public static function is_eu_hu_format( $raw ) {
+		return 1 === preg_match( '/^HU\s*\d{8}$/i', trim( (string) $raw ) );
+	}
+
+	/**
+	 * The 8-digit base of a HU EU VAT number when its checksum digit is right, else null.
+	 *
+	 * @param string $raw Raw input.
+	 * @return string|null
+	 */
+	public static function eu_hu_base( $raw ) {
+		if ( ! self::is_eu_hu_format( $raw ) ) {
+			return null;
+		}
+		$base = self::normalize( $raw );
+		$sum  = 0;
+		foreach ( self::WEIGHTS as $i => $weight ) {
+			$sum += $weight * (int) $base[ $i ];
+		}
+		return ( ( 10 - ( $sum % 10 ) ) % 10 ) === (int) $base[7] ? $base : null;
+	}
+
+	/**
 	 * A VAT number with a non-HU country prefix (e.g. ATU12345678).
 	 *
 	 * @param string $raw Raw input.

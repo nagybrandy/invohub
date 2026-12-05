@@ -2,10 +2,11 @@
 // Webshop drafts awaiting review (Invoices > Webshopból érkezett).
 import * as React from "react";
 import { apiFetch } from "@/lib/api/client";
-import type { ReviewItem, ReviewList } from "@/lib/webshop/review";
+import type { ReviewItem, ReviewList, ReviewRefundItem } from "@/lib/webshop/review";
 
 export function useWebshopReview(reason?: string) {
   const [items, setItems] = React.useState<ReviewItem[]>([]);
+  const [refunds, setRefunds] = React.useState<ReviewRefundItem[]>([]);
   const [canAct, setCanAct] = React.useState(false);
   const [counts, setCounts] = React.useState<Record<string, number>>({});
   const [loading, setLoading] = React.useState(true);
@@ -18,6 +19,7 @@ export function useWebshopReview(reason?: string) {
       const query = reason ? `?reason=${encodeURIComponent(reason)}` : "";
       const data = await apiFetch<ReviewList & { canAct?: boolean }>(`/api/webshop/review${query}`);
       setItems(data.items);
+      setRefunds(data.refunds ?? []);
       setCounts(data.counts);
       setCanAct(data.canAct === true);
     } catch (e) {
@@ -51,5 +53,5 @@ export function useWebshopReview(reason?: string) {
     [refresh],
   );
 
-  return { items, counts, canAct, loading, error, refresh, issue, discard };
+  return { items, refunds, counts, canAct, loading, error, refresh, issue, discard };
 }

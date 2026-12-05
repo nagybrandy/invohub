@@ -25,7 +25,7 @@ import { type } from "@/lib/ui/type";
 export default function WebshopReviewScreen() {
   const { t } = useTranslation();
   const [reason, setReason] = React.useState<string | undefined>(undefined);
-  const { items, counts, canAct, loading, error, refresh, issue, discard } = useWebshopReview(reason);
+  const { items, refunds = [], counts, canAct, loading, error, refresh, issue, discard } = useWebshopReview(reason);
   const [issueTarget, setIssueTarget] = React.useState<ReviewItem | null>(null);
   const [discardTarget, setDiscardTarget] = React.useState<ReviewItem | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -124,6 +124,30 @@ export default function WebshopReviewScreen() {
     );
   }
 
+  const refundSection =
+    refunds.length > 0 ? (
+      <Box testID="webshop-refund-section" className="gap-2 rounded-card bg-surface p-4 shadow-card">
+        <Text className={`${type.body} font-semibold text-err`}>{t("webshop.review.refundsTitle")}</Text>
+        <Text className={`${type.body} text-muted`}>{t("webshop.review.refundsLead")}</Text>
+        {refunds.map((r) => (
+          <Box key={r.id} testID={`webshop-refund-${r.id}`} className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className={type.body}>
+              {t("webshop.review.refundRow", { order: r.orderNumber ?? "", number: r.invoiceNumber, shop: r.shopName })}
+            </Text>
+            <Button
+              testID={`webshop-refund-open-${r.id}`}
+              size="sm"
+              variant="secondary"
+              className="min-h-[44px]"
+              onPress={() => router.push(routes.invoiceDetail(r.invoiceId))}
+            >
+              <ButtonText>{t("webshop.review.refundOpen")}</ButtonText>
+            </Button>
+          </Box>
+        ))}
+      </Box>
+    ) : null;
+
   const nonBlocking = issueTarget?.reasons.filter((r) => !r.blocking) ?? [];
   const issueMessage = [
     t("webshop.review.issueConfirmMessage"),
@@ -136,6 +160,7 @@ export default function WebshopReviewScreen() {
     <ScreenLayout header={header}>
       {message ? <Text testID="webshop-review-error" className={`${type.body} text-err`}>{message}</Text> : null}
       {notice ? <Text testID="webshop-review-notice" className={`${type.body} text-warn`}>{notice}</Text> : null}
+      {refundSection}
       {filters}
       {body}
       <ConfirmDialog

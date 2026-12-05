@@ -2044,6 +2044,8 @@ export default {
     // no access to the viewer's locale. Rendered at view time through
     // translateNotificationText(). See lib/notifications/i18n.ts.
     content: {
+      webshopRefundTitle: "Webshop order {{order}} was refunded",
+      webshopRefundBody: "Storno needed for invoice {{number}}. Open it to cancel the invoice - InvoHub never cancels automatically.",
       overdueInvoiceTitle: "Overdue: {{number}}",
       overdueInvoiceBody: "{{clientName}} — payment past due date.",
       invoiceSentTitle: "Awaiting payment: {{number}}",
@@ -2164,6 +2166,10 @@ export default {
       blockedHint: "Fix the red flags first (Edit), then it can be issued.",
       issueConfirmTitle: "Issue the invoice?",
       issueConfirmMessage: "The invoice gets a number and is finalized the usual way.",
+      refundsTitle: "Storno needed",
+      refundsLead: "These orders were refunded in the shop. The invoice was not cancelled automatically.",
+      refundRow: "Order {{order}} ({{shop}}) - invoice {{number}}",
+      refundOpen: "Open invoice",
       issueConfirmReasons: "Keep in mind:",
       issueConfirmButton: "Issue",
       discardConfirmTitle: "Discard the draft?",

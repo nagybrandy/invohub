@@ -9,7 +9,7 @@ import { createInvoiceFromPayload } from "@/lib/invoices/create-from-payload";
 import { deleteDraftInvoiceById, finalizeInvoice, getInvoiceById, markInvoicePaid } from "@/lib/invoices/service";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
 import type { ProcessDeps } from "@/lib/webshop/process-order";
-import { webshopStore } from "@/lib/webshop/store";
+import { deletePendingRefunds, listPendingRefunds, recordRefund, webshopStore } from "@/lib/webshop/store";
 
 export function defaultProcessDeps(): ProcessDeps {
   return {
@@ -29,6 +29,15 @@ export function defaultProcessDeps(): ProcessDeps {
     markPaid: (userId, id, input) => markInvoicePaid(userId, id, input),
     autoSubmitNav: autoSubmitToNavOnFinalize,
     getInvoice: getInvoiceById,
+    pendingRefunds: listPendingRefunds,
+    applyPendingRefunds: async (link, connectionId, orderId, notices) => {
+      const ids = notices.map((n) => n.refundId).slice(-20);
+      await recordRefund(link.id, {
+        refundState: "reported",
+        refundPayload: { ...notices[notices.length - 1], refundIds: ids },
+      });
+      await deletePendingRefunds(connectionId, orderId);
+    },
     deleteDraft: async (userId, id) => {
       await deleteDraftInvoiceById(userId, id);
     },

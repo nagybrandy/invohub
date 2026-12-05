@@ -140,3 +140,15 @@ msgstr "InvoHub: visszatérítés jelezve – a sztornót az InvoHubban kell elv
 
 msgid "InvoHub: the draft was discarded"
 msgstr "InvoHub: a piszkozatot elvetették"
+
+msgid "InvoHub (test mode): refund check only, nothing was recorded."
+msgstr "InvoHub (teszt mód): csak ellenőrzés, a visszatérítés nem lett rögzítve."
+
+msgid "InvoHub: not sent because the order was cancelled or fully refunded."
+msgstr "InvoHub: nem lett elküldve, mert a rendelést lemondták vagy teljesen visszatérítették."
+
+msgid "Not sent (cancelled or fully refunded)"
+msgstr "Nem küldve (lemondva vagy teljesen visszatérítve)"
+
+msgid "Please enter the full tax number (12345678-1-23) so we can look the company up."
+msgstr "Add meg a teljes adószámot (12345678-1-23), hogy megkereshessük a céget."

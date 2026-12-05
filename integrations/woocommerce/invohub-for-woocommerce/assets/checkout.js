@@ -71,6 +71,7 @@
 		clearTimeout( timer );
 		seq++;
 		if ( raw === '' ) { status( '' ); return; }
+		if ( /^hu\s*\d{8}$/i.test( raw ) ) { status( cfg.text.euHu ); return; }
 		if ( foreign( raw ) ) { status( cfg.text.foreign ); return; }
 		if ( ! localValid( raw ) ) { status( cfg.text.invalid ); return; }
 		// Debounced 600 ms; only a locally valid number is sent.

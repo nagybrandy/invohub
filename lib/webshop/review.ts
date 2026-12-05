@@ -30,8 +30,19 @@ export type ReviewItem = {
   createdAt: string;
 };
 
+/** A finalized invoice whose shop order was refunded/cancelled: the merchant must storno it by hand. */
+export type ReviewRefundItem = {
+  id: string;
+  invoiceId: string;
+  shopName: string;
+  orderNumber: string | null;
+  invoiceNumber: string;
+};
+
 export type ReviewList = {
   items: ReviewItem[];
+  /** Finalized invoices needing a manual storno ("Sztornó szükséges"). Never auto-stornoed. */
+  refunds: ReviewRefundItem[];
   /** Reason code -> number of listed drafts carrying it (unfiltered). */
   counts: Record<string, number>;
   total: number;
@@ -112,6 +123,38 @@ async function setLinkState(userId: string, linkId: string, state: "finalized" |
     .where(and(eq(webshopOrderLink.id, linkId), eq(webshopOrderLink.userId, userId)));
 }
 
+async function loadRefundItems(userId: string): Promise<ReviewRefundItem[]> {
+  const rows = ((await db
+    .select({ link: webshopOrderLink, connectionName: webshopConnection.name })
+    .from(webshopOrderLink)
+    .innerJoin(webshopConnection, eq(webshopConnection.id, webshopOrderLink.connectionId))
+    .where(
+      and(
+        eq(webshopOrderLink.userId, userId),
+        eq(webshopOrderLink.state, "finalized"),
+        eq(webshopOrderLink.refundState, "reported"),
+      ),
+    )
+    .orderBy(desc(webshopOrderLink.updatedAt))
+    .limit(REVIEW_LIMIT)) ?? []) as { link: typeof webshopOrderLink.$inferSelect; connectionName: string }[];
+  const ids = rows.map((r) => r.link.invoiceId).filter((id): id is string => Boolean(id));
+  if (ids.length === 0) return [];
+  const numbers = ((await db
+    .select({ id: invoiceTable.id, invoiceNumber: invoiceTable.invoiceNumber })
+    .from(invoiceTable)
+    .where(and(eq(invoiceTable.userId, userId), inArray(invoiceTable.id, ids)))) ?? []) as { id: string; invoiceNumber: string }[];
+  const byId = new Map(numbers.map((n) => [n.id, n.invoiceNumber]));
+  return rows
+    .filter((r) => r.link.invoiceId && byId.has(r.link.invoiceId))
+    .map((r) => ({
+      id: r.link.id,
+      invoiceId: r.link.invoiceId as string,
+      shopName: r.connectionName,
+      orderNumber: r.link.externalOrderNumber,
+      invoiceNumber: byId.get(r.link.invoiceId as string) ?? "",
+    }));
+}
+
 export async function listReview(userId: string, filter: { reason?: string }): Promise<ReviewList> {
   const rows = await loadDraftLinks(userId);
   const invoices = await loadInvoices(
@@ -154,7 +197,8 @@ export async function listReview(userId: string, filter: { reason?: string }): P
   for (const item of all) for (const r of item.reasons) counts[r.code] = (counts[r.code] ?? 0) + 1;
 
   const items = filter.reason ? all.filter((i) => i.reasons.some((r) => r.code === filter.reason)) : all;
-  return { items, counts, total: items.length };
+  const refunds = await loadRefundItems(userId);
+  return { items, refunds, counts, total: items.length };
 }
 
 export type IssueResult =

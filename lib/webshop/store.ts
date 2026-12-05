@@ -2,7 +2,7 @@
 // Postgres implementation of WebshopStore (Drizzle). Tests mock `@/db`.
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { apiKey, webshopConnection, webshopOrderLink } from "@/db/schema";
+import { apiKey, webshopConnection, webshopOrderLink, webshopPendingRefund } from "@/db/schema";
 import { isWebshopKeyScopes } from "@/lib/api-keys/scopes";
 import { createId } from "@/lib/id";
 import type {
@@ -76,6 +76,28 @@ export async function recordRefund(
       updatedAt: new Date(),
     })
     .where(eq(webshopOrderLink.id, linkId));
+}
+
+/** Parks a refund notice for an order that has not been received yet (idempotent per refund id). */
+export async function savePendingRefund(connectionId: string, orderId: string, notice: { refundId: string }): Promise<void> {
+  await db
+    .insert(webshopPendingRefund)
+    .values({ id: createId(), connectionId, externalOrderId: orderId, refundId: notice.refundId, payload: notice })
+    .onConflictDoNothing();
+}
+
+export async function listPendingRefunds(connectionId: string, orderId: string): Promise<{ refundId: string }[]> {
+  const rows = await db
+    .select({ payload: webshopPendingRefund.payload })
+    .from(webshopPendingRefund)
+    .where(and(eq(webshopPendingRefund.connectionId, connectionId), eq(webshopPendingRefund.externalOrderId, orderId)));
+  return rows.map((r) => r.payload as { refundId: string });
+}
+
+export async function deletePendingRefunds(connectionId: string, orderId: string): Promise<void> {
+  await db
+    .delete(webshopPendingRefund)
+    .where(and(eq(webshopPendingRefund.connectionId, connectionId), eq(webshopPendingRefund.externalOrderId, orderId)));
 }
 
 /** Compare-and-set predicate: the row is still held by this claim (same claimedAt token). */

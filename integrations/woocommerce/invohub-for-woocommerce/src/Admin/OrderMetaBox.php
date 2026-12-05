@@ -58,6 +58,7 @@ class OrderMetaBox {
 			'draft'     => __( 'Draft, waiting for review', 'invohub-for-woocommerce' ),
 			'discarded' => __( 'Discarded', 'invohub-for-woocommerce' ),
 			'failed'    => __( 'Failed', 'invohub-for-woocommerce' ),
+			'skipped'   => __( 'Not sent (cancelled or fully refunded)', 'invohub-for-woocommerce' ),
 		);
 		$label = isset( $labels[ $state ] ) ? $labels[ $state ] : $labels[''];
 
