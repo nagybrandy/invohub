@@ -304,6 +304,18 @@ before or alongside Phase 1 items that depend on it.
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
 
+**Found 2026-12-05 (video-script audit), NAV/tax-gated — needs sign-off:**
+- [ ] **Receipt numbers can collide or skip.** `lib/receipts/numbers.ts`
+  computes max+1 in app code from the rows it was given. The `receipt` table
+  has no unique constraint on the number (`db/schema.ts`), so two concurrent
+  issues can get the same `NYG-YYYY-NNN`. The year also comes from the
+  server clock (UTC on Vercel), not Europe/Budapest, so receipts issued
+  between 00:00 and 01:00 on 1 January get the old year.
+  Fix: allocate the number in a transaction (counter row or `FOR UPDATE`),
+  add a unique index per account and number (additive, after a duplicate
+  check on production data), and use the Budapest date helpers. Add tests
+  for concurrent issue and the New Year boundary.
+
 **Found 2026-09-22 while shipping the PDF redesign + full v1 API — take the
 first one next, ahead of everything below:**
 - [x] **A finalized invoice can be deleted through the internal API.**
@@ -2271,6 +2283,67 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       (2026-09-21 ship review of slice/invoice-fulfillment-date-persist-nav,
       ux)
       Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
+
+### Owner requests 2026-12-05
+
+**Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a
+sorrendbe és döntsd el"). Max 2 agents at once; Fable designs, Sonnet
+builds, Opus reviews.
+1. Finish what is running: webshop W1 review fixes, UI-languages review.
+2. **Invoice composer redesign, Fable design pass:**
+   - PDF-view editing by default: click a part of the invoice to edit it.
+   - Every field not yet filled is marked with a red "!" and a box.
+   - A switch between the PDF view and the table view, in the composer and
+     in Settings.
+   - A compact table editor: less empty space, smaller, clearer.
+   Then the Sonnet build.
+3. **Stripe subscriptions, backend in test mode.** Plans and limits from
+   `docs/plans/2026-12-05-pricing-and-stripe.md`, prices as proposed
+   (config, easy to change). The Előfizetés screen is designed first.
+4. **AI top bar + saved chats + DigitalConto FAQ knowledge.** Fable design,
+   then build on the assistant branches.
+5. **Bank matching PR 2 (review-queue UI)** and **Partner PR 2 (unified
+   search field)**, both designed already.
+6. **Video help centre.** Fable: layout plus the 15 video scripts; Sonnet:
+   UI with placeholders.
+7. **Webshop W2 (WooCommerce plugin)**, then API and plugin documentation.
+
+- [ ] **Invoice composer: PDF-view editing plus a compact table editor.**
+      - Opens on the invoice itself (PDF view). Clicking an element (buyer,
+        dates, a line, payment, notes) edits it in place.
+      - Unedited required fields carry a red "!" and an outline until they
+        are filled.
+      - A view switch (PDF / table) remembers the user's choice, with a
+        default in Settings.
+      - The table editor is redesigned by Fable: denser, less whitespace.
+      - Design on the Claude Design canvas first.
+
+- [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
+      (no breadcrumb); typing there opens the assistant. Multiple saved
+      conversations, reopenable from the top bar. Design on the Claude Design
+      canvas first; builds on the `feat/assistant-*` branches.
+- [ ] **Assistant knowledge from the DigitalConto FAQ.** Source:
+      https://digitalconto.hu/faq/ (the owner's company). Curated,
+      versioned knowledge file plus retrieval. Answers cite the FAQ entry and
+      carry the "tájékoztatás, nem adótanácsadás" disclaimer.
+- [ ] **App UI languages ar/fa/es/ru, plus the assistant chat in the user's
+      language.** No RTL mirroring ("köztes megoldás"). Invoices stay hu/en
+      (de/fr/es invoice languages already built). Machine translations need a
+      native-speaker review before launch.
+- [ ] **API documentation.** Bring the developer docs up to date with v1,
+      including the webshop endpoint (`POST /api/v1/webshop/orders`), scoped
+      keys, idempotency and error codes, once W1 ships.
+- [ ] **Plugin documentation.** WooCommerce install and setup guide,
+      settings reference, checkout behaviour (adószám auto-fill for
+      companies only) and troubleshooting. Later: Shopify, UNAS, ShopRenter.
+- [ ] **Searchable video help centre ("Súgó / Videótár").**
+      - Layout: left table of contents (grouped by topic), large video on the
+        right, transcript and step list under it.
+      - Full-text search over titles, chapters and transcripts.
+      - Prepared with placeholder videos first.
+      - First the 15 most important features: plugin setup, issuing an
+        invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
+        draws the screens on the canvas.
 
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
