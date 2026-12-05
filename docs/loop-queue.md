@@ -2224,6 +2224,38 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
 
 ### Owner requests 2026-12-05
 
+**Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a
+sorrendbe és döntsd el"). Max 2 agents at once; Fable designs, Sonnet
+builds, Opus reviews.
+1. Finish what is running: webshop W1 review fixes, UI-languages review.
+2. **Invoice composer redesign, Fable design pass:**
+   - PDF-view editing by default: click a part of the invoice to edit it.
+   - Every field not yet filled is marked with a red "!" and a box.
+   - A switch between the PDF view and the table view, in the composer and
+     in Settings.
+   - A compact table editor: less empty space, smaller, clearer.
+   Then the Sonnet build.
+3. **Stripe subscriptions, backend in test mode.** Plans and limits from
+   `docs/plans/2026-12-05-pricing-and-stripe.md`, prices as proposed
+   (config, easy to change). The Előfizetés screen is designed first.
+4. **AI top bar + saved chats + DigitalConto FAQ knowledge.** Fable design,
+   then build on the assistant branches.
+5. **Bank matching PR 2 (review-queue UI)** and **Partner PR 2 (unified
+   search field)**, both designed already.
+6. **Video help centre.** Fable: layout plus the 15 video scripts; Sonnet:
+   UI with placeholders.
+7. **Webshop W2 (WooCommerce plugin)**, then API and plugin documentation.
+
+- [ ] **Invoice composer: PDF-view editing plus a compact table editor.**
+      - Opens on the invoice itself (PDF view). Clicking an element (buyer,
+        dates, a line, payment, notes) edits it in place.
+      - Unedited required fields carry a red "!" and an outline until they
+        are filled.
+      - A view switch (PDF / table) remembers the user's choice, with a
+        default in Settings.
+      - The table editor is redesigned by Fable: denser, less whitespace.
+      - Design on the Claude Design canvas first.
+
 - [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
       (no breadcrumb); typing there opens the assistant. Multiple saved
       conversations, reopenable from the top bar. Design on the Claude Design
