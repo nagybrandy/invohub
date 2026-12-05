@@ -8,9 +8,18 @@ type Env = Record<string, string | undefined>;
 /** The slice of the Stripe SDK the billing routes use. */
 export type StripeLike = {
   customers: { create(params: Record<string, unknown>): Promise<{ id: string }> };
-  checkout: { sessions: { create(params: Record<string, unknown>): Promise<{ url: string | null }> } };
+  checkout: {
+    sessions: {
+      create(params: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<{ url: string | null }>;
+      list(params: Record<string, unknown>): Promise<{ data: Array<{ id: string; url: string | null; metadata?: Record<string, string> | null }> }>;
+      expire(id: string): Promise<unknown>;
+    };
+  };
   billingPortal: { sessions: { create(params: Record<string, unknown>): Promise<{ url: string }> } };
-  subscriptions: { retrieve(id: string): Promise<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  subscriptions: {
+    retrieve(id: string): Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    list(params: Record<string, unknown>): Promise<{ data: Array<{ id: string; status: string }> }>;
+  }; // eslint-disable-line @typescript-eslint/no-explicit-any
   webhooks: { constructEvent(payload: string, signature: string, secret: string): unknown };
 };
 

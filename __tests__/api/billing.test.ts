@@ -18,7 +18,8 @@ jest.mock("@/lib/billing/store", () => ({
 
 const mockStripe = {
   customers: { create: jest.fn() },
-  checkout: { sessions: { create: jest.fn() } },
+  checkout: { sessions: { create: jest.fn(), list: jest.fn(), expire: jest.fn() } },
+  subscriptions: { list: jest.fn() },
   billingPortal: { sessions: { create: jest.fn() } },
   webhooks: { constructEvent: jest.fn() },
 };
@@ -59,6 +60,9 @@ beforeEach(() => {
   mockRequireSession.mockResolvedValue(session());
   mockStore.getSubscriptionByUser.mockResolvedValue(null);
   mockStripe.customers.create.mockResolvedValue({ id: "cus_new" });
+  mockStripe.subscriptions.list.mockResolvedValue({ data: [] });
+  mockStripe.checkout.sessions.list.mockResolvedValue({ data: [] });
+  mockStripe.checkout.sessions.expire.mockResolvedValue({});
   mockStripe.checkout.sessions.create.mockResolvedValue({ url: "https://checkout.stripe.test/s/1" });
   mockStripe.billingPortal.sessions.create.mockResolvedValue({ url: "https://portal.stripe.test/p/1" });
 });
@@ -105,7 +109,8 @@ describe("POST /api/billing/checkout", () => {
         line_items: [{ price: "price_fake_pro_m", quantity: 1 }],
         metadata: { userId: "u1", plan: "pro", interval: "monthly" },
         subscription_data: { metadata: { userId: "u1", plan: "pro", interval: "monthly" } },
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -113,7 +118,7 @@ describe("POST /api/billing/checkout", () => {
     mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old" });
     await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
     expect(mockStripe.customers.create).not.toHaveBeenCalled();
-    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_old" }));
+    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_old" }), expect.anything());
   });
 
   it.each(["active", "trialing"])("409 alreadySubscribed (pointing to the portal) when a %s subscription exists", async (status) => {
@@ -132,13 +137,68 @@ describe("POST /api/billing/checkout", () => {
     expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
+  describe("duplicate-subscription guards", () => {
+    const pro = () => checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    beforeEach(() => {
+      mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old", status: "canceled", plan: "free" });
+    });
+
+    it.each(["active", "trialing", "past_due", "unpaid", "incomplete"])("409 when Stripe still lists a %s subscription (webhook has not reached our DB yet)", async (status) => {
+      mockStripe.subscriptions.list.mockResolvedValue({ data: [{ id: "sub_x", status }] });
+      const res = await pro();
+      expect(mockStripe.subscriptions.list).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_old" }));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: "alreadySubscribed" });
+      expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+    });
+
+    it("ignores canceled / incomplete_expired Stripe subscriptions", async () => {
+      mockStripe.subscriptions.list.mockResolvedValue({ data: [{ id: "a", status: "canceled" }, { id: "b", status: "incomplete_expired" }] });
+      expect((await pro()).status).toBe(200);
+    });
+
+    it("does not ask Stripe about subscriptions for a brand-new customer", async () => {
+      mockStore.getSubscriptionByUser.mockResolvedValue(null);
+      await pro();
+      expect(mockStripe.subscriptions.list).not.toHaveBeenCalled();
+    });
+
+    it("reuses an open Checkout session for the same plan and interval", async () => {
+      mockStripe.checkout.sessions.list.mockResolvedValue({
+        data: [{ id: "cs_open", url: "https://checkout.stripe.test/open", metadata: { plan: "pro", interval: "monthly" } }],
+      });
+      const res = await pro();
+      expect(await res.json()).toEqual({ url: "https://checkout.stripe.test/open" });
+      expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+      expect(mockStripe.checkout.sessions.expire).not.toHaveBeenCalled();
+    });
+
+    it("expires open sessions for a different plan before creating the new one", async () => {
+      mockStripe.checkout.sessions.list.mockResolvedValue({
+        data: [{ id: "cs_other", url: "u", metadata: { plan: "alap", interval: "yearly" } }],
+      });
+      await pro();
+      expect(mockStripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_other");
+      expect(mockStripe.checkout.sessions.create).toHaveBeenCalled();
+    });
+
+    it("passes an idempotency key derived from account, price and a time bucket", async () => {
+      await pro();
+      await pro();
+      const keys = mockStripe.checkout.sessions.create.mock.calls.map((c) => (c[1] as { idempotencyKey: string }).idempotencyKey);
+      expect(keys[0]).toMatch(/^checkout:u1:price_fake_pro_m:\d+$/);
+      expect(keys[1]).toBe(keys[0]);
+    });
+  });
+
   it("returns to the subscription page with a success or cancel flag", async () => {
     await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
     expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
       expect.objectContaining({
         success_url: "http://localhost/settings/subscription?billing=success",
         cancel_url: "http://localhost/settings/subscription?billing=cancelled",
-      })
+      }),
+      expect.anything()
     );
   });
 
@@ -267,5 +327,43 @@ describe("POST /api/stripe/webhook", () => {
     mockHandle.mockRejectedValue(new Error("db down"));
     const res = await webhook(req("/api/stripe/webhook", "{}", { "stripe-signature": "ok" }));
     expect(res.status).toBe(500);
+  });
+});
+
+describe("return URL base", () => {
+  const go = () => checkout(new Request("http://evil.example/api/billing/checkout", { method: "POST", body: JSON.stringify({ plan: "pro", interval: "monthly" }) }));
+  it("in production uses BETTER_AUTH_URL, never the request origin", async () => {
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    process.env.BETTER_AUTH_URL = "https://app.invohub.test/";
+    await go();
+    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ success_url: "https://app.invohub.test/settings/subscription?billing=success" }),
+      expect.anything()
+    );
+  });
+  it("in production fails closed with 503 when no app URL is configured", async () => {
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    delete process.env.BETTER_AUTH_URL;
+    delete process.env.EXPO_PUBLIC_AUTH_BASE_URL;
+    const res = await go();
+    expect(res.status).toBe(503);
+    expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+  it("in production the portal also fails closed", async () => {
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    delete process.env.BETTER_AUTH_URL;
+    delete process.env.EXPO_PUBLIC_AUTH_BASE_URL;
+    mockStore.getSubscriptionByUser.mockResolvedValue({ stripeCustomerId: "cus_old" });
+    expect((await portal(req("/api/billing/portal"))).status).toBe(503);
+  });
+  it("in development falls back to the request origin", async () => {
+    (process.env as Record<string, string>).NODE_ENV = "development";
+    delete process.env.BETTER_AUTH_URL;
+    delete process.env.EXPO_PUBLIC_AUTH_BASE_URL;
+    await go();
+    expect(mockStripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ success_url: "http://evil.example/settings/subscription?billing=success" }),
+      expect.anything()
+    );
   });
 });

@@ -14,7 +14,7 @@ export function ctaFor(status: BillingStatus | null, plan: PlanId, interval: Bil
   const subscribed = SUBSCRIBED_STATES.has(status.state);
   if (subscribed) {
     if (status.state === "active" && status.plan === plan) return "current";
-    return status.hasCustomer ? "portal" : "none";
+    return status.hasCustomer && status.configured ? "portal" : "none";
   }
   if (plan === "free") return "current";
   return status.purchasable[plan][interval] ? "choose" : "soon";
@@ -24,17 +24,19 @@ export type CurrentPlanAction = "none" | "compare" | "viewPlans" | "manage" | "r
 
 export function currentPlanAction(status: BillingStatus): CurrentPlanAction {
   if (!status.canManage) return "none";
+  // Portal actions need Stripe; without keys they would only ever answer 503.
+  const portal = status.hasCustomer && status.configured;
   switch (status.state) {
     case "free":
       return "compare";
     case "grandfathered":
       return "viewPlans";
     case "active":
-      return status.hasCustomer ? "manage" : "none";
+      return portal ? "manage" : "none";
     case "canceling":
-      return status.hasCustomer ? "resume" : "none";
+      return portal ? "resume" : "none";
     case "pastDueGrace":
     case "pastDueExpired":
-      return status.hasCustomer ? "updatePayment" : "none";
+      return portal ? "updatePayment" : "none";
   }
 }

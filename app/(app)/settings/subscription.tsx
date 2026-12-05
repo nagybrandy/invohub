@@ -12,6 +12,7 @@ import { CurrentPlanCard } from "@/components/billing/CurrentPlanCard";
 import { PlanComparison } from "@/components/billing/PlanComparison";
 import { UsageMeter } from "@/components/billing/UsageMeter";
 import { Box } from "@/components/ui/box";
+import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { SettingsNote, SettingsPage, SettingsSection, SettingsSheet } from "@/components/settings/SettingsSheet";
 import { useBillingActions } from "@/hooks/useBillingActions";
@@ -49,11 +50,18 @@ export default function SubscriptionSettingsScreen() {
 
   const processing = flag === "success" && (!status || !PAID_STATES.has(status.state));
   const polling = React.useRef(false);
+  const [pollGaveUp, setPollGaveUp] = React.useState(false);
   React.useEffect(() => {
     if (flag !== "success" || loading || polling.current || (status && PAID_STATES.has(status.state))) return;
     polling.current = true;
-    void poll({ until: (s: BillingStatus) => PAID_STATES.has(s.state), everyMs: 2000, maxMs: 30000 });
+    void poll({ until: (s: BillingStatus) => PAID_STATES.has(s.state), everyMs: 2000, maxMs: 30000 }).then((changed) => {
+      if (!changed) setPollGaveUp(true);
+    });
   }, [flag, loading, status, poll]);
+  const manualRefresh = () => {
+    setPollGaveUp(false);
+    void refetch();
+  };
 
   const plansRef = React.useRef<unknown>(null);
   const showPlans = () => {
@@ -90,7 +98,12 @@ export default function SubscriptionSettingsScreen() {
   return (
     <SettingsPage title={t(keys.title)} lead={t(keys.lead)} testID="subscription-page">
       {showBanner ? (
-        <BillingBanner banner={showBanner} onRetry={retry} onDismiss={flag ? () => setDismissed(showBanner.id) : undefined} />
+        <BillingBanner
+          banner={showBanner}
+          onRetry={retry}
+          onRefresh={showBanner.id === "processing" && pollGaveUp ? manualRefresh : undefined}
+          onDismiss={flag ? () => setDismissed(showBanner.id) : undefined}
+        />
       ) : null}
 
       {loading && !status ? (
@@ -120,9 +133,9 @@ export default function SubscriptionSettingsScreen() {
             ) : null}
             {caption ? <Text testID="usage-nudge" className={type.body}>{caption}</Text> : null}
             {status.canManage && caption && !native ? (
-              <Text testID="usage-compare-hint" className={type.meta} onPress={showPlans} accessibilityRole="link">
-                {t("subscription.action.compare")}
-              </Text>
+              <Pressable testID="usage-compare-hint" className="min-h-11 justify-center self-start" onPress={showPlans} accessibilityRole="link">
+                <Text className={`${type.meta} font-semibold`}>{t("subscription.action.compare")}</Text>
+              </Pressable>
             ) : null}
             <Text className={type.meta}>{t("subscription.usage.resets")}</Text>
           </SettingsSection>
@@ -150,6 +163,7 @@ export default function SubscriptionSettingsScreen() {
           onInterval={setInterval}
           pending={actions.pending}
           native={native}
+          locked={processing}
           onCheckout={(plan, i) => void actions.startCheckout(plan, i)}
           onPortal={() => void actions.openPortal()}
         />

@@ -54,6 +54,16 @@ describe("ctaFor", () => {
   });
 });
 
+describe("unconfigured Stripe", () => {
+  const sub = s({ state: "active", plan: "pro", subscribedPlan: "pro", hasCustomer: true, configured: false });
+  it("never offers a portal or manage button", () => {
+    expect(ctaFor(sub, "alap", "monthly", false)).toBe("none");
+    expect(currentPlanAction(sub)).toBe("none");
+    expect(currentPlanAction({ ...sub, state: "canceling" })).toBe("none");
+    expect(currentPlanAction({ ...sub, state: "pastDueGrace" })).toBe("none");
+  });
+});
+
 describe("currentPlanAction", () => {
   it("maps states to the card's action", () => {
     expect(currentPlanAction(s())).toBe("compare");

@@ -18,11 +18,14 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "This account has no subscription yet.", code: "noSubscription" }, 404);
   }
 
+  const base = appBaseUrl(request);
+  if (!base) return notConfiguredResponse();
+
   const got = stripeOrResponse();
   if ("response" in got) return got.response;
   const portal = await got.stripe.billingPortal.sessions.create({
     customer: sub.stripeCustomerId,
-    return_url: `${appBaseUrl(request)}/settings/subscription?billing=portal`,
+    return_url: `${base}/settings/subscription?billing=portal`,
   });
   return jsonResponse({ url: portal.url });
 }

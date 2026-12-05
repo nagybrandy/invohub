@@ -6,6 +6,8 @@ jest.mock("@/lib/billing/store", () => ({
   getSubscriptionByCustomer: jest.fn(),
   saveSubscription: jest.fn(),
 }));
+const mockNotifyOnce = jest.fn();
+jest.mock("@/lib/notifications/service", () => ({ createNotificationOnce: (...a: unknown[]) => mockNotifyOnce(...a) }));
 jest.mock("@/lib/billing/subscription-invoice", () => ({ issueSubscriptionInvoice: jest.fn() }));
 const mockRetrieve = jest.fn();
 jest.mock("@/lib/billing/stripe-client", () => ({
@@ -214,5 +216,44 @@ describe("invoices", () => {
     await handleStripeEvent(ev("invoice.paid", { id: "in_3", customer: "cus_x", subscription: "sub_1", amount_paid: 1 }), { env: ENV });
     expect(save).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
+  });
+});
+
+describe("a second subscription for an account that already has a live one", () => {
+  beforeEach(() => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_current", status: "active" }));
+    mockRetrieve.mockResolvedValue(subObject({ id: "sub_2" }));
+  });
+  const notified = () =>
+    expect(mockNotifyOnce).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ type: "system", title: "Duplikált előfizetés – ellenőrizd a Stripe-ban", referenceKey: "dup-sub:sub_2", href: "/settings/subscription" })
+    );
+
+  it("checkout.session.completed does not overwrite the account but notifies the owner", async () => {
+    await handleStripeEvent(ev("checkout.session.completed", { client_reference_id: "u1", customer: "cus_1", subscription: "sub_2", metadata: {} }), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+    notified();
+  });
+  it("customer.subscription.created notifies for a live duplicate", async () => {
+    await handleStripeEvent(ev("customer.subscription.created", subObject({ id: "sub_2" })), { env: ENV });
+    expect(save).not.toHaveBeenCalled();
+    notified();
+  });
+  it("does not notify for a duplicate that is already ended", async () => {
+    await handleStripeEvent(ev("customer.subscription.updated", subObject({ id: "sub_2", status: "canceled" })), { env: ENV });
+    expect(mockNotifyOnce).not.toHaveBeenCalled();
+  });
+  it("does not notify when the new subscription legitimately replaces a canceled one", async () => {
+    byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_old", status: "canceled" }));
+    await handleStripeEvent(ev("customer.subscription.created", subObject({ id: "sub_2" })), { env: ENV });
+    expect(mockNotifyOnce).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalled();
+  });
+  it("a failing notification never fails (and re-queues) the webhook", async () => {
+    mockNotifyOnce.mockRejectedValue(new Error("db down"));
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(handleStripeEvent(ev("customer.subscription.created", subObject({ id: "sub_2" })), { env: ENV })).resolves.toBe("processed");
+    spy.mockRestore();
   });
 });

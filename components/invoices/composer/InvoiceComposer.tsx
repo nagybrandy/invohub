@@ -386,6 +386,8 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 className="rounded-r-none phone:flex-1"
                 onPress={() => void handleSave("finalize")}
                 disabled={saving || finalizeBlockedByProfile || issueBlocked}
+                accessibilityHint={issueBlocked ? t("subscription.composer.issueDisabled") : undefined}
+                aria-describedby={issueBlocked ? "composer-issue-disabled-reason" : undefined}
                 testID="composer-action-finalize"
               >
                 <ButtonText>{t("invoices.actions.finalize")}</ButtonText>

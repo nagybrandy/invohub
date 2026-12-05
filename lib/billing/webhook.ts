@@ -21,6 +21,7 @@ import {
   type SubscriptionRow,
 } from "@/lib/billing/store";
 import { getStripe } from "@/lib/billing/stripe-client";
+import { createNotificationOnce } from "@/lib/notifications/service";
 import { issueSubscriptionInvoice } from "@/lib/billing/subscription-invoice";
 
 type Env = Record<string, string | undefined>;
@@ -73,6 +74,28 @@ function ownsAccount(existing: SubscriptionRow | null, subId: string): boolean {
   return NOT_LIVE.has(existing.status);
 }
 
+/**
+ * A second live subscription arrived for an account that already has one (two
+ * tabs, double click): never overwrite silently. Log it and tell the owner so
+ * the extra one gets refunded/cancelled in Stripe. Best effort: a notification
+ * failure must not fail the webhook.
+ */
+async function flagDuplicate(existing: SubscriptionRow | null, subId: string, status: string | undefined): Promise<void> {
+  if (!existing || (status && ENDED.has(status))) return;
+  console.error(`[billing] duplicate subscription ${subId} for account ${existing.userId} (current ${existing.stripeSubscriptionId})`);
+  try {
+    await createNotificationOnce(existing.userId, {
+      type: "system",
+      title: "Duplikált előfizetés – ellenőrizd a Stripe-ban",
+      body: `Egy második előfizetés (${subId}) érkezett a fiókhoz, amelynek már van aktív előfizetése. Mondd le vagy térítsd vissza a Stripe-ban.`,
+      href: "/settings/subscription",
+      referenceKey: `dup-sub:${subId}`,
+    });
+  } catch (e) {
+    console.error("[billing] could not create the duplicate-subscription notification", e);
+  }
+}
+
 /** Write the CURRENT state of a Stripe subscription onto the account. */
 async function syncFromSubscription(userId: string, customer: string, sub: Obj, existing: SubscriptionRow | null, eventAt: Date, env: Env): Promise<void> {
   const status: string = sub.status;
@@ -108,7 +131,10 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
       const subId = idOf(obj.subscription);
       if (!userId || !customer || !subId) return;
       const existing = await getSubscriptionByCustomer(customer);
-      if (!ownsAccount(existing, subId)) return;
+      if (!ownsAccount(existing, subId)) {
+        await flagDuplicate(existing, subId, undefined);
+        return;
+      }
       const current = await getStripe().subscriptions.retrieve(subId);
       await syncFromSubscription(userId, customer, current, existing, eventAt, env);
       // If the price is not one of ours (env not set), fall back to what the person picked at checkout.
@@ -129,7 +155,11 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
       if (!customer || !subId) return;
       const existing = await getSubscriptionByCustomer(customer);
       const userId: string | undefined = existing?.userId ?? obj.metadata?.userId;
-      if (!userId || !ownsAccount(existing, subId)) return;
+      if (!userId) return;
+      if (!ownsAccount(existing, subId)) {
+        await flagDuplicate(existing, subId, obj.status);
+        return;
+      }
       const current = await getStripe().subscriptions.retrieve(subId);
       await syncFromSubscription(userId, customer, current, existing, eventAt, env);
       return;

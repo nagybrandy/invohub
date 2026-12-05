@@ -111,6 +111,7 @@ beforeEach(() => {
   mockHook = { status: status(), loading: false, error: null };
   mockActions = { pending: null, error: false };
   mockParams = {};
+  mockPoll.mockReturnValue(new Promise(() => undefined) as never);
   jest.replaceProperty(Platform, "OS", "web");
 });
 
@@ -238,5 +239,54 @@ describe("SubscriptionSettingsScreen", () => {
     const { all, tree } = render();
     expect(tree.root.findAll((n) => /^plan-(cta|action)/.test(String(n.props?.testID)))).toHaveLength(0);
     expect(all("subscription-banner-native")).not.toHaveLength(0);
+  });
+
+  it("disables every checkout CTA while the return from Stripe is still processing", () => {
+    mockParams = { billing: "success" };
+    const { all } = render();
+    for (const plan of ["alap", "pro", "uzlet"]) expect(all(`plan-cta-${plan}`)[0].props.isDisabled).toBe(true);
+  });
+
+  it("after 30 s without a state change the processing banner offers a refresh", async () => {
+    mockParams = { billing: "success" };
+    mockPoll.mockResolvedValue(false as never);
+    let r!: ReturnType<typeof render>;
+    await act(async () => {
+      r = render();
+      await Promise.resolve();
+    });
+    expect(r.all("subscription-banner-processing")).not.toHaveLength(0);
+    const refresh = r.all("subscription-banner-refresh");
+    expect(refresh).not.toHaveLength(0);
+    await act(async () => refresh[0].props.onPress());
+    expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it("shows no refresh button while polling is still running", () => {
+    mockParams = { billing: "success" };
+    expect(render().all("subscription-banner-refresh")).toHaveLength(0);
+  });
+
+  it("native banner renders its real copy (not a missing key)", () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    mockHook.status = status({ state: "active", plan: "pro", subscribedPlan: "pro", hasCustomer: true, usage: { documents: { used: 1, limit: null } } });
+    const texts = render().tree.root.findAll((n) => (n.type as unknown) === "Text").flatMap((n) => n.children.map(String));
+    expect(texts).toContain("subscription.native.title");
+    expect(texts).toContain("subscription.native.body");
+    expect(texts).not.toContain("subscription.banner.native.title");
+  });
+
+  it("subscribed account with Stripe unconfigured: calm, no portal or manage button", () => {
+    mockHook.status = status({ configured: false, state: "active", plan: "pro", subscribedPlan: "pro", hasCustomer: true, usage: { documents: { used: 1, limit: null } } });
+    const { tree } = render();
+    expect(tree.root.findAll((n) => /^plan-action/.test(String(n.props?.testID)) || ["plan-cta-alap", "plan-cta-uzlet", "plan-cta-free"].includes(String(n.props?.testID)))).toHaveLength(0);
+  });
+
+  it("banner buttons and the compare link have a 44px touch area", () => {
+    mockHook = { status: null, loading: false, error: "boom" };
+    expect(String(render().all("subscription-banner-retry")[0].props.className)).toContain("min-h-11");
+    mockHook = { status: status({ usage: { documents: { used: 13, limit: 15 } } }), loading: false, error: null };
+    const link = render().all("usage-compare-hint")[0];
+    expect(String(link.props.className)).toContain("min-h-11");
   });
 });

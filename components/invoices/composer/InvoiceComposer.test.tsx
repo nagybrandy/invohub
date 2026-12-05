@@ -631,6 +631,15 @@ describe("InvoiceComposer — monthly plan limit (subscription)", () => {
     expect(findByTestID(tree, "composer-save-draft")[0].props.disabled).toBeFalsy();
   });
 
+  it("the disabled Kiállítás points at its visible reason for assistive tech", async () => {
+    mockBillingStatus = limitStatus(15);
+    const tree = await renderComposer({ mode: "create" });
+    const finalize = findByTestID(tree, "composer-action-finalize")[0];
+    expect(finalize.props.accessibilityHint).toBe("subscription.composer.issueDisabled");
+    expect(finalize.props["aria-describedby"]).toBe("composer-issue-disabled-reason");
+    expect(findByTestID(tree, "composer-issue-disabled-reason").length).toBeGreaterThan(0);
+  });
+
   it("for a read-only role the notice has no upgrade button", async () => {
     mockBillingStatus = limitStatus(15, { canManage: false });
     const tree = await renderComposer({ mode: "create" });

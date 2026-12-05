@@ -10,6 +10,16 @@ import { getSubscriptionByUser, saveSubscription } from "@/lib/billing/store";
 // A subscription that still exists at Stripe (incl. dunning): changes go through the portal.
 const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid"]);
 
+// Stripe-side states that mean "a subscription is (about to be) running".
+const STRIPE_LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid", "incomplete"]);
+const IDEMPOTENCY_BUCKET_MS = 5 * 60 * 1000;
+
+const alreadySubscribed = () =>
+  jsonResponse(
+    { error: "This account already has a subscription. Change it in the billing portal.", code: "alreadySubscribed", portalEndpoint: "/api/billing/portal" },
+    409
+  );
+
 export async function POST(request: Request) {
   if (!isBillingConfigured()) return notConfiguredResponse();
 
@@ -30,6 +40,9 @@ export async function POST(request: Request) {
   const price = getStripePriceId(plan, interval);
   if (!price) return notConfiguredResponse();
 
+  const base = appBaseUrl(request);
+  if (!base) return notConfiguredResponse(); // production without an app URL: fail closed
+
   const userId = session.user.id;
   const got = stripeOrResponse();
   if ("response" in got) return got.response;
@@ -38,12 +51,7 @@ export async function POST(request: Request) {
   // Reuse the account's Stripe customer so card, invoices and portal stay in one place.
   const existing = await getSubscriptionByUser(userId);
   // One live subscription per account: change plans in the Customer Portal.
-  if (existing && LIVE_STATUSES.has(existing.status)) {
-    return jsonResponse(
-      { error: "This account already has a subscription. Change it in the billing portal.", code: "alreadySubscribed", portalEndpoint: "/api/billing/portal" },
-      409
-    );
-  }
+  if (existing && LIVE_STATUSES.has(existing.status)) return alreadySubscribed();
   let customerId = existing?.stripeCustomerId;
   if (!customerId) {
     const customer = await stripe.customers.create({ email: session.user.email, name: session.user.name, metadata: { userId } });
@@ -51,8 +59,23 @@ export async function POST(request: Request) {
     await saveSubscription(userId, customerId, {});
   }
 
-  const base = appBaseUrl(request);
   const metadata = { userId, plan, interval };
+
+  if (existing?.stripeCustomerId) {
+    // Our DB row is filled by the webhook, which can lag behind a just-completed
+    // checkout: ask Stripe itself whether this customer already has a live subscription.
+    const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    if (subs.data.some((s) => STRIPE_LIVE_STATUSES.has(s.status))) return alreadySubscribed();
+
+    // One open Checkout per account: reuse the one for this very choice, expire the others,
+    // so two tabs can never both complete.
+    const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 10 });
+    const same = open.data.find((s) => s.url && s.metadata?.plan === plan && s.metadata?.interval === interval);
+    if (same) return jsonResponse({ url: same.url });
+    for (const s of open.data) await stripe.checkout.sessions.expire(s.id);
+  }
+
+  const bucket = Math.floor(Date.now() / IDEMPOTENCY_BUCKET_MS);
   const checkout = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
@@ -62,6 +85,6 @@ export async function POST(request: Request) {
     subscription_data: { metadata },
     success_url: `${base}/settings/subscription?billing=success`,
     cancel_url: `${base}/settings/subscription?billing=cancelled`,
-  });
+  }, { idempotencyKey: `checkout:${userId}:${price}:${bucket}` });
   return jsonResponse({ url: checkout.url });
 }

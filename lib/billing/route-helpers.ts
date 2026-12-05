@@ -11,8 +11,15 @@ export function forbiddenResponse(): Response {
   return Response.json({ error: "Only an owner or administrator can change billing.", code: "forbidden" }, { status: 403 });
 }
 
-/** Absolute base URL of the app for Stripe return URLs. */
-export function appBaseUrl(request: Request): string {
+/**
+ * Absolute base URL of the app for Stripe return URLs. In production it comes
+ * ONLY from configuration (never the request, which a proxy or Host header can
+ * influence); without it callers must fail closed (null -> 503). The request
+ * origin is a development convenience only.
+ */
+export function appBaseUrl(request: Request): string | null {
   const configured = process.env.BETTER_AUTH_URL?.trim() || process.env.EXPO_PUBLIC_AUTH_BASE_URL?.trim();
-  return (configured || new URL(request.url).origin).replace(/\/+$/, "");
+  if (configured) return configured.replace(/\/+$/, "");
+  if (process.env.NODE_ENV === "production") return null;
+  return new URL(request.url).origin;
 }

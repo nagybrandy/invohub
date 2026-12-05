@@ -111,6 +111,17 @@ export async function createNotification(
   return mapRow(row);
 }
 
+/** Creates the notification unless one with the same referenceKey already exists for the user. Returns whether it created one. */
+export async function createNotificationOnce(userId: string, input: NotificationInput & { referenceKey: string }): Promise<boolean> {
+  const [existing] = await db
+    .select()
+    .from(notification)
+    .where(and(eq(notification.userId, userId), eq(notification.referenceKey, input.referenceKey)));
+  if (existing) return false;
+  await createNotification(userId, input);
+  return true;
+}
+
 export async function markNotificationRead(
   userId: string,
   id: string

@@ -27,6 +27,7 @@ export function PlanComparison({
   onCheckout,
   onPortal,
   native = false,
+  locked = false,
 }: {
   status: BillingStatus | null;
   interval: BillingInterval;
@@ -35,12 +36,14 @@ export function PlanComparison({
   onCheckout: (plan: PaidPlanId, interval: BillingInterval) => void;
   onPortal: () => void;
   native?: boolean;
+  /** A checkout is processing or in flight: no purchase button may be pressed (double charge). */
+  locked?: boolean;
 }) {
   const { t } = useTranslation();
   const rows = comparisonRows(PLANS, FEATURE_STATUS);
   const valueRows = rows.filter((r) => r.kind === "values");
   const soonRows = rows.filter((r) => r.kind === "comingSoon");
-  const anyPending = pending !== null;
+  const anyPending = pending !== null || locked;
 
   const cell = (c: Cell): React.ReactNode => {
     if (c.kind === "always" || (c.kind === "bool" && c.value)) {
