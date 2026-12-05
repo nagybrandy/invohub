@@ -778,7 +778,9 @@ export const workspaceInvite = pgTable(
  * the same adószám by anyone skips the NAV round trip. See
  * lib/company/directory.ts.
  */
-export const companyDirectory = pgTable("company_directory", {
+export const companyDirectory = pgTable(
+  "company_directory",
+  {
   taxNumberBase: text("tax_number_base").primaryKey(),
   /** Full 8-1-2 adószám when NAV reported the VAT/county codes, else the 8 digits. */
   taxNumber: text("tax_number").notNull(),
@@ -787,5 +789,40 @@ export const companyDirectory = pgTable("company_directory", {
   city: text("city"),
   address: text("address"),
   country: text("country").notNull().default("HU"),
+  /**
+   * NAV queryTaxpayer `incorporation`: ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON.
+   * Null = unknown (rows cached before this column). Name search returns
+   * ORGANIZATION rows only (spec 2026-12-05 §4.3.6).
+   */
+  incorporation: text("incorporation"),
   fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
-});
+  },
+  (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
+);
+/**
+ * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
+ * limit of record for the per-account rate limit: the in-memory limiter is
+ * per serverless instance, this count is not. No IP / user agent stored.
+ */
+export const partnerSearchAudit = pgTable(
+  "partner_search_audit",
+  {
+    id: text("id").primaryKey(),
+    viewerUserId: text("viewer_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "search" | "resolve" | "rate_limited" */
+    action: text("action").notNull(),
+    /** Normalized, truncated to 64 chars; null for resolve. */
+    query: text("query"),
+    /** Resolve only. */
+    source: text("source"),
+    /** Resolve only: the public 8-digit törzsszám, never an account id. */
+    targetTaxBase: text("target_tax_base"),
+    /** JSON, e.g. {"directory":2,"nav":1}. */
+    resultCounts: text("result_counts"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("partner_search_audit_viewer_action_created_idx").on(table.viewerUserId, table.action, table.createdAt)]
+);
+
