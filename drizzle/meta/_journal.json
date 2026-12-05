@@ -117,22 +117,8 @@
     {
       "idx": 16,
       "version": "7",
-      "when": 1796466484450,
-      "tag": "0022_composer-default-view",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1796462481807,
-      "tag": "0023_partner-dedupe-key",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1796477578483,
-      "tag": "0024_partner-search",
+      "when": 1796496164852,
+      "tag": "0016_release-2026-12-05",
       "breakpoints": true
     }
   ]

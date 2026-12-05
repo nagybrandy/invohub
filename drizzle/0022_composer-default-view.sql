@@ -1,1 +1,0 @@
-ALTER TABLE "company" ADD COLUMN "default_composer_view" text;
