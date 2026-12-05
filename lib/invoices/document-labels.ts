@@ -11,25 +11,45 @@
 import { currencyFractionDigits } from "@/lib/currency/currencies";
 import en from "@/lib/i18n/locales/en";
 import hu from "@/lib/i18n/locales/hu";
+import { DOCUMENT_LOCALE_STRINGS } from "@/lib/invoices/document-locales";
 import type { InvoiceCurrency, InvoiceDocumentType, InvoiceStatus } from "@/lib/invoices/types";
 
-export type DocumentLocale = "hu" | "en";
+export type DocumentLocale = "hu" | "en" | "de" | "fr" | "es";
 
 /** BCP-47 tags the document's numbers and dates are formatted with. */
-export const DOCUMENT_INTL_LOCALE: Record<DocumentLocale, string> = { hu: "hu-HU", en: "en-GB" };
+export const DOCUMENT_INTL_LOCALE: Record<DocumentLocale, string> = {
+  hu: "hu-HU",
+  en: "en-GB",
+  de: "de-DE",
+  fr: "fr-FR",
+  es: "es-ES",
+};
 
 /**
  * The document locale for an invoice's `language`. Hungarian unless the
- * invoice asks for something else; German/French/Spanish are not rendered
- * yet and fall back to English (the UI only offers hu/en today) rather than
- * silently printing Hungarian on a foreign customer's invoice.
+ * invoice asks for something else; an unknown language falls back to English
+ * rather than silently printing Hungarian on a foreign customer's invoice.
+ * A receipt (nyugta) is ALWAYS Hungarian — Áfa tv. 178. § (4): "Nyugta
+ * kizárólag magyar nyelven állítható ki."
  */
-export function toDocumentLocale(language: string | null | undefined): DocumentLocale {
+export function toDocumentLocale(
+  language: string | null | undefined,
+  documentType?: InvoiceDocumentType | "receipt"
+): DocumentLocale {
+  if (documentType === "receipt") return "hu";
   if (!language || language === "hu") return "hu";
+  if (language === "de" || language === "fr" || language === "es") return language;
   return "en";
 }
 
-const LOCALES: Record<DocumentLocale, typeof hu> = { hu, en };
+type LocaleStrings = Pick<typeof hu.invoices, "document" | "documentTypes" | "status" | "paymentMethods">;
+const LOCALES: Record<DocumentLocale, { invoices: LocaleStrings }> = {
+  hu,
+  en,
+  de: { invoices: DOCUMENT_LOCALE_STRINGS.de },
+  fr: { invoices: DOCUMENT_LOCALE_STRINGS.fr },
+  es: { invoices: DOCUMENT_LOCALE_STRINGS.es },
+};
 
 export type DocumentLabels = typeof hu.invoices.document & {
   documentTypes: typeof hu.invoices.documentTypes;

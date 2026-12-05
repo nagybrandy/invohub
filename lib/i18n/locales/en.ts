@@ -478,6 +478,8 @@ export default {
     },
     fields: {
       documentLanguage: "Document language",
+      documentLanguageHint:
+        "Legal mentions (e.g. reverse charge, exemption) print in Hungarian first, then the document language. Draft wording - needs tax review. Receipts (nyugta) are always Hungarian.",
       partnerNameOrTax: "Partner name or tax number",
       savedPartners: "Saved partners",
       country: "Country",

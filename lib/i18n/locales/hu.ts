@@ -479,6 +479,8 @@ export default {
     },
     fields: {
       documentLanguage: "A bizonylat nyelve",
+      documentLanguageHint:
+        "A jogszabályi megjegyzések (pl. fordított adózás, adómentesség) előbb magyarul, majd a számla nyelvén jelennek meg. Előzetes szöveg - adószakmai jóváhagyás szükséges. A nyugta mindig magyar nyelvű.",
       partnerNameOrTax: "Partner neve vagy adószáma",
       savedPartners: "Mentett partnerek",
       country: "Ország",

@@ -235,7 +235,7 @@ export function fitHeaderColumn(
 export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
   const { invoice, company } = ctx;
   // The document is issued in the invoice's own language (Hungarian unless set).
-  const locale = toDocumentLocale(invoice.language);
+  const locale = toDocumentLocale(invoice.language, invoice.documentType);
   const intlLocale = DOCUMENT_INTL_LOCALE[locale];
   const template = localizePdfTemplate(mergePdfTemplate(ctx.template, LEGACY_PDF_TEMPLATE), locale);
   const fonts = pdfFontSizes(template.fontScale);
@@ -834,7 +834,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
         if (exemptCategories.size > 0) {
           const reasons = invoice.lineItems
             .filter((item) => exemptCategories.has(item.vatCategory))
-            .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason))
+            .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, locale))
             .filter((reason, index, all): reason is string => !!reason && all.indexOf(reason) === index);
 
           const notePadX = 14;

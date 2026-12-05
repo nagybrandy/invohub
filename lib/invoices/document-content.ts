@@ -102,7 +102,7 @@ export function buildDocumentContent(
   options: DocumentContentOptions = {}
 ): DocumentContent {
   const { invoice, company, buyer } = ctx;
-  const locale = toDocumentLocale(invoice.language);
+  const locale = toDocumentLocale(invoice.language, invoice.documentType);
   const intlLocale = DOCUMENT_INTL_LOCALE[locale];
   const labels = documentLabels(locale);
   const template = localizePdfTemplate(ctx.template, locale);
@@ -260,7 +260,7 @@ export function buildDocumentContent(
   );
   const exemptionReasons = invoice.lineItems
     .filter((item) => exemptCategories.has(item.vatCategory))
-    .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason))
+    .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, locale))
     .filter((reason, index, all): reason is string => !!reason && all.indexOf(reason) === index);
 
   return {
