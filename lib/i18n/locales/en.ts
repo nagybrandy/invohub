@@ -979,7 +979,7 @@ export default {
       category: {
         normal: "Taxed",
         AAM: "AAM — VAT-exempt (alanyi adómentes)",
-        TAM: "TAM — subject-matter exempt",
+        TAM: "TAM — subject-matter exempt (tárgyi adómentes)",
         KBAET: "KBAET — EU exempt (new vehicle)",
         AHK: "AHK — EU exempt (excise goods)",
         FAD: "FAD — reverse charge",
@@ -1417,7 +1417,7 @@ export default {
       debt: "Debt",
       missingDeclarations_one: "{{count}} missing declaration in test data",
       missingDeclarations_other: "{{count}} missing declarations in test data",
-      publicDebt: "Public debt: {{amount}}",
+      publicDebt: "Tax arrears (köztartozás): {{amount}}",
       allOk: "All M2M endpoints responded successfully.",
       someFailed: "Some endpoints returned no data for this test ID (expected for random picks).",
       demoBadge: "Demo data",

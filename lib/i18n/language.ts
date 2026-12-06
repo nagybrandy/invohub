@@ -1,5 +1,5 @@
 // lib/i18n/language.ts
-// App language preference: HU/EN with AsyncStorage persistence.
+// App language preference: hu/en/ar/fa/es/ru with AsyncStorage persistence.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const LANGUAGE_STORAGE_KEY = "invohub.language";
@@ -7,12 +7,16 @@ export const LANGUAGE_STORAGE_KEY = "invohub.language";
 export const APP_LANGUAGES = [
   { code: "hu", label: "Magyar", shortLabel: "HU" },
   { code: "en", label: "English", shortLabel: "EN" },
+  { code: "ar", label: "العربية", shortLabel: "AR" },
+  { code: "fa", label: "فارسی", shortLabel: "FA" },
+  { code: "es", label: "Español", shortLabel: "ES" },
+  { code: "ru", label: "Русский", shortLabel: "RU" },
 ] as const;
 
 export type AppLanguage = (typeof APP_LANGUAGES)[number]["code"];
 
 export function isAppLanguage(value: string | null | undefined): value is AppLanguage {
-  return value === "hu" || value === "en";
+  return APP_LANGUAGES.some((language) => language.code === value);
 }
 
 /** Lazy require avoids a circular import with `lib/i18n/index.ts` at module load. */
@@ -51,4 +55,10 @@ export async function hydrateAppLanguage(): Promise<AppLanguage> {
     await i18n.changeLanguage(language);
   }
   return language;
+}
+
+/** Resolves any i18n language tag ("en-GB", "ar-EG") to a supported app language. */
+export function resolveAppLanguage(tag: string | null | undefined): AppLanguage {
+  const base = (tag ?? "").toLowerCase().split("-")[0];
+  return isAppLanguage(base) ? base : "hu";
 }

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/select";
 import {
   APP_LANGUAGES,
+  resolveAppLanguage,
   setAppLanguage,
   type AppLanguage,
 } from "@/lib/i18n/language";
@@ -30,7 +31,7 @@ export function LanguageSwitcher({
   className = "w-[160px]",
 }: LanguageSwitcherProps) {
   const { i18n, t } = useTranslation();
-  const active = (i18n.language?.startsWith("en") ? "en" : "hu") as AppLanguage;
+  const active = resolveAppLanguage(i18n.language);
 
   async function select(code: AppLanguage) {
     if (code === active) return;
