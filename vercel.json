@@ -7,7 +7,7 @@
   },
   "functions": {
     "api/index.ts": {
-      "includeFiles": "dist/**, dist/server/vendor/node_modules/**, assets/pdfkit-data/**, node_modules/pdfkit/**"
+      "includeFiles": "{dist/server/_expo/**,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}"
     }
   },
   "rewrites": [
