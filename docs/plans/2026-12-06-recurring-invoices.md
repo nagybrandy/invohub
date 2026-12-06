@@ -20,20 +20,28 @@ Számlák: pause / resume, edit, delete, next run date.
 - automatic issuing (draft → issued → NAV without a human click);
 - any default teljesítés-date rule for a recurring period.
 
-**Teljesítés date — owner decision 2026-09-22 (MNB fulfillment-date rule):** the
-generated draft carries **no** teljesítés date. The user confirms it on the
-draft before issuing. The system never derives it from the period, the run day
-or the source invoice. See §4 for how the existing read-time fallback is
-switched off for these drafts.
+**Teljesítés date.** The generated draft carries **no** teljesítés date; the
+user confirms it on the draft before issuing, and the system never derives it
+from the period, the run day or the source invoice. The MNB exchange rate for a
+foreign-currency draft follows the owner decision of 2026-09-22 (the rate of
+the teljesítés date, falling back to the issue date) and is set on the issue
+path, never copied onto the draft. **The "no teljesítés date on generated
+drafts" rule and the handling of the stale issue date are an owner tax/legal
+sign-off item and are PR 2** (§4, §9).
+
+**PR 1 ships no live cron.** The cron route and its logic are built and tested,
+but the route is **not** registered in `vercel.json`, so no generated draft can
+exist in production until PR 2's issue guard (no fulfilment date, stale issue
+date) is signed off by the owner. **PR 2 must register the cron.**
 
 ## 1. Data model (additive only — two new tables, no change to `invoice`)
 
 `userId` is the billing account, exactly as on `invoice`: `requireSession`
 (`lib/api/session.ts`) already swaps `session.user.id` to the selected account,
 so scoping every query by `userId = session.user.id` is the billing-account
-check. Add to `db/schema.ts`, then `drizzle-kit generate` (migration name
-`recurring-invoices`; regenerate after rebasing — `0017` is already taken on
-`feat/cron-failure-alerting`).
+check. Add to `db/schema.ts`, then `drizzle-kit generate` (migration `0019_recurring-invoices.sql`;
+`0018` is the shared rate limit, PR #151, which PR 1 stacks on — regenerate if
+the numbering moves).
 
 ### `recurring_invoice_template`
 
@@ -74,19 +82,23 @@ is enforced in `lib/recurring/validate.ts`.
 | column | type | null | notes |
 |---|---|---|---|
 | `id` | text PK | no | |
-| `template_id` | text FK template cascade | no | |
+| `template_id` | text FK template **set null** | **yes** | null after the template is deleted; the run (and its draft link) survives |
 | `user_id` | text FK `user.id` cascade | no | scoping for the invoice lookup |
 | `period_date` | text | no | the scheduled occurrence date, `YYYY-MM-DD` |
 | `status` | text | no | `created` \| `skipped` |
-| `invoice_id` | text FK `invoice.id` set null | yes | the generated draft (null for `skipped`) |
+| `invoice_id` | text FK `invoice.id` set null | yes | the generated draft (null for `skipped`); kept when the template is deleted |
 | `created_at` | timestamp | no, defaultNow | |
 
 Indexes: **`uniqueIndex("recurring_run_template_period_unique_idx").on(templateId, periodDate)`**
 — the guarantee that one period never yields two drafts; `recurring_run_invoice_idx (invoice_id)`
 for the draft banner lookup.
 
-Deleting a template cascades its runs; the drafts and invoices it produced stay
-(they are ordinary `invoice` rows) and simply lose the banner.
+Deleting a template **keeps its runs**: `template_id` becomes NULL (Postgres
+treats NULLs as distinct in the unique index, so orphaned runs never collide)
+and `invoice_id` stays. A generated draft therefore keeps its recurring origin,
+and PR 2's issue guard looks drafts up through the run table by `invoice_id`
+(not through the template). The drafts and invoices themselves are ordinary
+`invoice` rows.
 
 ## 2. Schedule maths — `lib/recurring/schedule.ts` (pure, no DB, no `Date.now()`)
 
@@ -130,51 +142,63 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
   duplicate issued invoice needs a storno; (3) the notification states how many
   periods were skipped, so nothing is silent. A one-day outage is not affected:
   `<=` means the period is simply created a day late.
-- **Start date** must be `>= today` (Budapest) on create. When the source is an
-  issued invoice the sheet defaults the start to the source issue date + one
-  interval, so the template does not immediately re-create the invoice it came
-  from.
-- **Resume** recomputes `next_run_date = nextOccurrenceOnOrAfter(start, freq, today)`;
-  periods that passed while paused are not back-filled and not recorded.
-- **Edit** of frequency / start date re-anchors: `next_run_date` is recomputed
-  the same way; existing run rows stay (the unique key still blocks a repeat of
-  an already-handled date).
+- **Start date** must be `>= today` (Budapest) when given on create. When it is
+  omitted, the default is the source issue date + one interval, **clamped to
+  the first occurrence on or after today** (`defaultStartDate`), so a template
+  made from an old invoice does not start in the past and does not immediately
+  re-create the invoice it came from.
+- **Edit / resume rule (`nextRunAfter`).** When the start date, frequency, end
+  date or count is edited, or a paused template is resumed, the next run is the
+  first occurrence that is **later than the latest run's `period_date`** (created
+  or skipped), **in a later calendar period than it** (month / quarter / year,
+  matching the frequency) **and on or after today (Budapest)**, subject to the
+  end rule. Example: a draft was created for 01-01, then the start is edited to
+  01-15: the next run is 02-15, not a second January draft. Periods that passed
+  while paused are not back-filled and not recorded. Existing run rows stay (the
+  unique key is the last line of defence).
 
 ## 3. Cron — `app/api/cron/recurring-invoices+api.ts`
 
-- `vercel.json`: `{ "path": "/api/cron/recurring-invoices", "schedule": "0 4 * * *" }`.
-- **Auth:** identical to `app/api/cron/nav-receipt-report+api.ts` and
-  `app/api/reminders/run+api.ts` — `GET` only, `Authorization: Bearer $CRON_SECRET`,
-  fail closed when `CRON_SECRET` is unset, `unauthorizedResponse()` otherwise.
+- **`vercel.json` is NOT changed in PR 1** (no live cron until the PR 2 issue
+  guard is signed off). **PR 2 must add**
+  `{ "path": "/api/cron/recurring-invoices", "schedule": "0 4 * * *" }`; a test
+  in PR 1 asserts it is not registered yet.
+- **Auth:** the same inline pattern as `app/api/cron/nav-receipt-report+api.ts`
+  (lines 13-15): `GET` only, `Authorization: Bearer $CRON_SECRET`, fail closed
+  when `CRON_SECRET` is unset, `Response.json({ error: "Unauthorized" }, { status: 401 })`.
   No session-triggered variant in v1.
-- **Work:** `lib/recurring/run.ts` → `runRecurringInvoices(now)`:
+- **Work:** `lib/recurring/run.ts` → `runRecurringInvoices(now, { store })`
+  (persistence behind `RecurringStore`, `lib/recurring/store.ts`, so the logic is
+  tested without Postgres):
   1. `today = todayBudapestIso(now)`; select `status = 'active' AND next_run_date <= today`
-     ordered by `(next_run_date, id)`, **limit 200**; set `truncated: true` in the
-     result when the limit is hit (the next day's run continues — `<=` makes that safe).
-  2. Per template, in its own `try/catch` and its own `runInTransaction` (`db/transaction.ts`):
-     - compute `dueOccurrences`; insert `skipped` runs for all but the last
-       (`onConflictDoNothing`);
+     ordered by `(next_run_date, id)`, **limit 50**. `runInTransaction`
+     (`db/transaction.ts`) opens a new Pool per call, so the run also keeps a
+     **time budget**: no new template is started after about 40 s. Hitting either
+     sets `truncated: true`; the next day's run continues (`<=` makes that safe).
+  2. Per template, in its own `try/catch` and its own transaction:
+     - compute `dueOccurrences`; load the live `client` row (by `client_id` +
+       `user_id`). Missing → pause the template (`paused_reason='partner_missing'`),
+       notify, count as `skipped`, not as a failure;
+     - insert `skipped` runs for all but the last due period (`onConflictDoNothing`);
      - **claim** the last period: `insert … values({templateId, periodDate, status: 'created'}).onConflictDoNothing().returning()`.
-       No row returned → another run already handled it → advance the template and stop;
-     - load the live `client` row (by `client_id` + `user_id`). Missing →
-       roll back the claim, set `status='paused'`, `paused_reason='partner_missing'`,
-       notify (`recurringPartnerMissing`), count as `skipped`, not as a failure;
-     - build the draft (§4), insert `invoice` + `invoice_line_item` rows through the
-       same writer `upsertInvoice` uses for drafts (export a thin
-       `insertDraftInvoice(tx, userId, invoice)` around `writeInvoiceRows` in
-       `lib/invoices/service.ts`); set `run.invoice_id`;
+       No row returned → another run already handled it → just advance the
+       template and stop;
+     - build the draft (§4) and insert `invoice` + `invoice_line_item` rows with
+       `insertDraftInvoice` (`lib/invoices/service.ts`), set `run.invoice_id`;
      - update the template guarded by `WHERE id = ? AND next_run_date = ?`:
        `occurrences_created + 1`, `last_run_at`, new `next_run_date` or `finished`.
-  3. After commit: notification (§3.1). A notification failure is reported but
-     never undoes the draft.
+       A guard miss (the template was edited meanwhile) rolls the draft back and
+       counts as `skipped`.
+  3. After commit: notification (§3.1). A notification failure goes to
+     `reportError` but never undoes the draft.
 - **Failure handling:** per-template errors are collected as `{ id: templateId, error }`;
   for each call `reportError(error, { source: "cron:recurring-invoices", templateId })`,
   then once `alertCronFailures({ cron: "recurring-invoices", now, total, failures })`
-  (`lib/monitoring/report-error.ts`, `lib/monitoring/cron-alert.ts`, PR #149 /
-  `feat/cron-failure-alerting` — **PR 1 must be based on main after #149 merges**).
+  (`lib/monitoring/report-error.ts`, `lib/monitoring/cron-alert.ts`, merged in PR #149).
   Template ids only in the alert — no partner names or tax numbers, as that
   module requires. The route answers 200 with
-  `{ processed, created, skipped, failed, truncated }`; 500 (and `reportError`)
+  `{ processed, created, skipped, failed, truncated }` (the failure details are
+  not returned); 500 (and `reportError`)
   only when the run could not happen at all (the due query throws), which is the
   signal Vercel retries on. A failed template keeps its `next_run_date`, so the
   next run retries it; the unique key makes the retry safe.
@@ -198,23 +222,31 @@ dates and the exchange rate — not acceptable here).
 
 | Copied from the template | Taken live at generation | Must NOT be copied / set |
 |---|---|---|
-| line items (new ids), `currency`, `language`, `paymentMethod`, `notes`, `documentType` | partner name, tax number, EU VAT number, address snapshot from the current `client` row; `companyId` | `invoiceNumber` (stays `""`), `exchangeRate` (null — set on the issue path for the issue date), **`fulfillmentDate` (null)**, `originalInvoiceId`, `modifiesInvoiceId`, `modificationIndex`, `convertedFromInvoiceId`, `paidAt`, `paidAmount`, `paymentLink`, `pdfTemplateSnapshot`, `issuedAt`, any `nav_submission` row |
+| line items (new ids), `currency`, `language`, `paymentMethod`, `notes`, `documentType` | partner name, tax number, EU VAT number, address snapshot from the current `client` row; `invoice.company_id` from the template's `company_id` | `invoiceNumber` (stays `""`), `exchangeRate` (null — set on the issue path, MNB rate per the 2026-09-22 decision: teljesítés date, falling back to the issue date), **`fulfillmentDate` (null)**, `originalInvoiceId`, `modifiesInvoiceId`, `modificationIndex`, `convertedFromInvoiceId`, `paidAt`, `paidAmount`, `paymentLink`, `pdfTemplateSnapshot`, `issuedAt`, any `nav_submission` row |
 
 - `status = "draft"`. `issueDate` = generation day (Budapest) because the column
   is NOT NULL; it is a placeholder the composer re-validates. `dueDate` =
   `issueDate + payment_term_days` (`addDaysIso`).
-- **Teljesítés date is user-confirmed.** `mapInvoiceFromDb` falls back to
-  `issueDate` when the column is null (`resolveFulfillmentDate`,
-  `lib/invoices/mappers.ts`). For a draft that has a `recurring_invoice_run` row
-  and a null `fulfillment_date` column that fallback must not apply:
-  `getInvoiceById` returns `fulfillmentDate: undefined` plus
-  `recurringSource: { templateId, periodDate }`. The composer shows the field
-  empty and required, with the banner (canvas `RecurringStates`); the "Kiállítás"
-  button stays disabled until it is filled. Server guard in `upsertInvoice`: a
-  recurring-origin document leaving `draft` without a `fulfillmentDate` is
-  rejected with 422 `fulfillment_date_required`. This only makes the issue path
-  stricter and adds no date rule, but it touches the issue path, so the reviewer
-  must flag PR 2 for owner sign-off on that one check.
+- **companyId.** The normal composer save path (`writeInvoiceRows` →
+  `mapInvoiceToDb`) does not pass a company id, so ordinary drafts have
+  `invoice.company_id = NULL`. The generated draft is stored through
+  `insertDraftInvoice(executor, userId, draft, companyId)`, which passes the
+  template's `company_id` to `mapInvoiceToDb` explicitly.
+
+- **PR 2, owner tax/legal sign-off required: teljesítés date and stale issue
+  date.** PR 1 stores the draft with a null `fulfillment_date` and an
+  `issue_date` equal to the generation day (the column is NOT NULL; it is a
+  placeholder). Today the composer falls back to the issue date when the
+  fulfilment date is empty (`useInvoiceComposer.ts`, around line 147), and
+  `resolveFulfillmentDate`, the NAV XML and the exports do the same. PR 2 must
+  therefore (a) switch that fallback off for drafts with a `recurring_invoice_run`
+  row (looked up by `invoice_id`), show the field empty and required with the
+  banner, keep "Kiállítás" disabled until it is filled, and add the server
+  guard in `upsertInvoice` (422 `fulfillment_date_required`); (b) decide how a
+  stale issue date is handled when the user issues days after generation. Both
+  touch the issue path and the teljesítés rule, so they need explicit owner
+  tax/legal sign-off before PR 2 merges and before the cron is registered.
+  PR 1 changes neither `getInvoiceById` nor `resolveFulfillmentDate`.
 
 ## 5. API routes and hooks
 
@@ -230,14 +262,14 @@ add cases to `permissions.test.ts`, no rule change. Every handler starts with
 | `POST /api/invoices/recurring` | body `{ sourceInvoiceId, frequency, startDate, endDate?, maxOccurrences?, paymentTermDays?, paymentMethod? }`; loads the source with `getInvoiceById(session.user.id, id)` (404 if not this account's), rejects `storno`/`modify`/`advance`/`proforma` and cancelled sources with 422 |
 | `GET /api/invoices/recurring/[id]` | one template |
 | `PATCH /api/invoices/recurring/[id]` | schedule, payment terms/method, language, notes; `status: "paused" \| "active"` for pause / resume; optional `sourceInvoiceId` re-snapshots partner + lines + currency from another invoice or draft of the same account |
-| `DELETE /api/invoices/recurring/[id]` | hard delete (runs cascade; drafts stay) |
+| `DELETE /api/invoices/recurring/[id]` | hard delete (runs are kept with `template_id` NULL; drafts stay) |
 | `GET /api/cron/recurring-invoices` | §3 |
 
 `app/api/invoices/recurring+api.ts` is a static segment next to `[id]+api.ts`
 (static wins, as `preview/` does today). Validation lives in
 `lib/recurring/validate.ts`, persistence in `lib/recurring/service.ts`.
 
-Hooks: `hooks/useRecurringInvoices.ts` — `{ templates, loading, error, refresh,
+Hooks (PR 2, with the UI): `hooks/useRecurringInvoices.ts` — `{ templates, loading, error, refresh,
 create, update, pause, resume, remove }` over `apiFetch` (`credentials: "include"`),
 same shape as `hooks/useBank.ts`.
 
@@ -312,7 +344,7 @@ No marketing copy in this item (`marketing/` stays untouched until it ships).
   one failing template does not stop the others and keeps its `next_run_date`;
   partner missing → paused + notified, not failed; limit → `truncated`;
   notification `referenceKey` per period; finished template is not selected.
-- **`__tests__/api/cron/recurring-invoices.test.ts`** — fail closed without
+- **`__tests__/api/cron/recurring-invoices.test.ts`** — not in `vercel.json`, fail closed without
   `CRON_SECRET`, 401 on a wrong bearer, 200 result shape, 500 + `reportError`
   when the run throws, `alertCronFailures` called with template ids only.
 - **`__tests__/api/invoices/recurring*.test.ts`** — 401 without a session; a
@@ -329,14 +361,20 @@ No marketing copy in this item (`marketing/` stays untouched until it ships).
 
 ## 9. PR split
 
-1. **`feat/recurring-invoices-core`** — schema + migration, `lib/recurring/*`,
-   CRUD routes, cron route + `vercel.json`, notification type and hu/en
-   notification keys, tests. No UI. Based on main **after PR #149**. Additive
-   migration → Ship may `db:push`. Not NAV-gated (creates drafts only).
+1. **`feat/recurring-invoices-core`** — schema + migration `0019`, `lib/recurring/*`,
+   CRUD routes, the cron route and its logic (**not registered in `vercel.json`**),
+   notification type and hu/en notification keys, tests. No UI, no hooks, no
+   change to the issue path. Stacked on PR #151 (`feat/shared-rate-limit`,
+   migration 0018). Additive migration → Ship may `db:push`. Not NAV-gated
+   (creates drafts only, and none are created in production because nothing
+   schedules the cron).
 2. **`feat/recurring-invoices-ui`** — route, list screen, sheet, entry points,
-   draft banner, hook, remaining i18n, the `fulfillment_date_required` guard,
-   tests. Stacked on PR 1. The guard touches the issue path → reviewer flags it
-   for owner sign-off before merge.
+   draft banner, hook, remaining i18n, the composer / `resolveFulfillmentDate` /
+   NAV XML / export changes that switch off the issue-date fallback for
+   recurring-origin drafts, the `fulfillment_date_required` guard, the stale
+   issue date handling, **and the `vercel.json` cron registration**. Stacked on
+   PR 1. It touches the issue path and the teljesítés rule → **owner tax/legal
+   sign-off before merge**; the cron is registered only with that sign-off.
 
 ## 10. Open questions for the owner (max 5)
 
