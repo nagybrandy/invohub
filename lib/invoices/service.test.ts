@@ -648,6 +648,17 @@ describe("issuing a recurring-origin draft (owner-gated issue rules)", () => {
     expect((await finalizeInvoice("user-1", "inv-r")).ok).toBe(true);
   });
 
+  it("saving an already-issued invoice that has a run row skips the rules (issued to issued)", async () => {
+    mockOrigin.mockClear();
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: "t1" });
+    const issuedRow = dbInvoiceRow({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001", fulfillmentDate: null });
+    mockSelectQueue = [[issuedRow], [dbLineItemRow({ invoiceId: "inv-r" })], [issuedRow], [dbLineItemRow({ invoiceId: "inv-r" })]];
+    await expect(
+      upsertInvoice("user-1", makeInvoice({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001", fulfillmentDate: undefined }))
+    ).resolves.not.toThrow();
+    expect(mockOrigin).not.toHaveBeenCalled();
+  });
+
   it("only looks the origin up when a draft actually leaves draft", async () => {
     mockOrigin.mockClear();
     mockSelectQueue = [[dbInvoiceRow({ id: "inv-r", status: "draft", invoiceNumber: "" })], [dbLineItemRow({ invoiceId: "inv-r" })], [dbInvoiceRow({ id: "inv-r", status: "draft" })], [dbLineItemRow({ invoiceId: "inv-r" })]];
