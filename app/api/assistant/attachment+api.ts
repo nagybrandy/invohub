@@ -4,7 +4,7 @@
 // the SAME validator as the settings upload (magic bytes, <= 500 KB, SVG
 // reject-on-sight). Returns only { id, mime, size }: the model is told the same
 // three things and nothing else. Bytes and file names never reach it.
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
 import { createAttachment } from "@/lib/assistant/attachments";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const who = { accountId: userId, actorId: session.scope?.actorId, email: session.user.email ?? undefined };
   if (!isAssistantEnabledFor(who)) return jsonResponse({ error: "Not found" }, 404);
 
-  const limit = checkRateLimit(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
+  const limit = await checkRateLimitShared(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {
     return Response.json(
       { error: "Too many requests. Try again shortly.", code: "rate_limited" },

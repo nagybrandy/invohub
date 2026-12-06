@@ -1,7 +1,7 @@
 // app/api/assistant/conversations/[id]+api.ts
 // One saved chat: GET messages, PATCH { title } rename, DELETE hard delete.
 // A foreign, missing or expired id and a flag that is off all answer the same 404.
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
@@ -48,7 +48,7 @@ export async function GET(request: Request, params?: Params | Promise<Params>) {
 export async function PATCH(request: Request, params?: Params | Promise<Params>) {
   const g = await gate(request);
   if ("response" in g) return g.response;
-  const limit = checkRateLimit(`assistant:${g.userId}`, assistantRateLimitPerMinute(), 60_000);
+  const limit = await checkRateLimitShared(`assistant:${g.userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {
     return Response.json({ error: "Too many requests.", code: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } });
   }
@@ -76,7 +76,7 @@ export async function PATCH(request: Request, params?: Params | Promise<Params>)
 export async function DELETE(request: Request, params?: Params | Promise<Params>) {
   const g = await gate(request);
   if ("response" in g) return g.response;
-  const limit = checkRateLimit(`assistant:${g.userId}`, assistantRateLimitPerMinute(), 60_000);
+  const limit = await checkRateLimitShared(`assistant:${g.userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {
     return Response.json({ error: "Too many requests.", code: "rate_limited" }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } });
   }
