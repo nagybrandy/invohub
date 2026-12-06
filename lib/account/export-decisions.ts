@@ -73,6 +73,8 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   subscription: { decision: "include", exportKey: "subscription" },
   stripe_event: { decision: "exclude", reason: "Global webhook dedupe ledger, not user-scoped." },
   subscription_invoice_job: { decision: "include", exportKey: "subscriptionInvoiceJobs" },
+  recurring_invoice_template: { decision: "include", exportKey: "recurringInvoiceTemplates" },
+  recurring_invoice_run: { decision: "include", exportKey: "recurringInvoiceRuns" },
   ops_alert: { decision: "exclude", reason: "Operator alert dedupe, not user data." },
   rate_limit_bucket: { decision: "exclude", reason: "Technical counters, not user data." },
 };
@@ -114,6 +116,8 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   receipt_line_item: ["id", "receiptId", "description", "quantity", "unitPrice", "vatRate", "unit", "sortOrder", "createdAt", "updatedAt"],
   subscription: ["id", "userId", "stripeCustomerId", "stripeSubscriptionId", "plan", "interval", "status", "currentPeriodEnd", "cancelAtPeriodEnd", "pastDueSince", "createdAt", "updatedAt"],
   subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt"],
+  recurring_invoice_template: ["id", "userId", "companyId", "clientId", "clientName", "sourceInvoiceId", "documentType", "currency", "language", "paymentMethod", "paymentTermDays", "notes", "lineItems", "netTotal", "grossTotal", "frequency", "startDate", "endDate", "maxOccurrences", "occurrencesCreated", "nextRunDate", "status", "pausedReason", "lastRunAt", "createdAt", "updatedAt"],
+  recurring_invoice_run: ["id", "templateId", "userId", "periodDate", "status", "invoiceId", "createdAt"],
   user: ["id", "name", "email", "emailVerified", "image", "role", "signupRole", "closedAt", "retentionUntil", "kind", "createdAt", "updatedAt"],
   workspace_access: ["id", "accountUserId", "granteeUserId", "role", "invitedByUserId", "createdAt"],
   workspace_invite: ["id", "accountUserId", "email", "role", "tokenHash", "invitedByUserId", "expiresAt", "acceptedAt", "revokedAt", "createdAt"],

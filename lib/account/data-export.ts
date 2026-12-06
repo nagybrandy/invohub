@@ -38,6 +38,8 @@ import {
   product,
   receipt,
   receiptLineItem,
+  recurringInvoiceRun,
+  recurringInvoiceTemplate,
   subscription,
   subscriptionInvoiceJob,
   user,
@@ -151,6 +153,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     actions,
     subscriptions,
     subscriptionJobs,
+    recurringTemplates,
+    recurringRuns,
   ] = await Promise.all([
     load(company, "company", eq(company.userId, userId)),
     load(client, "client", eq(client.userId, userId)),
@@ -181,6 +185,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     load(assistantAction, "assistant_action", mineAssistant(assistantAction)),
     load(subscription, "subscription", eq(subscription.userId, userId)),
     load(subscriptionInvoiceJob, "subscription_invoice_job", eq(subscriptionInvoiceJob.userId, userId)),
+    load(recurringInvoiceTemplate, "recurring_invoice_template", eq(recurringInvoiceTemplate.userId, userId)),
+    load(recurringInvoiceRun, "recurring_invoice_run", eq(recurringInvoiceRun.userId, userId)),
   ]);
 
   // Child tables are reached through the parent ids loaded above, so another
@@ -244,6 +250,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     assistantActions: actions,
     subscription: subscriptions[0] ?? null,
     subscriptionInvoiceJobs: subscriptionJobs,
+    recurringInvoiceTemplates: recurringTemplates,
+    recurringInvoiceRuns: recurringRuns,
   };
 }
 
