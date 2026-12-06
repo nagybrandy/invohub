@@ -84,8 +84,7 @@ export const test = base.extend<{ writeGuard: string[] }, { workerStorageState: 
       // "/login" is an invalid URL — pass it explicitly.
       const page = await browser.newPage({ baseURL: workerInfo.project.use.baseURL });
       await page.goto("/login");
-      await page.waitForLoadState("networkidle");
-      await page.getByText("Nincs fiókod? Regisztrálj").waitFor({ state: "visible" }).catch(() => {});
+      await page.getByTestId("login-hydrated").waitFor({ state: "visible" });
       await page.getByPlaceholder("te@pelda.hu").fill(E2E_TEST_EMAIL!);
       await page.locator('input[type="password"]').fill(E2E_TEST_PASSWORD!);
       await page.getByRole("button", { name: "Bejelentkezés" }).click();

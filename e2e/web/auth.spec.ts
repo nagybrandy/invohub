@@ -5,7 +5,9 @@ import { test, expect } from "@playwright/test";
 test.describe("Authentication flow", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/login");
-    await page.waitForLoadState("networkidle");
+    // The page is server-rendered: its text shows before React has attached
+    // handlers, and a click in that gap is lost. Wait for the client-only flag.
+    await expect(page.getByTestId("login-hydrated")).toBeVisible();
   });
 
   test.describe("Login page rendering", () => {
@@ -93,10 +95,8 @@ test.describe("Authentication flow", () => {
   test.describe("Form validation", () => {
     test("shows error on empty credentials submission", async ({ page }) => {
       await page.getByRole("button", { name: "Bejelentkezés" }).click();
-      await page.waitForTimeout(2000);
-      const errorText = page.getByTestId("login-error");
-      // TODO: Requires running auth backend; error message depends on server response
-      await expect(errorText.first()).toBeVisible({ timeout: 5000 });
+      // Validated on the client: no auth backend involved.
+      await expect(page.getByTestId("login-error")).toHaveText("Add meg az e-mail címedet és a jelszavadat.");
     });
   });
 });
