@@ -65,6 +65,12 @@ export async function renderRecorded(ctx: InvoicePdfContext): Promise<PdfRecordi
       pageCount += 1;
       pageIndex = pageCount - 1;
     });
+    // Buffered pages: drawing after switchToPage (footers, watermark) belongs to that page.
+    const switchToPage = doc.switchToPage.bind(doc) as (n: number) => unknown;
+    doc.switchToPage = (n: number) => {
+      pageIndex = n;
+      return switchToPage(n);
+    };
     const wrap = (name: string, fn: (orig: (...a: unknown[]) => unknown, args: unknown[]) => void) => {
       const orig = doc[name].bind(doc);
       doc[name] = (...args: unknown[]) => {

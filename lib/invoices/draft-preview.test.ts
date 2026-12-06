@@ -111,4 +111,55 @@ describe("parseDraftPreviewInvoice", () => {
       expect(result.ok && result.invoice.currency).toBe(currency);
     }
   });
+
+  describe("fields the live preview used to drop", () => {
+    const parse = (invoice: Record<string, unknown>) => {
+      const result = parseDraftPreviewInvoice({ invoice: { lineItems: [], ...invoice } });
+      if (!result.ok) throw new Error(result.error);
+      return result.invoice;
+    };
+
+    it("round-trips the fulfilment date, document language and the storno / helyesbítő references", () => {
+      const invoice = parse({
+        fulfillmentDate: "2026-05-30",
+        language: "en",
+        modifiesInvoiceId: "inv-orig-1",
+        originalInvoiceId: "inv-orig-2",
+      });
+      expect(invoice).toMatchObject({
+        fulfillmentDate: "2026-05-30",
+        language: "en",
+        modifiesInvoiceId: "inv-orig-1",
+        originalInvoiceId: "inv-orig-2",
+      });
+    });
+
+    it("round-trips a line comment (the small remark under the description)", () => {
+      const invoice = parse({ lineItems: [makeLineItem({ id: "l1", comment: "2026. május" })] });
+      expect(invoice.lineItems[0]!.comment).toBe("2026. május");
+    });
+
+    it("drops what is not valid: bad dates, unknown languages, non-strings, over-long values", () => {
+      const invoice = parse({
+        fulfillmentDate: "not a date",
+        language: "klingon",
+        modifiesInvoiceId: { $ne: 1 },
+        originalInvoiceId: "x".repeat(500),
+        lineItems: [makeLineItem({ comment: "c".repeat(5000) })],
+      });
+      expect(invoice.fulfillmentDate).toBeUndefined();
+      expect(invoice.language).toBeUndefined();
+      expect(invoice.modifiesInvoiceId).toBeUndefined();
+      expect(invoice.originalInvoiceId).toHaveLength(64);
+      expect(invoice.lineItems[0]!.comment!.length).toBeLessThanOrEqual(500);
+    });
+
+    it("leaves the new fields unset when the payload does not carry them", () => {
+      const invoice = parse({});
+      expect(invoice.fulfillmentDate).toBeUndefined();
+      expect(invoice.language).toBeUndefined();
+      expect(invoice.modifiesInvoiceId).toBeUndefined();
+      expect(invoice.originalInvoiceId).toBeUndefined();
+    });
+  });
 });
