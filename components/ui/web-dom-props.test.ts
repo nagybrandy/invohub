@@ -41,6 +41,36 @@ describe("webDomProps", () => {
     });
   });
 
+  it.each([
+    ["imagebutton", "button"],
+    ["adjustable", "slider"],
+    ["none", "presentation"],
+    ["image", "img"],
+    ["togglebutton", "button"],
+    ["radio", "radio"],
+    ["link", "link"],
+  ])("translates accessibilityRole %s to role %s", (rn, aria) => {
+    expect(webDomProps({ accessibilityRole: rn }).role).toBe(aria);
+  });
+
+  it("maps header to heading with aria-level 2 unless given", () => {
+    expect(webDomProps({ accessibilityRole: "header" })).toEqual({ role: "heading", "aria-level": 2 });
+    expect(webDomProps({ accessibilityRole: "header", "aria-level": 1 })).toEqual({ role: "heading", "aria-level": 1 });
+  });
+
+  it("emits no role for RN-only text/summary and keeps explicit role winning", () => {
+    expect(webDomProps({ accessibilityRole: "text" })).toEqual({});
+    expect(webDomProps({ accessibilityRole: "summary" })).toEqual({});
+    expect(webDomProps({ accessibilityRole: "header", role: "banner" }).role).toBe("banner");
+  });
+
+  it("togglebutton keeps aria-pressed from accessibilityState.checked", () => {
+    expect(webDomProps({ accessibilityRole: "togglebutton", accessibilityState: { checked: true } })).toMatchObject({
+      role: "button",
+      "aria-pressed": true,
+    });
+  });
+
   it("passes aria-*, role and data-testid through and lets them win over RN props", () => {
     const r = webDomProps({
       "aria-expanded": true,
