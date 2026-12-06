@@ -29,10 +29,10 @@ jest.mock("@/lib/assistant/confirm", () => ({ cancelPendingAction: jest.fn(), co
 jest.mock("@/lib/api/resolve-id-param", () => ({ resolveIdParam: jest.fn(async () => "c1") }));
 
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
-import { POST as chatPost } from "./chat+api";
-import { POST as attachmentPost } from "./attachment+api";
-import { POST as confirmPost } from "./confirm+api";
-import { DELETE as convDelete, PATCH as convPatch } from "./conversations/[id]+api";
+import { POST as chatPost } from "@/app/api/assistant/chat+api";
+import { POST as attachmentPost } from "@/app/api/assistant/attachment+api";
+import { POST as confirmPost } from "@/app/api/assistant/confirm+api";
+import { DELETE as convDelete, PATCH as convPatch } from "@/app/api/assistant/conversations/[id]+api";
 
 const limiter = checkRateLimitShared as jest.Mock;
 const req = (body = "not json") =>
