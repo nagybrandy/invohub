@@ -742,6 +742,71 @@ describe("useInvoiceComposer", () => {
     expect(body.fulfillmentDate).toBeUndefined();
   });
 
+  describe("recurring-origin draft", () => {
+    const origin = { periodDate: "2026-11-30", templateId: "t1" };
+
+    it("starts with an empty fulfilment date (no issue-date fallback) and requires it", async () => {
+      const ref = await renderComposer({
+        mode: "edit",
+        invoice: makeInvoice({ id: "d1", status: "draft", issueDate: "2026-11-30", fulfillmentDate: undefined, recurringOrigin: origin }),
+      });
+      expect(ref.current!.fulfillmentDate).toBe("");
+      expect(ref.current!.fulfillmentRequired).toBe(true);
+      expect(ref.current!.recurringOrigin).toEqual(origin);
+    });
+
+    it("does not require it for an ordinary draft", async () => {
+      const ref = await renderComposer({
+        mode: "edit",
+        invoice: makeInvoice({ id: "d2", status: "draft", issueDate: "2026-11-30", fulfillmentDate: undefined }),
+      });
+      expect(ref.current!.fulfillmentDate).toBe("2026-11-30");
+      expect(ref.current!.fulfillmentRequired).toBe(false);
+    });
+
+    it("blocks issuing without the date, but still saves a draft", async () => {
+      const ref = await renderComposer({
+        mode: "edit",
+        invoice: makeInvoice({
+          id: "d1",
+          status: "draft",
+          fulfillmentDate: undefined,
+          clientName: "Acme Kft.",
+          recurringOrigin: origin,
+        }),
+      });
+      await act(async () => {
+        await ref.current!.save("finalize");
+      });
+      expect(ref.current!.errors.fulfillmentDate).toBe("recurring.fulfillmentRequired");
+      const saves = () => mockApiFetch.mock.calls.filter(([path]) => String(path) === "/api/invoices" || /^\/api\/invoices\/d1/.test(String(path)));
+      expect(saves()).toHaveLength(0);
+
+      await act(async () => {
+        await ref.current!.save("draft");
+      });
+      expect(saves().length).toBeGreaterThan(0);
+    });
+
+    it("shows the dates the server will use when the issue date is stale", async () => {
+      const ref = await renderComposer({
+        mode: "edit",
+        invoice: makeInvoice({
+          id: "d1",
+          status: "draft",
+          issueDate: "2020-01-10",
+          dueDate: "2020-01-18",
+          fulfillmentDate: "2020-01-10",
+          recurringOrigin: origin,
+        }),
+      });
+      const dates = ref.current!.recurringIssueDates!;
+      expect(dates.shifted).toBe(true);
+      expect(dates.issueDate >= "2026-12-06").toBe(true);
+      expect(daysBetweenForTest(dates.issueDate, dates.dueDate)).toBe(8);
+    });
+  });
+
   it("clears the partner error banner as soon as a name is typed (spec §2.6)", async () => {
     const ref = await renderComposer({ mode: "create" });
     act(() => {
@@ -1237,3 +1302,7 @@ describe("goToNextStep — the wizard refuses to walk past a required field", ()
   });
 });
 
+
+function daysBetweenForTest(a: string, b: string): number {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+}

@@ -12,6 +12,7 @@ import { Platform, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formatDateOnly } from "@/lib/dates/format";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -422,6 +423,24 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     </Box>
   ) : null;
 
+  const recurringNotice = composer.recurringOrigin ? (
+    <Box className="mb-2 rounded-card border border-line bg-wash2 px-4 py-3" testID="composer-recurring-banner">
+      <VStack space="xs">
+        <Text className="text-sm text-ink">
+          {t("recurring.draftBanner")} ({t("recurring.draftBannerPeriod", { date: formatDateOnly(composer.recurringOrigin.periodDate) })})
+        </Text>
+        {composer.recurringIssueDates?.shifted ? (
+          <Text className="text-[13px] text-muted-ink" testID="composer-recurring-dates-note">
+            {t("recurring.issueDatesNote", {
+              issueDate: formatDateOnly(composer.recurringIssueDates.issueDate),
+              dueDate: formatDateOnly(composer.recurringIssueDates.dueDate),
+            })}
+          </Text>
+        ) : null}
+      </VStack>
+    </Box>
+  ) : null;
+
   return (
     <ComposerPage
       breadcrumb={breadcrumbItems}
@@ -435,6 +454,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
       notices={
         <>
           {limitNotice}
+          {recurringNotice}
           {notices}
         </>
       }
