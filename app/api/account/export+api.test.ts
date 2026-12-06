@@ -42,6 +42,7 @@ describe("GET /api/account/export", () => {
     expect(mockBuild).toHaveBeenCalledWith("u1", expect.any(Date));
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="invohub-export-2026-12-06.json"');
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(res.headers.get("Content-Type")).toContain("application/json");
     expect(await res.json()).toEqual({ schemaVersion: 1, profile: { id: "u1" } });
   });

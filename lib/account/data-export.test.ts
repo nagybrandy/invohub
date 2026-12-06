@@ -1,12 +1,14 @@
 // lib/account/data-export.test.ts
-import { getTableName, is } from "drizzle-orm";
+import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 type Row = Record<string, unknown>;
 type Pred =
   | { op: "eq"; col: string; val: unknown }
   | { op: "in"; col: string; vals: unknown[] }
-  | { op: "or"; preds: Pred[] };
+  | { op: "or"; preds: Pred[] }
+  | { op: "and"; preds: Pred[] }
+  | { op: "null"; col: string };
 
 const mockTables: Record<string, Row[]> = {};
 
@@ -14,6 +16,8 @@ const mockCamel = (snake: string) => snake.replace(/_([a-z])/g, (_, c: string) =
 function mockMatches(row: Row, p: Pred): boolean {
   if (p.op === "eq") return row[mockCamel(p.col)] === p.val;
   if (p.op === "in") return p.vals.includes(row[mockCamel(p.col)]);
+  if (p.op === "and") return p.preds.every((q) => mockMatches(row, q));
+  if (p.op === "null") return row[mockCamel(p.col)] == null;
   return p.preds.some((q) => mockMatches(row, q));
 }
 
@@ -22,6 +26,8 @@ jest.mock("drizzle-orm", () => ({
   eq: (col: { name: string }, val: unknown) => ({ op: "eq", col: col.name, val }),
   inArray: (col: { name: string }, vals: unknown[]) => ({ op: "in", col: col.name, vals }),
   or: (...preds: unknown[]) => ({ op: "or", preds }),
+  and: (...preds: unknown[]) => ({ op: "and", preds }),
+  isNull: (col: { name: string }) => ({ op: "null", col: col.name }),
 }));
 
 jest.mock("@/db", () => {
@@ -47,7 +53,7 @@ jest.mock("@/db", () => {
 
 import * as schema from "@/db/schema";
 import { buildAccountExport, exportFilename } from "@/lib/account/data-export";
-import { ACCOUNT_EXPORT_DECISIONS } from "@/lib/account/export-decisions";
+import { ACCOUNT_EXPORT_DECISIONS, ACCOUNT_EXPORT_REVIEWED_COLUMNS } from "@/lib/account/export-decisions";
 
 const schemaTables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable));
 
@@ -86,6 +92,23 @@ describe("export decisions guard", () => {
     expect(omitted("workspace_invite")).toEqual(["tokenHash"]);
     expect(ACCOUNT_EXPORT_DECISIONS.session.decision).toBe("exclude");
     expect(ACCOUNT_EXPORT_DECISIONS.account.decision).toBe("exclude");
+  });
+
+  it("fails when an included table gained or lost a column nobody reviewed", () => {
+    for (const t of schemaTables) {
+      const name = getTableName(t);
+      const d = ACCOUNT_EXPORT_DECISIONS[name];
+      if (d.decision !== "include") continue;
+      const actual = Object.keys(getTableColumns(t)).sort();
+      expect(ACCOUNT_EXPORT_REVIEWED_COLUMNS[name]).toBeDefined();
+      expect([...ACCOUNT_EXPORT_REVIEWED_COLUMNS[name]].sort()).toEqual(actual);
+    }
+    expect(Object.keys(ACCOUNT_EXPORT_REVIEWED_COLUMNS).sort()).toEqual(
+      Object.entries(ACCOUNT_EXPORT_DECISIONS)
+        .filter(([, d]) => d.decision === "include")
+        .map(([n]) => n)
+        .sort()
+    );
   });
 
   it("omit entries are real property names of the drizzle table", () => {
@@ -139,9 +162,33 @@ function seed() {
     { id: "a1", accountUserId: "u1", granteeUserId: "u2", role: "viewer" },
     { id: "a2", accountUserId: "u2", granteeUserId: "u2", role: "owner" },
   ];
-  mockTables.assistant_conversation = [{ id: "ac1", userId: "u1" }, { id: "ac2", userId: "u2" }];
-  mockTables.assistant_message = [{ id: "am1", conversationId: "ac1", content: "hi" }, { id: "am2", conversationId: "ac2", content: "no" }];
-  mockTables.assistant_attachment = [{ id: "at1", userId: "u1", mime: "image/png", dataUri: "data:BIGBLOB" }];
+  mockTables.assistant_conversation = [
+    { id: "ac1", userId: "u1", actorId: null },
+    { id: "ac2", userId: "u2", actorId: null },
+    // u2 (a member) chatting inside u1's account: private to u2.
+    { id: "ac3", userId: "u1", actorId: "u2" },
+    // u1 chatting inside u2's account: belongs to u1.
+    { id: "ac4", userId: "u2", actorId: "u1" },
+  ];
+  mockTables.assistant_message = [
+    { id: "am1", conversationId: "ac1", content: "hi" },
+    { id: "am2", conversationId: "ac2", content: "no" },
+    { id: "am3", conversationId: "ac3", content: "MEMBERSECRETCHAT" },
+    { id: "am4", conversationId: "ac4", content: "mine-in-other" },
+  ];
+  mockTables.assistant_pending_action = [
+    { id: "pa1", conversationId: "ac1", userId: "u1" },
+    { id: "pa3", conversationId: "ac3", userId: "u1" },
+  ];
+  mockTables.assistant_action = [
+    { id: "aa1", userId: "u1", actorId: null },
+    { id: "aa3", userId: "u1", actorId: "u2" },
+    { id: "aa4", userId: "u2", actorId: "u1" },
+  ];
+  mockTables.assistant_attachment = [
+    { id: "at1", userId: "u1", conversationId: "ac1", mime: "image/png", dataUri: "data:BIGBLOB" },
+    { id: "at3", userId: "u1", conversationId: "ac3", mime: "image/png", dataUri: "data:BIGBLOB" },
+  ];
   mockTables.session = [{ id: "s1", userId: "u1", token: "SESSIONTOKEN" }];
   mockTables.account = [{ id: "ac", userId: "u1", password: "PWHASH", accessToken: "OAUTH" }];
   mockTables.subscription = [{ id: "sub1", userId: "u1", plan: "pro" }];
@@ -186,6 +233,36 @@ describe("buildAccountExport", () => {
     expect(invoices[1].navSubmissions.map((n) => n.id)).toEqual(["n1"]);
     expect((out.receipts as Array<{ lineItems: Row[] }>)[0].lineItems.map((l) => l.id)).toEqual(["rl1"]);
     expect((out.assistantConversations as Array<{ messages: Row[] }>)[0].messages.map((m) => m.id)).toEqual(["am1"]);
+  });
+
+  it("keeps a member's private assistant chat out of the owner's export, and gives the member their own chat from the other account", async () => {
+    const owner = (await buildAccountExport("u1", NOW))!;
+    const ownerChats = owner.assistantConversations as Array<Row & { messages: Row[] }>;
+    expect(ownerChats.map((c) => c.id)).toEqual(["ac1", "ac4"]);
+    expect(JSON.stringify(owner)).not.toContain("MEMBERSECRETCHAT");
+    expect((owner.assistantPendingActions as Row[]).map((r) => r.id)).toEqual(["pa1"]);
+    expect((owner.assistantActions as Row[]).map((r) => r.id)).toEqual(["aa1", "aa4"]);
+    expect((owner.assistantAttachments as Row[]).map((r) => r.id)).toEqual(["at1"]);
+
+    const member = (await buildAccountExport("u2", NOW))!;
+    const memberChats = member.assistantConversations as Array<Row & { messages: Row[] }>;
+    expect(memberChats.map((c) => c.id)).toEqual(["ac2", "ac3"]);
+    expect(memberChats[1].messages.map((m) => m.content)).toEqual(["MEMBERSECRETCHAT"]);
+    expect(JSON.stringify(member)).not.toContain("mine-in-other");
+  });
+
+  it("exports every 'include' exportKey in its output", async () => {
+    const out = (await buildAccountExport("u1", NOW))!;
+    for (const d of Object.values(ACCOUNT_EXPORT_DECISIONS)) {
+      if (d.decision !== "include") continue;
+      const [root, nested] = d.exportKey.split("[]");
+      expect(Object.keys(out)).toContain(root);
+      if (nested) {
+        const list = out[root] as Array<Row>;
+        expect(list.length).toBeGreaterThan(0);
+        expect(Object.keys(list[0])).toContain(nested.replace(".", ""));
+      }
+    }
   });
 
   it("includes workspace grants on or held by the person", async () => {

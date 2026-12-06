@@ -1,10 +1,10 @@
 // lib/account/export-decisions.ts
 // GDPR right of access / portability: the explicit include/exclude decision
-// for EVERY table in db/schema.ts. lib/account/export.test.ts fails when a
+// for EVERY table in db/schema.ts. lib/account/data-export.test.ts fails when a
 // table exists in the schema without an entry here, so a new user-scoped
 // table cannot silently be left out of (or leaked into) the export.
 //
-// "include"  -> exported by lib/account/export.ts under `exportKey`;
+// "include"  -> exported by lib/account/data-export.ts under `exportKey`;
 //               `omit` lists columns that are never exported (secrets).
 // "exclude"  -> never exported; `reason` says why.
 //
@@ -61,7 +61,7 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
   assistant_conversation: { decision: "include", exportKey: "assistantConversations" },
   assistant_message: { decision: "include", exportKey: "assistantConversations[].messages" },
-  assistant_pending_action: { decision: "include", exportKey: "assistantPendingActions" },
+  assistant_pending_action: { decision: "include", exportKey: "assistantPendingActions", note: "only those of the visible conversations" },
   assistant_usage: { decision: "include", exportKey: "assistantUsage" },
   assistant_attachment: {
     decision: "include",
@@ -75,4 +75,46 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   subscription_invoice_job: { decision: "include", exportKey: "subscriptionInvoiceJobs" },
   ops_alert: { decision: "exclude", reason: "Operator alert dedupe, not user data." },
   rate_limit_bucket: { decision: "exclude", reason: "Technical counters, not user data." },
+};
+
+/**
+ * Column snapshot of every INCLUDED table: each column a person reviewed and
+ * decided on (exported unless listed in that table's `omit`). The guard test
+ * fails when a table gains (or loses) a column that is not listed here, so a
+ * new column is never exported silently: add it here, and to `omit` if it is
+ * a secret.
+ */
+export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> = {
+  api_key: ["id", "userId", "name", "publicKey", "secretHash", "enabled", "lastUsedAt", "createdAt", "updatedAt"],
+  assistant_action: ["id", "conversationId", "userId", "actorId", "tool", "level", "input", "outcome", "result", "pendingActionId", "createdAt"],
+  assistant_attachment: ["id", "userId", "conversationId", "mime", "size", "sha256", "dataUri", "createdAt", "expiresAt", "consumedAt"],
+  assistant_conversation: ["id", "userId", "actorId", "title", "titleSource", "createdAt", "updatedAt", "expiresAt"],
+  assistant_message: ["id", "conversationId", "role", "content", "toolCalls", "promptTokens", "completionTokens", "ui", "createdAt"],
+  assistant_pending_action: ["id", "conversationId", "userId", "tool", "input", "contentHash", "status", "expiresAt", "createdAt", "resolvedAt"],
+  assistant_usage: ["id", "userId", "tokens", "createdAt"],
+  bank_match: ["id", "userId", "transactionId", "invoiceId", "confidence", "score", "decision", "decidedByUserId", "decidedAt", "appliedAmount", "appliedCurrency", "kind", "reasons", "matcherVersion", "prevInvoiceStatus", "prevPaidAmount", "prevPaidAt", "prevPaymentMethod", "undoneAt", "undoneByUserId", "createdAt"],
+  bank_match_event: ["id", "userId", "transactionId", "matchId", "invoiceId", "action", "actor", "actorUserId", "detail", "createdAt"],
+  bank_statement_import: ["id", "userId", "format", "bank", "fileName", "totalCount", "newCount", "duplicateCount", "createdAt"],
+  bank_transaction: ["id", "userId", "importId", "source", "dedupeKey", "bookingDate", "valueDate", "amount", "ownAccount", "currency", "counterpartyName", "counterpartyAccount", "remittanceUnstructured", "remittanceStructured", "bankRef", "endToEndId", "status", "ignoreReason", "ignoredAt", "ignoredByUserId", "unallocatedAmount", "hint", "createdAt"],
+  client: ["id", "userId", "name", "email", "taxNumber", "euVatNumber", "address", "city", "zipCode", "country", "partyType", "dedupeKey", "createdAt", "updatedAt"],
+  company: ["id", "userId", "name", "taxNumber", "euVatNumber", "address", "city", "zipCode", "country", "bankAccount", "logoUrl", "invoiceEmailTo", "invoiceEmailCc", "navTechnicalUser", "navTechnicalPassword", "navXmlSignKey", "navXmlChangeKey", "navEnvironment", "navReceiptSoftwareId", "vatExempt", "taxMode", "vatRegime", "hipaMode", "invoicePrefix", "defaultPaymentMethod", "defaultPaymentTermDays", "defaultCurrency", "defaultLanguage", "defaultVatRate", "defaultNote", "defaultComposerView", "createdAt", "updatedAt"],
+  document_sequence: ["userId", "docType", "year", "lastNumber", "updatedAt"],
+  email_template: ["id", "userId", "type", "subject", "bodyHtml", "bodyText", "createdAt", "updatedAt"],
+  incoming_invoice: ["id", "userId", "navInvoiceId", "supplierName", "supplierTaxNumber", "invoiceNumber", "issueDate", "dueDate", "totalAmount", "currency", "status", "rawPayload", "createdAt", "updatedAt"],
+  invoice: ["id", "userId", "companyId", "clientId", "invoiceNumber", "documentType", "clientName", "clientTaxNumber", "clientZipCode", "clientCity", "clientAddress", "clientCountry", "clientEuVatNumber", "issueDate", "dueDate", "fulfillmentDate", "status", "currency", "exchangeRate", "notes", "paymentLink", "paymentMethod", "language", "paidAt", "paidAmount", "originalInvoiceId", "modifiesInvoiceId", "modificationIndex", "convertedFromInvoiceId", "pdfTemplateSnapshot", "issuedAt", "createdAt", "updatedAt"],
+  invoice_line_item: ["id", "invoiceId", "description", "quantity", "unitPrice", "unit", "vatRate", "vatCategory", "vatExemptionReason", "comment", "sortOrder", "createdAt", "updatedAt"],
+  invoice_pdf_template: ["id", "userId", "titleText", "accentColor", "showCompanyBlock", "showBankDetails", "showClientTaxNumber", "footerText", "notesLabel", "fontScale", "layout", "fontStyle", "logoMode", "logoSize", "logoPosition", "createdAt", "updatedAt"],
+  nav_receipt_submission: ["id", "userId", "companyId", "reportDate", "status", "attemptCount", "transactionId", "receiptCount", "cancelledCount", "startReceiptNumber", "endReceiptNumber", "vatBreakdown", "errorMessage", "submittedAt", "createdAt", "updatedAt"],
+  nav_submission: ["id", "invoiceId", "status", "mode", "transactionId", "errorMessage", "messages", "checkedAt", "submittedAt", "createdAt", "updatedAt", "reportedCurrency", "reportedExchangeRate", "reportedVatHuf"],
+  notification: ["id", "userId", "type", "title", "body", "href", "referenceKey", "read", "createdAt", "updatedAt"],
+  partner_search_audit: ["id", "viewerUserId", "action", "query", "source", "targetTaxBase", "resultCounts", "createdAt"],
+  payment_reminder_schedule: ["id", "userId", "invoiceId", "intervalDays", "maxReminders", "remindersSent", "lastSentAt", "enabled", "createdAt", "updatedAt"],
+  product: ["id", "userId", "name", "description", "unitPrice", "vatRate", "currency", "unit", "createdAt", "updatedAt"],
+  receipt: ["id", "userId", "companyId", "receiptNumber", "clientName", "totalAmount", "currency", "paymentMethod", "language", "qrToken", "navSubmitted", "issuedAt", "createdAt", "updatedAt"],
+  receipt_line_item: ["id", "receiptId", "description", "quantity", "unitPrice", "vatRate", "unit", "sortOrder", "createdAt", "updatedAt"],
+  subscription: ["id", "userId", "stripeCustomerId", "stripeSubscriptionId", "plan", "interval", "status", "currentPeriodEnd", "cancelAtPeriodEnd", "pastDueSince", "createdAt", "updatedAt"],
+  subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt"],
+  user: ["id", "name", "email", "emailVerified", "image", "role", "signupRole", "closedAt", "retentionUntil", "kind", "createdAt", "updatedAt"],
+  workspace_access: ["id", "accountUserId", "granteeUserId", "role", "invitedByUserId", "createdAt"],
+  workspace_invite: ["id", "accountUserId", "email", "role", "tokenHash", "invitedByUserId", "expiresAt", "acceptedAt", "revokedAt", "createdAt"],
 };

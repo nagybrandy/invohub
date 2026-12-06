@@ -7,7 +7,7 @@
 // The whole payload is built in memory. That is fine for an EV-sized account
 // (thousands of invoices => a few MB); if accounts grow far beyond that this
 // should become a streamed/chunked response.
-import { eq, getTableColumns, inArray, or, type SQL } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -118,6 +118,13 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
   const [profile] = await load(user, "user", eq(user.id, userId));
   if (!profile) return null;
 
+  // Same visibility rule as lib/assistant/store.ts (actorFilter): in your own
+  // account only the chats you had yourself (no actor); in someone else's
+  // account only the chats where YOU were the actor. A member's or
+  // accountant's private chat inside this account is not the owner's data.
+  const mineAssistant = (t: typeof assistantConversation | typeof assistantAction) =>
+    or(and(eq(t.userId, userId), isNull(t.actorId)), eq(t.actorId, userId));
+
   const [
     companies,
     clients,
@@ -140,9 +147,7 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     invites,
     partnerAudit,
     conversations,
-    pendingActions,
     usage,
-    attachments,
     actions,
     subscriptions,
     subscriptionJobs,
@@ -171,11 +176,9 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     ),
     load(workspaceInvite, "workspace_invite", eq(workspaceInvite.accountUserId, userId)),
     load(partnerSearchAudit, "partner_search_audit", eq(partnerSearchAudit.viewerUserId, userId)),
-    load(assistantConversation, "assistant_conversation", eq(assistantConversation.userId, userId)),
-    load(assistantPendingAction, "assistant_pending_action", eq(assistantPendingAction.userId, userId)),
+    load(assistantConversation, "assistant_conversation", mineAssistant(assistantConversation)),
     load(assistantUsage, "assistant_usage", eq(assistantUsage.userId, userId)),
-    load(assistantAttachment, "assistant_attachment", eq(assistantAttachment.userId, userId)),
-    load(assistantAction, "assistant_action", eq(assistantAction.userId, userId)),
+    load(assistantAction, "assistant_action", mineAssistant(assistantAction)),
     load(subscription, "subscription", eq(subscription.userId, userId)),
     load(subscriptionInvoiceJob, "subscription_invoice_job", eq(subscriptionInvoiceJob.userId, userId)),
   ]);
@@ -185,11 +188,13 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
   const invoiceIds = invoices.map((r) => String(r.id));
   const receiptIds = receipts.map((r) => String(r.id));
   const conversationIds = conversations.map((r) => String(r.id));
-  const [invoiceItems, navSubmissions, receiptItems, messages] = await Promise.all([
+  const [invoiceItems, navSubmissions, receiptItems, messages, pendingActions, attachments] = await Promise.all([
     loadByIds(invoiceLineItem, "invoice_line_item", invoiceLineItem.invoiceId, invoiceIds),
     loadByIds(navSubmission, "nav_submission", navSubmission.invoiceId, invoiceIds),
     loadByIds(receiptLineItem, "receipt_line_item", receiptLineItem.receiptId, receiptIds),
     loadByIds(assistantMessage, "assistant_message", assistantMessage.conversationId, conversationIds),
+    loadByIds(assistantPendingAction, "assistant_pending_action", assistantPendingAction.conversationId, conversationIds),
+    loadByIds(assistantAttachment, "assistant_attachment", assistantAttachment.conversationId, conversationIds),
   ]);
 
   const itemsByInvoice = groupBy(invoiceItems, "invoiceId");

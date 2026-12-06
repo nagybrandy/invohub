@@ -2,6 +2,7 @@
 // GET /api/account/export — self-serve data export (GDPR access/portability).
 // The signed-in PERSON's own account only (requireActor ignores a selected
 // workspace: one person must not download another billing account's data).
+// NOTE: workspace-kind accounts (no login) therefore have no export path yet.
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { requireActor, unauthorizedResponse } from "@/lib/api/session";
 import { buildAccountExport, exportFilename } from "@/lib/account/data-export";
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="${exportFilename(now)}"`,
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
