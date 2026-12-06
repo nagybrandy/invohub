@@ -1,4 +1,5 @@
 // __tests__/api/cron/nav-receipt-report.test.ts
+jest.mock("@/lib/monitoring/cron-alert", () => ({ alertCronFailures: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/nav-receipt/daily-report-run", () => ({
   runDailyReceiptReports: jest.fn(),
 }));

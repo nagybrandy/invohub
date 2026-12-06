@@ -1,4 +1,5 @@
 /** @jest-environment node */
+jest.mock("@/lib/monitoring/cron-alert", () => ({ alertCronFailures: jest.fn().mockResolvedValue(undefined) }));
 const mockProcess = jest.fn();
 jest.mock("@/lib/reminders/process", () => ({ processPaymentReminders: (...a: unknown[]) => mockProcess(...a) }));
 const mockPurge = jest.fn();

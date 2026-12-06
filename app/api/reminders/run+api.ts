@@ -2,6 +2,8 @@
 // Manual (POST, authenticated user) and cron (GET, Vercel cron convention) trigger for
 // payment reminder processing.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
+import { alertCronFailures } from "@/lib/monitoring/cron-alert";
+import { reportError } from "@/lib/monitoring/report-error";
 import { AUDIT_RETENTION_DAYS, purgePartnerAudit } from "@/lib/partners/audit";
 import { processPaymentReminders } from "@/lib/reminders/process";
 
@@ -12,6 +14,16 @@ async function purgePartnerAuditSafely(): Promise<void> {
     console.log(`[partner-audit] purged ${deleted} rows older than ${AUDIT_RETENTION_DAYS} days`);
   } catch (e) {
     console.error(`[partner-audit] purge failed: ${e instanceof Error ? e.message : "unknown error"}`);
+  }
+}
+
+/** Never fails the run: reportError and alertCronFailures both swallow their own errors. */
+async function alertOwnerSafely(failures: { id: string; error: unknown }[], total: number): Promise<void> {
+  try {
+    for (const f of failures) reportError(f.error, { source: "cron:reminders", userId: f.id });
+    await alertCronFailures({ cron: "reminders", now: new Date(), total, failures });
+  } catch {
+    // ignore
   }
 }
 
@@ -32,8 +44,12 @@ async function runReminders(userId?: string): Promise<Response> {
       : await processPaymentReminders(userId);
     // Whole-instance (cron) runs also apply the partner-search audit retention.
     if (userId === undefined) await purgePartnerAuditSafely();
-    return jsonResponse(result);
+    const { failures, usersTotal, ...publicResult } = result;
+    // Whole-instance (cron) runs also send the owner failure summary.
+    if (userId === undefined) await alertOwnerSafely(failures ?? [], usersTotal ?? 0);
+    return jsonResponse(publicResult);
   } catch (e) {
+    reportError(e, { source: "cron:reminders" });
     const message = e instanceof Error && e.message ? e.message : "Unknown error";
     console.error(`[reminders] run failed: ${message}`);
     return jsonResponse({ error: message }, 500);
