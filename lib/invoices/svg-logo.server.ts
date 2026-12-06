@@ -14,21 +14,62 @@
 // load time on Vercel ("Cannot find module"), because the Expo server bundle
 // cannot carry the platform binary. If it cannot be loaded, SVG logos fall
 // back to the monogram and everything else keeps working.
+import path from "node:path";
+
 type ResvgModule = typeof import("@resvg/resvg-js");
 type ResvgCtor = ResvgModule["Resvg"];
 
 let cachedResvg: ResvgCtor | null | undefined;
 
 type ModuleBuiltin = { createRequire: (path: string) => (id: string) => unknown };
+type FsBuiltin = { existsSync: (path: string) => boolean };
 
-/** The Resvg class via Node's runtime require, or null when the addon is unavailable. */
-export function loadResvg(): ResvgCtor | null {
+const VENDORED_PACKAGE_JSON = "dist/server/vendor/node_modules/@resvg/resvg-js/package.json";
+
+/**
+ * Where a vendored copy may live: the process cwd and the ancestors of this
+ * file (same strategy as pdf-document.ts's collectSearchRoots). On Vercel
+ * scripts/prepare-server-pdf-deps.mjs puts @resvg/resvg-js and its platform
+ * binary under <root>/dist/server/vendor/node_modules.
+ */
+function defaultSearchRoots(): string[] {
+  const roots = new Set<string>([process.cwd()]);
+  if (typeof __filename !== "undefined") {
+    let dir = path.dirname(__filename);
+    for (let depth = 0; depth < 10; depth += 1) {
+      roots.add(dir);
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return [...roots];
+}
+
+/**
+ * The Resvg class via Node's runtime require, or null when the addon is unavailable.
+ * Tries the vendored copy under each search root first, then the cwd package.json.
+ */
+export function loadResvg(searchRoots: string[] = defaultSearchRoots()): ResvgCtor | null {
   if (cachedResvg !== undefined) return cachedResvg;
   try {
     const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
     const nodeModule = getBuiltin?.("node:module") as ModuleBuiltin | undefined;
-    const nodeRequire = nodeModule?.createRequire(`${process.cwd()}/package.json`);
-    const mod = nodeRequire?.("@resvg/resvg-js") as ResvgModule | undefined;
+    const nodeFs = getBuiltin?.("node:fs") as FsBuiltin | undefined;
+    let mod: ResvgModule | undefined;
+    for (const root of searchRoots) {
+      const pkgJson = path.join(root, VENDORED_PACKAGE_JSON);
+      if (!nodeFs?.existsSync(pkgJson)) continue;
+      try {
+        mod = nodeModule?.createRequire(pkgJson)(".") as ResvgModule | undefined;
+        if (mod?.Resvg) break;
+      } catch {
+        mod = undefined; // try the next root, then the cwd fallback
+      }
+    }
+    if (!mod?.Resvg) {
+      mod = nodeModule?.createRequire(`${process.cwd()}/package.json`)("@resvg/resvg-js") as ResvgModule | undefined;
+    }
     cachedResvg = mod?.Resvg ?? null;
   } catch {
     cachedResvg = null;
