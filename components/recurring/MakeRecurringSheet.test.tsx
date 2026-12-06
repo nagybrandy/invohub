@@ -2,7 +2,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import type { Invoice } from "@/lib/invoices/types";
 
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 const mockSheet = jest.fn();
 jest.mock("@/components/recurring/RecurringSheet", () => ({
   RecurringSheet: (props: any) => {
