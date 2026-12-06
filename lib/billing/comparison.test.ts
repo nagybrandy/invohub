@@ -26,6 +26,14 @@ describe("planPriceLine", () => {
 
 describe("comparisonRows", () => {
   const rows = comparisonRows(PLANS, FEATURE_STATUS);
+  it("only the documents row is a per-month count", () => {
+    const unitOf = (key: string) => {
+      const r = comparisonRows(PLANS, { ...FEATURE_STATUS, webshop: "live" }).find((x) => x.key === key)!;
+      return r.kind === "values" ? r.cells.map((c) => (c.kind === "count" ? c.unit : null)) : [];
+    };
+    expect(unitOf("documents").every((u) => u === "perMonth")).toBe(true);
+    for (const key of ["users", "accounts", "webshop"]) expect(unitOf(key).every((u) => u === "none")).toBe(true);
+  });
   it("coming-soon rows carry no per-plan cells", () => {
     for (const key of ["bankMatching", "aiAssistant", "webshop"]) {
       const row = rows.find((r) => r.key === key)!;
@@ -49,7 +57,7 @@ describe("comparisonRows", () => {
       if (r.kind !== "values") throw new Error("expected values");
       return r.cells;
     };
-    expect(get("documents")).toEqual(PLAN_IDS.map((id) => ({ kind: "count", value: PLANS[id].limits.documentsPerMonth })));
+    expect(get("documents")).toEqual(PLAN_IDS.map((id) => ({ kind: "count", value: PLANS[id].limits.documentsPerMonth, unit: "perMonth" })));
     expect(get("users").map((c) => (c as { value: unknown }).value)).toEqual([1, 2, 5, null]);
     expect(get("api").map((c) => (c as { value: unknown }).value)).toEqual([false, false, true, true]);
   });

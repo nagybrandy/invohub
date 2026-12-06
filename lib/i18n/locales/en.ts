@@ -2406,6 +2406,7 @@ export default {
       capabilities: "Capabilities",
       workflow: "Workflow",
       blog: "Blog",
+      pricing: "Pricing",
       openMenu: "Open menu",
       closeMenu: "Close menu",
     },
@@ -2517,6 +2518,7 @@ export default {
       legal: "Legal information",
       resources: "Resources",
       blog: "Blog",
+      pricing: "Pricing",
       login: "Log in to the app",
       cookiePreferences: "Cookie preferences",
       terms: "Terms",
@@ -2533,6 +2535,22 @@ export default {
       home: "Back to the home page",
       invoices: "Go to invoices",
     },
+  },
+  pricing: {
+    meta: {
+      title: "Pricing – InvoHub",
+      description: "InvoHub plans: Free, Basic, Pro and Business. Every plan is free during the beta.",
+    },
+    title: "Pricing",
+    subtitle: "Pick the plan that fits how many invoices you issue each month.",
+    beta: "During the beta every plan is free until 30 June 2027. We will e-mail you at least 30 days before paid plans start.",
+    twoMonthsFree: "2 months free",
+    cta: "Sign up",
+    ctaNote: "Paid plans cannot be bought yet: sign up and use InvoHub free of charge during the beta period.",
+    included: "Included",
+    notIncluded: "Not included",
+    tableLabel: "Plan comparison",
+    limitsNote: "During the beta period plan limits are informational and are not enforced.",
   },
   developers: {
     meta: {
@@ -2714,7 +2732,7 @@ export default {
       yearlyCompare: "Paying monthly would be {{amount}} / year.",
       betaFree: "Free of charge",
     },
-    interval: { label: "Billing period", monthly: "Monthly", yearly: "Yearly · pay for 10 months" },
+    interval: { label: "Billing period", monthly: "Monthly", yearly: "Yearly" },
     context: {
       nextCharge: "Next charge: {{date}}",
       renews: "Renews: {{date}}",

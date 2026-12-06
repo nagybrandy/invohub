@@ -43,6 +43,8 @@ describe("routes", () => {
   });
 
   it("exposes every required public legal route", () => {
+    expect(routes.pricing).toBe("/arak");
+    expect(routes.register).toEqual({ pathname: "/login", params: { mode: "signup" } });
     expect(routes.terms).toBe("/aszf");
     expect(routes.privacy).toBe("/adatkezeles");
     expect(routes.cookies).toBe("/cookie-tajekoztato");

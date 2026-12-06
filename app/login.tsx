@@ -1,7 +1,7 @@
 // app/login.tsx
 // Auth screen: AuthLayout (navy hero panel / stacked), segmented sign-in / sign-up card.
 import * as React from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { AuthCardHeader, AuthLayout, AuthNote } from "@/components/auth/AuthLayout";
 import { FormField } from "@/components/layout/FormField";
@@ -21,7 +21,8 @@ import { SIGNUP_ROLES, type SignupRole } from "@/lib/user-roles";
 
 export default function Login() {
   const { t } = useTranslation();
-  const [mode, setMode] = React.useState<"signin" | "signup">("signin");
+  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = React.useState<"signin" | "signup">(modeParam === "signup" ? "signup" : "signin");
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");

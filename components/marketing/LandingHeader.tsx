@@ -30,6 +30,8 @@ type LandingHeaderProps = {
   onLogin: () => void;
   onPrimaryAction: () => void;
   onOpenBlog: () => void;
+  /** Optional: shows an "Árak" link (public pricing page). */
+  onOpenPricing?: () => void;
   /**
    * Solid, in-flow bar instead of the transparent overlay. Screens with no
    * navy hero behind the header (the blog, legal pages) need this so the bar
@@ -45,6 +47,7 @@ export function LandingHeader({
   onLogin,
   onPrimaryAction,
   onOpenBlog,
+  onOpenPricing,
   forceSolid = false,
 }: LandingHeaderProps) {
   const { t } = useTranslation();
@@ -140,6 +143,16 @@ export function LandingHeader({
               >
                 <Text className={`text-sm font-medium ${linkText}`}>{t("landing.nav.blog")}</Text>
               </Pressable>
+              {onOpenPricing ? (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={onOpenPricing}
+                  className={linkClass}
+                  testID="landing-nav-pricing"
+                >
+                  <Text className={`text-sm font-medium ${linkText}`}>{t("landing.nav.pricing")}</Text>
+                </Pressable>
+              ) : null}
             </HStack>
           ) : null}
 
@@ -218,6 +231,16 @@ export function LandingHeader({
             >
               <Text className="text-base font-medium text-ink">{t("landing.nav.blog")}</Text>
             </Pressable>
+            {onOpenPricing ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => closeThen(onOpenPricing)}
+                className="min-h-[52px] justify-center border-b border-line px-1 web:hover:bg-wash2 web:focus-visible:outline-none web:focus-visible:ring-2 web:focus-visible:ring-primary"
+                testID="landing-mobile-pricing"
+              >
+                <Text className="text-base font-medium text-ink">{t("landing.nav.pricing")}</Text>
+              </Pressable>
+            ) : null}
 
             <VStack className="gap-3 pt-5">
               {!isSignedIn ? (
