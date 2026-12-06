@@ -1206,3 +1206,19 @@ export const subscriptionInvoiceJob = pgTable(
   },
   (table) => [index("subscription_invoice_job_user_idx").on(table.userId)]
 );
+
+/**
+ * One row per (cron, UTC day) for which an owner failure summary was already
+ * claimed (lib/monitoring/cron-alert.ts) — the unique index is the dedupe.
+ */
+export const opsAlert = pgTable(
+  "ops_alert",
+  {
+    id: text("id").primaryKey(),
+    cron: text("cron").notNull(),
+    /** UTC day, YYYY-MM-DD. */
+    alertDay: text("alert_day").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("ops_alert_cron_day_idx").on(table.cron, table.alertDay)]
+);
