@@ -513,6 +513,7 @@ export default {
     password: "Jelszó",
     accountType: "Fiók típusa",
     alreadyHaveAccount: "Már van fiókod? Jelentkezz be",
+    fieldsRequired: "Add meg az e-mail címedet és a jelszavadat.",
     noAccount: "Nincs fiókod? Regisztrálj",
     forgotPassword: "Elfelejtett jelszó?",
     reset: {

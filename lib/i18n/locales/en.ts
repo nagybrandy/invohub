@@ -448,6 +448,7 @@ export default {
     password: "Password",
     accountType: "Account type",
     alreadyHaveAccount: "Already have an account? Sign in",
+    fieldsRequired: "Enter your email address and password.",
     noAccount: "No account? Create one",
     forgotPassword: "Forgot your password?",
     reset: {
