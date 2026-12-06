@@ -121,6 +121,14 @@ describe("PATCH /api/v1/invoices/[id]", () => {
     expect(body.missingFields).toEqual(["taxNumber", "city"]);
   });
 
+  it("returns 422 with code fulfillment_date_required for a recurring-origin draft without a teljesítés date", async () => {
+    authOk("user-1");
+    mockUpdate.mockResolvedValue({ ok: false, reason: "fulfillment_date_required" });
+    const response = await PATCH(req("PATCH", "inv-1", { status: "sent" }), params("inv-1"));
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("fulfillment_date_required");
+  });
+
   it("returns 400 with the validation message on invalid input", async () => {
     authOk("user-1");
     mockUpdate.mockResolvedValue({ ok: false, reason: "validation", message: "clientName is required." });

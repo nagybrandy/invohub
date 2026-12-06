@@ -7,6 +7,7 @@ describe("statusForSendFailure", () => {
     ["companyProfileIncomplete", 422],
     ["buyerAddressMissing", 422],
     ["noRecipient", 422],
+    ["fulfillment_date_required", 422],
     ["templateNotFound", 500],
     ["pdfFailed", 500],
     ["emailSendFailed", 502],

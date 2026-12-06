@@ -8,6 +8,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   companyProfileIncomplete: 422,
   buyerAddressMissing: 422,
   noRecipient: 422,
+  // A recurring-origin draft needs a hand-entered teljesítés date to be issued.
+  fulfillment_date_required: 422,
   // Another request finalized the same draft first (atomic numbering).
   invoiceFinalized: 409,
   // The plan monthly document limit blocks finalizing this draft.
