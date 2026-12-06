@@ -2645,6 +2645,11 @@ export default {
       invoiceSentBody: "Kiküldve: {{clientName}}.",
       navPendingTitle: "NAV-beküldés folyamatban",
       navPendingBody: "{{number}} a NAV visszaigazolására vár.",
+      recurringDraftTitle: "Elkészült az ismétlődő számla piszkozata",
+      recurringDraftBody: "{{clientName}} · Ellenőrizd a teljesítés dátumát, majd állítsd ki.",
+      recurringDraftBodySkipped: "{{clientName}} · Ellenőrizd a teljesítés dátumát, majd állítsd ki. {{count}} korábbi alkalom kimaradt.",
+      recurringPartnerMissingTitle: "Ismétlődő számla szünetel: hiányzik a partner",
+      recurringPartnerMissingBody: "{{clientName}} törölve lett, ezért az ismétlődés szünetel.",
       welcomeTitle: "Üdvözlünk az InvoHubban",
       welcomeBody:
         "Tölts be demóadatokat a Beállításokban az összes funkció kipróbálásához.",

@@ -14,6 +14,7 @@ const VISUALS: Record<NotificationType, NotificationVisual> = {
   nav_pending: { icon: "triangle", tone: "crit" },
   invoice_sent: { icon: "mail", tone: "info" },
   payment_reminder: { icon: "bell", tone: "info" },
+  recurring_draft: { icon: "mail", tone: "info" },
   nav_incoming: { icon: "inbox", tone: "info" },
   system: { icon: "info", tone: "low" },
 };

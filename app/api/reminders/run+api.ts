@@ -1,6 +1,7 @@
 // app/api/reminders/run+api.ts
 // Manual (POST, authenticated user) and cron (GET, Vercel cron convention) trigger for
 // payment reminder processing.
+import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { alertCronFailures } from "@/lib/monitoring/cron-alert";
 import { reportError } from "@/lib/monitoring/report-error";
@@ -57,9 +58,7 @@ async function runReminders(userId?: string): Promise<Response> {
 }
 
 function isAuthorizedCronRequest(request: Request): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) return false;
-  return request.headers.get("authorization") === `Bearer ${cronSecret}`;
+  return isCronAuthorized(request);
 }
 
 // Vercel cron sends `Authorization: Bearer $CRON_SECRET` on every scheduled GET request.

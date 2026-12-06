@@ -865,6 +865,87 @@ export const bankMatchEvent = pgTable(
   (table) => [index("bank_match_event_tx_idx").on(table.userId, table.transactionId)]
 );
 
+/**
+ * Recurring invoice template (docs/plans/2026-12-06-recurring-invoices.md).
+ * A schedule + a snapshot of the lines; the cron turns each due period into a
+ * DRAFT invoice. `userId` is the billing account, exactly as on `invoice`.
+ */
+export const recurringInvoiceTemplate = pgTable(
+  "recurring_invoice_template",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    companyId: text("company_id").references(() => company.id, { onDelete: "set null" }),
+    clientId: text("client_id").references(() => client.id, { onDelete: "set null" }),
+    /** Snapshot for the list and for the "partner missing" case. */
+    clientName: text("client_name").notNull(),
+    /** Provenance only. */
+    sourceInvoiceId: text("source_invoice_id").references(() => invoice.id, { onDelete: "set null" }),
+    documentType: text("document_type").notNull().default("invoice"),
+    currency: text("currency").notNull().default("HUF"),
+    language: text("language"),
+    paymentMethod: text("payment_method"),
+    paymentTermDays: integer("payment_term_days").notNull().default(8),
+    notes: text("notes"),
+    /** Array of {description, quantity, unitPrice, unit, vatRate, vatCategory, vatExemptionReason, comment, sortOrder} - no ids. */
+    lineItems: jsonb("line_items").notNull(),
+    netTotal: numeric("net_total", { precision: 12, scale: 2 }).notNull(),
+    grossTotal: numeric("gross_total", { precision: 12, scale: 2 }).notNull(),
+    /** monthly | quarterly | yearly */
+    frequency: text("frequency").notNull(),
+    /** YYYY-MM-DD (Europe/Budapest), the schedule anchor. */
+    startDate: text("start_date").notNull(),
+    /** Inclusive; mutually exclusive with maxOccurrences (enforced in lib/recurring/validate.ts). */
+    endDate: text("end_date"),
+    maxOccurrences: integer("max_occurrences"),
+    /** Drafts actually created. */
+    occurrencesCreated: integer("occurrences_created").notNull().default(0),
+    /** YYYY-MM-DD; null once finished. */
+    nextRunDate: text("next_run_date"),
+    /** active | paused | finished */
+    status: text("status").notNull().default("active"),
+    /** user | partner_missing */
+    pausedReason: text("paused_reason"),
+    lastRunAt: timestamp("last_run_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("recurring_template_user_idx").on(table.userId),
+    index("recurring_template_due_idx").on(table.status, table.nextRunDate),
+  ]
+);
+
+/**
+ * One row per (template, period): the idempotency key that guarantees a
+ * period never yields two drafts. `templateId` is SET NULL on template delete
+ * and `invoiceId` is kept, so a generated draft keeps its recurring origin
+ * (PR 2's issue guard looks drafts up here by invoice_id). Postgres treats
+ * NULLs as distinct in a unique index, so orphaned rows never collide.
+ */
+export const recurringInvoiceRun = pgTable(
+  "recurring_invoice_run",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id").references(() => recurringInvoiceTemplate.id, { onDelete: "set null" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The scheduled occurrence date, YYYY-MM-DD. */
+    periodDate: text("period_date").notNull(),
+    /** created | skipped */
+    status: text("status").notNull(),
+    invoiceId: text("invoice_id").references(() => invoice.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("recurring_run_template_period_unique_idx").on(table.templateId, table.periodDate),
+    index("recurring_run_invoice_idx").on(table.invoiceId),
+  ]
+);
+
 export const schema = {
   user,
   session,
@@ -875,6 +956,8 @@ export const schema = {
   product,
   invoice,
   invoiceLineItem,
+  recurringInvoiceTemplate,
+  recurringInvoiceRun,
   documentSequence,
   navSubmission,
   invoicePdfTemplate,
