@@ -27,7 +27,9 @@ export type DueTemplate = DraftTemplate & {
 
 export interface RecurringTx {
   /** SELECT ... FOR UPDATE on the template; null when it no longer exists. */
-  lockTemplate(templateId: string): Promise<{ status: string; nextRunDate: string | null } | null>;
+  lockTemplate(
+    templateId: string
+  ): Promise<{ status: string; nextRunDate: string | null; occurrencesCreated: number; maxOccurrences: number | null } | null>;
   loadClient(userId: string, clientId: string): Promise<DraftClient | null>;
   pauseTemplate(templateId: string, reason: "partner_missing", now: Date): Promise<void>;
   /** Records earlier due periods as `missed` runs; returns the dates actually inserted (existing rows are left alone). */
@@ -87,8 +89,11 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
     // deleted (or already advanced by another run) since selectDue read it.
     const locked = await tx.lockTemplate(tpl.id);
     if (!locked || locked.status !== "active" || locked.nextRunDate !== expected) return { kind: "skipped" };
+    // The count rule must come from the locked row: a missed-period create may
+    // have committed after selectDue read this template.
+    const live = { ...tpl, occurrencesCreated: locked.occurrencesCreated, maxOccurrences: locked.maxOccurrences };
     const due = dueOccurrences(
-      { ...tpl, frequency: tpl.frequency as Frequency, nextRunDate: expected },
+      { ...live, frequency: tpl.frequency as Frequency, nextRunDate: expected },
       today
     );
     if (due.length === 0) {
@@ -112,7 +117,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
     if (!runId) {
       // Another run already handled this period: just move the schedule on.
       const next = nextRunAfter(
-        { ...tpl, frequency: tpl.frequency as Frequency },
+        { ...live, frequency: tpl.frequency as Frequency },
         period,
         today
       );
@@ -131,7 +136,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
     await tx.linkRunInvoice(runId, draft.id);
 
     const next = nextRunAfter(
-      { ...tpl, frequency: tpl.frequency as Frequency, occurrencesCreated: tpl.occurrencesCreated + 1 },
+      { ...live, frequency: tpl.frequency as Frequency, occurrencesCreated: live.occurrencesCreated + 1 },
       period,
       today
     );

@@ -71,7 +71,9 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
       const tx: RecurringTx = {
         async lockTemplate(id) {
           const t = state.templates.get(id);
-          return t ? { status: t.status, nextRunDate: t.nextRunDate } : null;
+          return t
+            ? { status: t.status, nextRunDate: t.nextRunDate, occurrencesCreated: t.occurrencesCreated, maxOccurrences: t.maxOccurrences }
+            : null;
         },
         async loadClient(_u, clientId) {
           if (opts.clients && opts.clients[clientId] === false) return null;
@@ -275,6 +277,19 @@ describe("runRecurringInvoices", () => {
     expect(b.state.templates.get("t1")).toMatchObject({ status: "finished", nextRunDate: null });
     // a finished template is never selected again
     expect((await runRecurringInvoices(new Date("2027-06-01T04:00:00Z"), { store: b.store })).processed).toBe(0);
+  });
+
+  it("uses the count under the row lock: a missed-period create that committed after selectDue still finishes the template at the max", async () => {
+    const { store, state } = makeStore([makeTemplate({ maxOccurrences: 2 })]);
+    const realSelect = store.selectDue;
+    store.selectDue = async (today, limit) => {
+      const rows = await realSelect(today, limit); // read with occurrencesCreated 0
+      state.templates.get("t1")!.occurrencesCreated = 1; // a missed-run create commits before the cron locks the row
+      return rows;
+    };
+    await runRecurringInvoices(NOW, { store });
+    expect(state.drafts).toHaveLength(1);
+    expect(state.templates.get("t1")).toMatchObject({ occurrencesCreated: 2, status: "finished", nextRunDate: null });
   });
 
   it("partner missing: pauses, notifies, counts as skipped not failed, no draft", async () => {

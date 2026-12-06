@@ -15,7 +15,12 @@ function txFor(tx: DbTransaction): RecurringTx {
   return {
     async lockTemplate(templateId) {
       const [row] = await tx
-        .select({ status: recurringInvoiceTemplate.status, nextRunDate: recurringInvoiceTemplate.nextRunDate })
+        .select({
+          status: recurringInvoiceTemplate.status,
+          nextRunDate: recurringInvoiceTemplate.nextRunDate,
+          occurrencesCreated: recurringInvoiceTemplate.occurrencesCreated,
+          maxOccurrences: recurringInvoiceTemplate.maxOccurrences,
+        })
         .from(recurringInvoiceTemplate)
         .where(eq(recurringInvoiceTemplate.id, templateId))
         .for("update");
