@@ -348,7 +348,7 @@ export function LineItemRow({
         <Box className="mt-[22px] h-[38px] justify-center">{deleteButton}</Box>
       </Box>
 
-      <Box className="flex-row items-end gap-2" testID={`lineItem-${index}-numbers`}>
+      <Box className="flex-row flex-wrap items-end gap-2" testID={`lineItem-${index}-numbers`}>
         <Box className={compact ? "w-14" : "w-[72px]"}>
           {label(t("invoices.lineItemEditor.quantity"))}
           {quantityField}
@@ -357,7 +357,7 @@ export function LineItemRow({
           {label(t("invoices.lineItemEditor.unitShort"))}
           {unitField}
         </Box>
-        <Box className="min-w-0 flex-1">
+        <Box className="min-w-[96px] flex-1" testID={`lineItem-${index}-unitPrice-box`}>
           {label(
             `${t("invoices.lineItemEditor.unitPrice")} (${t(
               priceMode === "net" ? "invoices.lineItemEditor.priceNet" : "invoices.lineItemEditor.priceGross"

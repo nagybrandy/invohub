@@ -188,3 +188,30 @@ describe("regionForFocusField", () => {
     expect(regionForFocusField(null, lines)).toBeNull();
   });
 });
+
+describe("composerRegions - a line with a price but no description", () => {
+  it("is an error that counts as missing, with its own message (it will not be issued)", () => {
+    const r = composerRegions(
+      input({ ...filledBuyer, lineItems: [line({ id: "a", description: "Munka", unitPrice: 100 }), line({ id: "b", unitPrice: 5000 })] })
+    );
+    expect(r.regions["line:b"]).toEqual({ status: "error", messageKey: "composer.region.lineDescriptionMissing" });
+    expect(r.missingForIssue).toContain("line:b");
+    // it is dropped from the document, so it does not block saving a draft
+    expect(r.missingForDraft).not.toContain("line:b");
+    expect(r.regions["line:a"]).toEqual({ status: "filled" });
+  });
+
+  it("a changed quantity alone counts too; the untouched empty starter line stays a quiet default", () => {
+    const quantity = composerRegions(input({ ...filledBuyer, lineItems: [line({ id: "a", description: "x" }), line({ id: "b", quantity: 3 })] }));
+    expect(quantity.regions["line:b"].status).toBe("error");
+    const starter = composerRegions(input({ ...filledBuyer, lineItems: [line({ id: "a", description: "x" }), line({ id: "b" })] }));
+    expect(starter.regions["line:b"].status).toBe("default");
+    expect(starter.missingForIssue).toEqual([]);
+  });
+
+  it("as the only line it blocks the draft with the more specific message", () => {
+    const r = composerRegions(input({ ...filledBuyer, lineItems: [line({ id: "a", unitPrice: 5000 })] }));
+    expect(r.regions["line:a"].messageKey).toBe("composer.region.lineDescriptionMissing");
+    expect(r.missingForDraft).toContain("line:a");
+  });
+});

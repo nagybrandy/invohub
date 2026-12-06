@@ -39,6 +39,20 @@ jest.mock("@/components/invoices/InvoicePdfPreview", () => ({
   InvoicePdfPreview: () => null,
 }));
 
+// The PDF view's paper is the server's display list (usePaperLayout has its own
+// tests): a canned one with a rect for the regions these tests press.
+jest.mock("@/hooks/usePaperLayout", () => {
+  const regions = ["buyer", "issueDate", "dueDate", "currency", "footer"].map((id, i) => ({ id, page: 0, x: 20, y: 20 + i * 60, w: 200, h: 40 }));
+  const list = { v: 1, pageSize: { w: 595.28, h: 841.89 }, pages: [[]], regions, fonts: [] };
+  return { usePaperLayout: () => ({ list, logoUri: null, loading: false, error: null, retry: () => {} }) };
+});
+jest.mock("@/lib/ui/use-paper-fonts", () => ({ usePaperFonts: () => true }));
+jest.mock("react-native-svg", () => {
+  const R = require("react");
+  const host = (name: string) => (props: Record<string, unknown>) => R.createElement(name, props, props.children);
+  return { __esModule: true, default: host("Svg"), Svg: host("Svg"), Rect: host("Rect"), Line: host("Line"), Path: host("Path"), Circle: host("Circle"), G: host("G"), Image: host("SvgImage"), Text: host("SvgText") };
+});
+
 const mockConfirmAsync = jest.fn();
 jest.mock("@/lib/ui/confirm", () => ({
   confirmAsync: (...args: unknown[]) => mockConfirmAsync(...args),
