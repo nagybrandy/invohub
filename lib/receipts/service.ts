@@ -219,7 +219,8 @@ export async function createReceipt(
       totalAmount: String(totalAmount),
       currency: input.currency ?? "HUF",
       paymentMethod: input.paymentMethod ?? "cash",
-      language: isDocumentLanguage(input.language) ? input.language : null,
+      // Áfa tv. 178. § (4): a nyugta is Hungarian-only; input.language is ignored.
+      language: "hu",
       qrToken,
       issuedAt: now,
       createdAt: now,

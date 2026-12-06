@@ -52,9 +52,8 @@ export default function PublicReceiptViewScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrToken]);
 
-  // The page speaks the language the receipt was issued in (English or, by
-  // default, the viewer's own app language).
-  const lng = receipt?.language === "en" ? "en" : undefined;
+  // A nyugta is Hungarian-only (Áfa tv. 178. § (4)), whatever an older row stored.
+  const lng = "hu";
   const tr = (key: string) => (lng ? t(key, { lng }) : t(key));
 
   return (
