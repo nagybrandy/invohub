@@ -2,7 +2,7 @@
 // What the visual e-mail editor needs beyond the renderer: sample values for
 // the live preview, the placeholder list it can insert, an HTML → plain-text
 // fallback for bodyText, and the preview document.
-import { renderTemplate } from "@/lib/email/templates/render";
+import { renderEmailBodies } from "@/lib/email/templates/render";
 import type { TemplateVariables } from "@/lib/email/templates/types";
 
 export const TEMPLATE_VARIABLE_KEYS = [
@@ -21,8 +21,11 @@ export const SAMPLE_VARIABLES: Required<TemplateVariables> = {
   clientName: "Minta Kft.",
   invoiceNumber: "INV-2026-00012",
   total: "127 000 Ft",
-  dueDate: "2026. 10. 15.",
-  paymentLink: "https://www.invohub.hu/pay/minta",
+  // Same shape the senders pass: the stored ISO date, not a formatted one.
+  dueDate: "2026-10-15",
+  // Real sends pass "" today, so the preview shows no Pay link. The payment
+  // page (#139) will fill this in both places.
+  paymentLink: "",
   companyName: "Az én vállalkozásom",
 };
 
@@ -49,7 +52,7 @@ export function htmlToText(html: string): string {
 
 /** A complete, self-contained document for the preview frame. */
 export function buildPreviewDocument(bodyHtml: string, variables: TemplateVariables = SAMPLE_VARIABLES): string {
-  const rendered = renderTemplate(bodyHtml, variables);
+  const rendered = renderEmailBodies({ bodyHtml }, variables).html;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 body{margin:0;padding:20px;font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;background:#fff}
 a{color:#4f46e5} p{margin:0 0 12px} ul,ol{margin:0 0 12px 20px}

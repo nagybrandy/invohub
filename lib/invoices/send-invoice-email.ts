@@ -5,7 +5,7 @@ import { getCompanyByUserId, resolveInvoiceEmailRecipients } from "@/lib/compani
 import { sendEmail } from "@/lib/email/send";
 import { normalizeEmailList } from "@/lib/email/recipients";
 import { resolveSenderIdentity } from "@/lib/email/sender";
-import { renderTemplate } from "@/lib/email/templates/render";
+import { renderEmailBodies, renderTemplate } from "@/lib/email/templates/render";
 import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { invoicePdfFilename } from "@/lib/invoices/generate-pdf";
@@ -140,11 +140,12 @@ export async function sendInvoiceNotificationEmail(
     companyName: company?.name ?? "InvoHub",
   };
 
+  const bodies = renderEmailBodies(template, vars);
   const result = await sendEmail({
     to,
     subject: renderTemplate(template.subject, vars),
-    html: renderTemplate(template.bodyHtml, vars),
-    text: renderTemplate(template.bodyText ?? template.bodyHtml, vars),
+    html: bodies.html,
+    text: bodies.text,
     attachments: [
       {
         filename: invoicePdfFilename(pdfResult.invoiceNumber),
