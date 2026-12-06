@@ -14,7 +14,7 @@ import { listClients } from "@/lib/clients/service";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
 import { resolveSenderIdentity } from "@/lib/email/sender";
-import { renderTemplate } from "@/lib/email/templates/render";
+import { renderEmailBodies, renderTemplate } from "@/lib/email/templates/render";
 import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { INVOICE_LIST_MAX_LIMIT } from "@/lib/invoices/constants";
@@ -118,11 +118,12 @@ export async function processPaymentReminders(
             companyName: company?.name ?? "InvoHub",
           };
 
+          const bodies = renderEmailBodies(template, vars);
           const sendResult = await sendEmail({
             to: recipientEmail,
             subject: renderTemplate(template.subject, vars),
-            html: renderTemplate(template.bodyHtml, vars),
-            text: renderTemplate(template.bodyText ?? template.bodyHtml, vars),
+            html: bodies.html,
+            text: bodies.text,
             fromName: sender.fromName,
             replyTo: sender.replyTo,
           });
