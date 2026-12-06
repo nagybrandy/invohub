@@ -192,6 +192,14 @@ function seed() {
   mockTables.session = [{ id: "s1", userId: "u1", token: "SESSIONTOKEN" }];
   mockTables.account = [{ id: "ac", userId: "u1", password: "PWHASH", accessToken: "OAUTH" }];
   mockTables.subscription = [{ id: "sub1", userId: "u1", plan: "pro" }];
+  mockTables.recurring_invoice_template = [
+    { id: "rt1", userId: "u1", clientName: "Kovács Kft.", frequency: "monthly" },
+    { id: "rt2", userId: "u2", clientName: "Other", frequency: "yearly" },
+  ];
+  mockTables.recurring_invoice_run = [
+    { id: "rr1", templateId: "rt1", userId: "u1", periodDate: "2026-12-01", status: "created" },
+    { id: "rr2", templateId: "rt2", userId: "u2", periodDate: "2026-12-01", status: "created" },
+  ];
 }
 
 describe("buildAccountExport", () => {
@@ -285,6 +293,12 @@ describe("buildAccountExport", () => {
     }
     expect((out.apiKeys as Row[])[0]).toMatchObject({ name: "shop", enabled: true });
     expect(out.subscription).toMatchObject({ plan: "pro" });
+  });
+
+  it("exports the person's own recurring invoice templates and runs only", async () => {
+    const out = (await buildAccountExport("u1", NOW))!;
+    expect((out.recurringInvoiceTemplates as Row[]).map((r) => r.id)).toEqual(["rt1"]);
+    expect((out.recurringInvoiceRuns as Row[]).map((r) => r.id)).toEqual(["rr1"]);
   });
 
   it("names the file by UTC date", () => {
