@@ -2,6 +2,9 @@
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import {
   PAPER_MAX_SCALE,
+  hotspotHitSlop,
+  nearestHotspotIndex,
+  tapPointInLayer,
   popoverPosition,
   daysBetween,
   editorPresentation,
@@ -145,5 +148,102 @@ describe("popoverPosition", () => {
     expect(right.left).toBe(900 - 440);
     const left = popoverPosition({ anchor: { x: 20, y: 100, width: 100, height: 40 }, container, windowHeight: 1000, popover });
     expect(left.left).toBe(0);
+  });
+});
+
+describe("hotspotHitSlop", () => {
+  it("lets a small target reach 44px on each axis, centred", () => {
+    expect(hotspotHitSlop({ x: 100, y: 100, w: 100, h: 20 }, [])).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+    expect(hotspotHitSlop({ x: 100, y: 100, w: 10, h: 10 }, [])).toEqual({ top: 17, bottom: 17, left: 17, right: 17 });
+  });
+
+  it("does not grow a target that is already big enough", () => {
+    expect(hotspotHitSlop({ x: 0, y: 0, w: 200, h: 60 }, [])).toEqual({ top: 0, bottom: 0, left: 0, right: 0 });
+  });
+
+  it("splits the free gap with a neighbour below / above instead of overlapping it", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 30, w: 100, h: 20 }; // 10px below a
+    expect(hotspotHitSlop(a, [a, b])).toEqual({ top: 12, bottom: 5, left: 0, right: 0 });
+    expect(hotspotHitSlop(b, [a, b])).toEqual({ top: 5, bottom: 12, left: 0, right: 0 });
+  });
+
+  it("touching neighbours get no slop towards each other", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 20, w: 100, h: 20 };
+    expect(hotspotHitSlop(a, [b]).bottom).toBe(0);
+    expect(hotspotHitSlop(b, [a]).top).toBe(0);
+  });
+
+  it("splits horizontally between side-by-side cells, and ignores rects that are not in the way", () => {
+    const a = { x: 0, y: 0, w: 30, h: 50 };
+    const b = { x: 40, y: 0, w: 30, h: 50 };
+    const far = { x: 0, y: 500, w: 30, h: 50 };
+    const slop = hotspotHitSlop(a, [b, far]);
+    expect(slop.right).toBe(5);
+    expect(slop.left).toBe(7);
+    expect(slop.top).toBe(0);
+  });
+
+  it("on touch (yieldToNeighbours off) the full 44px wins even against touching neighbours", () => {
+    const a = { x: 0, y: 0, w: 100, h: 20 };
+    const b = { x: 0, y: 20, w: 100, h: 20 };
+    expect(hotspotHitSlop(a, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+    expect(hotspotHitSlop(b, [a, b], 44, { yieldToNeighbours: false })).toEqual({ top: 12, bottom: 12, left: 0, right: 0 });
+  });
+});
+
+describe("nearestHotspotIndex (touch)", () => {
+  // phone paper (k ~ 0.62): the doc type, the number under it, and three meta cells
+  const docType = { x: 247, y: 21, w: 99, h: 16 };
+  const number = { x: 247, y: 38, w: 99, h: 9 };
+  const issue = { x: 21, y: 80, w: 62, h: 22 };
+  const fulfil = { x: 83, y: 80, w: 62, h: 22 };
+  const due = { x: 145, y: 80, w: 62, h: 22 };
+  const all = [docType, number, issue, fulfil, due];
+
+  it("a tap inside a rect is that rect", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 25 }, all)).toBe(0);
+    expect(nearestHotspotIndex({ x: 300, y: 42 }, all)).toBe(1);
+  });
+
+  it("a tap in the gap goes to the closer one", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 37.2 }, all)).toBe(0);
+    expect(nearestHotspotIndex({ x: 300, y: 37.9 }, all)).toBe(1);
+  });
+
+  it("a tap just below a thin rect (finger overshoot) still reaches it, up to 22px", () => {
+    expect(nearestHotspotIndex({ x: 300, y: 47 + 20 }, all)).toBe(1);
+    expect(nearestHotspotIndex({ x: 300, y: 47 + 23 }, all)).toBe(-1);
+  });
+
+  it("between side-by-side meta cells it picks the nearer cell, and far away it picks nothing", () => {
+    expect(nearestHotspotIndex({ x: 80, y: 110 }, all)).toBe(2);
+    expect(nearestHotspotIndex({ x: 86, y: 110 }, all)).toBe(3);
+    expect(nearestHotspotIndex({ x: 10, y: 400 }, all)).toBe(-1);
+  });
+
+  it("overlapping rects: the smaller one wins inside both", () => {
+    expect(nearestHotspotIndex({ x: 5, y: 5 }, [{ x: 0, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 10, h: 10 }])).toBe(1);
+  });
+});
+
+describe("tapPointInLayer (touch layer, native and web events)", () => {
+  it("uses locationX/Y when the platform gives them (native)", () => {
+    expect(tapPointInLayer({ nativeEvent: { locationX: 12, locationY: 34 } })).toEqual({ x: 12, y: 34 });
+  });
+
+  it("on web falls back to clientX/Y minus the layer's bounding box", () => {
+    const currentTarget = { getBoundingClientRect: () => ({ left: 100, top: 200 }) };
+    expect(tapPointInLayer({ nativeEvent: { clientX: 130, clientY: 245 }, currentTarget })).toEqual({ x: 30, y: 45 });
+  });
+
+  it("ignores NaN locations and uses offsetX/Y when there is no bounding box", () => {
+    expect(tapPointInLayer({ nativeEvent: { locationX: Number.NaN, locationY: Number.NaN, offsetX: 7, offsetY: 9 } })).toEqual({ x: 7, y: 9 });
+  });
+
+  it("returns null when the event carries no usable coordinates", () => {
+    expect(tapPointInLayer({ nativeEvent: {} })).toBeNull();
+    expect(tapPointInLayer({})).toBeNull();
   });
 });

@@ -55,7 +55,7 @@ export function PlanComparison({
       );
     }
     if (c.kind === "bool") return <Text className={type.meta}>{t("subscription.table.no")}</Text>;
-    return <Text className={type.body}>{c.value === null ? t("subscription.table.unlimited") : t("subscription.table.perMonth", { count: c.value })}</Text>;
+    return <Text className={type.body}>{c.value === null ? t("subscription.table.unlimited") : c.unit === "perMonth" ? t("subscription.table.perMonth", { count: c.value }) : String(c.value)}</Text>;
   };
 
   const planCta = (plan: PlanId) => {

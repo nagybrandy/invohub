@@ -254,6 +254,7 @@ describe("getBreadcrumb", () => {
     expect(trail[0].href).toBe(routes.settings);
     expect(labels("/settings/appearance")).toEqual(["nav.settings", "nav.settingsAppearance"]);
     expect(labels("/settings/nav")).toEqual(["nav.settings", "nav.settingsNav"]);
+    expect(labels("/settings/data")).toEqual(["nav.settings", "nav.settingsData"]);
     expect(labels("/settings/api-keys")).toEqual(["nav.settings", "settings.apiKeys"]);
   });
 

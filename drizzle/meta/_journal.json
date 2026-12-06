@@ -141,6 +141,13 @@
       "when": 1796544117252,
       "tag": "0019_recurring-invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796584795844,
+      "tag": "0020_invoice-pdf-template-default-clean",
+      "breakpoints": true
     }
   ]
 }

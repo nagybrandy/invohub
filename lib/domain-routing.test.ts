@@ -33,6 +33,13 @@ describe("domain routing", () => {
     ).toBe("https://invohub.hu/blog/magyar-szamlazas-alapok");
   });
 
+  it("serves the public pricing page from the marketing host", () => {
+    for (const path of ["/arak", "/pricing"]) {
+      expect(getDomainRedirect("app.invohub.hu", path, config)).toBe(`https://invohub.hu${path}`);
+      expect(getDomainRedirect("invohub.hu", path, config)).toBeNull();
+    }
+  });
+
   it("serves the public developer docs from the marketing host, API calls stay put", () => {
     expect(getDomainRedirect("app.invohub.hu", "/developers", config)).toBe(
       "https://invohub.hu/developers",

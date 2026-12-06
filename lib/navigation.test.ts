@@ -43,10 +43,13 @@ describe("routes", () => {
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {
     expect(routes.settingsAppearance).toBe("/settings/appearance");
     expect(routes.settingsNav).toBe("/settings/nav");
+    expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
   });
 
   it("exposes every required public legal route", () => {
+    expect(routes.pricing).toBe("/arak");
+    expect(routes.register).toEqual({ pathname: "/login", params: { mode: "signup" } });
     expect(routes.terms).toBe("/aszf");
     expect(routes.privacy).toBe("/adatkezeles");
     expect(routes.cookies).toBe("/cookie-tajekoztato");

@@ -1,6 +1,13 @@
 /** @jest-environment node */
 jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/api/rate-limit-shared", () => ({
+  // Default: behave like the memory limiter (no DB in unit tests).
+  checkRateLimitShared: jest.fn(async (...args: [string, number, number]) =>
+    jest.requireActual("@/lib/api/rate-limit").checkRateLimit(...args)
+  ),
+}));
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { checkPartnerRateLimit, PARTNER_LIMITS } from "@/lib/partners/rate-limit";
 
 const now = new Date("2026-12-05T10:00:00Z");
@@ -23,6 +30,15 @@ function fakeAudit(initial: { action: string; at: Date }[] = []) {
 beforeEach(() => resetRateLimitsForTests());
 
 describe("checkPartnerRateLimit (insert-then-count)", () => {
+  it("first gate is the SHARED limiter (per account, per kind, first window); blocked writes no row", async () => {
+    (checkRateLimitShared as jest.Mock).mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 0 });
+    const audit = fakeAudit();
+    const res = await checkPartnerRateLimit("u1", "resolve", { entry: {}, ...audit, now });
+    expect(checkRateLimitShared).toHaveBeenCalledWith("partners:resolve:u1", 20, 600_000);
+    expect(res).toEqual({ allowed: false, retryAfterSeconds: 1 });
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
   it("documents the limits: search 30/min + 600/day, resolve 20/10min + 100/day", () => {
     expect(PARTNER_LIMITS.search).toEqual([
       { limit: 30, windowMs: 60_000 },

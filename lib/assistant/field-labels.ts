@@ -10,7 +10,8 @@ const VALUE_KEYS: Record<string, Record<string, string>> = {
     clean: "settings.pdfScreen.layoutClean",
     band: "settings.pdfScreen.layoutBand",
     frame: "settings.pdfScreen.layoutFrame",
-    legacy: "settings.pdfScreen.layoutLegacy",
+    // A stored "legacy" row now resolves to Letisztult (resolveLiveTemplate).
+    legacy: "settings.pdfScreen.layoutClean",
   },
   fontStyle: {
     invohub: "settings.pdfScreen.fontInvohub",

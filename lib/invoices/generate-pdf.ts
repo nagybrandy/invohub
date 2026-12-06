@@ -13,6 +13,7 @@
 //   - lib/invoices/paper/render-paper.ts: Dóri's paper (Letisztult / Sávos /
 //     Keretes), one parametrised renderer.
 import { LEGACY_PDF_TEMPLATE, mergePdfTemplate } from "@/lib/invoices/pdf-template/defaults";
+import { createDisplayListTap, type DisplayList, type DisplayListTap } from "@/lib/invoices/paper/display-list";
 import { renderPaperPdf } from "@/lib/invoices/paper/render-paper";
 import { renderLegacyPdf } from "@/lib/invoices/pdf-legacy";
 import type { InvoicePdfTemplate } from "@/lib/invoices/pdf-template/types";
@@ -67,8 +68,30 @@ export function resolvePdfTemplate(template: InvoicePdfTemplate | undefined): In
   return mergePdfTemplate(template, LEGACY_PDF_TEMPLATE);
 }
 
-export async function generateInvoicePdf(ctx: InvoicePdfContext): Promise<Buffer> {
+/** Options of the two renderers; `tap` only OBSERVES (display-list.ts). */
+export type RenderOptions = { tap?: DisplayListTap };
+
+async function render(ctx: InvoicePdfContext, options: RenderOptions): Promise<Buffer> {
   const template = resolvePdfTemplate(ctx.template);
-  if (template.layout === "legacy") return renderLegacyPdf({ ...ctx, template });
-  return renderPaperPdf({ ...ctx, template });
+  if (template.layout === "legacy") return renderLegacyPdf({ ...ctx, template }, options);
+  return renderPaperPdf({ ...ctx, template }, options);
+}
+
+export async function generateInvoicePdf(ctx: InvoicePdfContext): Promise<Buffer> {
+  return render(ctx, {});
+}
+
+/**
+ * The same render as generateInvoicePdf (same dispatcher, same bytes) with a
+ * display-list tap attached: what the renderer drew, as data the composer can
+ * replay. Returns the PDF too so a caller (and the parity test) can prove the
+ * tap changed nothing.
+ */
+export async function generateInvoiceDisplayList(
+  ctx: InvoicePdfContext
+): Promise<{ pdf: Buffer; list: DisplayList; unsupported: string[] }> {
+  const tap = createDisplayListTap();
+  const pdf = await render(ctx, { tap });
+  const { unsupported, ...list } = tap.finish();
+  return { pdf, list, unsupported };
 }

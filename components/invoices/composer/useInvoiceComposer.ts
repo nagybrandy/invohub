@@ -541,7 +541,9 @@ export function useInvoiceComposer({
     markDirty();
   }
 
-  const totals = React.useMemo(() => calculateInvoiceTotals(lineItems), [lineItems]);
+  // Only the lines that will be issued (a line without a description is dropped),
+  // so the bottom bar equals the paper and the saved document.
+  const totals = React.useMemo(() => calculateInvoiceTotals(lineItems.filter((item) => item.description.trim())), [lineItems]);
 
   const draftInvoice = React.useMemo<Invoice>(() => {
     const now = new Date().toISOString();

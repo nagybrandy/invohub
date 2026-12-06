@@ -29,11 +29,14 @@ describe("missed runs need no migration", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const fs = require("fs") as typeof import("fs");
 
-  it("has no migration beyond 0019 and no CHECK on run.status", () => {
+  it("no migration constrains recurring_invoice_run.status (no CHECK, no later change to the table)", () => {
     const files = fs.readdirSync(join(process.cwd(), "drizzle")).filter((f: string) => f.endsWith(".sql")).sort();
-    expect(files[files.length - 1]).toBe("0019_recurring-invoices.sql");
-    const sql = readFileSync(join(process.cwd(), "drizzle", "0019_recurring-invoices.sql"), "utf8");
-    expect(sql).not.toMatch(/CHECK/i);
+    expect(files).toContain("0019_recurring-invoices.sql");
+    const recurring = readFileSync(join(process.cwd(), "drizzle", "0019_recurring-invoices.sql"), "utf8");
+    expect(recurring).not.toMatch(/CHECK/i);
+    for (const file of files.filter((f: string) => f > "0019_recurring-invoices.sql")) {
+      expect(readFileSync(join(process.cwd(), "drizzle", file), "utf8")).not.toMatch(/recurring_invoice_run/);
+    }
   });
 
   it("documents the missed status in the schema comment", () => {

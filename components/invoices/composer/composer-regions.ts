@@ -142,7 +142,12 @@ export function composerRegions(input: ComposerRegionsInput): ComposerRegions {
   const linesCheck = validateLineItemsStep(input.lineItems);
   input.lineItems.forEach((item, index) => {
     const id: RegionId = `line:${item.id}`;
-    if (!linesCheck.valid && index === 0) block(id, linesCheck.errorKey!, true);
+    // A price or quantity without a description: the line is dropped from the
+    // document, so say so instead of showing a quiet "default".
+    const orphan = !item.description.trim() && (item.unitPrice !== 0 || item.quantity !== 1);
+    const orphanKey = "composer.region.lineDescriptionMissing";
+    if (!linesCheck.valid && index === 0) block(id, orphan ? orphanKey : linesCheck.errorKey!, true, orphan);
+    else if (orphan) block(id, orphanKey, false, true);
     else regions[id] = { status: item.description.trim() ? "filled" : "default" };
   });
   if (input.lineItems.length === 0 && !linesCheck.valid) block("addLine", linesCheck.errorKey!, true);

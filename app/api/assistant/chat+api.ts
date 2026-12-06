@@ -7,7 +7,7 @@
 // daily token budget -> input validation. The model never receives or supplies
 // a user id: scope is session.user.id (the active billing account).
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import {
   assistantDailyTokenBudget,
   assistantRateLimitPerMinute,
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const userId = session.user.id;
   const actorId = session.scope?.actorId;
 
-  const limit = checkRateLimit(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
+  const limit = await checkRateLimitShared(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {
     return Response.json(
       { error: "Too many requests. Try again shortly.", code: "rate_limited" },

@@ -1,7 +1,7 @@
 // app/login.tsx
 // Auth screen: AuthLayout (navy hero panel / stacked), segmented sign-in / sign-up card.
 import * as React from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { AuthCardHeader, AuthLayout, AuthNote } from "@/components/auth/AuthLayout";
 import { FormField } from "@/components/layout/FormField";
@@ -21,7 +21,8 @@ import { SIGNUP_ROLES, type SignupRole } from "@/lib/user-roles";
 
 export default function Login() {
   const { t } = useTranslation();
-  const [mode, setMode] = React.useState<"signin" | "signup">("signin");
+  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = React.useState<"signin" | "signup">(modeParam === "signup" ? "signup" : "signin");
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -29,10 +30,21 @@ export default function Login() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
+  // The page is server-rendered, so its text is on screen (and clickable) before
+  // React has attached any handler. This flag flips on the client only; it is
+  // exposed as a testID so end-to-end tests know when the page is interactive.
+  const [hydrated, setHydrated] = React.useState(false);
+  React.useEffect(() => setHydrated(true), []);
+
   const isSignup = mode === "signup";
 
   async function handleSubmit() {
     setError(null);
+    // No point asking the server about a form that cannot be valid.
+    if (!email.trim() || !password) {
+      setError(t("auth.fieldsRequired"));
+      return;
+    }
     setLoading(true);
     try {
       // The chosen account type is sent as `signupRole` — a non-authoritative
@@ -78,7 +90,7 @@ export default function Login() {
 
   return (
     <AuthLayout>
-      <VStack className="w-full gap-6">
+      <VStack className="w-full gap-6" testID={hydrated ? "login-hydrated" : "login-ssr"}>
         <SegmentedControl
           fullWidth
           outlined
