@@ -10,7 +10,7 @@
 // is rejected when over. Requests that are already over the limit write no row
 // (at most one "rate_limited" row per user per minute), so abuse cannot grow
 // the table without bound.
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import {
   partnerAuditWindowStats,
   recordPartnerAudit,
@@ -62,7 +62,7 @@ export async function checkPartnerRateLimit(
     return { allowed: false as const, retryAfterSeconds: Math.max(1, Math.ceil((until - now.getTime()) / 1000)) };
   };
 
-  const memory = checkRateLimit(`partners:${kind}:${userId}`, limits[0].limit, limits[0].windowMs);
+  const memory = await checkRateLimitShared(`partners:${kind}:${userId}`, limits[0].limit, limits[0].windowMs);
   if (!memory.allowed) return { allowed: false, retryAfterSeconds: Math.max(1, memory.retryAfterSeconds) };
 
   async function noteRateLimited() {

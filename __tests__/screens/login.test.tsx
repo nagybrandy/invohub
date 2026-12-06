@@ -124,7 +124,17 @@ function allText(tree: TestRenderer.ReactTestRenderer) {
   return JSON.stringify(tree.toJSON());
 }
 
+function fillCredentials(tree: TestRenderer.ReactTestRenderer) {
+  const field = (label: string) =>
+    tree.root.findAll((node) => node.props?.accessibilityLabel === label && typeof node.props?.onChangeText === "function")[0];
+  act(() => {
+    field("auth.email").props.onChangeText("anna@example.hu");
+    field("auth.password").props.onChangeText("secret-pass");
+  });
+}
+
 async function submit(tree: TestRenderer.ReactTestRenderer) {
+  fillCredentials(tree);
   const submitButton = byTestId(tree.root, "login-submit");
   await act(async () => {
     submitButton?.props.onPress?.();
@@ -240,6 +250,7 @@ describe("Login — layout and mode switch", () => {
     await act(async () => {
       byTestId(tree.root, "signup-role-accountant").props.onPress();
     });
+    fillCredentials(tree);
     await act(async () => {
       byTestId(tree.root, "login-submit").props.onPress();
       await Promise.resolve();
@@ -250,5 +261,28 @@ describe("Login — layout and mode switch", () => {
     );
     expect(allText(tree)).toContain("Email taken");
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("Login — client-side validation and hydration flag", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("shows the required-fields error without calling the server when email or password is empty", async () => {
+    const tree = await renderLogin();
+    await act(async () => {
+      byTestId(tree.root, "login-submit").props.onPress();
+      await Promise.resolve();
+    });
+    expect(mockSignInEmail).not.toHaveBeenCalled();
+    const note = tree.root.findAll((node) => node.props?.testID === "login-error")[0];
+    expect(note).toBeTruthy();
+    expect(allText(tree)).toContain("auth.fieldsRequired");
+  });
+
+  it("flags the form as hydrated once it has mounted on the client", async () => {
+    const tree = await renderLogin();
+    expect(allText(tree)).toContain("login-hydrated");
   });
 });

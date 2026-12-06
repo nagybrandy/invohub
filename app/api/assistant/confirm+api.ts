@@ -7,7 +7,7 @@
 // the same services the UI uses, so NAV behaviour stays as configured
 // (demo/test/production) and no new NAV path exists.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { isAssistantEnabledFor } from "@/lib/assistant/config";
 import { cancelPendingAction, confirmPendingAction } from "@/lib/assistant/confirm";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "Not found" }, 404);
   }
 
-  const limit = checkRateLimit(`assistant-confirm:${userId}`, 30, 60_000);
+  const limit = await checkRateLimitShared(`assistant-confirm:${userId}`, 30, 60_000);
   if (!limit.allowed) {
     return Response.json(
       { error: "Too many requests.", code: "rate_limited" },
