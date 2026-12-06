@@ -1222,3 +1222,22 @@ export const opsAlert = pgTable(
   },
   (table) => [uniqueIndex("ops_alert_cron_day_idx").on(table.cron, table.alertDay)]
 );
+
+/**
+ * Shared fixed-window rate-limit counters (lib/api/rate-limit-shared.ts).
+ * One row per (key, window_start); the count is bumped by an atomic upsert.
+ * Expired rows are removed opportunistically on the write path.
+ */
+export const rateLimitBucket = pgTable(
+  "rate_limit_bucket",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("rate_limit_bucket_key_window_idx").on(table.key, table.windowStart),
+    index("rate_limit_bucket_expires_idx").on(table.expiresAt),
+  ]
+);
