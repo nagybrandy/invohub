@@ -419,6 +419,34 @@ async function writeInvoiceRows(
 }
 
 /**
+ * Inserts a brand-new DRAFT with its line items through `executor` (the
+ * recurring-invoice cron passes a transaction). company_id stays null, the
+ * same as every normal draft (writeInvoiceRows resets it anyway).
+ */
+export async function insertDraftInvoice(
+  executor: InvoiceWriter,
+  userId: string,
+  data: Invoice,
+  now: Date = new Date()
+): Promise<void> {
+  if (data.status !== "draft") throw new Error("insertDraftInvoice only accepts drafts");
+  await executor.insert(invoice).values({
+    ...mapInvoiceToDb(data, userId),
+    createdAt: now,
+    updatedAt: now,
+  });
+  if (data.lineItems.length > 0) {
+    await executor.insert(invoiceLineItem).values(
+      data.lineItems.map((item, index) => ({
+        ...mapLineItemToDb(item, data.id, index),
+        createdAt: now,
+        updatedAt: now,
+      }))
+    );
+  }
+}
+
+/**
  * Saves an invoice. When the save finalizes it (status off "draft", no number
  * yet) this is the single choke point every finalize path goes through —
  * finalizeInvoice, POST/PATCH /api/invoices, createInvoiceFromPayload,
