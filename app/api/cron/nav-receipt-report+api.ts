@@ -3,15 +3,14 @@
 // backfill, per-day idempotency, retry-in-place) lives in
 // lib/nav-receipt/daily-report-run.ts, mirroring how
 // app/api/reminders/run+api.ts delegates to lib/reminders/process.ts.
+import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { alertCronFailures } from "@/lib/monitoring/cron-alert";
 import { reportError } from "@/lib/monitoring/report-error";
 import { runDailyReceiptReports } from "@/lib/nav-receipt/daily-report-run";
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
   // Fail closed: without a configured secret, nothing can authenticate this route.
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

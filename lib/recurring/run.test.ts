@@ -38,7 +38,7 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
   const state = {
     templates: new Map(templates.map((t) => [t.id, { ...t, status: "active" as string, pausedReason: null as string | null }])),
     runs: new Map<string, { id: string; status: string; invoiceId?: string; periodDate: string }>(),
-    drafts: [] as { userId: string; companyId: string | null; draft: any }[],
+    drafts: [] as { userId: string; draft: any }[],
     transactions: 0,
   };
   let lock: Promise<void> = Promise.resolve();
@@ -69,6 +69,10 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
       state.transactions += 1;
       const undo: (() => void)[] = [];
       const tx: RecurringTx = {
+        async lockTemplate(id) {
+          const t = state.templates.get(id);
+          return t ? { status: t.status, nextRunDate: t.nextRunDate } : null;
+        },
         async loadClient(_u, clientId) {
           if (opts.clients && opts.clients[clientId] === false) return null;
           return { id: clientId, name: "Live Acme", taxNumber: null, euVatNumber: null, address: "A", city: "B", zipCode: "1", country: "HU" };
@@ -96,9 +100,9 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
           undo.push(() => state.runs.delete(key));
           return `r-${key}`;
         },
-        async insertDraft(userId, companyId, draft) {
+        async insertDraft(userId, draft) {
           if (opts.failInsertFor === userId) throw new Error("db down");
-          state.drafts.push({ userId, companyId, draft });
+          state.drafts.push({ userId, draft });
           undo.push(() => state.drafts.pop());
         },
         async linkRunInvoice(runId, invoiceId) {
@@ -139,7 +143,6 @@ describe("runRecurringInvoices", () => {
     const d = state.drafts[0];
     expect(d.draft).toMatchObject({ status: "draft", invoiceNumber: "", clientName: "Live Acme", issueDate: "2027-01-15" });
     expect(d.draft.fulfillmentDate).toBeUndefined();
-    expect(d.companyId).toBe("co1");
     const t = state.templates.get("t1")!;
     expect(t.nextRunDate).toBe("2027-02-15");
     expect(t.occurrencesCreated).toBe(1);
@@ -160,6 +163,35 @@ describe("runRecurringInvoices", () => {
     const second = await runRecurringInvoices(NOW, { store });
     expect(second).toMatchObject({ processed: 0, created: 0 });
     expect(state.drafts).toHaveLength(1);
+  });
+
+  it("a template paused between selectDue and processing gets no draft and stays paused", async () => {
+    const { store, state } = makeStore([makeTemplate()]);
+    const realSelect = store.selectDue;
+    store.selectDue = async (today, limit) => {
+      const rows = await realSelect(today, limit);
+      state.templates.get("t1")!.status = "paused"; // user pauses after the cron read the row
+      return rows;
+    };
+    const res = await runRecurringInvoices(NOW, { store });
+    expect(res).toMatchObject({ created: 0, failed: 0, skipped: 1 });
+    expect(state.drafts).toHaveLength(0);
+    expect(state.runs.size).toBe(0);
+    expect(state.templates.get("t1")).toMatchObject({ status: "paused", nextRunDate: "2027-01-15" });
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it("a template whose next_run_date changed (edited / already advanced) is skipped", async () => {
+    const { store, state } = makeStore([makeTemplate()]);
+    const realSelect = store.selectDue;
+    store.selectDue = async (today, limit) => {
+      const rows = await realSelect(today, limit);
+      state.templates.get("t1")!.nextRunDate = "2027-02-15";
+      return rows;
+    };
+    const res = await runRecurringInvoices(NOW, { store });
+    expect(res).toMatchObject({ created: 0, skipped: 1 });
+    expect(state.drafts).toHaveLength(0);
   });
 
   it("two concurrent runs claim the period once: exactly one draft", async () => {

@@ -11,6 +11,14 @@ import type { DueTemplate, RecurringStore, RecurringTx } from "@/lib/recurring/r
 
 function txFor(tx: DbTransaction): RecurringTx {
   return {
+    async lockTemplate(templateId) {
+      const [row] = await tx
+        .select({ status: recurringInvoiceTemplate.status, nextRunDate: recurringInvoiceTemplate.nextRunDate })
+        .from(recurringInvoiceTemplate)
+        .where(eq(recurringInvoiceTemplate.id, templateId))
+        .for("update");
+      return row ?? null;
+    },
     async loadClient(userId, clientId) {
       const [row] = await tx
         .select()
@@ -48,8 +56,8 @@ function txFor(tx: DbTransaction): RecurringTx {
         .returning({ id: recurringInvoiceRun.id });
       return rows[0]?.id ?? null;
     },
-    async insertDraft(userId, companyId, draft, now) {
-      await insertDraftInvoice(tx, userId, draft, companyId, now);
+    async insertDraft(userId, draft, now) {
+      await insertDraftInvoice(tx, userId, draft, now);
     },
     async linkRunInvoice(runId, invoiceId) {
       await tx.update(recurringInvoiceRun).set({ invoiceId }).where(eq(recurringInvoiceRun.id, runId));
@@ -71,6 +79,7 @@ function txFor(tx: DbTransaction): RecurringTx {
         .where(
           and(
             eq(recurringInvoiceTemplate.id, templateId),
+            eq(recurringInvoiceTemplate.status, "active"),
             eq(recurringInvoiceTemplate.nextRunDate, expectedNextRunDate)
           )
         )

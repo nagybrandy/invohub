@@ -4,6 +4,7 @@
 // user to the selected account), so another account's template is "not found".
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { recurringInvoiceRun, recurringInvoiceTemplate } from "@/db/schema";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { todayBudapestIso } from "@/lib/dates/iso-day";
@@ -84,8 +85,8 @@ export async function getTemplate(userId: string, id: string): Promise<Recurring
 }
 
 /** The latest handled period (created or skipped) of a template, or null. */
-async function latestRunPeriod(templateId: string): Promise<string | null> {
-  const [row] = await db
+async function latestRunPeriod(executor: Pick<DbTransaction, "select">, templateId: string): Promise<string | null> {
+  const [row] = await executor
     .select({ latest: sql<string | null>`max(${recurringInvoiceRun.periodDate})` })
     .from(recurringInvoiceRun)
     .where(eq(recurringInvoiceRun.templateId, templateId));
@@ -149,8 +150,6 @@ export async function updateTemplate(
   patch: UpdateInput,
   now: Date = new Date()
 ): Promise<ServiceResult<RecurringTemplateDto>> {
-  const row = await loadRow(userId, id);
-  if (!row) return fail(404, "notFound");
   const today = todayBudapestIso(now);
 
   let resnapshot: Partial<ReturnType<typeof snapshotFromInvoice>> & { notes?: string | null; language?: string | null } = {};
@@ -161,6 +160,17 @@ export async function updateTemplate(
     if (sourceError) return fail(422, sourceError);
     resnapshot = { ...snapshotFromInvoice(source), notes: stripFulfillmentNote(source.notes), language: source.language ?? null };
   }
+
+  // The template row is locked FOR UPDATE for the whole read-compute-write, so a
+  // cron run (which locks the same row) cannot interleave with an edit / pause /
+  // resume and the latest run period read here is still current at the write.
+  return runInTransaction(async (tx) => {
+  const [row] = await tx
+    .select()
+    .from(recurringInvoiceTemplate)
+    .where(and(eq(recurringInvoiceTemplate.id, id), eq(recurringInvoiceTemplate.userId, userId)))
+    .for("update");
+  if (!row) return fail(404, "notFound");
 
   if (patch.startDate !== undefined && patch.startDate !== row.startDate && patch.startDate < today) {
     return fail(422, "startInPast");
@@ -198,7 +208,7 @@ export async function updateTemplate(
   if (status !== "paused" && (scheduleTouched || resumed)) {
     // Edit / resume rule: first occurrence later than the latest handled period
     // and on or after today, so no second draft can appear in a handled period.
-    const latest = await latestRunPeriod(row.id);
+    const latest = await latestRunPeriod(tx, row.id);
     nextRunDate = nextRunAfter({ ...rule, occurrencesCreated: row.occurrencesCreated }, latest, today);
     status = nextRunDate ? "active" : "finished";
     if (status === "active") pausedReason = null;
@@ -220,13 +230,14 @@ export async function updateTemplate(
   if (patch.language !== undefined) set.language = patch.language;
   if (patch.notes !== undefined) set.notes = patch.notes;
 
-  const [updated] = await db
+  const [updated] = await tx
     .update(recurringInvoiceTemplate)
     .set(set)
     .where(and(eq(recurringInvoiceTemplate.id, id), eq(recurringInvoiceTemplate.userId, userId)))
     .returning();
   if (!updated) return fail(404, "notFound");
-  return { ok: true, value: toDto(updated) };
+  return { ok: true, value: toDto(updated) } as ServiceResult<RecurringTemplateDto>;
+  });
 }
 
 export async function deleteTemplate(userId: string, id: string): Promise<boolean> {

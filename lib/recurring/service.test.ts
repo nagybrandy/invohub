@@ -26,6 +26,9 @@ jest.mock("@/db", () => ({
     delete: () => mockChain("delete"),
   },
 }));
+jest.mock("@/db/transaction", () => ({
+  runInTransaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(jest.requireMock("@/db").db)),
+}));
 jest.mock("@/lib/invoices/service", () => ({ getInvoiceById: jest.fn() }));
 jest.mock("@/lib/companies/service", () => ({ getCompanyByUserId: jest.fn().mockResolvedValue({ id: "co1", defaultPaymentTermDays: 15 }) }));
 
@@ -77,7 +80,7 @@ describe("createTemplate", () => {
     expect(res).toMatchObject({ ok: false, status: 422, code: "sourceNotAllowed" });
   });
 
-  it("clamps the default start to the first occurrence on or after today; term from the source; companyId stored", async () => {
+  it("clamps the default start to the first occurrence on or after today; term from the source; template company id stored", async () => {
     mockGetInvoice.mockResolvedValue(source);
     mockResults.push([{ id: "new" }]);
     const res = await createTemplate("u1", { sourceInvoiceId: "inv-1", frequency: "monthly", endDate: null, maxOccurrences: null }, NOW);
@@ -103,6 +106,22 @@ describe("updateTemplate: edit / resume rule", () => {
   it("404 for another account's template", async () => {
     mockResults.push([]);
     expect(await updateTemplate("other", "t1", { status: "paused" }, NOW)).toEqual({ ok: false, status: 404, code: "notFound" });
+  });
+
+  it("locks the template row FOR UPDATE inside one transaction, reading the latest run period under that lock", async () => {
+    const { runInTransaction } = jest.requireMock("@/db/transaction");
+    mockResults.push([row()], [{ latest: "2027-01-01" }], [row()]);
+    await updateTemplate("u1", "t1", { startDate: "2027-01-15" }, NOW);
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
+    const ops = mockCalls.map((c) => c.op);
+    expect(ops.indexOf("select.for")).toBeGreaterThanOrEqual(0);
+    expect(mockCalls.find((c) => c.op === "select.for")!.args[0]).toBe("update");
+    // lock precedes the latest-run read, which precedes the write
+    const lock = ops.indexOf("select.for");
+    const write = ops.indexOf("update.set");
+    expect(lock).toBeLessThan(write);
+    expect(ops.lastIndexOf("select.from")).toBeGreaterThan(lock);
+    expect(ops.lastIndexOf("select.from")).toBeLessThan(write);
   });
 
   it("pause keeps next_run_date, sets paused/user", async () => {

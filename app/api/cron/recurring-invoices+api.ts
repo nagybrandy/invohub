@@ -4,16 +4,15 @@
 // production until PR 2's issue guard (no teljesítés date, stale issue date)
 // has the owner's tax/legal sign-off. PR 2 adds
 // { "path": "/api/cron/recurring-invoices", "schedule": "0 4 * * *" }.
+import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { alertCronFailures } from "@/lib/monitoring/cron-alert";
 import { reportError } from "@/lib/monitoring/report-error";
 import { runRecurringInvoices } from "@/lib/recurring/run";
 import { recurringStore } from "@/lib/recurring/store";
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
   // Fail closed: without a configured secret, nothing can authenticate this route.
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isCronAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

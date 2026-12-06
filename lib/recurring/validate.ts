@@ -18,12 +18,15 @@ export type RecurringErrorCode =
   | "invalidPaymentMethod"
   | "invalidLanguage"
   | "invalidStatus"
+  | "notesTooLong"
   | "sourceNotAllowed"
   | "partnerRequired";
 
 export type Validated<T> = { ok: true; value: T } | { ok: false; code: RecurringErrorCode };
 
 const PAYMENT_METHODS: readonly PaymentMethod[] = ["transfer", "cash", "card", "other"];
+/** Cap on the free-text notes (the composer has no tighter limit). */
+export const MAX_NOTES_LENGTH = 2000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidIsoDate(value: unknown): value is string {
@@ -166,6 +169,7 @@ export function parseUpdateInput(body: unknown): Validated<UpdateInput> {
   }
   if ("notes" in body) {
     if (body.notes !== null && typeof body.notes !== "string") return { ok: false, code: "invalidBody" };
+    if (typeof body.notes === "string" && body.notes.length > MAX_NOTES_LENGTH) return { ok: false, code: "notesTooLong" };
     out.notes = body.notes as string | null;
   }
   if ("status" in body) {

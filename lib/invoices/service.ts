@@ -420,19 +420,18 @@ async function writeInvoiceRows(
 
 /**
  * Inserts a brand-new DRAFT with its line items through `executor` (the
- * recurring-invoice cron passes a transaction). Unlike the composer save
- * path, which leaves invoice.company_id null, this stores `companyId`.
+ * recurring-invoice cron passes a transaction). company_id stays null, the
+ * same as every normal draft (writeInvoiceRows resets it anyway).
  */
 export async function insertDraftInvoice(
   executor: InvoiceWriter,
   userId: string,
   data: Invoice,
-  companyId: string | null,
   now: Date = new Date()
 ): Promise<void> {
   if (data.status !== "draft") throw new Error("insertDraftInvoice only accepts drafts");
   await executor.insert(invoice).values({
-    ...mapInvoiceToDb(data, userId, companyId),
+    ...mapInvoiceToDb(data, userId),
     createdAt: now,
     updatedAt: now,
   });

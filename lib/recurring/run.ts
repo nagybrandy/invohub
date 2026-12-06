@@ -26,12 +26,14 @@ export type DueTemplate = DraftTemplate & {
 };
 
 export interface RecurringTx {
+  /** SELECT ... FOR UPDATE on the template; null when it no longer exists. */
+  lockTemplate(templateId: string): Promise<{ status: string; nextRunDate: string | null } | null>;
   loadClient(userId: string, clientId: string): Promise<DraftClient | null>;
   pauseTemplate(templateId: string, reason: "partner_missing", now: Date): Promise<void>;
   recordSkipped(templateId: string, userId: string, periodDates: string[]): Promise<void>;
   /** Run id, or null when the (template, period) key already exists. */
   claimRun(templateId: string, userId: string, periodDate: string): Promise<string | null>;
-  insertDraft(userId: string, companyId: string | null, draft: ReturnType<typeof buildDraftInvoice>, now: Date): Promise<void>;
+  insertDraft(userId: string, draft: ReturnType<typeof buildDraftInvoice>, now: Date): Promise<void>;
   linkRunInvoice(runId: string, invoiceId: string): Promise<void>;
   /** Guarded by `next_run_date = expectedNextRunDate`; false when the template changed under us. */
   advanceTemplate(
@@ -78,6 +80,10 @@ type Outcome =
 async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: string, now: Date): Promise<Outcome> {
   return store.transaction(async (tx) => {
     const expected = tpl.nextRunDate as string;
+    // Re-check under the row lock: the template may have been paused, edited or
+    // deleted (or already advanced by another run) since selectDue read it.
+    const locked = await tx.lockTemplate(tpl.id);
+    if (!locked || locked.status !== "active" || locked.nextRunDate !== expected) return { kind: "skipped" };
     const due = dueOccurrences(
       { ...tpl, frequency: tpl.frequency as Frequency, nextRunDate: expected },
       today
@@ -117,7 +123,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
     }
 
     const draft = buildDraftInvoice(tpl, client, today, now);
-    await tx.insertDraft(tpl.userId, tpl.companyId, draft, now);
+    await tx.insertDraft(tpl.userId, draft, now);
     await tx.linkRunInvoice(runId, draft.id);
 
     const next = nextRunAfter(

@@ -176,6 +176,12 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
      **time budget**: no new template is started after about 40 s. Hitting either
      sets `truncated: true`; the next day's run continues (`<=` makes that safe).
   2. Per template, in its own `try/catch` and its own transaction:
+     - **lock first:** `SELECT … FOR UPDATE` the template row, and skip when it is
+       no longer `active` or its `next_run_date` differs from what the due query
+       saw (paused / edited / already advanced since). `advanceTemplate` also
+       filters `status = 'active'`. `updateTemplate` (edit, pause, resume) takes
+       the same row lock in its own transaction and reads the latest run period
+       under it, so a PATCH cannot interleave with the cron;
      - compute `dueOccurrences`; load the live `client` row (by `client_id` +
        `user_id`). Missing → pause the template (`paused_reason='partner_missing'`),
        notify, count as `skipped`, not as a failure;
@@ -227,11 +233,9 @@ dates and the exchange rate — not acceptable here).
 - `status = "draft"`. `issueDate` = generation day (Budapest) because the column
   is NOT NULL; it is a placeholder the composer re-validates. `dueDate` =
   `issueDate + payment_term_days` (`addDaysIso`).
-- **companyId.** The normal composer save path (`writeInvoiceRows` →
-  `mapInvoiceToDb`) does not pass a company id, so ordinary drafts have
-  `invoice.company_id = NULL`. The generated draft is stored through
-  `insertDraftInvoice(executor, userId, draft, companyId)`, which passes the
-  template's `company_id` to `mapInvoiceToDb` explicitly.
+- **companyId.** `insertDraftInvoice` leaves `invoice.company_id` NULL, exactly
+  like every normal draft (the composer save path passes none, and
+  `writeInvoiceRows` resets it anyway). The template keeps its own `company_id`.
 
 - **PR 2, owner tax/legal sign-off required: teljesítés date and stale issue
   date.** PR 1 stores the draft with a null `fulfillment_date` and an

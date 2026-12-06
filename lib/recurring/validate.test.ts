@@ -37,6 +37,13 @@ describe("parseUpdateInput", () => {
   });
 });
 
+describe("notes cap", () => {
+  it("accepts 2000 characters and rejects more with 422 notesTooLong", () => {
+    expect(parseUpdateInput({ notes: "a".repeat(2000) }).ok).toBe(true);
+    expect(parseUpdateInput({ notes: "a".repeat(2001) })).toEqual({ ok: false, code: "notesTooLong" });
+  });
+});
+
 describe("validateSchedule", () => {
   it("end date XOR count", () => {
     expect(validateSchedule({ frequency: "monthly", startDate: "2027-01-01", endDate: "2027-05-01", maxOccurrences: 2 })).toBe("endAndCount");
