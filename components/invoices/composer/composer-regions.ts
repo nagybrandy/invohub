@@ -48,6 +48,8 @@ export type ComposerRegionsInput = {
   attempted: boolean;
   issueDate: string;
   fulfillmentDate: string;
+  /** A recurring-origin draft: the teljesítés date is required and never defaulted. */
+  fulfillmentRequired?: boolean;
   dueDate: string;
   paymentMethod: PaymentMethod;
   currency: InvoiceCurrency;
@@ -103,7 +105,11 @@ export function composerRegions(input: ComposerRegionsInput): ComposerRegions {
   }
 
   quiet("issueDate", input.issueDate === input.today);
-  quiet("fulfillmentDate", input.fulfillmentDate === input.today);
+  if (input.fulfillmentRequired && !input.fulfillmentDate.trim()) {
+    block("fulfillmentDate", "recurring.fulfillmentRequired", false);
+  } else {
+    quiet("fulfillmentDate", input.fulfillmentDate === input.today);
+  }
 
   const dueCheck = validateDueDate(input.issueDate, input.dueDate);
   if (!dueCheck.valid) block("dueDate", dueCheck.errorKey!, true, true);
@@ -151,7 +157,7 @@ export function composerRegions(input: ComposerRegionsInput): ComposerRegions {
   // Reading order for the checklist: buyer before lines, dates in between.
   const order = (ids: RegionId[]) => {
     const rank = (id: RegionId) =>
-      id === "seller" ? 0 : id === "dueDate" ? 1 : id === "exchangeRate" ? 2 : id === "buyer" ? 3 : 4;
+      id === "seller" ? 0 : id === "fulfillmentDate" ? 1 : id === "dueDate" ? 1 : id === "exchangeRate" ? 2 : id === "buyer" ? 3 : 4;
     return [...ids].sort((a, b) => rank(a) - rank(b));
   };
   return { regions, missingForIssue: order(issue), missingForDraft: order(draft) };
@@ -166,6 +172,7 @@ export function regionForFocusField(
   if (focusField === "clientName" || focusField === "clientZip") return "buyer";
   if (focusField === "exchangeRate") return "exchangeRate";
   if (focusField === "dueDate") return "dueDate";
+  if (focusField === "fulfillmentDate") return "fulfillmentDate";
   const match = /^lineItem-(\d+)-/.exec(focusField);
   if (match) {
     const item = lineItems[Number(match[1])];

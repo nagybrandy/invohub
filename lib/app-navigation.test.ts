@@ -267,6 +267,16 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/invoices/new", t, { includeHome: true })![0].href).toBe(routes.dashboard);
   });
 
+  it("builds the Számlák › Ismétlődő számlák trail (and has no sidebar item)", () => {
+    const trail = getBreadcrumb("/invoices/recurring", t)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.invoices", "nav.breadcrumb.recurring"]);
+    expect(trail[0].href).toBe(routes.invoices);
+    expect(trail[1].href).toBeUndefined();
+    expect(labels("/invoices/recurring/", { includeHome: true })).toEqual(["nav.dashboard", "nav.invoices", "nav.breadcrumb.recurring"]);
+    const sidebar = [...SIDEBAR_PRIMARY_NAV, ...SIDEBAR_SECONDARY_NAV].map((i) => i.href);
+    expect(sidebar).not.toContain(routes.recurringInvoices);
+  });
+
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();

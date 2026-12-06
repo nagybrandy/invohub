@@ -250,6 +250,15 @@ export function getBreadcrumb(
     return [...home, { label: t("nav.settings"), href: routes.settings }, { label: options.currentLabel ?? t(settingsKey) }];
   }
 
+  // Számlák › Ismétlődő számlák (a static screen next to /invoices/:id).
+  if (path === "/invoices/recurring") {
+    return [
+      ...home,
+      { label: t("nav.invoices"), href: routes.invoices },
+      { label: options.currentLabel ?? t("nav.breadcrumb.recurring") },
+    ];
+  }
+
   for (const section of BREADCRUMB_SECTIONS) {
     if (path === section.base || !path.startsWith(`${section.base}/`)) continue;
     const rest = path.slice(section.base.length + 1).split("/");

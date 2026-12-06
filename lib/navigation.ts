@@ -41,6 +41,11 @@ export const routes = {
   /** Befizetések párosítása: the review queue. */
   bankReview: "/invoices/bank/review" as Href,
   bankTransaction: (id: string) => `/invoices/bank/${id}` as Href,
+  /** Ismétlődő számlák: the template list under Számlák (no sidebar item). */
+  recurringInvoices: "/invoices/recurring" as Href,
+  /** The list with the missed-periods chooser of one template open (from the notification). */
+  recurringMissed: (templateId: string) =>
+    ({ pathname: "/invoices/recurring", params: { missed: templateId } }) as Href,
   clients: "/clients" as Href,
   newClient: "/clients/new" as Href,
   clientEdit: (id: string) => `/clients/${id}/edit` as Href,
