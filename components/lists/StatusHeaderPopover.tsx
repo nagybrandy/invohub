@@ -50,6 +50,7 @@ export function StatusHeaderPopover<K extends string>({
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={() => setOpen((v) => !v)}
           className="min-h-[34px] flex-row items-center gap-1 justify-center"
         >
@@ -69,6 +70,7 @@ export function StatusHeaderPopover<K extends string>({
               testID={`status-option-${option.key}`}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
+              aria-checked={selected}
               onPress={() => {
                 onChange(option.key);
                 setOpen(false);
