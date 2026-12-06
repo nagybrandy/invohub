@@ -58,6 +58,8 @@ export const routes = {
   settingsTemplates: "/settings/templates" as Href,
   settingsPdf: "/settings/pdf" as Href,
   settingsReminders: "/settings/reminders" as Href,
+  /** Settings > Adataim (self-serve personal data export). */
+  settingsData: "/settings/data" as Href,
   settingsApiKeys: "/settings/api-keys" as Href,
   /** Settings > Nyelv és megjelenés (language dropdown + theme cards). The page itself is built by the settings track. */
   settingsAppearance: "/settings/appearance" as Href,

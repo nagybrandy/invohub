@@ -169,6 +169,7 @@ const SETTINGS_SUBPAGES: { path: AppRoute; labelKey: string }[] = [
   { path: routes.settingsApiKeys, labelKey: "settings.apiKeys" },
   { path: routes.settingsAppearance, labelKey: "nav.settingsAppearance" },
   { path: routes.settingsNav, labelKey: "nav.settingsNav" },
+  { path: routes.settingsData, labelKey: "nav.settingsData" },
 ];
 
 export function getSettingsBreadcrumbLabelKey(pathname: string): string | undefined {
