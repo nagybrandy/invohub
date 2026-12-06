@@ -1,12 +1,14 @@
 // lib/recurring/store.ts
 // Drizzle implementation of RecurringStore (lib/recurring/run.ts). Each
 // transaction goes through runInTransaction (db/transaction.ts: a Pool per call).
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { client, recurringInvoiceRun, recurringInvoiceTemplate } from "@/db/schema";
 import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { createId } from "@/lib/id";
 import { insertDraftInvoice } from "@/lib/invoices/service";
+import { toTemplateDto } from "@/lib/recurring/dto";
+import type { MissedStore, MissedTemplate, MissedTx } from "@/lib/recurring/missed";
 import type { DueTemplate, RecurringStore, RecurringTx } from "@/lib/recurring/run";
 
 function txFor(tx: DbTransaction): RecurringTx {
@@ -103,5 +105,84 @@ export const recurringStore: RecurringStore = {
   },
   transaction(fn) {
     return runInTransaction((tx) => fn(txFor(tx)));
+  },
+};
+
+function missedTxFor(tx: DbTransaction): MissedTx {
+  const base = txFor(tx);
+  return {
+    async lockTemplate(userId, templateId) {
+      const [row] = await tx
+        .select()
+        .from(recurringInvoiceTemplate)
+        .where(and(eq(recurringInvoiceTemplate.id, templateId), eq(recurringInvoiceTemplate.userId, userId)))
+        .for("update");
+      return (row as MissedTemplate | undefined) ?? null;
+    },
+    async loadRuns(templateId, periodDates) {
+      return tx
+        .select({ periodDate: recurringInvoiceRun.periodDate, status: recurringInvoiceRun.status })
+        .from(recurringInvoiceRun)
+        .where(and(eq(recurringInvoiceRun.templateId, templateId), inArray(recurringInvoiceRun.periodDate, periodDates)));
+    },
+    async dismissRuns(templateId, periodDates) {
+      const rows = await tx
+        .update(recurringInvoiceRun)
+        .set({ status: "skipped" })
+        .where(
+          and(
+            eq(recurringInvoiceRun.templateId, templateId),
+            inArray(recurringInvoiceRun.periodDate, periodDates),
+            eq(recurringInvoiceRun.status, "missed")
+          )
+        )
+        .returning({ periodDate: recurringInvoiceRun.periodDate });
+      return rows.map((r) => r.periodDate);
+    },
+    loadClient: base.loadClient,
+    async claimMissedRun(templateId, periodDate) {
+      const rows = await tx
+        .update(recurringInvoiceRun)
+        .set({ status: "created" })
+        .where(
+          and(
+            eq(recurringInvoiceRun.templateId, templateId),
+            eq(recurringInvoiceRun.periodDate, periodDate),
+            eq(recurringInvoiceRun.status, "missed")
+          )
+        )
+        .returning({ id: recurringInvoiceRun.id });
+      return rows[0]?.id ?? null;
+    },
+    insertDraft: base.insertDraft,
+    linkRunInvoice: base.linkRunInvoice,
+    async addCreated(templateId, count, finish, now) {
+      await tx
+        .update(recurringInvoiceTemplate)
+        .set({
+          occurrencesCreated: sql`${recurringInvoiceTemplate.occurrencesCreated} + ${count}`,
+          updatedAt: now,
+          ...(finish ? { status: "finished", nextRunDate: null } : {}),
+        })
+        .where(eq(recurringInvoiceTemplate.id, templateId));
+    },
+    async loadDto(userId, templateId) {
+      const [row] = await tx
+        .select()
+        .from(recurringInvoiceTemplate)
+        .where(and(eq(recurringInvoiceTemplate.id, templateId), eq(recurringInvoiceTemplate.userId, userId)));
+      const missed = await tx
+        .select({ periodDate: recurringInvoiceRun.periodDate })
+        .from(recurringInvoiceRun)
+        .where(and(eq(recurringInvoiceRun.templateId, templateId), eq(recurringInvoiceRun.status, "missed")))
+        .orderBy(asc(recurringInvoiceRun.periodDate));
+      return toTemplateDto(row, missed.map((m) => m.periodDate));
+    },
+  };
+}
+
+export const recurringMissedStore: MissedStore = {
+  transaction(fn) {
+    return runInTransaction((tx) => fn(missedTxFor(tx)));
   },
 };

@@ -33,7 +33,7 @@ jest.mock("@/lib/invoices/service", () => ({ getInvoiceById: jest.fn() }));
 jest.mock("@/lib/companies/service", () => ({ getCompanyByUserId: jest.fn().mockResolvedValue({ id: "co1", defaultPaymentTermDays: 15 }) }));
 
 import { getInvoiceById } from "@/lib/invoices/service";
-import { createTemplate, deleteTemplate, getTemplate, updateTemplate } from "@/lib/recurring/service";
+import { createTemplate, deleteTemplate, getTemplate, listTemplates, updateTemplate } from "@/lib/recurring/service";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockGetInvoice = getInvoiceById as jest.Mock;
@@ -120,8 +120,9 @@ describe("updateTemplate: edit / resume rule", () => {
     const lock = ops.indexOf("select.for");
     const write = ops.indexOf("update.set");
     expect(lock).toBeLessThan(write);
-    expect(ops.lastIndexOf("select.from")).toBeGreaterThan(lock);
-    expect(ops.lastIndexOf("select.from")).toBeLessThan(write);
+    const latestRead = ops.indexOf("select.from", lock + 1);
+    expect(latestRead).toBeGreaterThan(lock);
+    expect(latestRead).toBeLessThan(write);
   });
 
   it("pause keeps next_run_date, sets paused/user", async () => {
@@ -164,6 +165,36 @@ describe("updateTemplate: edit / resume rule", () => {
     mockResults.push([row()], [row()]);
     await updateTemplate("u1", "t1", { paymentTermDays: 30 }, NOW);
     expect(lastSet()).toMatchObject({ paymentTermDays: 30, nextRunDate: "2027-02-01" });
+  });
+});
+
+describe("missedPeriods on the template DTO", () => {
+  it("getTemplate returns the missed period dates ascending", async () => {
+    mockResults.push([row()], [
+      { templateId: "t1", periodDate: "2027-02-01" },
+      { templateId: "t1", periodDate: "2027-01-01" },
+    ]);
+    expect((await getTemplate("u1", "t1"))?.missedPeriods).toEqual(["2027-01-01", "2027-02-01"]);
+  });
+
+  it("listTemplates groups missed periods per template with ONE extra query, scoped by user", async () => {
+    mockResults.push([row({ id: "a" }), row({ id: "b" })], [
+      { templateId: "b", periodDate: "2027-01-01" },
+      { templateId: "a", periodDate: "2027-03-01" },
+      { templateId: "b", periodDate: "2027-02-01" },
+    ]);
+    const list = await listTemplates("u1");
+    expect(list.map((t) => [t.id, t.missedPeriods])).toEqual([
+      ["a", ["2027-03-01"]],
+      ["b", ["2027-01-01", "2027-02-01"]],
+    ]);
+    expect(mockCalls.filter((c) => c.op === "select.from")).toHaveLength(2);
+  });
+
+  it("is an empty array when nothing was missed, and the update result carries it too", async () => {
+    mockResults.push([row()], [row()], [{ templateId: "t1", periodDate: "2027-01-01" }]);
+    const res = await updateTemplate("u1", "t1", { paymentTermDays: 30 }, new Date("2027-01-01T08:00:00Z"));
+    expect(res).toMatchObject({ ok: true, value: { missedPeriods: ["2027-01-01"] } });
   });
 });
 

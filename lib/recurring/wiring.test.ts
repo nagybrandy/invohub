@@ -37,6 +37,8 @@ describe("canPerform: recurring invoices", () => {
     }
     expect(canPerform("viewer", "GET", "/api/invoices/recurring")).toBe(true);
     expect(canPerform("viewer", "GET", "/api/invoices/recurring/t1")).toBe(true);
+    expect(canPerform("accountant", "POST", "/api/invoices/recurring/t1/missed")).toBe(true);
+    expect(canPerform("viewer", "POST", "/api/invoices/recurring/t1/missed")).toBe(false);
   });
 });
 
