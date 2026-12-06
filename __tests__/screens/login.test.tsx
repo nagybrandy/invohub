@@ -7,8 +7,10 @@ import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
 const mockReplace = jest.fn();
+let mockSearchParams: { mode?: string } = {};
 jest.mock("expo-router", () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn() },
+  useLocalSearchParams: () => mockSearchParams,
 }));
 
 jest.mock("react-i18next", () => ({
@@ -124,7 +126,17 @@ function allText(tree: TestRenderer.ReactTestRenderer) {
   return JSON.stringify(tree.toJSON());
 }
 
+function fillCredentials(tree: TestRenderer.ReactTestRenderer) {
+  const field = (label: string) =>
+    tree.root.findAll((node) => node.props?.accessibilityLabel === label && typeof node.props?.onChangeText === "function")[0];
+  act(() => {
+    field("auth.email").props.onChangeText("anna@example.hu");
+    field("auth.password").props.onChangeText("secret-pass");
+  });
+}
+
 async function submit(tree: TestRenderer.ReactTestRenderer) {
+  fillCredentials(tree);
   const submitButton = byTestId(tree.root, "login-submit");
   await act(async () => {
     submitButton?.props.onPress?.();
@@ -202,6 +214,15 @@ describe("Login — post-auth company-profile redirect", () => {
 describe("Login — layout and mode switch", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSearchParams = {};
+  });
+
+  it("opens straight on the sign-up form for ?mode=signup (pricing page CTA)", async () => {
+    mockSearchParams = { mode: "signup" };
+    const tree = await renderLogin();
+    const text = allText(tree);
+    expect(text).toContain("auth.createAccount");
+    expect(text).toContain("signup-role-picker");
   });
 
   it("renders inside the auth layout with the sign-in copy and the forgot-password link", async () => {
@@ -240,6 +261,7 @@ describe("Login — layout and mode switch", () => {
     await act(async () => {
       byTestId(tree.root, "signup-role-accountant").props.onPress();
     });
+    fillCredentials(tree);
     await act(async () => {
       byTestId(tree.root, "login-submit").props.onPress();
       await Promise.resolve();
@@ -250,5 +272,28 @@ describe("Login — layout and mode switch", () => {
     );
     expect(allText(tree)).toContain("Email taken");
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("Login — client-side validation and hydration flag", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("shows the required-fields error without calling the server when email or password is empty", async () => {
+    const tree = await renderLogin();
+    await act(async () => {
+      byTestId(tree.root, "login-submit").props.onPress();
+      await Promise.resolve();
+    });
+    expect(mockSignInEmail).not.toHaveBeenCalled();
+    const note = tree.root.findAll((node) => node.props?.testID === "login-error")[0];
+    expect(note).toBeTruthy();
+    expect(allText(tree)).toContain("auth.fieldsRequired");
+  });
+
+  it("flags the form as hydrated once it has mounted on the client", async () => {
+    const tree = await renderLogin();
+    expect(allText(tree)).toContain("login-hydrated");
   });
 });

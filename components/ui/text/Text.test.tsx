@@ -64,6 +64,10 @@ describe("Text numeric prop (web)", () => {
     const one = renderWeb({ numberOfLines: 1, children: "Nagyon hosszú cégnév Kft." });
     const host = one.root.findByType("span" as unknown as React.ComponentType);
     expect(host.props.className).toContain("truncate");
+    // The base style sets whitespace-pre-wrap, which beat `truncate`'s nowrap on
+    // web, so long names wrapped (owner 2026-12-05). Force nowrap and let it shrink.
+    expect(host.props.className).toContain("!whitespace-nowrap");
+    expect(host.props.className).toContain("min-w-0");
     expect(host.props.numberOfLines).toBeUndefined();
     const two = renderWeb({ numberOfLines: 2, children: "x" });
     expect(two.root.findByType("span" as unknown as React.ComponentType).props.className).toContain("line-clamp-2");

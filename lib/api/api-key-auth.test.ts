@@ -3,8 +3,16 @@ jest.mock("@/lib/api-keys/service", () => ({
   authenticateApiKey: jest.fn(),
 }));
 
+jest.mock("@/lib/api/rate-limit-shared", () => ({
+  // Default: behave like the memory limiter (no DB in unit tests).
+  checkRateLimitShared: jest.fn(async (...args: [string, number, number]) =>
+    jest.requireActual("@/lib/api/rate-limit").checkRateLimit(...args)
+  ),
+}));
+
 import { authenticateApiKey } from "@/lib/api-keys/service";
 import { requireApiKey, requireApiKeyForV1 } from "@/lib/api/api-key-auth";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 
 const mockAuth = authenticateApiKey as jest.MockedFunction<typeof authenticateApiKey>;
@@ -116,6 +124,33 @@ describe("requireApiKeyForV1", () => {
     }
   });
 
+  it("returns the exact 429 contract when the shared limiter blocks", async () => {
+    mockAuth.mockResolvedValue({
+      id: "k1",
+      userId: "user-1",
+      name: "Test",
+      publicKey: "ih_pk_abc",
+      enabled: true,
+      lastUsedAt: null,
+      createdAt: "",
+      updatedAt: "",
+    });
+    (checkRateLimitShared as jest.Mock).mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 17 });
+
+    const result = await requireApiKeyForV1(validRequest());
+
+    expect(checkRateLimitShared).toHaveBeenCalledWith("v1:k1", 120, 60_000);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.response.status).toBe(429);
+      expect(result.response.headers.get("Retry-After")).toBe("17");
+      expect(await result.response.json()).toEqual({
+        error: "Rate limit exceeded. Try again later.",
+        code: "rateLimited",
+      });
+    }
+  });
+
   it("keeps separate rate-limit buckets per API key id", async () => {
     mockAuth.mockResolvedValue({
       id: "k1",
@@ -147,5 +182,17 @@ describe("requireApiKeyForV1", () => {
       })
     );
     expect(otherKey.ok).toBe(true);
+  });
+});
+
+describe("jsonApiResponse — public v1 shape", () => {
+  it("never leaks the transient partnerAutoSave field", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { jsonApiResponse } = require("@/lib/api/api-key-auth");
+    const res = jsonApiResponse({
+      invoice: { id: "i1", partnerAutoSave: { action: "created", clientId: "c1", changed: [] } },
+      nav: null,
+    });
+    expect(await res.json()).toEqual({ invoice: { id: "i1" }, nav: null });
   });
 });

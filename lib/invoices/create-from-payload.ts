@@ -1,5 +1,6 @@
 // lib/invoices/create-from-payload.ts
 // Validates and builds an Invoice from API / external payloads.
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { validateEmailRecipientsInput } from "@/lib/email/recipients";
@@ -241,7 +242,8 @@ export type UpdateDraftInvoiceResult =
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "validation"; message: string }
   | { ok: false; reason: "buyer_address_missing" }
-  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
+  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
+  | { ok: false; reason: "plan_limit_reached"; limit: number };
 
 /**
  * PATCH /api/v1/invoices/:id — a DRAFT-only, full-body update. Reuses
@@ -299,6 +301,9 @@ export async function updateDraftInvoiceFromPayload(
     const saved = await upsertInvoice(userId, updated);
     return { ok: true, invoice: saved };
   } catch (error) {
+    if (error instanceof PlanLimitReachedError) {
+      return { ok: false, reason: "plan_limit_reached", limit: error.limit };
+    }
     if (error instanceof CompanyProfileIncompleteError) {
       return {
         ok: false,

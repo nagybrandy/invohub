@@ -16,7 +16,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { BrandLogo } from "@/components/marketing/BrandLogo";
-import { BrandTexture } from "@/components/marketing/BrandTexture";
+import { BrandRibbons } from "@/components/marketing/BrandRibbons";
 import { formatBlogDate } from "@/components/marketing/blog-format";
 import { type LandingSectionId } from "@/components/marketing/LandingHeader";
 import { ProductShowcase } from "@/components/marketing/ProductShowcase";
@@ -101,17 +101,7 @@ export function LandingHero({
       testID="landing-hero"
       className={`on-navy relative overflow-hidden bg-navy ${topPadding} pb-12 tab:pb-[88px]`}
     >
-      {isDesktop ? (
-        <BrandTexture
-          variant="mark"
-          tone="onDark"
-          size={460}
-          rotate={12}
-          opacity={0.06}
-          className="-right-24 -top-16"
-          testID="landing-hero-texture"
-        />
-      ) : null}
+      <BrandRibbons id="landing-hero" testID="landing-hero-texture" />
       <Box
         className={`${landingLayout.container} relative z-[1] gap-10 ${
           isDesktop ? "flex-row items-center gap-14" : ""
@@ -504,15 +494,7 @@ export function FinalCta({
           testID="landing-final-cta-card"
           className="on-navy relative overflow-hidden rounded-dialog bg-navy p-7 tab:p-12"
         >
-          <BrandTexture
-            variant="mark"
-            tone="onDark"
-            size={320}
-            rotate={-16}
-            opacity={0.06}
-            className="-bottom-28 -right-20"
-            testID="landing-final-cta-texture"
-          />
+          <BrandRibbons id="landing-final-cta" intensity={0.9} testID="landing-final-cta-texture" />
           <Box className="relative gap-7 tab:flex-row tab:items-end tab:justify-between">
             <VStack className="min-w-0 max-w-[640px] gap-3">
               <Text className={landingType.eyebrowOnNavy}>{t("landing.finalCta.eyebrow")}</Text>
@@ -542,7 +524,7 @@ export function FinalCta({
 
 export type FooterRoute = (typeof routes)[keyof Pick<
   typeof routes,
-  "terms" | "privacy" | "cookies" | "imprint" | "blog"
+  "terms" | "privacy" | "cookies" | "imprint" | "blog" | "developers" | "pricing"
 >];
 
 export function LandingFooter({
@@ -576,6 +558,11 @@ export function LandingFooter({
           </VStack>
           <FooterColumn title={t("landing.footer.product")}>
             <FooterLink
+              label={t("landing.footer.pricing")}
+              onPress={() => onNavigateRoute(routes.pricing)}
+              testID="landing-footer-pricing"
+            />
+            <FooterLink
               label={t("landing.footer.login")}
               onPress={onLogin}
               testID="landing-footer-login"
@@ -586,6 +573,11 @@ export function LandingFooter({
               label={t("landing.footer.blog")}
               onPress={onOpenBlog}
               testID="landing-footer-blog"
+            />
+            <FooterLink
+              label={t("landing.footer.developers")}
+              onPress={() => onNavigateRoute(routes.developers)}
+              testID="landing-footer-developers"
             />
           </FooterColumn>
           <FooterColumn title={t("landing.footer.legal")}>

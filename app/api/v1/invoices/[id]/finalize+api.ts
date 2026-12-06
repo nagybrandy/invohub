@@ -8,6 +8,7 @@ import {
   jsonApiResponse,
   requireApiKeyForV1,
 } from "@/lib/api/api-key-auth";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { withIdempotency } from "@/lib/api/idempotency";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
@@ -36,7 +37,15 @@ export async function POST(
   const id = await resolveIdParam(request, params);
 
   return withIdempotency(request, auth.userId, { id }, async () => {
-    const result = await finalizeInvoice(auth.userId, id);
+    let result: Awaited<ReturnType<typeof finalizeInvoice>>;
+    try {
+      result = await finalizeInvoice(auth.userId, id);
+    } catch (e) {
+      if (e instanceof PlanLimitReachedError) {
+        return { status: 402, body: { error: e.message, code: e.code, limit: e.limit } };
+      }
+      throw e;
+    }
     if (!result.ok) {
       if (result.reason === "not_found") {
         return { status: 404, body: { error: "Invoice not found." } };

@@ -44,3 +44,15 @@ describe("db/schema", () => {
     expect(documentSequence.lastNumber).toBeDefined();
   });
 });
+
+describe("db/schema billing tables", () => {
+  it("has subscription and stripe_event with their key columns", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { subscription, stripeEvent } = require("@/db/schema");
+    expect(require("@/db/schema").invoice.issuedAt).toBeDefined();
+    for (const col of ["userId", "stripeCustomerId", "stripeSubscriptionId", "plan", "interval", "status", "currentPeriodEnd", "cancelAtPeriodEnd", "pastDueSince"]) {
+      expect(subscription[col]).toBeDefined();
+    }
+    for (const col of ["id", "type", "processedAt", "completedAt"]) expect(stripeEvent[col]).toBeDefined();
+  });
+});

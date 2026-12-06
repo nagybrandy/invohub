@@ -70,6 +70,9 @@ export async function PATCH(
         422
       );
     }
+    if (result.reason === "plan_limit_reached") {
+      return jsonApiResponse({ error: "Monthly document limit of the current plan reached.", code: "planLimitReached", limit: result.limit }, 402);
+    }
     if (result.reason === "company_profile_incomplete") {
       return jsonApiResponse(
         {

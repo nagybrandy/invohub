@@ -117,8 +117,36 @@
     {
       "idx": 16,
       "version": "7",
-      "when": 1794162809034,
-      "tag": "0016_invoice-pdf-template-default-clean",
+      "when": 1796496164852,
+      "tag": "0016_release-2026-12-05",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796542878781,
+      "tag": "0017_gifted_mastermind",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796543174284,
+      "tag": "0018_shared_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796544117252,
+      "tag": "0019_recurring-invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796584795844,
+      "tag": "0020_invoice-pdf-template-default-clean",
       "breakpoints": true
     }
   ]

@@ -11,6 +11,10 @@ jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   return new Proxy({}, { get: () => View });
 });
+jest.mock("@/components/ui/spinner", () => {
+  const { View } = require("react-native");
+  return { Spinner: View };
+});
 jest.mock("@/components/ui/hstack", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/vstack", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/pressable", () => require("@/__tests__/mocks/gluestack-ui"));
@@ -53,9 +57,15 @@ function render(props: Partial<React.ComponentProps<typeof PartnerPicker>> = {})
         onChangeText={onChangeText}
         onSelect={onSelect}
         onCreateNew={onCreateNew}
-        companyResults={props.companyResults}
-        companyLoading={props.companyLoading}
-        onSelectCompany={props.onSelectCompany}
+        remoteGroups={props.remoteGroups}
+        remoteStatus={props.remoteStatus}
+        retryAfterSeconds={props.retryAfterSeconds}
+        onRetryRemote={props.onRetryRemote}
+        onSelectHit={props.onSelectHit}
+        onSearchFocus={props.onSearchFocus}
+        onSearchBlur={props.onSearchBlur}
+        suggestions={props.suggestions}
+        onSelectSuggestion={props.onSelectSuggestion}
         error={props.error}
         t={t}
       />
@@ -98,6 +108,25 @@ describe("PartnerPicker (INV-18)", () => {
       option.props.onPress?.();
     });
     expect(onSelect).toHaveBeenCalledWith(clients[11]);
+  });
+
+  it("closes the list after a row is pressed even though the input keeps focus, and reopens on typing", () => {
+    const clients = makeClients(2);
+    const { tree, onChangeText } = render({ clients, value: "Partner" });
+    const input = () => findByTestId(tree.root, "composer-partner-search");
+    act(() => {
+      input().props.onFocus?.();
+    });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-option-client-1").props.onPress?.();
+    });
+    expect(JSON.stringify(tree.toJSON())).not.toContain("Partner 1 Kft.");
+
+    act(() => {
+      input().props.onChangeText?.("Partner 2");
+    });
+    expect(onChangeText).toHaveBeenCalledWith("Partner 2");
+    expect(JSON.stringify(tree.toJSON())).toContain("Partner 1 Kft.");
   });
 
   it("offers '+ Új partner: „…”' as the last row and takes the typed text as the new partner's name", async () => {
@@ -182,6 +211,13 @@ describe("PartnerPicker (INV-18)", () => {
 });
 
 describe("PartnerPicker — combobox semantics", () => {
+  it("turns off browser autofill so Chrome's saved-address popup never covers the partner list", () => {
+    const { tree } = render({ clients: makeClients(2) });
+    const input = findByTestId(tree.root, "composer-partner-search");
+    expect(input.props.autoComplete).toBe("off");
+    expect(input.props.importantForAutofill).toBe("no");
+  });
+
   it("exposes the result list as a listbox of options", () => {
     const clients = makeClients(3);
     const { tree } = render({ clients, value: "Partner" });
@@ -223,40 +259,300 @@ describe("PartnerPicker — combobox semantics", () => {
   });
 });
 
-describe("PartnerPicker — Hungarian company search", () => {
-  const hit = { source: "nav" as const, name: "Zöld Energia Zrt.", taxNumber: "23456789-2-13", city: "Szeged", zipCode: "6720", country: "HU" };
+describe("PartnerPicker — unified remote search", () => {
+  const dirHit = { source: "directory" as const, key: "directory:23456789", name: "Zöld Energia Zrt.", taxNumber: "23456789-2-13", city: "Szeged", zipCode: "6720", address: "Kossuth tér 1.", country: "HU" };
+  const navHit = { source: "nav" as const, key: "nav:34567890", name: "Zöldség Kft.", taxNumber: "34567890-2-41", city: "Pécs", zipCode: "7621", address: "Fő utca 3.", country: "HU" };
+  const evHit = {
+    source: "nav" as const,
+    key: "nav:45678901",
+    name: "Zöld Ede e.v.",
+    taxNumber: "45678901-1-41",
+    city: "Győr",
+    country: "HU",
+    soleProprietor: true as const,
+    addressHidden: true as const,
+    pickToken: "tok-1",
+  };
+  const group = (source: "network" | "directory" | "nav", ...hits: unknown[]) => ({ source, hits }) as never;
+  const text = (tree: TestRenderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
+  const ownClient: Client = { id: "c1", userId: "u", name: "Zöld Saját Kft.", createdAt: "", updatedAt: "" };
 
   function focusAndGet(props: Partial<React.ComponentProps<typeof PartnerPicker>>) {
-    const r = render({ value: "zöld", ...props });
+    const r = render({ value: "zöld", remoteStatus: "ready", ...props });
+    act(() => {
+      findByTestId(r.tree.root, "composer-partner-search").props.onFocus?.();
+    });
+    return r;
+  }
+  const press = (tree: TestRenderer.ReactTestRenderer, key: string) =>
+    act(() => {
+      findByTestId(tree.root, "composer-partner-search").props.onKeyPress?.({ nativeEvent: { key }, preventDefault: jest.fn() });
+    });
+  const options = (tree: TestRenderer.ReactTestRenderer) =>
+    tree.root.findAll((n) => typeof n.type === "string" && n.props?.role === "option");
+
+  it("renders the groups in the fixed order with headers; empty groups are absent (test 37)", () => {
+    const { tree } = focusAndGet({ clients: [ownClient], remoteGroups: [group("directory", dirHit), group("nav", navHit)] });
+    const t = text(tree);
+    const own = t.indexOf("invoices.partnerSearch.groupOwn");
+    const dir = t.indexOf("invoices.partnerSearch.groupDirectory");
+    const nav = t.indexOf('invoices.partnerSearch.groupNav"');
+    expect(own).toBeGreaterThan(-1);
+    expect(dir).toBeGreaterThan(own);
+    expect(nav).toBeGreaterThan(dir);
+    expect(t).not.toContain("invoices.partnerSearch.groupNetwork");
+    expect(t).toContain("invoices.partnerSearch.groupNavNote");
+    // "+ Új partner" is always last
+    const opts = options(tree);
+    expect(opts[opts.length - 1].props.testID).toBe("composer-partner-new");
+  });
+
+  it("marks each group with role=group labelled by its header", () => {
+    const { tree } = focusAndGet({ remoteGroups: [group("directory", dirHit)] });
+    const groups = tree.root.findAll((n) => n.props?.role === "group");
+    expect(groups.length).toBeGreaterThan(0);
+    const labelledBy = groups[0].props["aria-labelledby"];
+    expect(tree.root.findAll((n) => n.props?.nativeID === labelledBy).length).toBeGreaterThan(0);
+  });
+
+  it("picks a hit through onSelectHit", () => {
+    const onSelectHit = jest.fn();
+    const { tree } = focusAndGet({ remoteGroups: [group("directory", dirHit)], onSelectHit });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-hit-directory:23456789").props.onPress();
+    });
+    expect(onSelectHit).toHaveBeenCalledWith(dirHit);
+  });
+
+  it("does not offer a hit that is already a saved partner (same törzsszám)", () => {
+    const clients = [{ id: "c1", userId: "u", name: "Zöld Energia Zrt.", taxNumber: "23456789-2-13", createdAt: "", updatedAt: "" }];
+    const { tree } = focusAndGet({ clients, remoteGroups: [group("directory", dirHit)], onSelectHit: jest.fn() });
+    expect(findByTestId(tree.root, "composer-partner-hit-directory:23456789")).toBeUndefined();
+    expect(text(tree)).not.toContain("invoices.partnerSearch.groupDirectory");
+  });
+
+  it("keeps a registry hit without adószám and says the number is missing", () => {
+    const registry = { ...dirHit, key: "registry:1", taxNumber: "" };
+    const { tree } = focusAndGet({ remoteGroups: [group("directory", registry)], onSelectHit: jest.fn() });
+    expect(text(tree)).toContain("invoices.composer.companyTaxNumberMissing");
+  });
+
+  it("an EV hit shows the city and the lock line, never the address; picking shows a spinner until resolved (test 40)", async () => {
+    let finish!: () => void;
+    const onSelectHit = jest.fn(() => new Promise<void>((r) => (finish = r)));
+    const { tree } = focusAndGet({ remoteGroups: [group("nav", evHit)], onSelectHit });
+    const t = text(tree);
+    expect(t).toContain("Győr");
+    expect(t).toContain("invoices.partnerSearch.addressAfterPick");
+    expect(t).not.toContain("Magán");
+    const row = findByTestId(tree.root, "composer-partner-hit-nav:45678901");
+    expect(row.props.accessibilityLabel).toContain("Győr");
+    expect(row.props.accessibilityLabel).toContain("invoices.partnerSearch.addressAfterPick");
+
+    await act(async () => {
+      row.props.onPress();
+    });
+    expect(onSelectHit).toHaveBeenCalledWith(evHit);
+    expect(findByTestId(tree.root, "composer-partner-hit-spinner")).toBeTruthy();
+    expect(findByTestId(tree.root, "composer-partner-hit-nav:45678901").props["aria-busy"]).toBe(true);
+
+    await act(async () => {
+      finish();
+    });
+    // resolved: the list closes
+    expect(findByTestId(tree.root, "composer-partner-hit-nav:45678901")).toBeUndefined();
+  });
+
+  it("shows skeleton rows for the remote groups while loading, with own results already visible", () => {
+    const { tree } = focusAndGet({ clients: [ownClient], remoteStatus: "loading" });
+    expect(findByTestId(tree.root, "composer-partner-option-c1")).toBeTruthy();
+    expect(tree.root.findAll((n) => n.props?.testID === "composer-partner-skeleton").length).toBeGreaterThan(0);
+    expect(text(tree)).toContain("invoices.composer.companySearching");
+  });
+
+  it("empty field: recent partners plus the 3-character hint, no '+ Új partner' row", () => {
+    const clients = makeClients(2);
+    const { tree } = render({ clients, recentClients: clients, value: "" });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-search").props.onFocus?.();
+    });
+    const t = text(tree);
+    expect(t).toContain("invoices.composer.recentPartners");
+    expect(t).toContain("invoices.partnerSearch.minCharsHint");
+    expect(t).toContain("invoices.partnerSearch.taxNumberHint");
+    expect(findByTestId(tree.root, "composer-partner-new")).toBeUndefined();
+  });
+
+  it("1-2 characters: own partners only, with how many more characters unlock the other sources", () => {
+    const { tree } = focusAndGet({ clients: makeClients(3), value: "pa", remoteStatus: "idle", remoteGroups: [] });
+    const t = text(tree);
+    expect(findByTestId(tree.root, "composer-partner-option-client-1")).toBeTruthy();
+    expect(t).toContain("invoices.partnerSearch.oneMoreChar");
+    expect(t).not.toContain("invoices.composer.companySearching");
+    expect(tree.root.findAll((n) => n.props?.testID === "composer-partner-skeleton")).toHaveLength(0);
+  });
+
+  it("no results anywhere: says so and still offers '+ Új partner'", () => {
+    const { tree } = focusAndGet({ value: "qqqq", remoteGroups: [] });
+    const t = text(tree);
+    expect(t).toContain("invoices.partnerSearch.noResultsTitle");
+    expect(t).toContain("invoices.partnerSearch.noResultsBody");
+    expect(findByTestId(tree.root, "composer-partner-new")).toBeTruthy();
+  });
+
+  it("rate limited: own partners stay usable and the hint names the wait (test 41)", () => {
+    const onSelect = jest.fn();
+    const { tree } = focusAndGet({ clients: [ownClient], onSelect, remoteStatus: "rate_limited", retryAfterSeconds: 42 });
+    expect(text(tree)).toContain("invoices.partnerSearch.rateLimited");
+    act(() => {
+      findByTestId(tree.root, "composer-partner-option-c1").props.onPress();
+    });
+    expect(onSelect).toHaveBeenCalledWith(ownClient);
+  });
+
+  it("remote error: own partners stay usable, a retry button runs the search again (test 41)", () => {
+    const onRetryRemote = jest.fn();
+    const { tree } = focusAndGet({ clients: [ownClient], remoteStatus: "error", onRetryRemote });
+    expect(text(tree)).toContain("invoices.partnerSearch.remoteError");
+    expect(findByTestId(tree.root, "composer-partner-option-c1")).toBeTruthy();
+    act(() => {
+      findByTestId(tree.root, "composer-partner-retry").props.onPress();
+    });
+    expect(onRetryRemote).toHaveBeenCalledTimes(1);
+  });
+
+  it("arrow keys skip headers and hints, aria-activedescendant follows, Enter picks, Escape closes (test 39)", () => {
+    const onSelectHit = jest.fn();
+    const { tree } = focusAndGet({ clients: [ownClient], remoteGroups: [group("directory", dirHit), group("nav", navHit)], onSelectHit });
+    const active = () => findByTestId(tree.root, "composer-partner-search").props["aria-activedescendant"];
+    press(tree, "ArrowDown");
+    expect(active()).toBe("composer-partner-option-0");
+    press(tree, "ArrowDown");
+    expect(active()).toBe("composer-partner-option-1");
+    // the id points at a real option, never at a header
+    expect(tree.root.findAll((n) => typeof n.type === "string" && n.props?.nativeID === active() && n.props?.role === "option")).toHaveLength(1);
+    press(tree, "End");
+    expect(active()).toBe(`composer-partner-option-${options(tree).length - 1}`);
+    press(tree, "Home");
+    expect(active()).toBe("composer-partner-option-0");
+    press(tree, "ArrowDown");
+    press(tree, "Enter");
+    expect(onSelectHit).toHaveBeenCalledWith(dirHit);
+
+    act(() => {
+      findByTestId(tree.root, "composer-partner-search").props.onFocus?.();
+    });
+    press(tree, "Escape");
+    expect(findByTestId(tree.root, "composer-partner-search").props["aria-expanded"]).toBe(false);
+  });
+
+  it("announces results in one polite live region", () => {
+    const { tree } = focusAndGet({ remoteGroups: [group("directory", dirHit), group("nav", navHit)] });
+    const live = tree.root.findAll((n) => typeof n.type === "string" && n.props?.role === "status");
+    expect(live).toHaveLength(1);
+    expect(live[0].props["aria-live"]).toBe("polite");
+    const spoken = live[0].findAll((n) => typeof n.children?.[0] === "string").map((n) => n.children[0]);
+    expect(spoken).toContain("invoices.partnerSearch.announceResults");
+  });
+
+  it("tells the search hook about focus and blur so remote hits are dropped on blur", () => {
+    jest.useFakeTimers();
+    const onSearchFocus = jest.fn();
+    const onSearchBlur = jest.fn();
+    const { tree } = render({ value: "zöld", onSearchFocus, onSearchBlur });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-search").props.onFocus?.();
+    });
+    expect(onSearchFocus).toHaveBeenCalled();
+    act(() => {
+      findByTestId(tree.root, "composer-partner-search").props.onBlur?.();
+      jest.advanceTimersByTime(200);
+    });
+    expect(onSearchBlur).toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+});
+
+describe("PartnerPicker — partners already invoiced (suggestions)", () => {
+  const suggestion = (name: string, clientId: string | null, over: Record<string, unknown> = {}) => ({
+    partner: { clientId, name, taxNumber: "11111111-1-11", city: "Győr" },
+    invoiceCount: 2,
+    lastIssueDate: "2026-10-01",
+    latestInvoiceId: "i",
+    usual: { currency: "EUR", paymentTermDays: 15, lineItems: [] },
+    ...over,
+  });
+  function focus(props: Partial<React.ComponentProps<typeof PartnerPicker>>) {
+    const r = render(props);
     act(() => {
       findByTestId(r.tree.root, "composer-partner-search").props.onFocus?.();
     });
     return r;
   }
 
-  it("offers company hits under the saved partners and picks one", () => {
-    const onSelectCompany = jest.fn();
-    const { tree } = focusAndGet({ companyResults: [hit], onSelectCompany });
-    expect(JSON.stringify(tree.toJSON())).toContain("invoices.composer.hungarianCompanies");
-    const row = tree.root.findAll((n) => n.props?.accessibilityLabel === "Zöld Energia Zrt." && typeof n.props.onPress === "function")[0];
-    act(() => row.props.onPress());
-    expect(onSelectCompany).toHaveBeenCalledWith(hit);
+  it("shows the top suggestions on focus with an empty field, instead of the plain recent list", () => {
+    const onSelectSuggestion = jest.fn();
+    const clients = makeClients(2);
+    const { tree } = focus({
+      clients,
+      recentClients: clients,
+      suggestions: [suggestion("Acme Kft.", "x1"), suggestion("Beta Bt.", null)],
+      onSelectSuggestion,
+    });
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain("Acme Kft.");
+    expect(text).toContain("EUR");
+    expect(text).toContain("invoices.composer.partnerSuggestionTerm");
+    expect(text).not.toContain("Partner 1 Kft.");
   });
 
-  it("does not offer a company that is already a saved partner (same törzsszám)", () => {
-    const clients = [{ id: "c1", userId: "u", name: "Zöld Energia Zrt.", taxNumber: "23456789-2-13", createdAt: "", updatedAt: "" }];
-    const { tree } = focusAndGet({ clients, companyResults: [hit], onSelectCompany: jest.fn() });
-    expect(JSON.stringify(tree.toJSON())).not.toContain("invoices.composer.hungarianCompanies");
+  it("picking a suggestion calls onSelectSuggestion with the whole suggestion (not onSelect)", () => {
+    const onSelectSuggestion = jest.fn();
+    const onSelect = jest.fn();
+    const s = suggestion("Acme Kft.", "x1");
+    const { tree } = focus({ suggestions: [s], onSelectSuggestion, onSelect });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-suggestion-0").props.onPress();
+    });
+    expect(onSelectSuggestion).toHaveBeenCalledWith(s);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("keeps a registry hit without adószám and says the number is missing", () => {
-    const registry = { ...hit, source: "registry" as const, taxNumber: "", registrationNumber: "01-10-1" };
-    const { tree } = focusAndGet({ companyResults: [registry], onSelectCompany: jest.fn() });
-    expect(JSON.stringify(tree.toJSON())).toContain("invoices.composer.companyTaxNumberMissing");
+  it("closes the list after a suggestion is picked", () => {
+    const { tree } = focus({ suggestions: [suggestion("Acme Kft.", "x1")], onSelectSuggestion: jest.fn() });
+    act(() => {
+      findByTestId(tree.root, "composer-partner-suggestion-0").props.onPress();
+    });
+    expect(findByTestId(tree.root, "composer-partner-suggestion-0")).toBeUndefined();
   });
 
-  it("shows a searching hint while the search is in flight", () => {
-    const { tree } = focusAndGet({ companyResults: [], companyLoading: true, onSelectCompany: jest.fn() });
-    expect(JSON.stringify(tree.toJSON())).toContain("invoices.composer.companySearching");
+  it("while typing, lists suggestions first and does not repeat the same saved partner", () => {
+    const clients: Client[] = [
+      { id: "x1", userId: "u", name: "Acme Kft.", createdAt: "", updatedAt: "" },
+      { id: "x2", userId: "u", name: "Acme Másik Zrt.", createdAt: "", updatedAt: "" },
+    ];
+    const { tree } = focus({
+      clients,
+      value: "acme",
+      suggestions: [suggestion("Acme Kft.", "x1")],
+      onSelectSuggestion: jest.fn(),
+    });
+    expect(findByTestId(tree.root, "composer-partner-suggestion-0")).toBeTruthy();
+    expect(findByTestId(tree.root, "composer-partner-option-x1")).toBeUndefined();
+    expect(findByTestId(tree.root, "composer-partner-option-x2")).toBeTruthy();
+  });
+
+  it("gives a suggestion row room for two lines: min height, no fixed height, never shrunk", () => {
+    const { tree } = focus({ suggestions: [suggestion("Acme Kft.", "x1")], onSelectSuggestion: jest.fn() });
+    const cls = String(findByTestId(tree.root, "composer-partner-suggestion-0").props.className);
+    expect(cls).toContain("min-h-11");
+    expect(cls).toContain("shrink-0");
+    expect(cls).not.toMatch(/(^|\s)h-/);
+    expect(JSON.stringify(tree.toJSON())).toContain("leading-4");
+  });
+
+  it("ignores suggestions when no handler is given (edit mode)", () => {
+    const { tree } = focus({ suggestions: [suggestion("Acme Kft.", "x1")], value: "acme" });
+    expect(findByTestId(tree.root, "composer-partner-suggestion-0")).toBeUndefined();
   });
 });

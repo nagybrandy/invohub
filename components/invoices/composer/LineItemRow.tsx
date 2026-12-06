@@ -17,7 +17,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { ItemSelect } from "@/components/invoices/composer/ItemSelect";
 import { UNIT_OPTIONS } from "@/components/invoices/composer/composer-logic";
-import { COMPOSER_GRID_COLUMNS, type LineItemLayout } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, denseColumns, type LineItemLayout } from "@/components/invoices/composer/grid-columns";
 import { VatCategoryPicker } from "@/components/invoices/composer/VatCategoryPicker";
 import {
   formatCurrency,
@@ -30,7 +30,7 @@ import type { Product } from "@/lib/products/service";
 import { useIconColors } from "@/lib/theme/icon-colors";
 import { confirmAsync } from "@/lib/ui/confirm";
 
-const CELL = "h-[38px]";
+const CELL_DEFAULT = "h-[38px]";
 const LABEL_CLASS = "mb-1 text-xs text-muted-ink";
 
 function colClass(key: (typeof COMPOSER_GRID_COLUMNS)[number]["key"]): string {
@@ -51,6 +51,8 @@ export function LineItemRow({
   allowNegativeQuantity = false,
   priceMode = "net",
   focusDescription = false,
+  dense = false,
+  aam = false,
   onFocusHandled,
   t,
 }: {
@@ -71,10 +73,15 @@ export function LineItemRow({
   priceMode?: UnitPriceMode;
   /** Focus this row's description (a failed save asks for it). */
   focusDescription?: boolean;
+  /** Dense table view row (spec 2026-12-05 §2.5): 34px cells, own column set. */
+  dense?: boolean;
+  /** AAM user: no ÁFA picker, one Összesen cell (presentation only). */
+  aam?: boolean;
   onFocusHandled?: () => void;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
   const icons = useIconColors();
+  const CELL = dense ? "h-[34px]" : CELL_DEFAULT;
   const [descFocused, setDescFocused] = React.useState(false);
   const [noteOpen, setNoteOpen] = React.useState(false);
   const descriptionRef = React.useRef<{ focus?: () => void } | null>(null);
@@ -253,6 +260,65 @@ export function LineItemRow({
     </Pressable>
   ) : null;
 
+  if (layout === "row" && dense) {
+    const columns = denseColumns(aam);
+    const cellFor = (key: (typeof columns)[number]["key"]): React.ReactNode => {
+      switch (key) {
+        case "index":
+          return <Text className="text-xs tabular-nums text-muted-ink">{index + 1}</Text>;
+        case "description":
+          return descriptionField;
+        case "quantity":
+          return quantityField;
+        case "unit":
+          return unitField;
+        case "unitPrice":
+          return unitPriceField;
+        case "vat":
+          return vatPicker;
+        case "net":
+          return (
+            <Text
+              className="min-w-0 max-w-full text-[13px] tabular-nums text-ink"
+              numberOfLines={1}
+              accessibilityLabel={formatCurrency(lineItemNetTotal(item), currency)}
+              testID={`lineItem-${index}-net`}
+            >
+              {formatCurrency(lineItemNetTotal(item), currency)}
+            </Text>
+          );
+        case "gross":
+        case "total":
+          return (
+            <Text
+              className="min-w-0 max-w-full text-[13px] font-semibold tabular-nums text-ink"
+              numberOfLines={1}
+              accessibilityLabel={formatCurrency(lineItemGrossTotal(item), currency)}
+              testID={`lineItem-${index}-total`}
+            >
+              {formatCurrency(lineItemGrossTotal(item), currency)}
+            </Text>
+          );
+        case "actions":
+          return deleteButton;
+        default:
+          return null;
+      }
+    };
+    return (
+      <Box
+        className={`${stackClass} min-h-9 flex-row items-start gap-2 border-b border-line py-1`}
+        testID={`lineItem-${index}-row`}
+      >
+        {columns.map((col) => (
+          <Box key={col.key} className={`${col.className} min-h-[34px] ${col.key === "description" ? "" : "justify-center"}`}>
+            {cellFor(col.key)}
+          </Box>
+        ))}
+      </Box>
+    );
+  }
+
   if (layout === "row") {
     return (
       <Box className={`${stackClass} flex-row items-start gap-2 py-2`} testID={`lineItem-${index}-row`}>
@@ -282,7 +348,7 @@ export function LineItemRow({
         <Box className="mt-[22px] h-[38px] justify-center">{deleteButton}</Box>
       </Box>
 
-      <Box className="flex-row items-end gap-2" testID={`lineItem-${index}-numbers`}>
+      <Box className="flex-row flex-wrap items-end gap-2" testID={`lineItem-${index}-numbers`}>
         <Box className={compact ? "w-14" : "w-[72px]"}>
           {label(t("invoices.lineItemEditor.quantity"))}
           {quantityField}
@@ -291,7 +357,7 @@ export function LineItemRow({
           {label(t("invoices.lineItemEditor.unitShort"))}
           {unitField}
         </Box>
-        <Box className="min-w-0 flex-1">
+        <Box className="min-w-[96px] flex-1" testID={`lineItem-${index}-unitPrice-box`}>
           {label(
             `${t("invoices.lineItemEditor.unitPrice")} (${t(
               priceMode === "net" ? "invoices.lineItemEditor.priceNet" : "invoices.lineItemEditor.priceGross"
@@ -299,10 +365,12 @@ export function LineItemRow({
           )}
           {unitPriceField}
         </Box>
-        <Box className={compact ? "w-[100px]" : "w-[112px]"}>
-          {label(t("invoices.fields.vat"))}
-          {vatPicker}
-        </Box>
+        {aam ? null : (
+          <Box className={compact ? "w-[100px]" : "w-[112px]"}>
+            {label(t("invoices.fields.vat"))}
+            {vatPicker}
+          </Box>
+        )}
         {compact ? null : (
           <Box className="w-[128px] items-end">
             {label(t("invoices.lineItemEditor.amountColumn"))}

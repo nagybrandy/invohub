@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { Textarea, TextareaInput } from "@/components/ui/textarea";
 import { FormField } from "@/components/layout/FormField";
+import { CompanyLogoField } from "@/components/settings/CompanyLogoField";
 import { AccentSwatches } from "@/components/settings/AccentSwatches";
 import { LayoutThumb, PdfOptionCards } from "@/components/settings/PdfOptionCards";
 import { PdfPreviewPanel } from "@/components/settings/PdfPreviewPanel";
@@ -109,6 +110,7 @@ export default function PdfSettingsScreen() {
   const { template, loading, save, previewSample } = usePdfTemplate();
   const keys = settingsItemKeys("pdf");
   const [draft, setDraft] = React.useState<InvoicePdfTemplate>(DEFAULT_PDF_TEMPLATE);
+  const [hasLogo, setHasLogo] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
@@ -142,6 +144,12 @@ export default function PdfSettingsScreen() {
     setMessage(null);
     setDraft((prev) => ({ ...prev, layout }));
   }
+
+  const handleLogoChange = React.useCallback((logo: unknown) => {
+    setHasLogo(logo !== null);
+    // A removed logo cannot stay selected: fall back to the monogram.
+    if (logo === null) setDraft((prev) => (prev.logoMode === "own" ? { ...prev, logoMode: "monogram" } : prev));
+  }, []);
 
   function handleReset() {
     setMessage(t("settings.pdfScreen.resetDone"));
@@ -206,13 +214,11 @@ export default function PdfSettingsScreen() {
             onChange={(logoMode) => updateDraft({ logoMode })}
             options={[
               { value: "monogram", label: t("settings.pdfScreen.logoMonogram"), testID: "pdf-logo-mode-monogram" },
-              { value: "own", label: t("settings.pdfScreen.logoOwn"), disabled: true, testID: "pdf-logo-mode-own" },
+              { value: "own", label: t("settings.pdfScreen.logoOwn"), disabled: !hasLogo, testID: "pdf-logo-mode-own" },
               { value: "none", label: t("settings.pdfScreen.logoNone"), testID: "pdf-logo-mode-none" },
             ]}
           />
-          <Text testID="pdf-logo-own-hint" className={type.meta}>
-            {t("settings.pdfScreen.logoOwnHint")}
-          </Text>
+          <CompanyLogoField onChange={handleLogoChange} onUploaded={() => updateDraft({ logoMode: "own" })} />
           {draft.logoMode === "none" ? null : (
             <Box className="flex-row flex-wrap gap-4">
               <Box className="min-w-[140px] flex-1 gap-1.5">

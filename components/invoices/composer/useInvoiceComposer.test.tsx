@@ -6,6 +6,7 @@ import {
   useInvoiceComposer,
   type UseInvoiceComposerOptions,
 } from "@/components/invoices/composer/useInvoiceComposer";
+import { takePartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
 import type { Client } from "@/lib/clients/service";
@@ -51,7 +52,7 @@ function setupApiFetch(overrides: Partial<Record<string, unknown>> = {}) {
   mockApiFetch.mockImplementation((path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
 
-    if (path === "/api/clients") return jsonResponse({ clients: [CLIENT] });
+    if (path === "/api/clients" && method === "GET") return jsonResponse({ clients: overrides.clients ?? [CLIENT] });
     if (path === "/api/products") return jsonResponse({ products: [] });
     if (path === "/api/companies") {
       return jsonResponse({
@@ -83,7 +84,9 @@ function setupApiFetch(overrides: Partial<Record<string, unknown>> = {}) {
     }
     if (path === "/api/invoices" && method === "POST") {
       const body = JSON.parse(init!.body as string);
-      return jsonResponse({ invoice: { ...body, invoiceNumber: "INV-2026-100" } });
+      return jsonResponse({
+        invoice: { ...body, invoiceNumber: "INV-2026-100", partnerAutoSave: overrides.partnerAutoSave },
+      });
     }
     if (path.match(/^\/api\/invoices\/[^/]+$/) && method === "PATCH") {
       const body = JSON.parse(init!.body as string);
@@ -177,6 +180,108 @@ describe("useInvoiceComposer", () => {
     }).toEqual(before);
   });
 
+  describe("partner suggestion prefill (handleSelectSuggestion)", () => {
+    const SUGGESTION = {
+      partner: { clientId: "client-1", name: "Tech Solutions Kft.", taxNumber: "12345678-1-23", city: "Budapest" },
+      invoiceCount: 3,
+      lastIssueDate: "2020-01-05",
+      latestInvoiceId: "old",
+      usual: {
+        currency: "EUR",
+        language: "en" as const,
+        paymentMethod: "cash" as const,
+        paymentTermDays: 15,
+        vat: { rate: 0 as const, category: "AAM" as const },
+        lineItems: [
+          { description: "Fejlesztés", quantity: 3, unit: "óra", unitPrice: 9000, vatRate: 0 as const, vatCategory: "AAM" as const },
+        ],
+      },
+    };
+
+    it("fills the partner and the usual settings, term from TODAY, MNB rate for today", async () => {
+      const { todayIso, addDaysIso } = require("@/components/invoices/composer/useInvoiceComposer");
+      const base = mockApiFetch.getMockImplementation()!;
+      mockApiFetch.mockImplementation(((path: string, init?: RequestInit) => {
+        if (path.startsWith("/api/exchange-rates?")) {
+          return Promise.resolve({ rate: 395.5, rateDate: todayIso() });
+        }
+        return base(path, init);
+      }) as never);
+      const ref = await renderComposer({ mode: "create" });
+
+      await act(async () => {
+        ref.current!.handleSelectSuggestion(SUGGESTION);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const c = ref.current!;
+      expect(c.clientId).toBe("client-1");
+      expect(c.clientName).toBe("Tech Solutions Kft.");
+      expect(c.currency).toBe("EUR");
+      expect(c.language).toBe("en");
+      expect(c.paymentMethod).toBe("cash");
+      expect(c.deadlineDays).toBe(15);
+      // dates are today-based, never the old invoice's
+      expect(c.issueDate).toBe(todayIso());
+      expect(c.dueDate).toBe(addDaysIso(todayIso(), 15));
+      expect(JSON.stringify([c.issueDate, c.dueDate, c.fulfillmentDate])).not.toContain("2020");
+      const rateCall = mockApiFetch.mock.calls.map((x) => x[0] as string).find((u) => u.startsWith("/api/exchange-rates?"));
+      expect(rateCall).toContain("currency=EUR");
+      expect(rateCall).toContain(`date=${todayIso()}`);
+      expect(c.exchangeRate).toBe("395.5");
+      // the untouched starter line takes the usual VAT treatment, but no items were added
+      expect(c.lineItems).toHaveLength(1);
+      expect(c.lineItems[0]).toMatchObject({ description: "", vatRate: 0, vatCategory: "AAM" });
+      expect(c.emailOnSend).toBe(false);
+    });
+
+    it("offers the previous items and only adds them on loadPreviousItems (replacing the empty starter line)", async () => {
+      const ref = await renderComposer({ mode: "create" });
+      await act(async () => {
+        ref.current!.handleSelectSuggestion(SUGGESTION);
+      });
+      expect(ref.current!.previousItems).toHaveLength(1);
+      expect(ref.current!.lineItems.map((l) => l.description)).toEqual([""]);
+
+      await act(async () => {
+        ref.current!.loadPreviousItems();
+      });
+      expect(ref.current!.lineItems).toHaveLength(1);
+      expect(ref.current!.lineItems[0]).toMatchObject({ description: "Fejlesztés", quantity: 3, unitPrice: 9000, unit: "óra" });
+      expect(ref.current!.previousItems).toEqual([]);
+    });
+
+    it("appends after lines the person already typed, and prefilled values stay editable", async () => {
+      const ref = await renderComposer({ mode: "create" });
+      await act(async () => {
+        ref.current!.handleSelectSuggestion(SUGGESTION);
+      });
+      await act(async () => {
+        ref.current!.updateLineItem(ref.current!.lineItems[0].id, { description: "Saját", unitPrice: 5 });
+        ref.current!.setCurrency("HUF");
+        ref.current!.setPaymentMethod("transfer");
+      });
+      await act(async () => {
+        ref.current!.loadPreviousItems();
+      });
+      expect(ref.current!.lineItems.map((l) => l.description)).toEqual(["Saját", "Fejlesztés"]);
+      expect(ref.current!.currency).toBe("HUF");
+      expect(ref.current!.paymentMethod).toBe("transfer");
+    });
+
+    it("picking a plain saved partner afterwards withdraws the previous-items offer", async () => {
+      const ref = await renderComposer({ mode: "create" });
+      await act(async () => {
+        ref.current!.handleSelectSuggestion(SUGGESTION);
+      });
+      await act(async () => {
+        ref.current!.handleSelectClient(CLIENT);
+      });
+      expect(ref.current!.previousItems).toEqual([]);
+    });
+  });
+
   it("has no saved-at time until a save actually succeeds (INV-1)", async () => {
     const ref = await renderComposer({ mode: "create" });
 
@@ -230,7 +335,7 @@ describe("useInvoiceComposer", () => {
     );
   });
 
-  it("remembers a freehand buyer and a new product after issuing — and only then", async () => {
+  it("remembers a new product after issuing — and only then; the buyer is saved server-side", async () => {
     const ref = await renderComposer({ mode: "create" });
     act(() => {
       ref.current!.setClientName("Teljesen Új Kft.");
@@ -256,8 +361,58 @@ describe("useInvoiceComposer", () => {
       mockApiFetch.mock.calls
         .filter(([p, init]) => p === path && (init as RequestInit | undefined)?.method === "POST")
         .map(([, init]) => JSON.parse((init as RequestInit).body as string));
-    expect(posted("/api/clients")).toEqual([expect.objectContaining({ name: "Teljesen Új Kft.", taxNumber: "77777777-2-41" })]);
+    // The buyer is saved as a partner by the server when the invoice is issued
+    // (lib/clients/auto-save.ts) — a client-side POST would create a duplicate.
+    expect(posted("/api/clients")).toEqual([]);
     expect(posted("/api/products")).toEqual([expect.objectContaining({ name: "Egyedi szolgáltatás", unitPrice: 5000 })]);
+  });
+
+  it("hands the server's partner auto-save result to the post-issue screen", async () => {
+    setupApiFetch({ partnerAutoSave: { action: "created", clientId: "c-new", changed: [] } });
+    const ref = await renderComposer({ mode: "create" });
+    act(() => {
+      ref.current!.setClientName("Acme Kft.");
+      ref.current!.setClientZip("1011");
+      ref.current!.setClientCity("Budapest");
+      ref.current!.setClientAddress("Fő utca 1.");
+      ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás", unitPrice: 1000 })]);
+    });
+    await act(async () => {
+      await ref.current!.save("finalize");
+    });
+    const invoiceCall = mockApiFetch.mock.calls.find(([path]) => path === "/api/invoices");
+    const id = JSON.parse((invoiceCall![1] as RequestInit).body as string).id;
+    expect(takePartnerAutoSaveNotice(id)).toMatchObject({ kind: "created", clientId: "c-new", name: "Acme Kft." });
+  });
+
+  async function issueWithEmail(clients: Client[]) {
+    setupApiFetch({ clients, partnerAutoSave: { action: "unchanged", clientId: "client-1" } });
+    const ref = await renderComposer({ mode: "create" });
+    act(() => {
+      ref.current!.setClientName("Tech Solutions Kft.");
+      ref.current!.setClientEmail("new@example.com");
+      ref.current!.setClientZip("1011");
+      ref.current!.setClientCity("Budapest");
+      ref.current!.setClientAddress("Fő utca 1.");
+      ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás", unitPrice: 1000 })]);
+    });
+    await act(async () => {
+      await ref.current!.save("finalize");
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return mockApiFetch.mock.calls.filter(([p, init]) => p === "/api/clients/client-1" && (init as RequestInit | undefined)?.method === "PATCH");
+  }
+
+  it("fills the typed e-mail on an existing partner that has none", async () => {
+    const patches = await issueWithEmail([{ ...CLIENT, email: undefined }]);
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse((patches[0][1] as RequestInit).body as string)).toEqual({ email: "new@example.com" });
+  });
+
+  it("never overwrites an existing partner's e-mail", async () => {
+    expect(await issueWithEmail([CLIENT])).toHaveLength(0);
   });
 
   it("'finalizeAndSend' saves status sent and calls the send endpoint (INV-15)", async () => {
@@ -691,6 +846,54 @@ describe("useInvoiceComposer", () => {
     expect(ref.current!.saveError).toBe("invoices.composer.companyProfileIncomplete");
   });
 
+  describe("plan limit (402 planLimitReached)", () => {
+    async function fillAndFinalizeWith402() {
+      const ref = await renderComposer({ mode: "create" });
+      act(() => {
+        ref.current!.setClientName("Acme Kft.");
+        ref.current!.setClientZip("1011");
+        ref.current!.setClientCity("Budapest");
+        ref.current!.setClientAddress("Fő utca 1.");
+        ref.current!.setLineItems([makeLineItem({ description: "Tanácsadás" })]);
+      });
+      const posts: { status: string }[] = [];
+      mockApiFetch.mockImplementation((path: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (path === "/api/invoices" && method === "POST") {
+          const body = JSON.parse(init!.body as string);
+          posts.push({ status: body.status });
+          if (body.status !== "draft") {
+            return Promise.reject(new ApiError("limit", 402, "planLimitReached", { code: "planLimitReached", limit: 15 }));
+          }
+          return jsonResponse({ invoice: { ...body, invoiceNumber: "" } });
+        }
+        return jsonResponse({});
+      });
+      let result;
+      await act(async () => {
+        result = await ref.current!.save("finalize");
+      });
+      return { ref, result, posts };
+    }
+
+    it("exposes the limit instead of a generic save error, and keeps the work as a draft", async () => {
+      const { ref, result, posts } = await fillAndFinalizeWith402();
+      expect(result).toBeUndefined();
+      expect(ref.current!.planLimitHit).toEqual({ limit: 15 });
+      expect(ref.current!.saveError).toBeNull();
+      expect(posts).toHaveLength(2);
+      expect(posts[0].status).not.toBe("draft");
+      expect(posts[1].status).toBe("draft");
+      expect(mockRouterReplace).not.toHaveBeenCalled();
+    });
+
+    it("dismissPlanLimit clears it", async () => {
+      const { ref } = await fillAndFinalizeWith402();
+      act(() => ref.current!.dismissPlanLimit());
+      expect(ref.current!.planLimitHit).toBeNull();
+    });
+  });
+
   it("shows a translated message (not the raw English API error) when the send call itself fails with a known code", async () => {
     const ref = await renderComposer({ mode: "create" });
     act(() => {
@@ -1034,3 +1237,24 @@ describe("goToNextStep — the wizard refuses to walk past a required field", ()
   });
 });
 
+describe("useInvoiceComposer totals", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    setupApiFetch();
+  });
+
+  it("the bottom bar adds up the lines that will be issued, exactly like the paper", async () => {
+    const ref = await renderComposer({ mode: "create" });
+    const first = ref.current!.lineItems[0]!;
+    await act(async () => {
+      ref.current!.updateLineItem(first.id, { description: "Munka", quantity: 1, unitPrice: 1000, vatRate: 0, vatCategory: "AAM" });
+      ref.current!.addLineItem();
+    });
+    const second = ref.current!.lineItems[1]!;
+    await act(async () => {
+      ref.current!.updateLineItem(second.id, { description: "", quantity: 2, unitPrice: 5000, vatRate: 0, vatCategory: "AAM" });
+    });
+    expect(ref.current!.totals.totalAmount).toBe(1000);
+    expect(ref.current!.draftInvoice.lineItems).toHaveLength(1);
+  });
+});

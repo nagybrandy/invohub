@@ -22,6 +22,10 @@ export type HipaMode = (typeof HIPA_MODES)[number];
 export const DOCUMENT_LANGUAGES = ["hu", "en", "de", "fr", "es"] as const;
 export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
 
+/** The two bodies of the invoice composer: the invoice as a paper, or the dense table editor. */
+export const COMPOSER_VIEWS = ["pdf", "table"] as const;
+export type ComposerView = (typeof COMPOSER_VIEWS)[number];
+
 export const DEFAULT_CURRENCIES = ["HUF", "EUR"] as const;
 export const PAYMENT_METHODS: PaymentMethod[] = ["transfer", "cash", "card", "other"];
 /** The VAT rates a default may name — see lib/invoices/types.ts VatRate. */
@@ -42,6 +46,8 @@ export type BillingSettings = {
   defaultLanguage?: DocumentLanguage;
   defaultVatRate?: number;
   defaultNote?: string;
+  /** The composer view the user last chose / set in Settings; absent means "pdf". */
+  defaultComposerView?: ComposerView;
 };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
@@ -50,6 +56,7 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T
 export const isTaxMode = (v: unknown): v is TaxMode => oneOf(TAX_MODES, v);
 export const isVatRegime = (v: unknown): v is VatRegime => oneOf(VAT_REGIMES, v);
 export const isHipaMode = (v: unknown): v is HipaMode => oneOf(HIPA_MODES, v);
+export const isComposerView = (v: unknown): v is ComposerView => oneOf(COMPOSER_VIEWS, v);
 export const isDocumentLanguage = (v: unknown): v is DocumentLanguage => oneOf(DOCUMENT_LANGUAGES, v);
 
 /**
@@ -90,6 +97,7 @@ export function validateBillingSettings(body: Record<string, unknown>): {
   enumField("vatRegime", isVatRegime);
   enumField("hipaMode", isHipaMode);
   enumField("defaultLanguage", isDocumentLanguage);
+  enumField("defaultComposerView", isComposerView);
   enumField("defaultPaymentMethod", (v) => oneOf(PAYMENT_METHODS, v));
   enumField("defaultCurrency", (v) => typeof v === "string" && /^[A-Z]{3}$/.test(v));
 

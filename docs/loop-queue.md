@@ -213,7 +213,7 @@ before or alongside Phase 1 items that depend on it.
       unique constraint (see plan). No change to NAV environment selection,
       demo exclusion, or `vercel.json`'s schedule. Plan:
       `docs/plans/2026-09-21-nav-receipt-report-cron-retry-backfill.md`
-- [ ] Manual receipt NAV submit uses the server's UTC day and marks only
+- [x] Manual receipt NAV submit uses the server's UTC day and marks only
       one receipt, while the nightly cron now uses the Europe/Budapest
       calendar day and marks the whole day — `app/api/receipts/[id]/submit-nav+api.ts`
       still calls `getDailyVatAggregation` (server-local day) and only sets
@@ -227,6 +227,7 @@ before or alongside Phase 1 items that depend on it.
       exist). Found while shipping
       `slice/nav-receipt-report-cron-retry-backfill` (2026-09-21); out of
       scope there per that slice's plan §10.2.
+      Closed 2026-11-08 as obsolete: app/api/receipts/[id]/submit-nav+api.ts now uses receiptReportDate/budapestDayRange/getReceiptsByDateRange and markReceiptsSubmittedForRange (test mode); demo mode deliberately marks one receipt.
 - [ ] No error tracking or cron-failure alerting exists —
       `@opentelemetry/api` is a dependency but is imported nowhere, and
       `app/api/health+api.ts` is a bare liveness probe. Both Vercel crons in
@@ -256,6 +257,45 @@ before or alongside Phase 1 items that depend on it.
       screenshot. Give review worktrees a non-production/test DB (seeded,
       throwaway) so `ux-reviewer`/`continuous-audit` can capture real
       screenshots without touching prod credentials.
+- [x] AI assistant, slice 1 "Alapok" (owner request 2026-12-03; plan
+      `docs/plans/2026-12-03-ai-assistant-and-company-data.md` on
+      `origin/docs/ai-assistant-plan`) — additive tables
+      (`assistant_conversation|message|pending_action|action`, migration
+      `0016`), `lib/assistant/openai-client.ts` (fetch, `store:false`,
+      timeout, token cap), read-only tool registry (`list_invoices`,
+      `unpaid_summary`, `find_partner`, `lookup_company`), `POST/GET
+      /api/assistant/chat` (single JSON response; session, per-account rate
+      limit, daily token budget, `ASSISTANT_ENABLED` +
+      `ASSISTANT_ALLOWED_ACCOUNTS`, off when unset), and the Főoldal
+      "Mit szeretnél csinálni?" bar + panel, rendered only when enabled.
+      Registry has no write/draft/confirm tool; a test proves injected
+      tool output cannot trigger one. **Not live until the owner sets the
+      env vars and a lawyer/DPO signs off the OpenAI data-processor step
+      (plan §3).** Next: slice 2 (drafts).
+- [x] AI assistant, slice 2 "Piszkozatok" (branch `feat/assistant-drafts`,
+      stacked on slice 1) — draft-level tools `create_invoice_draft`
+      (invoice / díjbekérő / előlegszámla) and `update_invoice_draft`, both
+      through `createInvoiceFromPayload` / `updateDraftInvoiceFromPayload`;
+      read tool `find_product`; asks back via `needs_info` / `needs_choice`;
+      server-built `ChoiceCard` and draft card (opens the composer).
+      Registry allows only levels read + draft; tools accept no status,
+      numbering, VAT category, exemption or NAV fields. No migration.
+      Not done: nyugta draft (receipts have no draft state, only
+      `createReceipt` = issued) and partner creation (no draft state; a
+      write-level action, slice 4).
+- [x] AI assistant, slice 3 "Megerősítéses műveletek" (branch
+      `feat/assistant-confirm`, stacked on slice 2) — **NAV-gated: needs
+      owner sign-off before merge.** Confirm-level tools `issue_invoice`,
+      `send_invoice_email`, `storno_invoice`, `mark_invoice_paid`,
+      `create_receipt` only PREPARE an `assistant_pending_action` (resolved
+      input + content hash over input and the target's state, 10 min expiry)
+      and return a confirm card; `POST /api/assistant/confirm` (the user's
+      click) re-checks ownership/expiry/hash, claims atomically (single use)
+      and runs the existing service (finalizeInvoice + auto-submit,
+      sendInvoiceNotificationEmail, performStorno, markInvoicePaid,
+      createReceipt). No new NAV path; no NAV production in tests. Also:
+      `get_invoice` read tool, 3 draft + 3 confirm calls per turn, and the
+      draft tool now asks for a missing due date. No migration.
 
 ## Phase 1 — Core invoicing, NAV-compliant
 
@@ -263,6 +303,18 @@ before or alongside Phase 1 items that depend on it.
 
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
+
+**Found 2026-12-05 (video-script audit), NAV/tax-gated — needs sign-off:**
+- [ ] **Receipt numbers can collide or skip.** `lib/receipts/numbers.ts`
+  computes max+1 in app code from the rows it was given. The `receipt` table
+  has no unique constraint on the number (`db/schema.ts`), so two concurrent
+  issues can get the same `NYG-YYYY-NNN`. The year also comes from the
+  server clock (UTC on Vercel), not Europe/Budapest, so receipts issued
+  between 00:00 and 01:00 on 1 January get the old year.
+  Fix: allocate the number in a transaction (counter row or `FOR UPDATE`),
+  add a unique index per account and number (additive, after a duplicate
+  check on production data), and use the Budapest date helpers. Add tests
+  for concurrent issue and the New Year boundary.
 
 **Found 2026-09-22 while shipping the PDF redesign + full v1 API — take the
 first one next, ahead of everything below:**
@@ -471,7 +523,7 @@ bugs:
   repeats the column header + draws the folytatás caption on its
   continuation page. Plan:
   `docs/plans/2026-09-16-pdf-broken-pagination-blank-page.md`.
-- [ ] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
+- [x] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
   2026-09-16)** — `lib/invoices/generate-pdf.test.ts` line 489 claims the
   empty-`footerText` centred-lockup branch (`drawFooterOnCurrentPage`,
   align:"center") "is covered elsewhere," but no such test exists anywhere
@@ -512,13 +564,14 @@ bugs:
   `pageAdded` listener survives `generateInvoicePdf()` returning.
   `npx tsc --noEmit` and `npm run test:unit` are green (213 suites, 1350
   tests).
-- [ ] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
+- [x] **Ship-review follow-up (low, `slice/pdf-broken-pagination-blank-page`,
   2026-09-16)** — no note needed for app-level action: this slice only
   touched `lib/invoices/{generate-pdf.ts,pdf-layout.ts,*.test.ts}` and
   `lib/i18n/locales/`, no `app/` or `components/` screens, so the standard
   Playwright screen-viewport audit doesn't apply here. Future ux-reviewer
   passes on backend-only PDF-generation slices like this should skip or
   rescope the screen-viewport audit rather than flag its absence.
+      Closed 2026-11-08 as obsolete: informational reviewer-process note with no action; the slice shipped.
 - [x] **General layout gap vs. the HTML preview** — the PDF's content area
   is sparse (lots of empty vertical space, thin single-column line-item
   table, no card/section framing) next to the HTML preview's denser,
@@ -1009,7 +1062,7 @@ screenshots before writing a fix plan:
     only prepares the draft.
     Plan: `docs/plans/2026-09-21-retro-correct-non-huf-invoices-nav-modify.md`.
 
-- [ ] `text-destructive` title on `bg-destructive/10` is below WCAG AA
+- [x] `text-destructive` title on `bg-destructive/10` is below WCAG AA
       contrast — `NavExchangeRateAuditCard.tsx:64-66` recomputed at ~4.13:1
       against `WCAG_AA_NORMAL_TEXT` (4.5) using `lib/theme/contrast.ts`'s own
       formulas (`--destructive` #dc2626 over `--card` white, composited at
@@ -1021,6 +1074,7 @@ screenshots before writing a fix plan:
       `--destructive` or reducing the `bg-destructive` alpha delta so both
       cards clear AA together, rather than patching per-card (2026-09-21
       fix round, ux)
+      Closed 2026-11-08 as obsolete: NavExchangeRateAuditCard and the invoice detail fix card were redesigned onto err/err-wash tokens, and lib/theme/tokens.test.ts asserts err on err-wash >= 4.5:1.
 
 Launch gate (see `docs/product-roadmap.md`): Hungarian invoicing rules
 verified against Áfa tv. 169. §, NAV OSA end-to-end certified with test
@@ -1314,7 +1368,7 @@ Remaining for the launch gate:
       status to a receipt. Moving to the stable `missing_exchange_rate`
       code removes that latent bug, which is why this "low" item is worth
       doing properly rather than as a one-line `t()` wrap.
-- [ ] **Ship-review follow-up (low, `slice/e-nyugta-nav-receipt-api`,
+- [x] **Ship-review follow-up (low, `slice/e-nyugta-nav-receipt-api`,
       2026-09-18)** — the new NAV-report-id row in
       `app/(app)/receipts/[id]/index.tsx` repeats a pre-existing
       `selectable` prop console error on web ("Received `true` for a
@@ -1323,7 +1377,8 @@ Remaining for the launch gate:
       for this PR — but worth a follow-up to replace `selectable` on web
       Gluestack `Text` with the web-safe equivalent (or gate it behind
       `Platform.OS !== 'web'`) across both occurrences in this file.
-- [ ] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
+      Closed 2026-11-08 as obsolete: components/ui/text/index.web.tsx consumes `selectable` (becomes the select-text class) and no longer forwards it to the DOM.
+- [x] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
       2026-09-18)** — vacuous assertion in
       `components/receipts/ReceiptNavCard.test.tsx` never exercises anything.
       Line ~47: `expect(json).not.toContain(">missing_exchange_rate<")` where
@@ -1340,7 +1395,7 @@ Remaining for the launch gate:
       provides no coverage), or replace it with a real negative check such as
       `expect(json).not.toContain('"missing_exchange_rate"')` to assert the
       raw code string is absent from the serialized tree.
-- [ ] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
+- [x] **Ship-review follow-up (low, `slice/receipt-blocked-message-i18n-fallback`,
       2026-09-18)** — live UX screenshot capture for the receipt NAV card
       could not be completed in this review environment (no DB/auth
       credentials); informational only, not a code defect. CONFIRMED on
@@ -1366,6 +1421,7 @@ Remaining for the launch gate:
       session with E2E test credentials and a scratch (non-production)
       `DATABASE_URL`, e.g. during a future Ship phase's own worktree smoke
       pass.
+      Closed 2026-11-08 as obsolete: informational review-environment note, explicitly 'no action required'; ReceiptNavCard shipped.
 - [~] folyamatban (slice/non-huf-invoice-exchange-rate-nav-xml)
       Non-HUF invoices report a false HUF VAT base to NAV — confirmed
       resolved: `lib/nav/invoice-xml.ts` now emits the real
@@ -1475,7 +1531,7 @@ Remaining for the launch gate:
       Same item as priority #2 above. Plan:
       `docs/plans/2026-09-15-hungarianize-brand-invoice-preview-pdf.md`
       See priority #2's note above for implementation status (2026-09-15).
-- [ ] Ranade weight 500 is defined (`global.css`, `@font-face`,
+- [x] Ranade weight 500 is defined (`global.css`, `@font-face`,
       `public/fonts/ranade-500.woff2`) but never actually requested by any
       heading — every `font-heading` usage is paired with
       `font-bold`/`font-semibold`, and `components/ui/heading/styles.tsx`
@@ -1490,6 +1546,7 @@ Remaining for the launch gate:
       gap, not a regression. Either rewrite AC4 to check weight 700, or
       apply `font-medium` somewhere in the heading scale and add the
       missing e2e check. (2026-09-15 audit, acceptance)
+      Closed 2026-11-08 as obsolete: Ranade was removed in the 2026-11 redesign (SPEC.md: remove Ranade; fonts are now Stack Sans), so the weight-500 AC4 no longer applies.
 - [x] Composer line-item row still needs horizontal scrolling within
       itself at 1440px to show every column beside the fixed 400px
       summary panel (~680px available vs. ~1068px needed for the spec's
@@ -1558,7 +1615,7 @@ Remaining for the launch gate:
       or `processPaymentReminders` (its own TDD slice — out of scope for a
       "risk: none, presentational only" plan) and restore "emlékeztetők" to
       the copy.
-- [ ] `components/notifications/NotificationPanel.tsx:99` — the close
+- [x] `components/notifications/NotificationPanel.tsx:99` — the close
       button's `className` duplicates centering utilities already provided
       by `TAP_TARGET_ICON_BOX`: `` `items-center justify-center rounded-full
       ${TAP_TARGET_ICON_BOX}` `` where `TAP_TARGET_ICON_BOX`
@@ -1568,7 +1625,8 @@ Remaining for the launch gate:
       Fix: drop the explicit `items-center justify-center` and keep
       `className={`rounded-full ${TAP_TARGET_ICON_BOX}`}`.
       (ship-review, notification-panel-i18n-chrome-text, ux, low)
-- [ ] The tap-target/overflow review of
+      Closed 2026-11-08 as obsolete: NotificationPanel.tsx was rewritten in the redesign and has no close button at line 99 (it delegates to NotificationPanelContent).
+- [x] The tap-target/overflow review of
       `components/notifications/NotificationPanel.tsx` reached its
       "no regression" conclusion by static code tracing only (Button's
       `size="sm"` is `min-h-8` per `components/ui/button/index.tsx:53`,
@@ -1586,6 +1644,7 @@ Remaining for the launch gate:
       Storybook harness so `NotificationPanel` can be screenshotted without
       live credentials. (ship-review, notification-panel-i18n-chrome-text,
       ux, low)
+      Closed 2026-11-08 as obsolete: NotificationPanel was rewritten in the redesign; the old tap-target/overflow static review no longer describes the current panel.
 - [x] Notification rows created before the 2026-09-15 i18n-key encoding
       fix (in the same DB, from earlier test runs) still render as literal
       English text — by design, only newly-synced/newly-seeded
@@ -1610,7 +1669,7 @@ Remaining for the launch gate:
       `title`/`body`/`updatedAt`, scoped by `userId`). 10 new
       `notifications.content.*` hu/en keys. `npm run typecheck` and
       `npm run test:unit` green (217 suites, 1422 tests).
-- [ ] AC3 of the hungarianize-brand-invoice-preview-pdf plan
+- [x] AC3 of the hungarianize-brand-invoice-preview-pdf plan
       (`docs/plans/2026-09-15-hungarianize-brand-invoice-preview-pdf.md:109`)
       literally reads `formatDocumentAmount(1234.5, "EUR") === "1 234,56 €"`,
       which is a typo — 1234.5 rounded to 2 decimals is 1234,50, not ,56.
@@ -1619,7 +1678,7 @@ Remaining for the launch gate:
       `lib/invoices/document-labels.test.ts:66-67` asserts the correct
       value — no code change needed, just fix the plan/AC's literal
       example for future reference. (2026-09-15 audit, acceptance)
-- [ ] AC15 of the same plan lists literal `"Vevő"` / `"Fizetési
+- [x] AC15 of the same plan lists literal `"Vevő"` / `"Fizetési
       határidő"` (containing ő) as required PDF `mockDrawnTexts` entries,
       which contradicts AC16 ("every mockDrawnTexts entry satisfies
       isWinAnsiSafe") since `isWinAnsiSafe`
@@ -1858,7 +1917,7 @@ Remaining for the launch gate:
       rule that Ship (not the implementer) records merges.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       acceptance)
-- [ ] AC14's screen-level wiring (`menuItemsFor`/`handleOpenExisting` swap
+- [x] AC14's screen-level wiring (`menuItemsFor`/`handleOpenExisting` swap
       in `app/(app)/invoices/index.tsx`) has no dedicated test with a
       non-empty `convertedProformaIds` map — the only test touching that
       screen (`__tests__/screens/app-pages.smoke.test.tsx`) adds
@@ -1876,7 +1935,7 @@ Remaining for the launch gate:
       navigation target.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       ux)
-- [ ] `InvoiceListRow`'s converted badge (`components/invoices/InvoiceListRow.tsx`
+- [x] `InvoiceListRow`'s converted badge (`components/invoices/InvoiceListRow.tsx`
       ~56-65) is not gated on `documentType`, unlike `InvoiceCard.tsx`
       (~106: `invoice.documentType === "proforma" && converted`) — it
       renders whenever the `converted` prop is true, with no proforma
@@ -1890,6 +1949,9 @@ Remaining for the launch gate:
       `documentType` guard inside `InvoiceListRow` for defense-in-depth, or
       add a test asserting a non-proforma invoice with `converted=true`
       does not render the badge.
+      Done: the component moved to `components/lists/InvoiceList.tsx`
+      (`InvoiceNumberCell`); the badge is now gated on
+      `documentType === "proforma"` and covered by a test.
       (2026-09-18 ship review of slice/dijbekero-proforma-to-invoice-flow,
       ux)
 - [ ] The branch this shipped from was 2 commits stale behind `main`
@@ -1940,7 +2002,7 @@ Remaining for the launch gate:
       `#8a90a6` (3.17:1) / `#666666`. Colour-only; no i18n keys, no
       `db/schema.ts` change, no rendered string change.
       (2026-09-21 slice/pdf-footer-attribution-contrast)
-- [ ] AC6 unit test cannot actually exercise a real listener leak — the two
+- [x] AC6 unit test cannot actually exercise a real listener leak — the two
       "notes continuation listener cleanup (AC6)" tests in
       `lib/invoices/generate-pdf.test.ts` (lines 740-756) assert
       `mockDocs[0].listenerCount('pageAdded')` is 0 after
@@ -1979,7 +2041,7 @@ Remaining for the launch gate:
       sign-off before merge.
 ### Redesign 2026-11 follow-ups (shipped 2026-11-04, PR #96)
 
-- [ ] **Desktop deep link / reload of a Beállítások subpage lands on Céges
+- [x] **Desktop deep link / reload of a Beállítások subpage lands on Céges
       profil.** Reproduced in dev (`expo start --web`, 1440 wide): loading
       `/settings/billing` or `/settings/pdf` directly is replaced by
       `/settings` (a navigation-state change, `onStateChange` → `replace`),
@@ -2000,6 +2062,17 @@ Remaining for the launch gate:
       - Status filter is single-choice, because the API takes one status.
       - Főoldal has no quarter switcher and no NAV-resend or reminder buttons.
 
+- [x] **Own logo upload on invoices** — PNG/JPEG/SVG up to 500 KB, preview /
+      replace / remove in Settings > Számla testreszabása, drawn on the invoice
+      PDF (the same PDF is the preview and detail view). Stored in the existing
+      `company.logo_url` column as a validated data: URI (no migration).
+      `POST/GET/DELETE /api/company/logo`, magic-byte sniffing, SVG reject
+      list (`lib/companies/logo-validation.ts`). `PUT /api/companies` no longer
+      accepts `logoUrl`; the PDF renderer never fetches a URL. Shipped on
+      `feat/invoice-logo-upload`; the settings block is deliberately minimal
+      (design pass to follow). Open: SVG is not drawn in the PDF (pdfkit; falls
+      back to the monogram) and native has no file picker dependency yet.
+
 ### Owner feedback 2026-11-06 (screenshots of Főoldal and Új számla, desktop)
 
 Planned 2026-11-06; scheduled to start 2026-11-07 afternoon, one item at a
@@ -2007,7 +2080,7 @@ time, one Sonnet builder per item, one branch + PR per item. Dóri's design
 (`docs/design/redesign-2026-11/`) stays the baseline for every layout call.
 Order = execution order (bugs first).
 
-- [ ] **Composer partner dropdown overlaps and sits under the form.** On
+- [x] **Composer partner dropdown overlaps and sits under the form.** On
       Új számla (desktop), typing in "Partner neve vagy adószáma" opens the
       suggestion list *behind* the "A partner adatai" card, and its
       "Nincs találat" row is drawn on top of the "Vagy: Másolás korábbi
@@ -2021,7 +2094,7 @@ Order = execution order (bugs first).
       shows the subject/frame but not the template body. The preview must
       render the same body the sent e-mail would (placeholders filled with
       sample data). Test the preview with a body containing placeholders.
-- [ ] **Sidebar: real logo, collapsed alignment, toggle position, long
+- [x] **Sidebar: real logo, collapsed alignment, toggle position, long
       account names.** (`components/navigation/AppSidebar.tsx`,
       `AccountMenu.tsx`/`AccountAvatar.tsx`)
       - Top-left shows the real InvoHub mark + wordmark (the brand mark from
@@ -2033,7 +2106,7 @@ Order = execution order (bugs first).
         then ellipsis (web `line-clamp-2`, native `numberOfLines={2}`); the
         tax number stays one line.
       Tests: AppSidebar collapsed/expanded render tests, name clamp.
-- [ ] **Főoldal: "Következő lépések" as the third column of the top row.**
+- [x] **Főoldal: "Következő lépések" as the third column of the top row.**
       At wide widths (≥1100 container) the top row is Kintlévőség |
       Beérkezett fizetések + Becsült fizetendő ÁFA | Következő lépések, so
       the next-steps card no longer sits alone on its own row. Below that it
@@ -2051,7 +2124,7 @@ Order = execution order (bugs first).
       template as `clean` when rendering drafts/new invoices. Tests:
       picker options, default, legacy template → clean for new invoices,
       issued-invoice snapshot unchanged, golden test still green.
-- [ ] **Partner suggestions from past invoices, with the usual settings
+- [x] **Partner suggestions from past invoices, with the usual settings
       prefilled.** In the composer partner field, suggest partners you have
       already invoiced (most recent / most frequent first, matching name or
       tax number while typing; also show the top few on focus). Picking one
@@ -2065,7 +2138,7 @@ Order = execution order (bugs first).
       `GET /api/clients/suggestions?q=`) scoped to the active billing
       account. Tests: endpoint scoping + ranking, prefill mapping, hook,
       composer interaction.
-- [ ] **Developer API documentation.** A public, readable page for
+- [x] **Developer API documentation.** A public, readable page for
       integrators (e.g. `/developers`, in the public-page design) generated
       from or kept in sync with `docs/external-api.md`: authentication with
       API keys (where to create them: Beállítások → API kulcsok), base URL,
@@ -2078,6 +2151,9 @@ Order = execution order (bugs first).
       Link it from the API kulcsok settings page and the landing footer.
       hu + en. Tests: route + navigation tests, a test that every
       documented endpoint path exists under `app/api/v1`.
+      _Shipped: public `/developers` page (`components/marketing/DeveloperDocs.tsx`,
+      data in `lib/developers/api-reference.ts`, drift test against `app/api/v1/**`),
+      linked from the API kulcsok settings page and the landing footer._
 
 ### Owner spec 2026-10-21 — remaining items (checked against main 2026-11-03)
 
@@ -2181,7 +2257,7 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       line-item unit persistence, the 2026-01-01 NAV validation set, the
       AAM/KATA bevételi keret meter, and notes backfill — are separate,
       not started here.
-- [ ] Fulfillment-date hint wraps unevenly on desktop; plan's conditional
+- [x] Fulfillment-date hint wraps unevenly on desktop; plan's conditional
       fallback not implemented — `components/invoices/composer/
       StepPartner.tsx` lines 229-231 render the `fulfillmentDateHint` Text
       unconditionally inside the first `VStack` (`min-w-[160px] flex-1`),
@@ -2206,6 +2282,96 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       `</HStack>` per the plan's own fallback guidance.
       (2026-09-21 ship review of slice/invoice-fulfillment-date-persist-nav,
       ux)
+      Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
+
+### Owner requests 2026-12-05
+
+**Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a
+sorrendbe és döntsd el"). Max 2 agents at once; Fable designs, Sonnet
+builds, Opus reviews.
+1. Finish what is running: webshop W1 review fixes, UI-languages review.
+2. **Invoice composer redesign, Fable design pass:**
+   - PDF-view editing by default: click a part of the invoice to edit it.
+   - Every field not yet filled is marked with a red "!" and a box.
+   - A switch between the PDF view and the table view, in the composer and
+     in Settings.
+   - A compact table editor: less empty space, smaller, clearer.
+   Then the Sonnet build.
+3. **Stripe subscriptions, backend in test mode.** Plans and limits from
+   `docs/plans/2026-12-05-pricing-and-stripe.md`, prices as proposed
+   (config, easy to change). The Előfizetés screen is designed first.
+4. **AI top bar + saved chats + DigitalConto FAQ knowledge.** Fable design,
+   then build on the assistant branches.
+5. **Bank matching PR 2 (review-queue UI)** and **Partner PR 2 (unified
+   search field)**, both designed already.
+6. **Video help centre.** Fable: layout plus the 15 video scripts; Sonnet:
+   UI with placeholders.
+7. **Webshop W2 (WooCommerce plugin)**, then API and plugin documentation.
+
+- [ ] **Invoice composer: PDF-view editing plus a compact table editor.**
+      - Opens on the invoice itself (PDF view). Clicking an element (buyer,
+        dates, a line, payment, notes) edits it in place.
+      - Unedited required fields carry a red "!" and an outline until they
+        are filled.
+      - A view switch (PDF / table) remembers the user's choice, with a
+        default in Settings.
+      - The table editor is redesigned by Fable: denser, less whitespace.
+      - Design on the Claude Design canvas first.
+
+- [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
+      (no breadcrumb); typing there opens the assistant. Multiple saved
+      conversations, reopenable from the top bar. Design on the Claude Design
+      canvas first; builds on the `feat/assistant-*` branches.
+- [ ] **Assistant knowledge from the DigitalConto FAQ.** Source:
+      https://digitalconto.hu/faq/ (the owner's company). Curated,
+      versioned knowledge file plus retrieval. Answers cite the FAQ entry and
+      carry the "tájékoztatás, nem adótanácsadás" disclaimer.
+- [ ] **App UI languages ar/fa/es/ru, plus the assistant chat in the user's
+      language.** No RTL mirroring ("köztes megoldás"). Invoices stay hu/en
+      (de/fr/es invoice languages already built). Machine translations need a
+      native-speaker review before launch.
+- [ ] **API documentation.** Bring the developer docs up to date with v1,
+      including the webshop endpoint (`POST /api/v1/webshop/orders`), scoped
+      keys, idempotency and error codes, once W1 ships.
+- [ ] **Plugin documentation.** WooCommerce install and setup guide,
+      settings reference, checkout behaviour (adószám auto-fill for
+      companies only) and troubleshooting. Later: Shopify, UNAS, ShopRenter.
+- [ ] **Searchable video help centre ("Súgó / Videótár").**
+      - Layout: left table of contents (grouped by topic), large video on the
+        right, transcript and step list under it.
+      - Full-text search over titles, chapters and transcripts.
+      - Prepared with placeholder videos first.
+      - First the 15 most important features: plugin setup, issuing an
+        invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
+        draws the screens on the canvas.
+
+### Owner request 2026-12-04 — webshop plugins + company data import
+
+Plan: `docs/plans/2026-12-04-webshop-plugins-and-company-import.md`. One slice
+per PR, one agent at a time. No scraping of e-cégjegyzék / NAV EV lookup —
+licensed bulk provider + NAV queryTaxpayer only. Uncertain webshop orders
+become drafts, never auto-finalized invoices. No marketing claims until shipped.
+
+- [ ] W1 InvoHub webshop endpoint: `webshop:orders` API-key scope, additive
+      `webshop_connection` / `webshop_order_link`, pure order→invoice mapper,
+      idempotent `POST /api/v1/webshop/orders`, "Webshopból érkezett,
+      ellenőrizendő" draft list (NAV-touching → sign-off PR)
+- [ ] W2 WooCommerce plugin MVP in `integrations/woocommerce/` (settings, auto/
+      manual invoicing, Action Scheduler retries, HPOS, PDF link; ZIP install;
+      PHPUnit + wp-env)
+- [ ] W3 WooCommerce checkout adószám field with NAV validation, invoice link in
+      e-mail and My account, refund notification (no auto-storno)
+- [ ] W4 WordPress.org plugin directory submission (owner's WP.org account)
+- [ ] W5 Shopify app (after owner's Shopify Partner account)
+- [ ] W6 UNAS + ShopRenter integrations (after owner's partner/API access)
+- [ ] C1 Backfill `company_directory` from existing partners' adószám via NAV
+      queryTaxpayer (daily cap, companies only; agents demo/test mode only)
+- [ ] C2 Provider-agnostic company-data layer (`lib/company/providers/`) with a
+      mock provider + nightly bulk import into `company_directory`, companies only
+- [ ] C3 Partner field: directory search-as-you-type, "Hozzáadás partnerként",
+      opt-out/removal request path
+- [ ] C4 Wire the chosen licensed provider (after owner contract + key in Vercel);
+      EV data only if the lawyer signs off
 
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
@@ -2215,11 +2381,34 @@ may auto-confirm.
 
 - [x] Pure match candidate scoring (amount / remittance / name / date; no
       auto-finalize unless exact) — `lib/bank-matching/`
-- [ ] Bank statement import: CSV and camt.053 parsing (`lib/import/`)
-- [ ] Matching engine wiring + human review UI for non-exact candidates
-- [ ] PSD2 / live bank provider evaluation — only after CSV/camt.053 import
-      has shipped and been used; needs its own security/provider review
-      before any code is written against a real provider
+Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
+Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
+
+- [ ] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
+      Dedupe by bank id or a content hash. Additive tables
+      `bank_statement_import` + `bank_transaction` (`source = file | provider`).
+- [ ] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+      paid only on an exact, unambiguous match (amount + currency, invoice
+      number in the remittance, a single open invoice). Everything else goes
+      to the review queue; partial or over-payments never auto. Additive
+      `bank_match` table (decision, who, when).
+- [ ] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+      "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
+      Főoldal next-steps card.
+- [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
+      list incl. business/EV accounts, price per connection, consent
+      lifetime). Sign the contract + DPA. Get the lawyer's answer on the
+      operating model (under the provider's licence) and the privacy/ÁSZF
+      update. Add the provider keys to Vercel yourself.
+- [ ] Live connection (after the owner item above): provider-agnostic
+      `lib/bank/providers/*` interface with a mock provider first; encrypted
+      consent tokens; daily sync cron with failure alerting; a consent-expiry
+      reminder 7 days ahead; security review before any real provider goes
+      live; owner-account-only flag until legal is done. No marketing claim
+      until shipped and gated.
+- [ ] Own MNB AISP registration — not now; revisit only if provider fees
+      exceed the cost of holding the registration (see plan §4).
 
 ## Phase 3 — EV tax calculator
 

@@ -2,14 +2,17 @@
 // Phone top bar (SPEC §5.3, tokens.md §6.11): the account button on the left
 // (opens the account menu as a bottom sheet), a search icon and the bell on
 // the right. Tapping the search icon turns the whole bar into a full-width
-// search field with a close button. No logo, no title.
+// search field with a close button. No logo, no title. When the assistant is on, a prompt
+// pill sits between the account button and the search icon (opens the shared assistant dialog).
 import * as React from "react";
-import { Search } from "lucide-react-native";
+import { Search, Sparkles } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useAssistantHost } from "@/components/assistant/AssistantHost";
 import { GlobalSearchField } from "@/components/navigation/GlobalSearchField";
 import { NotificationBell } from "@/components/navigation/NotificationBell";
 import { Box } from "@/components/ui/box";
 import { Pressable } from "@/components/ui/pressable";
+import { Text } from "@/components/ui/text";
 import { useIconColors } from "@/lib/theme/icon-colors";
 
 export type MobileAppHeaderProps = {
@@ -29,6 +32,8 @@ export function MobileAppHeader({
   const { t } = useTranslation();
   const icons = useIconColors();
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const host = useAssistantHost();
+  const assistantOn = host?.available === true;
 
   return (
     <Box
@@ -39,7 +44,22 @@ export function MobileAppHeader({
         <GlobalSearchField variant="phone" autoFocus onClose={() => setSearchOpen(false)} />
       ) : (
         <>
-          <Box className="min-w-0 flex-1 items-start">{accountMenu}</Box>
+          <Box className={assistantOn ? "items-start" : "min-w-0 flex-1 items-start"}>{accountMenu}</Box>
+          {assistantOn ? (
+            // A button, not an input: typing in a 56 px header with the keyboard open is cramped.
+            <Pressable
+              testID="mobile-assistant-pill"
+              onPress={() => host.newChat()}
+              accessibilityRole="button"
+              accessibilityLabel={t("assistant.topbar.label")}
+              className="h-10 min-w-0 flex-1 flex-row items-center gap-2 rounded-full border border-primary-line bg-surface px-3 data-[hover=true]:border-primary"
+            >
+              <Sparkles size={16} color={icons.primary} />
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-muted-ink">
+                {t("assistant.topbar.placeholder")}
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             testID="mobile-search-button"
             onPress={() => setSearchOpen(true)}
