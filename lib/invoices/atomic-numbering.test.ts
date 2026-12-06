@@ -53,6 +53,10 @@ function mockFindInvoice(store: Map<string, Row>, where: unknown): Row | undefin
 }
 
 /** Read-only committed-state client standing in for `db` (neon-http). */
+// Recurring-origin lookup (lib/recurring/origin.ts) is covered in the recurring
+// tests; these suites model ordinary drafts only unless a test says otherwise.
+jest.mock("@/lib/recurring/origin", () => ({ getRecurringOrigin: jest.fn().mockResolvedValue(null) }));
+
 jest.mock("@/db", () => ({
   db: {
     select: jest.fn(() => ({

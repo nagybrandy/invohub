@@ -81,6 +81,10 @@ function mockWhereResult() {
   };
 }
 
+// Recurring-origin lookup (lib/recurring/origin.ts) is covered in the recurring
+// tests; these suites model ordinary drafts only unless a test says otherwise.
+jest.mock("@/lib/recurring/origin", () => ({ getRecurringOrigin: jest.fn().mockResolvedValue(null) }));
+
 jest.mock("@/db", () => ({
   db: {
     select: jest.fn(() => ({
@@ -174,6 +178,7 @@ import {
   upsertInvoice,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
+import { getRecurringOrigin } from "@/lib/recurring/origin";
 
 const mockDb = db as unknown as {
   select: jest.Mock;
@@ -596,6 +601,58 @@ describe("markInvoicePaid", () => {
 
     expect(result?.status).toBe("paid");
     expect(result?.paidAmount).toBe(1000);
+  });
+});
+
+describe("issuing a recurring-origin draft (owner-gated issue rules)", () => {
+  const mockOrigin = getRecurringOrigin as jest.Mock;
+  const queueDraft = (over: Record<string, unknown> = {}) => {
+    const row = dbInvoiceRow({ id: "inv-r", status: "draft", invoiceNumber: "", documentType: "invoice", fulfillmentDate: null, ...over });
+    mockSelectQueue = [
+      [row], [dbLineItemRow({ invoiceId: "inv-r" })], // finalizeInvoice
+      [row], [dbLineItemRow({ invoiceId: "inv-r" })], // upsertInvoice existing
+      [dbInvoiceRow({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001" })],
+      [dbLineItemRow({ invoiceId: "inv-r" })],
+    ];
+  };
+  afterEach(() => mockOrigin.mockResolvedValue(null));
+
+  it("refuses without a teljesítés date: no number allocated, nothing written", async () => {
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: "t1" });
+    queueDraft();
+    const result = await finalizeInvoice("user-1", "inv-r");
+    expect(result).toEqual({ ok: false, reason: "fulfillment_date_required" });
+    expect(mockOrigin).toHaveBeenCalledWith("user-1", "inv-r");
+    expect(mockDb.insert).not.toHaveBeenCalled();
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("with a date it issues, resetting the stale issue date to today and moving the due date by the same days", async () => {
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: null });
+    mockSequenceQueue = [1];
+    queueDraft({ fulfillmentDate: "2026-06-03", issueDate: "2026-06-01", dueDate: "2026-06-09" });
+    const result = await finalizeInvoice("user-1", "inv-r");
+    expect(result.ok).toBe(true);
+    const set = mockDb.update.mock.results[0].value.set.mock.calls[0][0] as Record<string, string>;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Budapest" }).format(new Date());
+    expect(set.issueDate).toBe(today);
+    expect(set.fulfillmentDate).toBe("2026-06-03");
+    const shift = Math.round((Date.parse(today) - Date.parse("2026-06-01")) / 86_400_000);
+    expect(set.dueDate).toBe(new Date(Date.parse("2026-06-09") + shift * 86_400_000).toISOString().slice(0, 10));
+  });
+
+  it("an ordinary draft keeps the old behaviour: no origin, no fulfilment requirement", async () => {
+    mockOrigin.mockResolvedValue(null);
+    mockSequenceQueue = [1];
+    queueDraft();
+    expect((await finalizeInvoice("user-1", "inv-r")).ok).toBe(true);
+  });
+
+  it("only looks the origin up when a draft actually leaves draft", async () => {
+    mockOrigin.mockClear();
+    mockSelectQueue = [[dbInvoiceRow({ id: "inv-r", status: "draft", invoiceNumber: "" })], [dbLineItemRow({ invoiceId: "inv-r" })], [dbInvoiceRow({ id: "inv-r", status: "draft" })], [dbLineItemRow({ invoiceId: "inv-r" })]];
+    await upsertInvoice("user-1", makeInvoice({ id: "inv-r", status: "draft", invoiceNumber: "" }));
+    expect(mockOrigin).not.toHaveBeenCalled();
   });
 });
 

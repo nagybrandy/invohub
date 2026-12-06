@@ -4,7 +4,7 @@ import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { createId } from "@/lib/id";
@@ -172,6 +172,16 @@ export async function POST(request: Request) {
           error: "Company profile is incomplete.",
           code: "companyProfileIncomplete",
           missingFields: error.missingFields,
+        },
+        422
+      );
+    }
+    if (error instanceof FulfillmentDateRequiredError) {
+      // A recurring-origin draft needs a teljesítés date the user entered.
+      return jsonResponse(
+        {
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
         },
         422
       );
