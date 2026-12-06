@@ -3,7 +3,13 @@
 Date: 2026-12-06 · Backlog item: `docs/loop-queue.md` "Recurring invoices
 (ismétlődő számlázás)" (owner request 2026-11-05) · Design: Claude Design canvas
 `3ebeeba0-197d-4fe2-85e7-6f1304a1f34b`, row "Ismétlődő számlák" (artboards
-`RecurringList`, `RecurringSheet`, `RecurringStates`, `RecurringMobile`).
+`RecurringList`, `RecurringSheet`, `RecurringStates`, `RecurringMobile`,
+`RecurringMissed`, `RecurringMissedMobile`; canvas version `1796583871-5cbd`).
+
+**Updated 2026-12-06 (owner decisions, §10):** the catch-up rule changed —
+missed periods are no longer silently skipped; the user is told and chooses
+which of them get a draft (§2, §3, §3.2, §5, §6.1). Everything marked
+"PR 1" below is what PR #152 built; the missed-periods work is PR 2.
 
 ## 0. Scope and gates
 
@@ -14,7 +20,9 @@ template into a **draft** and notifies the user. The user reviews and issues it
 on the existing path, so numbering (`document_sequence`), the MNB rate on the
 issue date, NAV submission and plan-limit checks (`assertCanIssueDocument`, which
 only runs on issuance — drafts are free) are untouched. A template list under
-Számlák: pause / resume, edit, delete, next run date.
+Számlák: pause / resume, edit, delete, next run date. When the cron missed periods
+(downtime), the user is told and picks which missed periods get a draft
+("Kimaradt alkalmak", §3.2, §6.1).
 
 **NAV-GATED, not in v1 (do not build, do not stub):**
 - automatic issuing (draft → issued → NAV without a human click);
@@ -85,13 +93,21 @@ is enforced in `lib/recurring/validate.ts`.
 | `template_id` | text FK template **set null** | **yes** | null after the template is deleted; the run (and its draft link) survives |
 | `user_id` | text FK `user.id` cascade | no | scoping for the invoice lookup |
 | `period_date` | text | no | the scheduled occurrence date, `YYYY-MM-DD` |
-| `status` | text | no | `created` \| `skipped` |
-| `invoice_id` | text FK `invoice.id` set null | yes | the generated draft (null for `skipped`); kept when the template is deleted |
+| `status` | text | no | `created` \| `skipped` \| `missed` (PR 2: a period the cron did not run on and the user has not decided about yet) |
+| `invoice_id` | text FK `invoice.id` set null | yes | the generated draft (null for `skipped` and `missed`); kept when the template is deleted |
 | `created_at` | timestamp | no, defaultNow | |
 
 Indexes: **`uniqueIndex("recurring_run_template_period_unique_idx").on(templateId, periodDate)`**
 — the guarantee that one period never yields two drafts; `recurring_run_invoice_idx (invoice_id)`
 for the draft banner lookup.
+
+**`missed` needs no migration.** `status` is plain `text` with no CHECK and no
+enum (`drizzle/0019_recurring-invoices.sql`: `"status" text NOT NULL`), so the
+new value is a code-only change: update the `/** created | skipped */` comment
+in `db/schema.ts`; `drizzle-kit generate` must produce **no** new file (assert
+it in `lib/recurring/migration.test.ts`). The missed rows of a template are
+read through the existing unique index (its leading column is `template_id`),
+so no new index either.
 
 Deleting a template **keeps its runs**: `template_id` becomes NULL (Postgres
 treats NULLs as distinct in the unique index, so orphaned runs never collide)
@@ -125,7 +141,8 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
 - **End date vs count.** `end_date` is inclusive: an occurrence on the end date
   still runs; the first occurrence after it finishes the template.
   `max_occurrences` counts **drafts created** (`occurrences_created`), not
-  calendar periods — a paused or skipped period does not use one up. Both null =
+  calendar periods — a paused, missed or dismissed period does not use one up
+  (a draft created later for a missed period does, §3.2). Both null =
   open-ended. Both set = validation error. When neither rule leaves a next
   occurrence: `status = 'finished'`, `next_run_date = null`.
 - **Timezone.** "Today" is `todayBudapestIso(now)` (`lib/dates/iso-day.ts`). The
@@ -133,15 +150,21 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
   of the same Budapest calendar day in both DST states (the existing crons run
   at 06:00 and 09:00 UTC). A template is due when `next_run_date <= today`, so a
   late or retried run still picks it up.
-- **Catch-up when the cron missed days — decision: create only the latest missed
-  period, record the earlier ones as `skipped` runs.** Reasons: (1) a generated
-  draft has no period-specific data in v1 (no teljesítés date, no period text),
-  so N missed periods would be N indistinguishable drafts; (2) after an outage
-  the user would get a burst of drafts that are easy to issue twice by mistake —
-  for an invoicing product a missing draft is recoverable ("Másolat"), a
-  duplicate issued invoice needs a storno; (3) the notification states how many
-  periods were skipped, so nothing is silent. A one-day outage is not affected:
-  `<=` means the period is simply created a day late.
+- **Catch-up when the cron missed days — owner decision 2026-12-06: tell the
+  user and let them choose.** Interpretation built here (stated so the owner
+  can correct it): the **latest** due period is still created automatically,
+  exactly as before; every **earlier** due period is recorded as a run with
+  status **`missed`** (no draft, `invoice_id` null) instead of `skipped`. The
+  user is notified (§3.1), sees a "N kimaradt alkalom" badge on the template
+  (§6.1) and can, per period, **create a draft** (run → `created`) or
+  **dismiss** it (run → `skipped`) — §3.2. Nothing is pre-selected and nothing
+  expires: a `missed` run waits until the user decides. Why not a draft for
+  every missed period automatically: after an outage that is a burst of drafts
+  that are easy to issue twice by mistake, and a duplicate issued invoice needs
+  a storno. A one-day outage is not affected: `<=` means the period is simply
+  created a day late and nothing is `missed`.
+  `skipped` now means only "the user dismissed it". Periods that pass while a
+  template is **paused** are still neither back-filled nor recorded (unchanged).
 - **Start date** must be `>= today` (Budapest) when given on create. When it is
   omitted, the default is the source issue date + one interval, **clamped to
   the first occurrence on or after today** (`defaultStartDate`), so a template
@@ -149,8 +172,8 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
   re-create the invoice it came from.
 - **Edit / resume rule (`nextRunAfter`).** When the start date, frequency, end
   date or count is edited, or a paused template is resumed, the next run is the
-  first occurrence that is **later than the latest run's `period_date`** (created
-  or skipped), **in a later calendar period than it** (month / quarter / year,
+  first occurrence that is **later than the latest run's `period_date`** (created,
+  skipped or missed), **in a later calendar period than it** (month / quarter / year,
   matching the frequency) **and on or after today (Budapest)**, subject to the
   end rule. Example: a draft was created for 01-01, then the start is edited to
   01-15: the next run is 02-15, not a second January draft. Periods that passed
@@ -185,7 +208,9 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
      - compute `dueOccurrences`; load the live `client` row (by `client_id` +
        `user_id`). Missing → pause the template (`paused_reason='partner_missing'`),
        notify, count as `skipped`, not as a failure;
-     - insert `skipped` runs for all but the last due period (`onConflictDoNothing`);
+     - insert **`missed`** runs for all but the last due period
+       (`onConflictDoNothing`; PR 2 renames `recordSkipped` → `recordMissed` and
+       changes the inserted status — PR 1 inserted `skipped`);
      - **claim** the last period: `insert … values({templateId, periodDate, status: 'created'}).onConflictDoNothing().returning()`.
        No row returned → another run already handled it → just advance the
        template and stop;
@@ -203,7 +228,8 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
   (`lib/monitoring/report-error.ts`, `lib/monitoring/cron-alert.ts`, merged in PR #149).
   Template ids only in the alert — no partner names or tax numbers, as that
   module requires. The route answers 200 with
-  `{ processed, created, skipped, failed, truncated }` (the failure details are
+  `{ processed, created, skipped, missed, failed, truncated }` (`missed` = number of
+  period rows recorded as missed in this run; the failure details are
   not returned); 500 (and `reportError`)
   only when the run could not happen at all (the due query throws), which is the
   signal Vercel retries on. A failed template keeps its `next_run_date`, so the
@@ -212,13 +238,71 @@ previewRuns(input, today, count = 3): string[]              // for the sheet
 ### 3.1 Notification
 
 - Add `"recurring_draft"` to `NOTIFICATION_TYPES` (`lib/notifications/types.ts`).
-- `createNotificationOnce(template.userId, { type: "recurring_draft",
+- **Draft ready** (unchanged): `createNotificationOnce(template.userId, { type: "recurring_draft",
   referenceKey: "recurring:<templateId>:<periodDate>",
   title: encodeNotificationText("notifications.content.recurringDraftTitle"),
-  body: encodeNotificationText("notifications.content.recurringDraftBody", { clientName, skipped }),
+  body: encodeNotificationText("notifications.content.recurringDraftBody", { clientName }),
   href: "/invoices/<draftId>/edit" })` — keys, not prose (`lib/notifications/i18n.ts`).
+  The body no longer mentions skipped periods: **remove**
+  `recurringDraftBodySkipped` (hu + en) and its branch in `notify()`.
+- **Missed periods** (new, PR 2): when the run recorded at least one `missed`
+  period for the template, a **second** notification, same type
+  `recurring_draft` (no new entry in `NOTIFICATION_TYPES`):
+  `referenceKey: "recurring-missed:<templateId>:<latest missed periodDate>"`,
+  `title: recurringMissedTitle`, `body: recurringMissedBody { clientName, count }`
+  (`count` = periods recorded as missed in this run),
+  `href: "/invoices/recurring?missed=<templateId>"` — the list opens the
+  chooser for that template (§6.1). The id is the only thing in the query
+  string. One notification per detection, not one per period. Creating or
+  dismissing missed periods by hand sends no notification.
 - Recipient is the billing account (`template.user_id`), like every other
   notification today. No e-mail in v1 (see Q3).
+
+### 3.2 Missed periods — the user chooses (PR 2) — `lib/recurring/missed.ts`
+
+`resolveMissedPeriods(userId, templateId, { periodDates, action }, now, { store })`,
+persistence behind the same `RecurringStore` pattern, **one transaction**:
+
+1. `SELECT … FOR UPDATE` the template **with `user_id = userId`** — none → 404.
+   This is the same row lock the cron and `updateTemplate` take, so the three
+   cannot interleave. The template may be `active`, `paused` or `finished`.
+2. Load its runs for the requested dates. A date with **no run row** → 422
+   `not_missed`, nothing changed. Rows that are already `created` or `skipped`
+   (double click, second tab, another user of the account) are left alone and
+   returned in `alreadyHandled` — the call stays idempotent and answers 200.
+3. **`action: "dismiss"`** — `UPDATE run SET status='skipped' WHERE template_id=?
+   AND period_date IN (…) AND status='missed' RETURNING period_date`.
+4. **`action: "create"`** — `pending` = the requested rows still `missed`.
+   - **Count limit:** when `max_occurrences` is set and
+     `pending.length > max_occurrences − occurrences_created` → 422
+     `missed_exceeds_remaining` with `allowed` (the number still possible, may
+     be 0); nothing changed. (`end_date` does not limit this: a missed period
+     was inside the schedule when it was missed.)
+   - Load the live `client` (by `client_id` + `user_id`); missing → 422
+     `partner_missing`, nothing changed.
+   - Per pending date, ascending: **claim** with the guarded update
+     `UPDATE run SET status='created' WHERE template_id=? AND period_date=? AND
+     status='missed' RETURNING id`. No row → someone else took it → skip (goes to
+     `alreadyHandled`). Row → `buildDraftInvoice(template, client, today, now)`
+     (§4 — an ordinary recurring draft: `issueDate` = today, **no** teljesítés
+     date), `insertDraft`, `linkRunInvoice`. The unique
+     `(template_id, period_date)` key plus the `status='missed'` guard is the
+     idempotency: a period can never get a second draft.
+   - Template: `occurrences_created += created.length`, `updated_at`. It
+     **counts toward `max_occurrences`**; when the count is now reached →
+     `status='finished'`, `next_run_date=null` (the cron's lock re-check then
+     skips it). `next_run_date` and `last_run_at` are otherwise untouched.
+5. Result: `{ created: [{ periodDate, invoiceId }], dismissed: string[],
+   alreadyHandled: string[], template }` (`template` is the refreshed DTO with
+   its remaining `missedPeriods`).
+
+Which draft belongs to which period: the draft banner shows the run's
+`period_date` ("2026. okt. 1-i alkalom", `RecurringStates`), read through the
+run row by `invoice_id` — the same lookup the issue guard uses. So two drafts
+made for two missed periods are distinguishable.
+
+No backfill: the cron is not registered before PR 2, so no production
+`skipped` row from the old rule exists.
 
 ## 4. What a generated draft copies — `lib/recurring/build-draft.ts` (pure)
 
@@ -251,6 +335,21 @@ dates and the exchange rate — not acceptable here).
   touch the issue path and the teljesítés rule, so they need explicit owner
   tax/legal sign-off before PR 2 merges and before the cron is registered.
   PR 1 changes neither `getInvoiceById` nor `resolveFulfillmentDate`.
+- **PR 2 defaults built until the owner signs off (§10 Q5–Q6):**
+  (a) *Teljesítés by hand.* A recurring-origin draft (has a
+  `recurring_invoice_run` row by `invoice_id`, whatever the template's fate)
+  cannot be issued without a fulfilment date the user entered: composer field
+  empty + required, "Kiállítás" disabled, server guard in `upsertInvoice`
+  → 422 `fulfillment_date_required`. No fallback to the issue date anywhere on
+  that path (composer, `resolveFulfillmentDate`, NAV XML, exports).
+  (b) *Stale issue date.* When such a draft is issued and its `issue_date` is
+  **before today (Budapest)**, the server sets `issue_date = today` and moves
+  `due_date` by the same number of days (i.e. `today + payment_term_days`
+  unless the user changed the term on the draft — a hand-edited term is kept).
+  A future issue date typed by the user is not touched by this rule (the
+  existing issue-date validation applies). The composer shows the dates that
+  will be used before the user confirms. Both stay **gated**: no merge and no
+  cron registration without the owner's tax/legal sign-off.
 
 ## 5. API routes and hooks
 
@@ -262,19 +361,25 @@ add cases to `permissions.test.ts`, no rule change. Every handler starts with
 
 | Route | Does |
 |---|---|
-| `GET /api/invoices/recurring` | list, ordered `status` (active first), `next_run_date` |
+| `GET /api/invoices/recurring` | list, ordered `status` (active first), `next_run_date`. PR 2: every template DTO (here and in `[id]`) gains `missedPeriods: string[]` — the `period_date`s of its `missed` runs, ascending (one grouped query for the list, not one per template) |
 | `POST /api/invoices/recurring` | body `{ sourceInvoiceId, frequency, startDate, endDate?, maxOccurrences?, paymentTermDays?, paymentMethod? }`; loads the source with `getInvoiceById(session.user.id, id)` (404 if not this account's), rejects `storno`/`modify`/`advance`/`proforma` and cancelled sources with 422 |
 | `GET /api/invoices/recurring/[id]` | one template |
 | `PATCH /api/invoices/recurring/[id]` | schedule, payment terms/method, language, notes; `status: "paused" \| "active"` for pause / resume; optional `sourceInvoiceId` re-snapshots partner + lines + currency from another invoice or draft of the same account |
 | `DELETE /api/invoices/recurring/[id]` | hard delete (runs are kept with `template_id` NULL; drafts stay) |
+| `POST /api/invoices/recurring/[id]/missed` (PR 2) | body `{ periodDates: string[], action: "create" \| "dismiss" }` → §3.2. Validation (422 `invalid_input`): `periodDates` is 1–24 unique `YYYY-MM-DD` strings, `action` is one of the two. 404 for a template of another billing account (never 403). 422 `not_missed` / `missed_exceeds_remaining` (+ `allowed`) / `partner_missing`. 200 `{ created, dismissed, alreadyHandled, template }` |
 | `GET /api/cron/recurring-invoices` | §3 |
 
 `app/api/invoices/recurring+api.ts` is a static segment next to `[id]+api.ts`
 (static wins, as `preview/` does today). Validation lives in
 `lib/recurring/validate.ts`, persistence in `lib/recurring/service.ts`.
+The new route file is `app/api/invoices/recurring/[id]/missed+api.ts`
+(`requireSession` first, `resolveIdParam`, error shape `{ error, code }` like
+`[id]+api.ts`). It is under `/api/invoices/`, so an accountant may call it and
+a viewer may not (POST) — add both cases to `permissions.test.ts`.
 
 Hooks (PR 2, with the UI): `hooks/useRecurringInvoices.ts` — `{ templates, loading, error, refresh,
-create, update, pause, resume, remove }` over `apiFetch` (`credentials: "include"`),
+create, update, pause, resume, remove, createMissed(id, periodDates),
+dismissMissed(id, periodDates) }` over `apiFetch` (`credentials: "include"`),
 same shape as `hooks/useBank.ts`.
 
 ## 6. UI (PR 2) — follow the canvas artboards
@@ -294,8 +399,57 @@ same shape as `hooks/useBank.ts`.
   none / date / count, live preview of the next 3 dates from `previewRuns`
   (same pure function as the server), the month-end hint when the start day is
   29–31, and the fixed note that a draft — not an invoice — is created.
-- **Draft banner + notification** (`RecurringStates`).
+- **Draft banner + notification** (`RecurringStates`). The banner names the
+  period ("… · 2026. dec. 31-i alkalom") from the run's `period_date`.
+- **Missed periods** (`RecurringMissed`, `RecurringMissedMobile`) — §6.1.
 - `className` only, `webDomProps` on any new `*.web.tsx` (AGENTS.md §1–2).
+
+### 6.1 Missed periods ("Kimaradt alkalmak") — `RecurringMissed`, `RecurringMissedMobile`
+
+- **List.** A template with `missedPeriods.length > 0` shows an amber
+  "N kimaradt alkalom" badge that is a real button (44 px target): desktop —
+  under the "Következő alkalom" cell; mobile — a full-width amber button
+  "N kimaradt alkalom · Megnézem" on the card. Above the list, one amber
+  banner when any template has missed periods ("2 ismétlődésnél kimaradt
+  alkalom van…") with "Kimaradt alkalmak megnézése" (opens the first such
+  template's chooser). `?missed=<templateId>` (from the notification) opens
+  that template's chooser on load; an unknown id or a template without missed
+  periods is ignored silently.
+- **Chooser.** Desktop: centred dialog, 560 px. Mobile: bottom sheet, buttons
+  stacked full width. Content, top to bottom: title "Kimaradt alkalmak";
+  the template summary card (partner, first line + schedule, gross); the intro
+  sentence; the list of missed dates, oldest first, one checkbox row each
+  (56 px rows, the whole row is the label); "Mind kijelölése" / "Kijelölés
+  törlése"; the remaining-count hint (only when `max_occurrences` is set); the
+  amber note that a **draft — not an invoice —** is created with today's date
+  and an empty teljesítés date; the dismiss note; the buttons.
+- **Nothing is pre-selected** (decision). Reason: the whole point of the owner
+  decision is that the user chooses; pre-selecting all would turn one stray
+  click on the primary button into a burst of drafts — the exact risk the
+  catch-up rule exists to avoid. With 0 selected both action buttons are
+  disabled and show "(0)".
+- **Buttons act on the selection:** primary "Piszkozat készítése (N)",
+  secondary "Elvetés (N)", ghost "Bezárás". Dismissing is not undoable in v1
+  (the note says so); it needs no extra confirm dialog because it is
+  per-selection and deletes nothing.
+- **Count limit.** `remaining = max_occurrences − occurrences_created`. Hint
+  "Még {{remaining}} piszkozat készíthető ({{created}} / {{max}} alkalom kész)…".
+  Selecting more than `remaining` shows the inline error and disables the
+  primary button (dismiss stays enabled); the server enforces the same with
+  `missed_exceeds_remaining`. `remaining = 0`: checkboxes disabled, no primary
+  button, a single "Mind elvetése (N)".
+- **After the call.** Close the chooser, refresh the list, show the result
+  banner on the list: "N piszkozat elkészült." + "Piszkozatok megnyitása"
+  (one draft → its editor; several → the Számlák list filtered to drafts),
+  "N alkalom elvetve.", and — when `alreadyHandled` is not empty —
+  "N alkalmat közben már kezeltek. A lista frissült." Errors
+  (`partner_missing`, `not_missed`, network) stay inside the chooser as an
+  inline `role="alert"`; the selection is kept.
+- **States to build and test:** loading (buttons disabled, spinner in the
+  pressed one), none selected, some selected, over the limit, limit reached,
+  partner missing, success, partly already handled.
+- Viewer role: badge and chooser are visible, both action buttons hidden (the
+  API would refuse the POST).
 
 ## 7. i18n (hu + en; ar/fa/es/ru fall back)
 
@@ -323,7 +477,31 @@ New `recurring` namespace in `lib/i18n/locales/{hu,en}.ts`; `parity.test.ts` mus
 | `recurring.errors.*` | `startInPast`, `endBeforeStart`, `endAndCount`, `sourceNotAllowed` | same |
 | `notifications.content.recurringDraftTitle` | Elkészült az ismétlődő számla piszkozata | Your recurring invoice draft is ready |
 | `notifications.content.recurringDraftBody` | {{clientName}} · Ellenőrizd a teljesítés dátumát, majd állítsd ki. | {{clientName}} · Check the fulfilment date, then issue it. |
-| `notifications.content.recurringSkipped` | {{count}} korábbi alkalom kimaradt. | {{count}} earlier runs were skipped. |
+| `notifications.content.recurringMissedTitle` | Kimaradt alkalmak egy ismétlődő számlánál | Missed runs on a recurring invoice |
+| `notifications.content.recurringMissedBody` | {{clientName}} · {{count}} alkalom kimaradt. Válaszd ki, melyikhez készüljön piszkozat. | {{clientName}} · Missed runs: {{count}}. Choose which ones get a draft. |
+| ~~`notifications.content.recurringDraftBodySkipped`~~ | removed (hu + en) | removed |
+| `recurring.missed.badge` | {{count}} kimaradt alkalom | {{count}} missed |
+| `recurring.missed.badgeOpen` | Megnézem | View |
+| `recurring.missed.listBanner` | {{count}} ismétlődésnél kimaradt alkalom van. A legutóbbi alkalom piszkozata elkészült; a korábbiakról te döntesz. | {{count}} recurring invoices have missed runs. The latest draft was created; you decide about the earlier ones. |
+| `recurring.missed.listBannerAction` | Kimaradt alkalmak megnézése | View missed runs |
+| `recurring.missed.title` | Kimaradt alkalmak | Missed runs |
+| `recurring.missed.intro` | Ezeken a napokon nem készült piszkozat, mert a rendszer nem futott. Válaszd ki, melyikhez készüljön most – semmit sem jelöltünk ki helyetted. | No draft was created on these days because the system did not run. Choose which ones should get one now – nothing is selected for you. |
+| `recurring.missed.listLabel` | Kimaradt alkalmak ({{count}}) | Missed runs ({{count}}) |
+| `recurring.missed.selectAll` / `.clearSelection` | Mind kijelölése / Kijelölés törlése | Select all / Clear selection |
+| `recurring.missed.remaining` | Még {{remaining}} piszkozat készíthető ({{created}} / {{max}} alkalom kész). Minden itt készített piszkozat beleszámít a {{max}} alkalomba. | {{remaining}} more drafts can be created ({{created}} of {{max}} runs done). Every draft created here counts toward the {{max}} runs. |
+| `recurring.missed.limitReached` | Az ismétlődés elérte a beállított alkalomszámot, ezért ezekhez már nem készíthető piszkozat. | This schedule has reached its number of runs, so no draft can be created for these. |
+| `recurring.missed.draftNote` | Piszkozat készül, nem számla. A mai dátummal jön létre; a teljesítés dátumát te adod meg, és a számlát te állítod ki. | A draft is created, not an invoice. It gets today's date; you set the fulfilment date and you issue it. |
+| `recurring.missed.dismissNote` | Az elvetett alkalomhoz itt később nem készíthető piszkozat. Számlát kézzel bármikor kiállíthatsz. | A dismissed run cannot get a draft here later. You can always issue an invoice by hand. |
+| `recurring.missed.create` | Piszkozat készítése ({{count}}) | Create drafts ({{count}}) |
+| `recurring.missed.dismiss` / `.dismissAll` | Elvetés ({{count}}) / Mind elvetése ({{count}}) | Dismiss ({{count}}) / Dismiss all ({{count}}) |
+| `recurring.missed.close` | Bezárás | Close |
+| `recurring.missed.created` / `.openDrafts` | {{count}} piszkozat elkészült. Add meg a teljesítés dátumát, majd állítsd ki. / Piszkozatok megnyitása | {{count}} drafts created. Enter the fulfilment date, then issue. / Open drafts |
+| `recurring.missed.dismissed` | {{count}} alkalom elvetve. | {{count}} runs dismissed. |
+| `recurring.missed.alreadyHandled` | {{count}} alkalmat közben már kezeltek. A lista frissült. | {{count}} runs were already handled. The list was refreshed. |
+| `recurring.errors.missedExceedsRemaining` | Legfeljebb {{allowed}} piszkozat készíthető még ehhez az ismétlődéshez. | At most {{allowed}} more drafts can be created for this schedule. |
+| `recurring.errors.notMissed` | Ez az alkalom már nem választható. Frissítsd a listát. | This run can no longer be chosen. Refresh the list. |
+| `recurring.errors.partnerMissing` | A partner törölve lett. Válassz partnert az ismétlődésnél, utána készíthetsz piszkozatot. | The partner was deleted. Pick a partner on the schedule, then create the draft. |
+| `recurring.draftBannerPeriod` | {{date}}-i alkalom | run of {{date}} |
 | `notifications.content.recurringPartnerMissingTitle` | Ismétlődő számla szünetel: hiányzik a partner | Recurring invoice paused: partner missing |
 | `nav.breadcrumb.recurring` | Ismétlődő számlák | Recurring invoices |
 
@@ -356,6 +534,41 @@ No marketing copy in this item (`marketing/` stays untouched until it ships).
   create / patch / pause / resume / delete happy paths; accountant may write,
   viewer may only read (`permissions.test.ts`).
 - **`db/schema.test.ts`** — both tables, the unique run index, the due index.
+- **PR 2, missed periods:**
+  - `lib/recurring/run.test.ts` (update) — a 3-period gap records the 2 earlier
+    periods as **`missed`** (not `skipped`) and creates 1 draft; the draft
+    notification has no skipped text; a second notification with
+    `referenceKey` `recurring-missed:<id>:<latest missed>`, the count and
+    `href` `/invoices/recurring?missed=<id>`; no missed notification when
+    nothing was missed; re-run the same day adds no row and no notification;
+    result has `missed`.
+  - `lib/recurring/missed.test.ts` — create: run → `created`, draft built by
+    `buildDraftInvoice` (no fulfilment date, today's issue date), run linked,
+    `occurrences_created` raised by the number created; **idempotency:** the
+    same call twice creates one draft and the second returns the date in
+    `alreadyHandled`; two interleaved calls create one draft; dismiss: run →
+    `skipped`, no draft, count unchanged; a dismissed date cannot be created
+    afterwards (`alreadyHandled`, no draft); unknown date → `not_missed`, nothing
+    changed; **limit:** 3 requested with 2 remaining → `missed_exceeds_remaining`,
+    `allowed: 2`, nothing changed; exactly reaching the count finishes the
+    template (`finished`, `next_run_date` null); no limit when `max_occurrences`
+    is null; partner missing → `partner_missing`, nothing changed; works on a
+    paused template; `next_run_date` untouched otherwise.
+  - `__tests__/api/invoices/recurring-missed.test.ts` — 401 without a session;
+    **template of another billing account → 404**; 422 on a bad body (empty
+    list, 25 dates, duplicate, bad date, bad action); 200 shapes for create
+    and dismiss; error codes passed through with `allowed`; list and `[id]`
+    GET return `missedPeriods` ascending and only for the caller's account.
+  - `permissions.test.ts` — accountant may POST `…/missed`, viewer may not.
+  - `lib/recurring/migration.test.ts` — no migration beyond `0019`; schema
+    comment lists `missed`.
+  - Component tests: badge only when `missedPeriods` is non-empty; chooser
+    opens with **nothing selected** and both buttons disabled; counts in the
+    button labels follow the selection; over-limit error disables create only;
+    `remaining = 0` shows "Mind elvetése" only; success / already-handled
+    banners; `?missed=<id>` opens the chooser; viewer sees no action buttons.
+  - `parity.test.ts` stays green (new keys in hu + en,
+    `recurringDraftBodySkipped` removed from both).
 - **PR 2:** `hooks/useRecurringInvoices.test.tsx` (mock `apiFetch`); component
   tests for the list (rows, empty state, actions), the sheet (preview updates,
   month-end hint, end XOR count), the draft banner (empty required teljesítés
@@ -373,23 +586,47 @@ No marketing copy in this item (`marketing/` stays untouched until it ships).
    (creates drafts only, and none are created in production because nothing
    schedules the cron).
 2. **`feat/recurring-invoices-ui`** — route, list screen, sheet, entry points,
-   draft banner, hook, remaining i18n, the composer / `resolveFulfillmentDate` /
+   draft banner, hook, remaining i18n, **missed periods** (cron records
+   `missed`, second notification, `lib/recurring/missed.ts`, the `…/missed`
+   route, badge + chooser; no migration), the composer / `resolveFulfillmentDate` /
    NAV XML / export changes that switch off the issue-date fallback for
    recurring-origin drafts, the `fulfillment_date_required` guard, the stale
    issue date handling, **and the `vercel.json` cron registration**. Stacked on
    PR 1. It touches the issue path and the teljesítés rule → **owner tax/legal
    sign-off before merge**; the cron is registered only with that sign-off.
 
-## 10. Open questions for the owner (max 5)
+## 10. Owner decisions and open defaults
 
-1. **Catch-up:** v1 creates only the latest missed period and reports the rest
-   as skipped. OK, or should every missed period become its own draft?
-2. **Count semantics:** "12 alkalom" = 12 drafts created (paused periods do not
-   count). OK, or should it mean 12 calendar periods from the start date?
-3. **Notification channel:** in-app only in v1. Do you also want an e-mail when
-   a draft is ready? (v1 `sendEmail=false` decision of 2026-09-22 suggests no.)
-4. **Document types:** v1 allows normal invoices only. Should a díjbekérő
-   (proforma) also be allowed as a recurring template?
-5. **Editing content:** v1 changes the partner / lines of a template by
-   re-snapshotting from another invoice or draft. Is an inline line editor in
-   the sheet needed for v1, or can it wait?
+Answered by the owner on **2026-12-06**:
+
+1. **Catch-up — changed (2026-12-06).** Missed periods must not be skipped
+   silently: the user is told and chooses which missed periods get a draft.
+   *Interpretation built (correct it if wrong):* the latest due period is still
+   created automatically; each earlier one is recorded as `missed` with no
+   draft; the user gets a notification and a "Kimaradt alkalmak" badge, and
+   per period either creates a draft (counts toward the occurrence count) or
+   dismisses it (`skipped`). Nothing is pre-selected. See §2, §3.1, §3.2, §6.1.
+   *Variants the owner may prefer instead:* (a) the latest period also waits
+   for the user's choice — no automatic draft at all after an outage;
+   (b) missed periods expire after some time. Neither is built.
+2. **Count semantics — confirmed (2026-12-06).** "12 alkalom" = 12 drafts
+   created; paused periods do not count. A draft created for a missed period
+   counts; a dismissed one does not.
+3. **Notification channel — confirmed (2026-12-06).** In-app only, no e-mail
+   (also for the missed-periods notification).
+4. **Document types — confirmed (2026-12-06).** v1 templates are normal
+   invoices only; no díjbekérő.
+
+Not yet answered — the spec's recommended default is built and stays
+**"default pending owner sign-off"** (PR 2 is not merged and the cron is not
+registered without it, see §0 and §9):
+
+5. **Teljesítés date — default pending owner sign-off.** It must be entered by
+   hand before a recurring-origin draft can be issued
+   (`fulfillment_date_required` guard, §4). The system never derives it.
+6. **Stale issue date — default pending owner sign-off.** A recurring-origin
+   draft issued after its generation day gets `issue_date = today`; the due
+   date moves with it (`payment_term_days`), §4.
+7. **Editing content — default pending owner sign-off.** No inline line editor
+   in v1; partner / lines change by re-snapshotting from another invoice or
+   draft (`PATCH … sourceInvoiceId`).
