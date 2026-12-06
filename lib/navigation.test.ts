@@ -38,6 +38,7 @@ describe("routes", () => {
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {
     expect(routes.settingsAppearance).toBe("/settings/appearance");
     expect(routes.settingsNav).toBe("/settings/nav");
+    expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
   });
 

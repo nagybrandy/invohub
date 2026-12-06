@@ -30,6 +30,7 @@ export default {
     switchToDark: "Switch to dark mode",
     switchToLight: "Switch to light mode",
     settingsAppearance: "Language and appearance",
+    settingsData: "My data",
     settingsNav: "NAV",
     primaryNav: "Main navigation",
     secondaryNav: "More pages",
@@ -2132,10 +2133,28 @@ export default {
         description: "Interface language, light and dark mode.",
         lead: "The language and look of the interface.",
       },
+      data: {
+        title: "My data",
+        description: "Download all your data.",
+        lead: "Everything InvoHub stores about you in one file, under your GDPR right of access and data portability.",
+      },
       apiKeys: {
         title: "API keys",
         description: "External systems.",
         lead: "Only needed to connect an external system (e.g. a web shop).",
+      },
+    },
+    data: {
+      exportTitle: "Download my data",
+      exportHint:
+        "One JSON file with your profile, companies, clients, invoices (including drafts, storno and correction invoices), receipts and the rest of your stored data. It does not contain passwords, NAV technical-user credentials or API secrets. Up to 5 downloads per hour.",
+      download: "Download my data",
+      preparing: "Preparing your data…",
+      done: "Your data download has started.",
+      webOnly: "Downloading is only available in the web version for now.",
+      errors: {
+        exportFailed: "Could not download your data. Please try again later.",
+        rateLimited: "Too many downloads. You can request up to 5 per hour, please try again later.",
       },
     },
     company: {
