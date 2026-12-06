@@ -34,6 +34,7 @@ export function usePublicHeaderProps() {
     onLogin: () => router.push(routes.login),
     onPrimaryAction: () => router.push(isSignedIn ? routes.dashboard : routes.login),
     onOpenBlog: () => router.push(routes.blog),
+    onOpenPricing: () => router.push(routes.pricing),
   };
 }
 

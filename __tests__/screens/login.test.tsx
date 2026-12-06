@@ -7,8 +7,10 @@ import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
 const mockReplace = jest.fn();
+let mockSearchParams: { mode?: string } = {};
 jest.mock("expo-router", () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn() },
+  useLocalSearchParams: () => mockSearchParams,
 }));
 
 jest.mock("react-i18next", () => ({
@@ -202,6 +204,15 @@ describe("Login — post-auth company-profile redirect", () => {
 describe("Login — layout and mode switch", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSearchParams = {};
+  });
+
+  it("opens straight on the sign-up form for ?mode=signup (pricing page CTA)", async () => {
+    mockSearchParams = { mode: "signup" };
+    const tree = await renderLogin();
+    const text = allText(tree);
+    expect(text).toContain("auth.createAccount");
+    expect(text).toContain("signup-role-picker");
   });
 
   it("renders inside the auth layout with the sign-in copy and the forgot-password link", async () => {
