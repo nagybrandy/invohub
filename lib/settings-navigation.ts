@@ -9,6 +9,7 @@ import {
   Calculator,
   CreditCard,
   FileText,
+  Download,
   Globe,
   KeyRound,
   Mail,
@@ -29,6 +30,7 @@ export type SettingsNavKey =
   | "access"
   | "subscription"
   | "appearance"
+  | "data"
   | "apiKeys";
 
 export type SettingsNavItem = {
@@ -51,6 +53,7 @@ export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   { key: "access", href: routes.settingsAccess, path: "/settings/access", icon: Users, group: "main" },
   { key: "subscription", href: routes.settingsSubscription, path: "/settings/subscription", icon: CreditCard, group: "main" },
   { key: "appearance", href: routes.settingsAppearance, path: "/settings/appearance", icon: Globe, group: "main" },
+  { key: "data", href: routes.settingsData, path: "/settings/data", icon: Download, group: "main" },
   { key: "apiKeys", href: routes.settingsApiKeys, path: "/settings/api-keys", icon: KeyRound, group: "after" },
 ];
 

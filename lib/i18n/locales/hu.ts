@@ -30,6 +30,7 @@ export default {
     switchToDark: "Átváltás sötét módra",
     switchToLight: "Átváltás világos módra",
     settingsAppearance: "Nyelv és megjelenés",
+    settingsData: "Adataim",
     settingsNav: "NAV",
     primaryNav: "Fő navigáció",
     secondaryNav: "További oldalak",
@@ -2130,10 +2131,28 @@ export default {
         description: "Felület nyelve, világos és sötét mód.",
         lead: "A felület nyelve és kinézete.",
       },
+      data: {
+        title: "Adataim",
+        description: "Az összes adatod letöltése.",
+        lead: "Az InvoHubban tárolt adataid egy fájlban, a GDPR hozzáférési és adathordozhatósági jogod alapján.",
+      },
       apiKeys: {
         title: "API kulcsok",
         description: "Külső rendszerek.",
         lead: "Csak külső rendszer (pl. webshop) összekötéséhez kell.",
+      },
+    },
+    data: {
+      exportTitle: "Adataim letöltése",
+      exportHint:
+        "Egy JSON fájl a profilodról, cégeidről, partnereidről, számláidról (piszkozatokkal, stornóval és helyesbítővel), nyugtáidról és a többi tárolt adatodról. Jelszavakat, NAV technikai felhasználói adatokat és API titkokat nem tartalmaz. Óránként legfeljebb 5 letöltés.",
+      download: "Adataim letöltése",
+      preparing: "Az adatok összeállítása folyamatban…",
+      done: "Az adatok letöltése elindult.",
+      webOnly: "A letöltés egyelőre a webes változaton érhető el.",
+      errors: {
+        exportFailed: "Az adatok letöltése nem sikerült. Próbáld újra később.",
+        rateLimited: "Túl sok letöltés. Óránként legfeljebb 5 letöltés kérhető, próbáld újra később.",
       },
     },
     company: {
