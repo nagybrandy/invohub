@@ -84,6 +84,9 @@ describe("AppSidebar", () => {
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
     const rail = render({ collapsed: true });
     expect(rail.row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.expandSidebar");
+    // aria-expanded reaches the DOM (react-native-web does not derive it)
+    expect(row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(true);
+    expect(rail.row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(false);
     expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-invo" })).toHaveLength(0);
     expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
   });

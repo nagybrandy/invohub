@@ -123,6 +123,8 @@ export function AppSidebar({
       accessibilityRole="button"
       accessibilityLabel={t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")}
       accessibilityState={{ expanded: !collapsed }}
+      // react-native-web does not derive aria-expanded from the state.
+      aria-expanded={!collapsed}
       className="h-9 w-9 items-center justify-center rounded-control data-[hover=true]:bg-white/[0.11]"
     >
       <PanelLeft size={18} color={icons.onNavy} />

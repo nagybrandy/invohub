@@ -48,12 +48,35 @@ const RN_DOM_BLOCKLIST = new Set([
   "selectable",
 ]);
 
+/** accessibilityState keys that have a DOM `aria-*` equivalent. */
+const ARIA_STATE_KEYS = ["expanded", "checked", "selected", "disabled", "busy"] as const;
+
+/**
+ * Strips RN-only props and translates the ones that have a DOM equivalent:
+ * `testID` -> `data-testid`, `accessibilityRole` -> `role`,
+ * `accessibilityLabel` -> `aria-label`, `accessibilityState.*` -> `aria-*`.
+ * Explicit DOM props (`role`, `aria-*`, `data-testid`, `id`) always win.
+ */
 export function webDomProps<T extends RecordProps>(props: T): RecordProps {
   const safe: RecordProps = {};
   for (const [key, value] of Object.entries(props)) {
     if (RN_DOM_BLOCKLIST.has(key)) continue;
     if (key.startsWith("accessibility")) continue;
     safe[key] = value;
+  }
+  const p = props as RecordProps;
+  if (p.testID != null && safe["data-testid"] === undefined) safe["data-testid"] = p.testID;
+  if (p.nativeID != null && safe.id === undefined) safe.id = p.nativeID;
+  if (p.accessibilityRole != null && safe.role === undefined) safe.role = p.accessibilityRole;
+  if (p.accessibilityLabel != null && safe["aria-label"] === undefined) {
+    safe["aria-label"] = p.accessibilityLabel;
+  }
+  const state = p.accessibilityState;
+  if (state && typeof state === "object") {
+    for (const k of ARIA_STATE_KEYS) {
+      const v = (state as RecordProps)[k];
+      if (v !== undefined && safe[`aria-${k}`] === undefined) safe[`aria-${k}`] = v;
+    }
   }
   return safe;
 }
