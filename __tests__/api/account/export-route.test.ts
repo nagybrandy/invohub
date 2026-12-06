@@ -16,7 +16,7 @@ jest.mock("@/lib/account/data-export", () => ({
   exportFilename: () => "invohub-export-2026-12-06.json",
 }));
 
-import { GET } from "./export+api";
+import { GET } from "@/app/api/account/export+api";
 
 const req = () => new Request("http://localhost/api/account/export");
 
