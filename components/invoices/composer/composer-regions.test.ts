@@ -70,6 +70,20 @@ describe("composerRegions", () => {
     expect(r.missingForDraft).toEqual(["buyer", "line:l1"]);
   });
 
+  it("a recurring draft without a fulfilment date blocks issue, not draft", () => {
+    const r = composerRegions(
+      input({ clientName: "Acme", lineItems: [line({ description: "Munka" })], ...filledBuyer, fulfillmentDate: "", fulfillmentRequired: true })
+    );
+    expect(r.regions.fulfillmentDate.status).toBe("missing");
+    expect(r.missingForIssue).toContain("fulfillmentDate");
+    expect(r.missingForDraft).not.toContain("fulfillmentDate");
+  });
+
+  it("an ordinary invoice never blocks on the fulfilment date", () => {
+    const r = composerRegions(input({ fulfillmentDate: "" }));
+    expect(r.missingForIssue).not.toContain("fulfillmentDate");
+  });
+
   it("a buyer name without address is missing for issue but not for draft", () => {
     const r = composerRegions(input({ clientName: "Acme", lineItems: [line({ description: "Munka" })] }));
     expect(r.regions.buyer.status).toBe("missing");

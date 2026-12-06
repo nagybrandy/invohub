@@ -936,7 +936,7 @@ export const recurringInvoiceRun = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** The scheduled occurrence date, YYYY-MM-DD. */
     periodDate: text("period_date").notNull(),
-    /** created | skipped */
+    /** created | skipped (the user dismissed it) | missed (the cron did not run on it; waits for the user's decision) */
     status: text("status").notNull(),
     invoiceId: text("invoice_id").references(() => invoice.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),

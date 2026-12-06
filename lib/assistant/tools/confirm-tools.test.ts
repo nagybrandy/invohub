@@ -9,6 +9,8 @@ const mockCreateReceipt = jest.fn();
 const mockCompany = jest.fn();
 const mockCreatePending = jest.fn();
 
+const mockOrigin = jest.fn();
+jest.mock("@/lib/recurring/origin", () => ({ getRecurringOrigin: (...a: unknown[]) => mockOrigin(...a) }));
 jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/invoices/service", () => ({
   getInvoiceById: (...a: unknown[]) => mockGetInvoice(...a),
@@ -40,6 +42,7 @@ jest.mock("@/lib/dashboard/summary", () => ({ getDashboardSummaryFromDb: jest.fn
 jest.mock("@/lib/company/search", () => ({ searchHungarianCompanies: jest.fn() }));
 
 import { getTool } from "@/lib/assistant/registry";
+import { addDaysIso, todayBudapestIso } from "@/lib/dates/iso-day";
 
 const ctx = { userId: "acc-1", actorId: "me", conversationId: "conv-1" };
 const t = (name: string) => getTool(name)!;
@@ -56,6 +59,7 @@ const issued = (over: Record<string, unknown> = {}) => inv({ status: "unpaid", i
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOrigin.mockResolvedValue(null);
   mockCompany.mockResolvedValue({ navEnvironment: "demo" });
   mockCreatePending.mockResolvedValue({ id: "p1", expiresAt: "2026-12-04T10:10:00.000Z" });
   mockGetInvoice.mockResolvedValue(inv());
@@ -117,6 +121,33 @@ describe("issue_invoice", () => {
     mockGetInvoice.mockResolvedValueOnce(inv({ clientAddress: undefined }));
     expect(((await t("issue_invoice").execute({ id: "inv-1" }, ctx)) as any)).toMatchObject({ status: "needs_info", missing: ["buyerAddress"] });
     expect(mockCreatePending).not.toHaveBeenCalled();
+  });
+
+  describe("recurring-origin draft", () => {
+    const origin = { periodDate: "2026-11-30", templateId: "t1" };
+
+    it("needs the teljesítés date first and creates no pending action", async () => {
+      mockOrigin.mockResolvedValue(origin);
+      mockGetInvoice.mockResolvedValueOnce(inv({ fulfillmentDate: undefined }));
+      const out = (await t("issue_invoice").execute({ id: "inv-1" }, ctx)) as any;
+      expect(out).toMatchObject({ status: "needs_info", missing: ["fulfillmentDate"] });
+      expect(mockCreatePending).not.toHaveBeenCalled();
+    });
+
+    it("previews the reset issue date and the shifted due date on the card", async () => {
+      mockOrigin.mockResolvedValue(origin);
+      mockGetInvoice.mockResolvedValueOnce(inv({ issueDate: "2020-01-10", dueDate: "2020-01-18", fulfillmentDate: "2020-01-10" }));
+      const out = (await t("issue_invoice").execute({ id: "inv-1" }, ctx)) as any;
+      const today = todayBudapestIso();
+      expect(out.card.summary.dueDate).toBe(addDaysIso(today, 8));
+      expect(out.card.summary.dueDate).not.toBe("2020-01-18");
+    });
+
+    it("leaves an ordinary draft without a teljesítés date alone", async () => {
+      mockGetInvoice.mockResolvedValueOnce(inv({ fulfillmentDate: undefined }));
+      const out = (await t("issue_invoice").execute({ id: "inv-1" }, ctx)) as any;
+      expect(out.card.action).toBe("issue");
+    });
   });
 
   it("says plainly that a demo/test mode stays as configured: willSubmitToNav follows the company's mode", async () => {

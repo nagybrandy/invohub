@@ -70,6 +70,15 @@ export async function PATCH(
         422
       );
     }
+    if (result.reason === "fulfillment_date_required") {
+      return jsonApiResponse(
+        {
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
+        },
+        422
+      );
+    }
     if (result.reason === "plan_limit_reached") {
       return jsonApiResponse({ error: "Monthly document limit of the current plan reached.", code: "planLimitReached", limit: result.limit }, 402);
     }

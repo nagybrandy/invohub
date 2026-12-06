@@ -60,6 +60,15 @@ export async function POST(
           },
         };
       }
+      if (result.reason === "fulfillment_date_required") {
+        return {
+          status: 422,
+          body: {
+            error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+            code: "fulfillment_date_required",
+          },
+        };
+      }
       if (result.reason === "company_profile_incomplete") {
         return {
           status: 422,

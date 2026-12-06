@@ -53,7 +53,7 @@ import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
 import { sendInvoiceNotificationEmail } from "@/lib/invoices/send-invoice-email";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { PlanLimitReachedError } from "@/lib/billing/errors";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockGetInvoice = getInvoiceById as jest.MockedFunction<typeof getInvoiceById>;
@@ -122,6 +122,19 @@ describe("sendInvoiceNotificationEmail", () => {
     expect(result.code).toBe("companyProfileIncomplete");
     expect(result.missingFields).toEqual(["taxNumber", "address"]);
     expect(mockBuildPdf).not.toHaveBeenCalled();
+  });
+
+  it("returns fulfillment_date_required (no email, no NAV) for a recurring-origin draft without a teljesítés date", async () => {
+    const invoice = makeInvoice({ status: "draft", invoiceNumber: "", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new FulfillmentDateRequiredError());
+
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(result).toMatchObject({ ok: false, code: "fulfillment_date_required" });
+    expect(mockBuildPdf).not.toHaveBeenCalled();
+    expect(mockAutoSubmit).not.toHaveBeenCalled();
   });
 
   it("returns an invoiceFinalized failure (no email, no NAV) when a concurrent request finalized the draft first", async () => {

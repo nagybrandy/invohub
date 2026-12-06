@@ -2,7 +2,7 @@
 // Persistence for recurring-invoice templates. Every query is scoped by
 // `userId` (the billing account; requireSession already swaps the session
 // user to the selected account), so another account's template is "not found".
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { recurringInvoiceRun, recurringInvoiceTemplate } from "@/db/schema";
@@ -22,21 +22,15 @@ import {
   type UpdateInput,
 } from "@/lib/recurring/validate";
 
-type TemplateRow = typeof recurringInvoiceTemplate.$inferSelect;
+import { toTemplateDto, type RecurringTemplateDto, type RecurringTemplateRow as TemplateRow } from "@/lib/recurring/dto";
 
-/** What the API returns: the row without the owner id. */
-export type RecurringTemplateDto = Omit<TemplateRow, "userId">;
+export type { RecurringTemplateDto };
 
 export type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; status: 404 | 422; code: RecurringErrorCode | "notFound" };
 
 const fail = (status: 404 | 422, code: RecurringErrorCode | "notFound"): ServiceResult<never> => ({ ok: false, status, code });
-
-function toDto(row: TemplateRow): RecurringTemplateDto {
-  const { userId: _userId, ...rest } = row;
-  return rest;
-}
 
 function daysBetween(fromIso: string, toIso: string): number {
   const [fy, fm, fd] = fromIso.slice(0, 10).split("-").map(Number);
@@ -58,6 +52,34 @@ function snapshotFromInvoice(source: Invoice) {
   };
 }
 
+/** Period dates of the `missed` runs, grouped by template id (one query, not one per template). */
+async function loadMissedPeriods(
+  executor: Pick<DbTransaction, "select">,
+  userId: string,
+  templateIds: string[]
+): Promise<Map<string, string[]>> {
+  const byTemplate = new Map<string, string[]>();
+  if (templateIds.length === 0) return byTemplate;
+  const rows = await executor
+    .select({ templateId: recurringInvoiceRun.templateId, periodDate: recurringInvoiceRun.periodDate })
+    .from(recurringInvoiceRun)
+    .where(
+      and(
+        eq(recurringInvoiceRun.userId, userId),
+        eq(recurringInvoiceRun.status, "missed"),
+        inArray(recurringInvoiceRun.templateId, templateIds)
+      )
+    )
+    .orderBy(asc(recurringInvoiceRun.periodDate));
+  for (const r of rows ?? []) {
+    if (!r.templateId) continue;
+    const list = byTemplate.get(r.templateId) ?? [];
+    list.push(r.periodDate);
+    byTemplate.set(r.templateId, list);
+  }
+  return byTemplate;
+}
+
 export async function listTemplates(userId: string): Promise<RecurringTemplateDto[]> {
   const rows = await db
     .select()
@@ -68,7 +90,8 @@ export async function listTemplates(userId: string): Promise<RecurringTemplateDt
       asc(recurringInvoiceTemplate.nextRunDate),
       asc(recurringInvoiceTemplate.id)
     );
-  return rows.map(toDto);
+  const missed = await loadMissedPeriods(db, userId, rows.map((r) => r.id));
+  return rows.map((r) => toTemplateDto(r, missed.get(r.id)));
 }
 
 async function loadRow(userId: string, id: string): Promise<TemplateRow | null> {
@@ -81,10 +104,12 @@ async function loadRow(userId: string, id: string): Promise<TemplateRow | null> 
 
 export async function getTemplate(userId: string, id: string): Promise<RecurringTemplateDto | null> {
   const row = await loadRow(userId, id);
-  return row ? toDto(row) : null;
+  if (!row) return null;
+  const missed = await loadMissedPeriods(db, userId, [row.id]);
+  return toTemplateDto(row, missed.get(row.id));
 }
 
-/** The latest handled period (created or skipped) of a template, or null. */
+/** The latest handled period (created, skipped or missed) of a template, or null. */
 async function latestRunPeriod(executor: Pick<DbTransaction, "select">, templateId: string): Promise<string | null> {
   const [row] = await executor
     .select({ latest: sql<string | null>`max(${recurringInvoiceRun.periodDate})` })
@@ -141,7 +166,7 @@ export async function createTemplate(
       updatedAt: now,
     })
     .returning();
-  return { ok: true, value: toDto(row) };
+  return { ok: true, value: toTemplateDto(row) };
 }
 
 export async function updateTemplate(
@@ -236,7 +261,8 @@ export async function updateTemplate(
     .where(and(eq(recurringInvoiceTemplate.id, id), eq(recurringInvoiceTemplate.userId, userId)))
     .returning();
   if (!updated) return fail(404, "notFound");
-  return { ok: true, value: toDto(updated) } as ServiceResult<RecurringTemplateDto>;
+  const missed = await loadMissedPeriods(tx, userId, [updated.id]);
+  return { ok: true, value: toTemplateDto(updated, missed.get(updated.id)) } as ServiceResult<RecurringTemplateDto>;
   });
 }
 

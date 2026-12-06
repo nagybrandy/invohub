@@ -56,9 +56,9 @@ describe("GET /api/cron/recurring-invoices", () => {
     expect((await GET(req({ authorization: "Bearer s3cret" }))).status).toBe(200);
   });
 
-  it("is not scheduled in vercel.json (PR 2 registers it)", () => {
+  it("is scheduled daily at 04:00 UTC in vercel.json", () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const crons = require("../../../vercel.json").crons as { path: string }[];
-    expect(crons.map((c) => c.path)).not.toContain("/api/cron/recurring-invoices");
+    const crons = require("../../../vercel.json").crons as { path: string; schedule: string }[];
+    expect(crons).toContainEqual({ path: "/api/cron/recurring-invoices", schedule: "0 4 * * *" });
   });
 });

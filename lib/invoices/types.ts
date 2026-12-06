@@ -124,6 +124,12 @@ export interface Invoice {
    * through for the composer toast, the public v1 API strips it.
    */
   partnerAutoSave?: PartnerAutoSaveResult;
+  /**
+   * Transient (never persisted): set only by GET /api/invoices/[id] on a draft
+   * that a recurring schedule generated (lib/recurring/origin.ts). The composer
+   * switches the issue-date fallback off and shows the banner for these drafts.
+   */
+  recurringOrigin?: { periodDate: string; templateId: string | null };
 }
 
 export interface InvoiceTotals {

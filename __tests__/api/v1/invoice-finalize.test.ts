@@ -102,6 +102,14 @@ describe("POST /api/v1/invoices/[id]/finalize", () => {
     expect(body.missingFields).toEqual(["taxNumber", "address"]);
   });
 
+  it("returns 422 with code fulfillment_date_required for a recurring-origin draft", async () => {
+    authOk();
+    mockFinalize.mockResolvedValue({ ok: false, reason: "fulfillment_date_required" });
+    const response = await POST(req("inv-1"), params("inv-1"));
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("fulfillment_date_required");
+  });
+
   it("returns 422 with code buyerAddressMissing without allocating a number", async () => {
     authOk();
     mockFinalize.mockResolvedValue({ ok: false, reason: "buyer_address_missing" });

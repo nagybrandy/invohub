@@ -29,6 +29,11 @@ describe("routes", () => {
     expect(routes.admin).toBe("/admin");
   });
 
+  it("builds the recurring-invoices routes under Számlák", () => {
+    expect(routes.recurringInvoices).toBe("/invoices/recurring");
+    expect(routes.recurringMissed("t1")).toEqual({ pathname: "/invoices/recurring", params: { missed: "t1" } });
+  });
+
   it("builds the bank statement routes under Számlák", () => {
     expect(routes.bankStatement).toBe("/invoices/bank");
     expect(routes.bankReview).toBe("/invoices/bank/review");

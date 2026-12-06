@@ -22,6 +22,9 @@ import { hasBuyerAddress, type Invoice } from "@/lib/invoices/types";
 import { VAT_RATES } from "@/lib/invoices/vat";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
 import { calculateLineItemTotals } from "@/lib/receipts/calculations";
+import { todayBudapestIso } from "@/lib/dates/iso-day";
+import { applyRecurringIssueRules } from "@/lib/recurring/issue-rules";
+import { getRecurringOrigin } from "@/lib/recurring/origin";
 import { createReceipt, validateReceiptInput, type ReceiptInput } from "@/lib/receipts/service";
 
 type IdInput = { id: string };
@@ -50,10 +53,19 @@ export const issueInvoiceTool: AssistantTool<IdInput> = {
     if (inv.documentType !== "proforma" && !hasBuyerAddress(inv)) {
       return { status: "needs_info", missing: ["buyerAddress"], hint: "The buyer's name and address are required to issue. Tell the user to open the draft and add the address." };
     }
+    // A recurring-origin draft needs a hand-entered teljesítés date, and issuing
+    // resets a stale issue date (shifting the due date): show what will be issued.
+    let shown = inv;
+    if (await getRecurringOrigin(ctx.userId, inv.id)) {
+      if (!inv.fulfillmentDate?.trim()) {
+        return { status: "needs_info", missing: ["fulfillmentDate"], hint: "This draft came from a recurring invoice: the fulfilment date (teljesítés dátuma) is required to issue it. Ask the user to open the draft and enter it." };
+      }
+      shown = applyRecurringIssueRules(inv, todayBudapestIso());
+    }
     const nav = navInfo(await getCompanyByUserId(ctx.userId), inv.documentType);
     return preparePending({
       ctx, tool: "issue_invoice", input: { id }, state: invoiceState(inv, { nav }), action: "issue",
-      summary: invoiceSummary(inv, nav),
+      summary: invoiceSummary(shown, nav),
     });
   },
 

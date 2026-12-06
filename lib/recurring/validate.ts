@@ -182,3 +182,17 @@ export function parseUpdateInput(body: unknown): Validated<UpdateInput> {
   }
   return { ok: true, value: out };
 }
+
+export type MissedInput = { periodDates: string[]; action: "create" | "dismiss" };
+
+/** Body of POST /api/invoices/recurring/[id]/missed: 1-24 unique ISO dates and an action. */
+export function parseMissedInput(body: unknown): { ok: true; value: MissedInput } | { ok: false; code: "invalid_input" } {
+  const bad = { ok: false, code: "invalid_input" } as const;
+  if (!isObject(body)) return bad;
+  if (body.action !== "create" && body.action !== "dismiss") return bad;
+  const dates = body.periodDates;
+  if (!Array.isArray(dates) || dates.length < 1 || dates.length > 24) return bad;
+  if (!dates.every(isValidIsoDate)) return bad;
+  if (new Set(dates).size !== dates.length) return bad;
+  return { ok: true, value: { periodDates: [...dates], action: body.action } };
+}

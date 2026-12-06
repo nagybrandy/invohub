@@ -1,4 +1,4 @@
-import { parseCreateInput, parseUpdateInput, validateSchedule, validateSourceInvoice } from "@/lib/recurring/validate";
+import { parseCreateInput, parseMissedInput, parseUpdateInput, validateSchedule, validateSourceInvoice } from "@/lib/recurring/validate";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const TODAY = "2027-01-10";
@@ -62,5 +62,27 @@ describe("validateSourceInvoice", () => {
   it("rejects cancelled sources and sources without a partner", () => {
     expect(validateSourceInvoice(makeInvoice({ clientId: "c1", status: "cancelled" }))).toBe("sourceNotAllowed");
     expect(validateSourceInvoice(makeInvoice())).toBe("partnerRequired");
+  });
+});
+
+describe("parseMissedInput", () => {
+  const ok = { periodDates: ["2027-01-15"], action: "create" };
+  it("accepts 1-24 unique ISO dates and a known action", () => {
+    expect(parseMissedInput(ok)).toEqual({ ok: true, value: ok });
+    const many = Array.from({ length: 24 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`);
+    expect(parseMissedInput({ periodDates: many, action: "dismiss" }).ok).toBe(true);
+  });
+  it.each([
+    ["not an object", null],
+    ["empty list", { ...ok, periodDates: [] }],
+    ["25 dates", { ...ok, periodDates: Array.from({ length: 25 }, (_, i) => `2027-02-${String((i % 28) + 1).padStart(2, "0")}-${i}`) }],
+    ["duplicate", { ...ok, periodDates: ["2027-01-15", "2027-01-15"] }],
+    ["bad date", { ...ok, periodDates: ["2027-02-30"] }],
+    ["non-string date", { ...ok, periodDates: [20270115] }],
+    ["bad action", { ...ok, action: "delete" }],
+    ["missing action", { periodDates: ["2027-01-15"] }],
+    ["dates not an array", { ...ok, periodDates: "2027-01-15" }],
+  ])("rejects %s", (_n, body) => {
+    expect(parseMissedInput(body)).toEqual({ ok: false, code: "invalid_input" });
   });
 });

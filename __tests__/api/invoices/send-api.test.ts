@@ -115,6 +115,15 @@ describe("POST /api/invoices/[id]/send", () => {
     expect(body.code).toBe("noRecipient");
   });
 
+  it("returns 422 with code fulfillment_date_required", async () => {
+    mockSession.mockResolvedValue({ user: { id: "user-1" } } as never);
+    mockSend.mockResolvedValue({ ok: false, error: "The fulfillment date is required.", code: "fulfillment_date_required" });
+
+    const response = await POST(request(), { params: Promise.resolve({ id: "inv-1" }) });
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("fulfillment_date_required");
+  });
+
   it("returns 500 with code templateNotFound", async () => {
     mockSession.mockResolvedValue({ user: { id: "user-1" } } as never);
     mockSend.mockResolvedValue({ ok: false, error: "Invoice email template not found.", code: "templateNotFound" });

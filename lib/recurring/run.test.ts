@@ -71,7 +71,9 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
       const tx: RecurringTx = {
         async lockTemplate(id) {
           const t = state.templates.get(id);
-          return t ? { status: t.status, nextRunDate: t.nextRunDate } : null;
+          return t
+            ? { status: t.status, nextRunDate: t.nextRunDate, occurrencesCreated: t.occurrencesCreated, maxOccurrences: t.maxOccurrences }
+            : null;
         },
         async loadClient(_u, clientId) {
           if (opts.clients && opts.clients[clientId] === false) return null;
@@ -84,14 +86,17 @@ function makeStore(templates: DueTemplate[], opts: { clients?: Record<string, bo
           t.pausedReason = reason;
           undo.push(() => Object.assign(t, prev));
         },
-        async recordSkipped(id, _u, dates) {
+        async recordMissed(id, _u, dates) {
+          const inserted: string[] = [];
           for (const d of dates) {
             const key = `${id}:${d}`;
             if (!state.runs.has(key)) {
-              state.runs.set(key, { id: `r-${key}`, status: "skipped", periodDate: d });
+              state.runs.set(key, { id: `r-${key}`, status: "missed", periodDate: d });
               undo.push(() => state.runs.delete(key));
+              inserted.push(d);
             }
           }
+          return inserted;
         },
         async claimRun(id, _u, period) {
           const key = `${id}:${period}`;
@@ -211,19 +216,56 @@ describe("runRecurringInvoices", () => {
     expect(state.templates.get("t1")!.nextRunDate).toBe("2027-02-15");
   });
 
-  it("catch-up: creates only the latest missed period, records earlier ones as skipped", async () => {
+  it("catch-up: creates only the latest period, records earlier ones as missed (not skipped)", async () => {
     const { store, state } = makeStore([makeTemplate()]);
     const res = await runRecurringInvoices(new Date("2027-03-20T04:00:00Z"), { store });
-    expect(res.created).toBe(1);
+    expect(res).toMatchObject({ created: 1, missed: 2 });
+    expect(state.drafts).toHaveLength(1);
     expect(state.drafts[0].draft.issueDate).toBe("2027-03-20");
     const runs = [...state.runs.values()];
-    expect(runs.filter((r) => r.status === "skipped").map((r) => r.periodDate)).toEqual(["2027-01-15", "2027-02-15"]);
+    expect(runs.filter((r) => r.status === "missed").map((r) => r.periodDate)).toEqual(["2027-01-15", "2027-02-15"]);
+    expect(runs.filter((r) => r.status === "skipped")).toHaveLength(0);
+    expect(runs.filter((r) => r.status === "missed").every((r) => !r.invoiceId)).toBe(true);
     expect(runs.find((r) => r.status === "created")?.periodDate).toBe("2027-03-15");
     expect(state.templates.get("t1")!.nextRunDate).toBe("2027-04-15");
+    // the draft notification no longer mentions skipped periods
     expect(mockNotify).toHaveBeenCalledWith(
       "u1",
-      expect.objectContaining({ body: expect.stringContaining("recurringDraftBodySkipped") })
+      expect.objectContaining({
+        referenceKey: "recurring:t1:2027-03-15",
+        body: expect.not.stringContaining("Skipped"),
+      })
     );
+    // second notification for the missed periods
+    expect(mockNotify).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({
+        type: "recurring_draft",
+        referenceKey: "recurring-missed:t1:2027-02-15",
+        href: "/invoices/recurring?missed=t1",
+        title: expect.stringContaining("recurringMissedTitle"),
+        body: expect.stringMatching(/recurringMissedBody.*"count":2/),
+      })
+    );
+    expect(mockNotify).toHaveBeenCalledTimes(2);
+  });
+
+  it("no missed notification and missed=0 when nothing was missed", async () => {
+    const { store } = makeStore([makeTemplate()]);
+    const res = await runRecurringInvoices(NOW, { store });
+    expect(res.missed).toBe(0);
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-running the same day after a catch-up adds no rows and no notification", async () => {
+    const { store, state } = makeStore([makeTemplate()]);
+    const later = new Date("2027-03-20T04:00:00Z");
+    await runRecurringInvoices(later, { store });
+    mockNotify.mockClear();
+    const again = await runRecurringInvoices(later, { store });
+    expect(again).toMatchObject({ processed: 0, missed: 0 });
+    expect(state.runs.size).toBe(3);
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it("finishes the template after the last occurrence (count and end date)", async () => {
@@ -235,6 +277,19 @@ describe("runRecurringInvoices", () => {
     expect(b.state.templates.get("t1")).toMatchObject({ status: "finished", nextRunDate: null });
     // a finished template is never selected again
     expect((await runRecurringInvoices(new Date("2027-06-01T04:00:00Z"), { store: b.store })).processed).toBe(0);
+  });
+
+  it("uses the count under the row lock: a missed-period create that committed after selectDue still finishes the template at the max", async () => {
+    const { store, state } = makeStore([makeTemplate({ maxOccurrences: 2 })]);
+    const realSelect = store.selectDue;
+    store.selectDue = async (today, limit) => {
+      const rows = await realSelect(today, limit); // read with occurrencesCreated 0
+      state.templates.get("t1")!.occurrencesCreated = 1; // a missed-run create commits before the cron locks the row
+      return rows;
+    };
+    await runRecurringInvoices(NOW, { store });
+    expect(state.drafts).toHaveLength(1);
+    expect(state.templates.get("t1")).toMatchObject({ occurrencesCreated: 2, status: "finished", nextRunDate: null });
   });
 
   it("partner missing: pauses, notifies, counts as skipped not failed, no draft", async () => {

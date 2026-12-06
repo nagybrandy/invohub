@@ -822,3 +822,39 @@ describe("InvoiceComposer — monthly plan limit (subscription)", () => {
     expect(findByTestID(tree, "composer-readonly-correction")[0].props.disabled).toBeFalsy();
   });
 });
+
+describe("InvoiceComposer - draft created from a recurring invoice", () => {
+  const origin = { periodDate: "2026-11-30", templateId: "t1" };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCompany = COMPLETE_COMPANY;
+    mockUseIsDesktop.mockReturnValue(true);
+  });
+
+  it("shows the period banner and blocks finalizing while the fulfilment date is empty", async () => {
+    const invoice = makeInvoice({ id: "d1", status: "draft", fulfillmentDate: undefined, recurringOrigin: origin });
+    const tree = await renderComposer({ mode: "edit", invoice });
+
+    expect(findByTestID(tree, "composer-recurring-banner").length).toBeGreaterThan(0);
+    const [trigger] = findByTestID(tree, "composer-finalize-menu-trigger");
+    expect(trigger.props.disabled).toBe(true);
+    const [saveDraft] = findByTestID(tree, "composer-save-draft");
+    expect(saveDraft.props.disabled).toBeFalsy();
+  });
+
+  it("unblocks finalizing once the fulfilment date is on the draft", async () => {
+    const invoice = makeInvoice({ id: "d1", status: "draft", fulfillmentDate: "2026-11-30", recurringOrigin: origin });
+    const tree = await renderComposer({ mode: "edit", invoice });
+
+    expect(findByTestID(tree, "composer-recurring-banner").length).toBeGreaterThan(0);
+    const [trigger] = findByTestID(tree, "composer-finalize-menu-trigger");
+    expect(trigger.props.disabled).toBeFalsy();
+  });
+
+  it("shows no banner for an ordinary draft", async () => {
+    const invoice = makeInvoice({ id: "d2", status: "draft" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-recurring-banner")).toHaveLength(0);
+  });
+});

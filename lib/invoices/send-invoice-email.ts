@@ -10,7 +10,7 @@ import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { invoicePdfFilename } from "@/lib/invoices/generate-pdf";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { hasBuyerAddress, requiresCompleteBuyerAddress, type Invoice } from "@/lib/invoices/types";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
@@ -94,6 +94,13 @@ export async function sendInvoiceNotificationEmail(
           error: "Company profile is incomplete.",
           code: "companyProfileIncomplete",
           missingFields: error.missingFields,
+        };
+      }
+      if (error instanceof FulfillmentDateRequiredError) {
+        return {
+          ok: false,
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
         };
       }
       if (error instanceof InvoiceAlreadyFinalizedError) {

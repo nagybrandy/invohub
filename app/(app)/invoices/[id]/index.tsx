@@ -8,7 +8,7 @@ import * as React from "react";
 import { ActivityIndicator, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, FileEdit, Mail, Wallet, CheckCircle2 } from "lucide-react-native";
+import { Copy, Download, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoicePill, ChoicePillGroup } from "@/components/ui/choice-pill";
@@ -35,6 +35,8 @@ import { DangerZone } from "@/components/layout/DangerZone";
 import type { OverflowMenuItem } from "@/components/layout/OverflowMenu";
 import { AnchoredPopover } from "@/components/layout/AnchoredPopover";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { MakeRecurringSheet } from "@/components/recurring/MakeRecurringSheet";
+import { canMakeRecurring } from "@/lib/lists/invoice-menu";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch, ApiError, invoicePdfUrl } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/invoices/calculations";
@@ -107,6 +109,7 @@ export default function InvoiceDetailScreen() {
   const icons = useIconColors();
   const isDesktop = useIsDesktop();
   const [invoice, setInvoice] = React.useState<Invoice | null>(null);
+  const [recurringOpen, setRecurringOpen] = React.useState(false);
   const [links, setLinks] = React.useState<InvoiceLinks | null>(null);
   const [navSubmission, setNavSubmission] = React.useState<NavSubmissionRow | null>(null);
   const [exchangeRateReport, setExchangeRateReport] = React.useState<NavExchangeRateAuditReport>({
@@ -386,6 +389,9 @@ export default function InvoiceDetailScreen() {
 
   const overflowItems: OverflowMenuItem[] = [
     { label: t("invoices.list.duplicateAction"), icon: Copy, disabled: atPlanLimit, onPress: () => void handleDuplicate() },
+    ...(canMakeRecurring(invoice)
+      ? [{ label: t("recurring.makeRecurring"), icon: Repeat, onPress: () => setRecurringOpen(true) } satisfies OverflowMenuItem]
+      : []),
     {
       label: t("invoices.correction.action"),
       icon: FileEdit,
@@ -728,6 +734,7 @@ export default function InvoiceDetailScreen() {
           </DangerZone>
         ) : null}
       </VStack>
+      <MakeRecurringSheet invoice={recurringOpen ? invoice : null} onClose={() => setRecurringOpen(false)} />
     </ScreenLayout>
   );
 }
