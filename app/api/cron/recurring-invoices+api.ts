@@ -1,9 +1,7 @@
 // app/api/cron/recurring-invoices+api.ts
 // Auth + delegation only; the logic lives in lib/recurring/run.ts.
-// NOT registered in vercel.json in PR 1: generated drafts must not exist in
-// production until PR 2's issue guard (no teljesítés date, stale issue date)
-// has the owner's tax/legal sign-off. PR 2 adds
-// { "path": "/api/cron/recurring-invoices", "schedule": "0 4 * * *" }.
+// Registered in vercel.json ("0 4 * * *") by the PR that adds the issue guard
+// (no teljesítés date, stale issue date); that PR is owner-gated.
 import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { alertCronFailures } from "@/lib/monitoring/cron-alert";
 import { reportError } from "@/lib/monitoring/report-error";

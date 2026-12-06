@@ -30,7 +30,8 @@ export interface RecurringTx {
   lockTemplate(templateId: string): Promise<{ status: string; nextRunDate: string | null } | null>;
   loadClient(userId: string, clientId: string): Promise<DraftClient | null>;
   pauseTemplate(templateId: string, reason: "partner_missing", now: Date): Promise<void>;
-  recordSkipped(templateId: string, userId: string, periodDates: string[]): Promise<void>;
+  /** Records earlier due periods as `missed` runs; returns the dates actually inserted (existing rows are left alone). */
+  recordMissed(templateId: string, userId: string, periodDates: string[]): Promise<string[]>;
   /** Run id, or null when the (template, period) key already exists. */
   claimRun(templateId: string, userId: string, periodDate: string): Promise<string | null>;
   insertDraft(userId: string, draft: ReturnType<typeof buildDraftInvoice>, now: Date): Promise<void>;
@@ -53,6 +54,8 @@ export type RunResult = {
   processed: number;
   created: number;
   skipped: number;
+  /** Period rows recorded as `missed` in this run. */
+  missed: number;
   failed: number;
   truncated: boolean;
   /** Template ids only - fed to alertCronFailures, never returned by the route. */
@@ -73,7 +76,7 @@ export const DEFAULT_BUDGET_MS = 40_000;
 class StaleTemplateError extends Error {}
 
 type Outcome =
-  | { kind: "created"; draftId: string; period: string; skippedPeriods: number }
+  | { kind: "created"; draftId: string; period: string; missedPeriods: string[] }
   | { kind: "skipped" }
   | { kind: "partner_missing" };
 
@@ -103,7 +106,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
       return { kind: "partner_missing" };
     }
 
-    if (earlier.length > 0) await tx.recordSkipped(tpl.id, tpl.userId, earlier);
+    const missedPeriods = earlier.length > 0 ? await tx.recordMissed(tpl.id, tpl.userId, earlier) : [];
 
     const runId = await tx.claimRun(tpl.id, tpl.userId, period);
     if (!runId) {
@@ -119,6 +122,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
         { nextRunDate: next, status: next ? "active" : "finished", created: false },
         now
       );
+      // Missed rows stay recorded; the user decides about them.
       return { kind: "skipped" };
     }
 
@@ -138,7 +142,7 @@ async function processTemplate(store: RecurringStore, tpl: DueTemplate, today: s
       now
     );
     if (!advanced) throw new StaleTemplateError(); // rolls the draft back
-    return { kind: "created", draftId: draft.id, period, skippedPeriods: earlier.length };
+    return { kind: "created", draftId: draft.id, period, missedPeriods };
   });
 }
 
@@ -149,15 +153,23 @@ async function notify(tpl: DueTemplate, outcome: Outcome): Promise<void> {
         type: "recurring_draft",
         referenceKey: `recurring:${tpl.id}:${outcome.period}`,
         title: encodeNotificationText("notifications.content.recurringDraftTitle"),
-        body:
-          outcome.skippedPeriods > 0
-            ? encodeNotificationText("notifications.content.recurringDraftBodySkipped", {
-                clientName: tpl.clientName,
-                count: outcome.skippedPeriods,
-              })
-            : encodeNotificationText("notifications.content.recurringDraftBody", { clientName: tpl.clientName }),
+        body: encodeNotificationText("notifications.content.recurringDraftBody", { clientName: tpl.clientName }),
         href: `/invoices/${outcome.draftId}/edit`,
       });
+      if (outcome.missedPeriods.length > 0) {
+        // One notification per detection, not one per period. Only the id goes in the query string.
+        const latest = outcome.missedPeriods[outcome.missedPeriods.length - 1];
+        await createNotificationOnce(tpl.userId, {
+          type: "recurring_draft",
+          referenceKey: `recurring-missed:${tpl.id}:${latest}`,
+          title: encodeNotificationText("notifications.content.recurringMissedTitle"),
+          body: encodeNotificationText("notifications.content.recurringMissedBody", {
+            clientName: tpl.clientName,
+            count: outcome.missedPeriods.length,
+          }),
+          href: `/invoices/recurring?missed=${encodeURIComponent(tpl.id)}`,
+        });
+      }
     } else if (outcome.kind === "partner_missing") {
       await createNotificationOnce(tpl.userId, {
         type: "system",
@@ -177,7 +189,7 @@ export async function runRecurringInvoices(now: Date, options: RunOptions): Prom
   const { store, limit = DEFAULT_LIMIT, budgetMs = DEFAULT_BUDGET_MS, nowMs = Date.now } = options;
   const today = todayBudapestIso(now);
   const startedAt = nowMs();
-  const result: RunResult = { processed: 0, created: 0, skipped: 0, failed: 0, truncated: false, failures: [] };
+  const result: RunResult = { processed: 0, created: 0, skipped: 0, missed: 0, failed: 0, truncated: false, failures: [] };
 
   const due = await store.selectDue(today, limit);
   if (due.length >= limit) result.truncated = true;
@@ -190,7 +202,10 @@ export async function runRecurringInvoices(now: Date, options: RunOptions): Prom
     result.processed += 1;
     try {
       const outcome = await processTemplate(store, tpl, today, now);
-      if (outcome.kind === "created") result.created += 1;
+      if (outcome.kind === "created") {
+        result.created += 1;
+        result.missed += outcome.missedPeriods.length;
+      }
       else result.skipped += 1;
       await notify(tpl, outcome);
     } catch (error) {

@@ -24,3 +24,20 @@ describe("migration 0019_recurring-invoices", () => {
     expect(sql).toMatch(/"template_id" text,/);
   });
 });
+
+describe("missed runs need no migration", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fs = require("fs") as typeof import("fs");
+
+  it("has no migration beyond 0019 and no CHECK on run.status", () => {
+    const files = fs.readdirSync(join(process.cwd(), "drizzle")).filter((f: string) => f.endsWith(".sql")).sort();
+    expect(files[files.length - 1]).toBe("0019_recurring-invoices.sql");
+    const sql = readFileSync(join(process.cwd(), "drizzle", "0019_recurring-invoices.sql"), "utf8");
+    expect(sql).not.toMatch(/CHECK/i);
+  });
+
+  it("documents the missed status in the schema comment", () => {
+    const schema = readFileSync(join(process.cwd(), "db", "schema.ts"), "utf8");
+    expect(schema).toMatch(/created \| skipped[^\n]*\| missed/);
+  });
+});

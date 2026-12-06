@@ -32,9 +32,9 @@ function txFor(tx: DbTransaction): RecurringTx {
         .set({ status: "paused", pausedReason: reason, updatedAt: now })
         .where(eq(recurringInvoiceTemplate.id, templateId));
     },
-    async recordSkipped(templateId, userId, periodDates) {
-      if (periodDates.length === 0) return;
-      await tx
+    async recordMissed(templateId, userId, periodDates) {
+      if (periodDates.length === 0) return [];
+      const rows = await tx
         .insert(recurringInvoiceRun)
         .values(
           periodDates.map((periodDate) => ({
@@ -42,10 +42,12 @@ function txFor(tx: DbTransaction): RecurringTx {
             templateId,
             userId,
             periodDate,
-            status: "skipped",
+            status: "missed",
           }))
         )
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ periodDate: recurringInvoiceRun.periodDate });
+      return rows.map((r) => r.periodDate).sort();
     },
     async claimRun(templateId, userId, periodDate) {
       const id = createId();
