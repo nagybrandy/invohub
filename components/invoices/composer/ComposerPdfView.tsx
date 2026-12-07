@@ -91,6 +91,10 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
   const stageWidth = stage.measured ? stage.width : width;
   const scale = zoom ?? (phone ? Math.min(PAPER_MAX_SCALE, (stageWidth - areaPad * 2) / PAPER_DESIGN_WIDTH) : paperScaleForWidth(stageWidth));
   const [scrollX, setScrollX] = React.useState(0);
+  // While the paper is narrower than the stage it is centred (even grey margins).
+  const paperOuter = PAPER_DESIGN_WIDTH * scale + areaPad * 2;
+  const scrolls = scale * PAPER_DESIGN_WIDTH > stage.width && stage.measured;
+  const centerOffset = !scrolls && stage.measured ? Math.max(0, (stage.width - paperOuter) / 2) : 0;
 
   // What is asked of the server is exactly what the exact PDF and the save
   // path use: the draft invoice. A line without a description is not issued,
@@ -151,13 +155,14 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     if (!openId || presentation !== "popover") return null;
     const spot = hotspots.find((h) => h.id === openId);
     if (!spot) return null;
-    return popoverPosition({
+    const pos = popoverPosition({
       anchor: { x: spot.rect.x + areaPad - scrollX, y: spot.page * pageStride + spot.rect.y + areaPad, width: spot.rect.w, height: spot.rect.h },
       container: { x: 0, y: 0, width: PAPER_DESIGN_WIDTH * scale + areaPad * 2 },
       windowHeight: stackHeight,
       popover: { width: POPOVER_WIDTH, height: POPOVER_HEIGHT },
     });
-  }, [openId, presentation, hotspots, pageStride, stackHeight, scale, areaPad, scrollX]);
+    return { ...pos, left: pos.left + centerOffset };
+  }, [openId, presentation, hotspots, pageStride, stackHeight, scale, areaPad, scrollX, centerOffset]);
 
 
   // Web: scroll the popover into view and move focus into it (Esc / Kész
@@ -264,7 +269,6 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
 
   const addLineState = regions.regions.addLine?.status ?? "filled";
 
-
   const todo = (
     <Box className="gap-2 rounded-card border border-line bg-surface p-3" testID="composer-todo-rail" accessibilityLiveRegion="polite">
       <Heading className="text-sm font-semibold text-ink">{t("composer.todo.title")}</Heading>
@@ -305,42 +309,134 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
     </Button>
   );
 
+  // Editor chrome, not printed. Same ids / refs / testIDs as before, so the
+  // missing-chip jump, openRequest and the specs keep working.
+  const addLinks = (
+    <>
+      <RegionHotspot
+        ref={refFor("addLine")}
+        id="addLine"
+        inline
+        label={t("composer.region.label.addLine")}
+        status={addLineState}
+        stateText={addLineState === "filled" ? undefined : t(`composer.region.state.${addLineState}`)}
+        onPress={() => composer.addLineItem()}
+      >
+        <Text className="text-[13px] font-semibold text-primary">
+          + {t(phone ? "composer.pdf.addLineShort" : "composer.region.label.addLine")}
+        </Text>
+      </RegionHotspot>
+      {list && !notesOnPaper
+        ? (() => {
+            const state = regions.regions.notes ?? { status: "filled" as const };
+            return (
+              <RegionHotspot
+                key="notes"
+                ref={refFor("notes")}
+                id="notes"
+                inline
+                label={t("composer.pdf.emptyNotes")}
+                status={state.status}
+                stateText={state.status === "filled" ? undefined : t(`composer.region.state.${state.status}`)}
+                active={openId === "notes"}
+                onPress={() => open("notes")}
+              >
+                <Text className="text-[13px] font-semibold text-primary">+ {t("composer.pdf.addNoteShort")}</Text>
+              </RegionHotspot>
+            );
+          })()
+        : null}
+      <RegionHotspot
+        ref={refFor("dispatch")}
+        id="dispatch"
+        inline
+        label={t("composer.region.label.dispatch")}
+        status="filled"
+        active={openId === "dispatch"}
+        onPress={() => open("dispatch")}
+      >
+        <Text className="text-[13px] font-semibold text-primary">{t("composer.region.label.dispatch")}</Text>
+      </RegionHotspot>
+    </>
+  );
+
+  const viewTools = (
+    <>
+      <Box className="flex-row items-center gap-1">
+        <Button
+          variant="tertiary"
+          size="sm"
+          onPress={() => setZoom(Math.max(MIN_SCALE, scale - ZOOM_STEP))}
+          accessibilityLabel={t("composer.pdf.zoomOut")}
+          testID="composer-zoom-out"
+        >
+          <Minus size={16} color={icons.foreground} />
+        </Button>
+        <Text className="w-12 text-center text-[13px] tabular-nums text-ink">{Math.round(scale * 100)}%</Text>
+        <Button
+          variant="tertiary"
+          size="sm"
+          onPress={() => setZoom(Math.min(MAX_SCALE, scale + ZOOM_STEP))}
+          accessibilityLabel={t("composer.pdf.zoomIn")}
+          testID="composer-zoom-in"
+        >
+          <Plus size={16} color={icons.foreground} />
+        </Button>
+      </Box>
+      <Button
+        variant="secondary"
+        size="sm"
+        onPress={onOpenExactPdf}
+        accessibilityLabel={t("composer.pdf.openExactPdf")}
+        testID="composer-open-exact-pdf"
+      >
+        <ButtonText>{t(phone ? "composer.pdf.openExactPdfShort" : "composer.pdf.openExactPdf")}</ButtonText>
+      </Button>
+    </>
+  );
+
   return (
     <Box className={railBeside ? "flex-row items-start gap-6" : "gap-4"} testID="composer-pdf-view">
       <Box className="min-w-0 flex-1 gap-3" onLayout={stage.onLayout}>
-        {/* Stage toolbar */}
-        <Box className="flex-row flex-wrap items-center justify-between gap-2">
-          <Text className="w-full text-[13px] text-muted-ink">{t("composer.pdf.hint")}</Text>
-          <Box className="flex-row items-center gap-1">
-            <Button
-              variant="tertiary"
-              size="sm"
-              onPress={() => setZoom(Math.max(MIN_SCALE, scale - ZOOM_STEP))}
-              accessibilityLabel={t("composer.pdf.zoomOut")}
-              testID="composer-zoom-out"
+        {/* One toolbar above the paper: add links, then the view tools */}
+        <Box
+          role="toolbar"
+          accessibilityLabel={t("composer.pdf.toolbarLabel")}
+          testID="composer-pdf-toolbar"
+        >
+          {phone ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="items-center gap-2 px-4"
+              className="-mx-4"
+              testID="composer-pdf-toolbar-scroll"
             >
-              <Minus size={16} color={icons.foreground} />
-            </Button>
-            <Text className="w-12 text-center text-[13px] tabular-nums text-ink">{Math.round(scale * 100)}%</Text>
-            <Button
-              variant="tertiary"
-              size="sm"
-              onPress={() => setZoom(Math.min(MAX_SCALE, scale + ZOOM_STEP))}
-              accessibilityLabel={t("composer.pdf.zoomIn")}
-              testID="composer-zoom-in"
-            >
-              <Plus size={16} color={icons.foreground} />
-            </Button>
-            <Button variant="secondary" size="sm" onPress={onOpenExactPdf} testID="composer-open-exact-pdf">
-              <ButtonText>{t("composer.pdf.openExactPdf")}</ButtonText>
-            </Button>
-          </Box>
+              {addLinks}
+              {viewTools}
+            </ScrollView>
+          ) : (
+            <Box className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <Box className="flex-row items-center gap-2">{addLinks}</Box>
+              <Box className="flex-row items-center gap-2">{viewTools}</Box>
+            </Box>
+          )}
         </Box>
+        {railBeside ? null : (
+          <Text className={`${phone ? "text-xs" : "text-[13px] leading-[19px]"} text-muted-ink`} testID="composer-pdf-hint">
+            {t(phone ? "composer.pdf.hintShort" : "composer.pdf.hint")}
+          </Text>
+        )}
 
         {/* The paper: the real renderer's drawing, one A4 sheet per page */}
-        <View collapsable={false} className={`relative rounded-card bg-neutral-wash ${phone ? "p-1" : "p-3"}`}>
+        <View
+          collapsable={false}
+          className={`relative rounded-card bg-neutral-wash ${phone ? "p-1" : "p-3"} ${
+            scrolls ? "" : "items-center"
+          }`}
+        >
           <ScrollView
-            horizontal={scale * PAPER_DESIGN_WIDTH > stage.width && stage.measured}
+            horizontal={scrolls}
             contentContainerClassName="items-start"
             testID="composer-paper-scroll"
             onScroll={(event) => setScrollX(event.nativeEvent.contentOffset.x)}
@@ -405,39 +501,17 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
           ) : null}
         </View>
 
-        {/* Editor chrome: not printed */}
-        {list && !notesOnPaper
-          ? regionView("notes", undefined, undefined, undefined, (
-              <Text className="px-2 text-sm font-semibold text-primary">{t("composer.pdf.emptyNotes")}</Text>
-            ))
-          : null}
-
-        <RegionHotspot
-          ref={refFor("addLine")}
-          id="addLine"
-          label={t("composer.region.label.addLine")}
-          status={addLineState}
-          stateText={addLineState === "filled" ? undefined : t(`composer.region.state.${addLineState}`)}
-          onPress={() => composer.addLineItem()}
-        >
-          <Text className="px-2 text-sm font-semibold text-primary">+ {t("composer.region.label.addLine")}</Text>
-        </RegionHotspot>
-
-        <RegionHotspot
-          ref={refFor("dispatch")}
-          id="dispatch"
-          label={t("composer.region.label.dispatch")}
-          status="filled"
-          active={openId === "dispatch"}
-          onPress={() => open("dispatch")}
-        >
-          <Text className="px-2 text-sm font-semibold text-primary">{t("composer.region.label.dispatch")}</Text>
-        </RegionHotspot>
-
         {railBeside || phone ? null : todo}
       </Box>
 
-      {railBeside ? <Box className="w-[300px] shrink-0">{todo}</Box> : null}
+      {railBeside ? (
+        <Box className="sticky top-16 w-[300px] shrink-0 gap-3" testID="composer-pdf-rail">
+          {todo}
+          <Text className="text-[13px] leading-[19px] text-muted-ink" testID="composer-pdf-hint">
+            {t("composer.pdf.hint")}
+          </Text>
+        </Box>
+      ) : null}
 
       {presentation === "sheet" ? (
         <Sheet

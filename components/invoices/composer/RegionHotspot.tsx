@@ -41,6 +41,8 @@ export type RegionHotspotProps = {
   k?: number;
   /** A further rect of an id already shown: outline only, no badge / message / tag (they would repeat). */
   secondary?: boolean;
+  /** In-flow chrome only: a 36px chip inside a 44px hit area (the PDF view toolbar). */
+  inline?: boolean;
   onPress: () => void;
   children?: React.ReactNode;
 };
@@ -58,7 +60,7 @@ const K_REF = 1.22;
 const NO_SLOP: HitSlop = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(function RegionHotspot(
-  { id, testID, label, status, stateText, message, defaultTag, active = false, rect, slop = NO_SLOP, k = 1.3, secondary = false, onPress, children },
+  { id, testID, label, status, stateText, message, defaultTag, active = false, rect, slop = NO_SLOP, k = 1.3, secondary = false, inline = false, onPress, children },
   ref
 ) {
   const red = status === "missing" || status === "error";
@@ -116,6 +118,35 @@ export const RegionHotspot = React.forwardRef<unknown, RegionHotspotProps>(funct
         {message}
       </Text>
     ) : null;
+
+  if (!rect && inline) {
+    const chipOutline = red
+      ? OUTLINE[status]
+      : `border ${active ? "border-2 border-primary" : "border-line-strong"} bg-surface`;
+    return (
+      <Pressable
+        ref={ref as never}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibleName}
+        accessibilityHint={message}
+        testID={tid}
+        className="min-h-11 justify-center"
+      >
+        <Box className={`h-9 flex-row items-center gap-1.5 rounded-control px-3 ${chipOutline}`}>
+          {children}
+          {red ? (
+            <Box
+              className="h-4 w-4 items-center justify-center rounded-sm bg-[#B3261E]"
+              testID={`composer-region-badge-${id}`}
+            >
+              <Text className="text-[12px] font-bold leading-[14px] text-white">!</Text>
+            </Box>
+          ) : null}
+        </Box>
+      </Pressable>
+    );
+  }
 
   if (!rect) {
     // Editor chrome, in the page flow.

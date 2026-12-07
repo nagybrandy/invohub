@@ -546,10 +546,35 @@ describe("ComposerPdfView — 375px", () => {
 describe("ComposerPdfView — round 2 polish", () => {
   const text = (tree: TestRenderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
 
-  it("the hint takes its own full-width line so it cannot wrap word by word", () => {
-    const { tree } = render(makeComposer(), { width: 375 });
-    const hint = tree.root.findAll((n) => n.type === "Text" && n.props.children === "composer.pdf.hint")[0];
-    expect(hint.props.className).toContain("w-full");
+  it("the add links share one toolbar above the paper and still work", () => {
+    const c = makeComposer();
+    const { tree } = render(c);
+    const toolbar = find(tree, "composer-pdf-toolbar")[0];
+    const inside = (id: string) => toolbar.findAll((n) => n.props?.testID === id).length > 0;
+    expect(toolbar.props.role).toBe("toolbar");
+    for (const id of ["composer-region-addLine", "composer-region-notes", "composer-region-dispatch", "composer-zoom-in", "composer-open-exact-pdf"]) {
+      expect(inside(id)).toBe(true);
+    }
+    // the toolbar precedes the paper in the page flow
+    const json = JSON.stringify(tree.toJSON());
+    expect(json.indexOf("composer-pdf-toolbar")).toBeLessThan(json.indexOf("composer-paper-scroll"));
+    press(tree, "composer-region-addLine");
+    expect(c.addLineItem).toHaveBeenCalled();
+  });
+
+  it("the hint lives in the rail beside the paper, as one line on tablets, short on phones", () => {
+    const wide = render(makeComposer(), { width: 1440 });
+    const rail = find(wide.tree, "composer-pdf-rail")[0];
+    expect(rail.findAll((n) => n.props?.testID === "composer-pdf-hint").length).toBeGreaterThan(0);
+    expect(find(wide.tree, "composer-pdf-toolbar")[0].findAll((n) => n.props?.testID === "composer-pdf-hint")).toHaveLength(0);
+    const tablet = render(makeComposer(), { width: 900 });
+    expect(JSON.stringify(tablet.tree.toJSON())).toContain("composer.pdf.hint");
+    expect(find(tablet.tree, "composer-pdf-rail")).toHaveLength(0);
+    const phone = render(makeComposer(), { width: 375 });
+    const text = JSON.stringify(phone.tree.toJSON());
+    expect(text).toContain("composer.pdf.hintShort");
+    expect(text).toContain("composer.pdf.addLineShort");
+    expect(find(phone.tree, "composer-pdf-toolbar-scroll")).toHaveLength(1);
   });
 
   it("ALAP is a dotted underline plus a small tag drawn over the paper, never in its flow", () => {

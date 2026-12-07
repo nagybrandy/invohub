@@ -1390,6 +1390,11 @@ export default {
       fixCount: "A számla még nem állítható ki: {{count}} adatot javítani kell.",
     },
     pdf: {
+      toolbarLabel: "Számla eszközök",
+      addNoteShort: "Megjegyzés",
+      addLineShort: "Tétel",
+      openExactPdfShort: "Pontos PDF",
+      hintShort: "Koppints a számla egy részére a szerkesztéshez.",
       hint: "Kattints a számla bármelyik részére a szerkesztéséhez.",
       openExactPdf: "Pontos PDF megnyitása",
       zoomIn: "Nagyítás",

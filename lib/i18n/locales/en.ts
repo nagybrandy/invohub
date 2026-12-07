@@ -1391,6 +1391,11 @@ export default {
       fixCount: "The invoice cannot be issued yet: {{count}} to fix.",
     },
     pdf: {
+      toolbarLabel: "Invoice tools",
+      addNoteShort: "Note",
+      addLineShort: "Item",
+      openExactPdfShort: "Exact PDF",
+      hintShort: "Tap any part of the invoice to edit it.",
       hint: "Click any part of the invoice to edit it.",
       openExactPdf: "Open exact PDF",
       zoomIn: "Zoom in",
