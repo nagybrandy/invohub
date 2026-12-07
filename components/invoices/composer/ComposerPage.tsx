@@ -6,14 +6,16 @@
 // opens it as a 420px column beside the form, below that as a Sheet.
 import * as React from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions } from "react-native";
-import { FileText } from "lucide-react-native";
+import { ChevronLeft, FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { router } from "expo-router";
 import { Box } from "@/components/ui/box";
+import { Pressable } from "@/components/ui/pressable";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Sheet } from "@/components/ui/sheet";
-import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/Breadcrumb";
+import { Breadcrumb, parentBreadcrumb, type BreadcrumbItem } from "@/components/layout/Breadcrumb";
 import { previewPresentation } from "@/components/invoices/composer/composer-view";
 import { LAYOUT } from "@/lib/theme/layout";
 import { useIconColors } from "@/lib/theme/icon-colors";
@@ -22,6 +24,8 @@ import { type } from "@/lib/ui/type";
 export type ComposerPageProps = {
   breadcrumb: BreadcrumbItem[];
   title: string;
+  /** Shorter heading on phones ("Új számla"); `title` stays its accessible label. */
+  phoneTitle?: string;
   /** Small status text left of the preview button (unsaved / saved at). Hidden on phones. */
   status?: React.ReactNode;
   /**
@@ -46,6 +50,7 @@ export type ComposerPageProps = {
 export function ComposerPage({
   breadcrumb,
   title,
+  phoneTitle,
   status,
   headerActions,
   renderPreview,
@@ -64,6 +69,7 @@ export function ComposerPage({
   const [previewOpen, setPreviewOpen] = React.useState(() => presentation === "side");
   const side = presentation === "side";
   const phone = width <= LAYOUT.phoneMax;
+  const parent = parentBreadcrumb(breadcrumb);
   const hasPreview = Boolean(renderPreview);
   const closePreview = React.useCallback(() => setPreviewOpen(false), []);
 
@@ -85,14 +91,37 @@ export function ComposerPage({
           contentContainerClassName="w-full max-w-[1400px] pb-10"
           keyboardShouldPersistTaps="handled"
         >
-          <Box className="px-4 pt-4 tab:px-6">
-            <Breadcrumb items={breadcrumb} />
-          </Box>
+          {phone ? (
+            <Box />
+          ) : (
+            <Box className="px-4 pt-3 tab:px-6">
+              <Breadcrumb items={breadcrumb} />
+            </Box>
+          )}
 
-          <Box className="bg-canvas px-4 pb-3 pt-2 tab:px-6" testID="composer-action-bar">
+          <Box
+            className={`bg-canvas pb-2 pt-1 tab:px-6 ${phone ? "pl-1.5 pr-4" : "px-4"}`}
+            testID="composer-action-bar"
+          >
             <HStack className="min-h-[42px] items-center justify-between gap-3">
-              <Heading className={`${type.pageTitle} min-w-0 flex-1`} accessibilityRole="header" numberOfLines={phone ? 1 : undefined}>
-                {title}
+              {phone && parent ? (
+                <Pressable
+                  onPress={() => router.push(parent.href!)}
+                  accessibilityRole="link"
+                  accessibilityLabel={parent.label}
+                  testID="composer-back"
+                  className="h-11 w-11 shrink-0 items-center justify-center"
+                >
+                  <ChevronLeft size={22} color={icons.foreground} />
+                </Pressable>
+              ) : null}
+              <Heading
+                className={`${phone ? "text-xl font-bold text-ink" : type.pageTitle} min-w-0 flex-1`}
+                accessibilityRole="header"
+                accessibilityLabel={phone && phoneTitle ? title : undefined}
+                numberOfLines={phone ? 1 : undefined}
+              >
+                {phone ? (phoneTitle ?? title) : title}
               </Heading>
               <HStack className="shrink-0 items-center gap-3">
                 {status && !phone ? <Box>{status}</Box> : null}

@@ -450,6 +450,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     <ComposerPage
       breadcrumb={breadcrumbItems}
       title={title}
+      phoneTitle={t(mode === "edit" ? "composer.phoneTitle.edit" : "composer.phoneTitle.new")}
       status={
         <>
           {dirtyIndicator}

@@ -60,3 +60,54 @@ describe("ComposerPage — preview", () => {
     expect(tree.root.findAll((n) => n.props?.testID === "composer-side-preview")).toHaveLength(0);
   });
 });
+
+describe("ComposerPage — phone chrome", () => {
+  function renderWith(extra: Record<string, unknown> = {}) {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <ComposerPage
+          breadcrumb={[{ label: "Főoldal", href: "/dashboard" as never }, { label: "Számlák", href: "/invoices" as never }, { label: "Új" }]}
+          title="Új bizonylat kiállítása"
+          bottomBar={null}
+          {...extra}
+        >
+          {null}
+        </ComposerPage>,
+      );
+    });
+    return tree;
+  }
+  const byId = (tree: TestRenderer.ReactTestRenderer, id: string) =>
+    tree.root.findAll((n) => n.props?.testID === id && typeof n.type === "string");
+
+  it("phone: no breadcrumb row; a back button goes to the parent crumb", () => {
+    mockUseWindowDimensions.mockReturnValue({ width: 375, height: 800, scale: 1, fontScale: 1 });
+    const { router } = require("expo-router");
+    const tree = renderWith({ phoneTitle: "Új számla" });
+    expect(byId(tree, "breadcrumb-back")).toHaveLength(0);
+    const back = byId(tree, "composer-back")[0];
+    expect(back.props.accessibilityLabel).toBe("Számlák");
+    const pressable = tree.root.findAll((n) => n.props?.testID === "composer-back" && typeof n.props.onPress === "function")[0];
+    act(() => pressable.props.onPress());
+    expect(router.push).toHaveBeenCalledWith("/invoices");
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain("Új számla");
+  });
+
+  it("phone: the short title carries the full title as its accessible label", () => {
+    mockUseWindowDimensions.mockReturnValue({ width: 375, height: 800, scale: 1, fontScale: 1 });
+    const tree = renderWith({ phoneTitle: "Új számla" });
+    const heading = tree.root.findAll((n) => n.props?.accessibilityRole === "header" && n.props.accessibilityLabel === "Új bizonylat kiállítása");
+    expect(heading.length).toBeGreaterThan(0);
+  });
+
+  it("desktop: breadcrumb and the full title, no back button", () => {
+    mockUseWindowDimensions.mockReturnValue({ width: 1440, height: 900, scale: 1, fontScale: 1 });
+    const tree = renderWith({ phoneTitle: "Új számla" });
+    expect(byId(tree, "composer-back")).toHaveLength(0);
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain("Új bizonylat kiállítása");
+    expect(text).not.toContain("Új számla");
+  });
+});

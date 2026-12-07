@@ -1348,6 +1348,7 @@ export default {
     },
   },
   composer: {
+    phoneTitle: { new: "Új számla", edit: "Szerkesztés", receipt: "Új nyugta" },
     view: {
       pdf: "PDF nézet",
       table: "Táblázat",

@@ -1349,6 +1349,7 @@ export default {
     },
   },
   composer: {
+    phoneTitle: { new: "New invoice", edit: "Edit", receipt: "New receipt" },
     view: {
       pdf: "PDF view",
       table: "Table",

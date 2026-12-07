@@ -224,6 +224,7 @@ export default function NewReceiptScreen() {
         { label: t("receipts.new") },
       ]}
       title={t("composer.newReceiptTitle")}
+      phoneTitle={t("composer.phoneTitle.receipt")}
       bottomBar={
         <ComposerBottomBar
           net={detailed ? totals.netTotal : undefined}
