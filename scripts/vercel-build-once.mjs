@@ -16,7 +16,7 @@ if (shouldSkipBuild({ stamp, buildId, ready })) {
 }
 
 console.log(
-  `Running vercel-build (stamp ${stamp?.buildId ?? "none"}, deployment ${buildId ?? "none"}, dist ready ${ready})`,
+  `Running vercel-build:export (stamp ${stamp?.buildId ?? "none"}, deployment ${buildId ?? "none"}, dist ready ${ready})`,
 );
-const result = spawnSync("npm", ["run", "vercel-build"], { stdio: "inherit" });
+const result = spawnSync("npm", ["run", "vercel-build:export"], { stdio: "inherit" });
 process.exit(result.status ?? 1);

@@ -1,6 +1,7 @@
-// Lets the Vercel static build reuse the dist that @vercel/node already built
-// in the same deployment. @vercel/node runs package.json "vercel-build" before
-// it globs includeFiles, then the static build used to run it again.
+// A Vercel build runs package.json "vercel-build" twice (@vercel/node before
+// it globs includeFiles, then the static build). "vercel-build" is this guard;
+// the first run does the export ("vercel-build:export") and stamps dist, the
+// second sees the stamp for the same deployment and reuses dist.
 // Skips only on a positive match (same deployment id + complete dist); any
 // doubt falls back to a full build.
 const fs = require("fs");
