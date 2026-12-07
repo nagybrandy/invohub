@@ -12,10 +12,11 @@ jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   return new Proxy({}, { get: () => View });
 });
-jest.mock("@/components/invoices/InvoiceCard", () => {
+jest.mock("@/components/dashboard/RecentInvoiceRow", () => {
   const { View } = require("react-native");
-  return { InvoiceCard: ({ invoice }: { invoice: Invoice }) => <View testID={`card-${invoice.id}`} /> };
+  return { RecentInvoiceRow: ({ invoice }: { invoice: Invoice }) => <View testID={`card-${invoice.id}`} /> };
 });
+jest.mock("@/components/ui/card", () => require("@/__tests__/mocks/gluestack-ui"));
 let lastTableProps: Record<string, unknown> | null = null;
 jest.mock("@/components/invoices/InvoiceListTable", () => ({
   InvoiceListTable: (props: Record<string, unknown>) => {
@@ -37,7 +38,7 @@ function render(props: Partial<React.ComponentProps<typeof RecentInvoices>> = {}
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <RecentInvoices invoices={[]} onOpenInvoice={noop} onOpenAll={noop} onDelete={noop} {...props} />,
+      <RecentInvoices invoices={[]} onOpenInvoice={noop} onOpenAll={noop} {...props} />,
     );
   });
   return tree;
@@ -84,7 +85,7 @@ describe("RecentInvoices", () => {
     expect(JSON.stringify(tree.toJSON())).not.toContain("dashboard.table.noInvoices");
   });
 
-  it("renders a card per invoice on a narrow container", () => {
+  it("renders a two-line row per invoice on a narrow container (no kebab, no delete prop)", () => {
     const tree = render({ invoices: [{ id: "a" } as Invoice, { id: "b" } as Invoice] });
     expect(hosts(tree, "card-a")).toHaveLength(1);
     expect(hosts(tree, "card-b")).toHaveLength(1);

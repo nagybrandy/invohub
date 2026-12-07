@@ -24,7 +24,6 @@ import { OutstandingCard } from "@/components/dashboard/OutstandingCard";
 import { RecentInvoices } from "@/components/dashboard/RecentInvoices";
 import { UsageCard } from "@/components/billing/UsageCard";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
-import { apiFetch } from "@/lib/api/client";
 import { computeTodoSummary } from "@/lib/dashboard/todo-summary";
 import { formatAsOfDate, formatMonthLabel } from "@/lib/dashboard/period-labels";
 import { formatVatPeriodLabel } from "@/lib/dashboard/vat-period";
@@ -48,7 +47,7 @@ const CURRENCY = "HUF" as const;
 
 export default function DashboardScreen() {
   const { t, i18n } = useTranslation();
-  const { summary, draftCount, outstandingCount, loading, refresh } = useDashboardSummary();
+  const { summary, draftCount, outstandingCount, loading } = useDashboardSummary();
   const { needsReview: bankReviewCount } = useBankSummary();
   const { status: billingStatus } = useBillingStatus();
   const { width: windowWidth } = useWindowDimensions();
@@ -73,11 +72,6 @@ export default function DashboardScreen() {
 
   function openList(status: InvoiceStatus | "all" | NextActionTarget) {
     router.push(status === "all" ? routes.invoices : routes.invoicesFiltered(status));
-  }
-
-  async function handleDeleteInvoice(id: string) {
-    await apiFetch(`/api/invoices/${id}`, { method: "DELETE" });
-    await refresh();
   }
 
   // A minimal local toast — deliberately not components/ui/toast, which
@@ -170,7 +164,6 @@ export default function DashboardScreen() {
       loading={loading}
       onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
       onOpenAll={() => router.push(routes.invoices)}
-      onDelete={handleDeleteInvoice}
     />
   );
 

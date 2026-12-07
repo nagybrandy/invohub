@@ -11,7 +11,8 @@ import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { InvoiceCard } from "@/components/invoices/InvoiceCard";
+import { RecentInvoiceRow } from "@/components/dashboard/RecentInvoiceRow";
+import { Card } from "@/components/ui/card";
 import { InvoiceListTable } from "@/components/invoices/InvoiceListTable";
 import { LAYOUT } from "@/lib/theme/layout";
 import type { Invoice } from "@/lib/invoices/types";
@@ -23,10 +24,9 @@ export type RecentInvoicesProps = {
   loading?: boolean;
   onOpenInvoice: (id: string) => void;
   onOpenAll: () => void;
-  onDelete: (id: string) => void;
 };
 
-export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll, onDelete }: RecentInvoicesProps) {
+export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll }: RecentInvoicesProps) {
   const { t } = useTranslation();
   const { width, measured, onLayout } = useMeasuredWidth();
   // Cards until measured: a phone never flashes the wide table.
@@ -65,16 +65,16 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
         ) : invoices.length === 0 ? (
           <Box className="rounded-card bg-surface">{empty}</Box>
         ) : (
-          <VStack space="sm">
-            {invoices.map((invoice) => (
-              <InvoiceCard
+          <Card className="gap-0 overflow-hidden p-0">
+            {invoices.map((invoice, index) => (
+              <RecentInvoiceRow
                 key={invoice.id}
                 invoice={invoice}
-                onDelete={onDelete}
+                first={index === 0}
                 onPress={(inv) => onOpenInvoice(inv.id)}
               />
             ))}
-          </VStack>
+          </Card>
         )}
       </Box>
     </VStack>
