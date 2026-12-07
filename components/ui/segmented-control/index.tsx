@@ -29,6 +29,8 @@ export type SegmentedControlProps<T extends string = string> = {
   fullWidth?: boolean;
   /** Inset 1px seg-line outline, for use on a white card. */
   outlined?: boolean;
+  /** Shrink to the labels (no stretching, no 520px cap), e.g. a header view switch. */
+  fit?: boolean;
   accessibilityLabel?: string;
   testID?: string;
   className?: string;
@@ -80,6 +82,7 @@ export function SegmentedControl<T extends string = string>({
   size = "md",
   fullWidth = false,
   outlined = false,
+  fit = false,
   accessibilityLabel,
   testID = "segmented-control",
   className = "",
@@ -116,9 +119,10 @@ export function SegmentedControl<T extends string = string>({
 
   const small = size === "sm";
   const trackClass = [
-    "flex-row gap-1 bg-seg-track p-1 w-full",
+    "flex-row gap-1 bg-seg-track p-1",
+    fit ? "w-auto shrink-0 self-start" : "w-full",
     small ? "rounded-[10px]" : "rounded-xl",
-    fullWidth ? "" : "max-w-[520px]",
+    fullWidth || fit ? "" : "max-w-[520px]",
     outlined ? "border border-seg-line" : "",
     className,
   ]
@@ -136,7 +140,7 @@ export function SegmentedControl<T extends string = string>({
         const selected = index === selectedIndex;
         const disabled = Boolean(option.disabled);
         const segmentClass = [
-          "min-w-0 flex-1 items-center justify-center px-3",
+          fit ? "flex-none items-center justify-center px-3" : "min-w-0 flex-1 items-center justify-center px-3",
           small ? "min-h-[30px] rounded-[7px]" : "min-h-9 rounded-control",
           selected ? "bg-seg-active" : "data-[hover=true]:bg-seg-hover",
           disabled ? "opacity-[0.45]" : "",

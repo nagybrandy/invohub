@@ -1350,6 +1350,7 @@ export default {
       pdf: "PDF nézet",
       table: "Táblázat",
       switchLabel: "Számlaszerkesztő nézete",
+      pdfShort: "PDF",
     },
     region: {
       state: {

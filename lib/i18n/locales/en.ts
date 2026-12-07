@@ -1351,6 +1351,7 @@ export default {
       pdf: "PDF view",
       table: "Table",
       switchLabel: "Invoice editor view",
+      pdfShort: "PDF",
     },
     region: {
       state: {

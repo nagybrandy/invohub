@@ -112,4 +112,23 @@ describe("SegmentedControl", () => {
     expect(md.tree.root.findByProps({ testID: "segmented-control" }).props.className).toContain("max-w-[520px]");
     expect(md.seg("invoice").props.className).toContain("min-h-9");
   });
+
+  it("fit: track is as wide as its labels, never stretched", () => {
+    const { tree, seg } = render({ fit: true });
+    const track = tree.root.findByProps({ testID: "segmented-control" }).props.className as string;
+    expect(track).toContain("w-auto");
+    expect(track).toContain("shrink-0");
+    expect(track).not.toContain("w-full");
+    expect(track).not.toContain("max-w-[520px]");
+    expect(seg("invoice").props.className).toContain("flex-none");
+    expect(seg("invoice").props.className).not.toContain("flex-1");
+  });
+
+  it("default props keep the full-width track", () => {
+    const { tree, seg } = render();
+    const track = tree.root.findByProps({ testID: "segmented-control" }).props.className as string;
+    expect(track).toContain("w-full");
+    expect(track).toContain("max-w-[520px]");
+    expect(seg("invoice").props.className).toContain("flex-1");
+  });
 });

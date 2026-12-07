@@ -91,10 +91,10 @@ export function ComposerPage({
 
           <Box className="bg-canvas px-4 pb-3 pt-2 tab:px-6" testID="composer-action-bar">
             <HStack className="min-h-[42px] items-center justify-between gap-3">
-              <Heading className={`${type.pageTitle} min-w-0 flex-1`} accessibilityRole="header">
+              <Heading className={`${type.pageTitle} min-w-0 flex-1`} accessibilityRole="header" numberOfLines={phone ? 1 : undefined}>
                 {title}
               </Heading>
-              <HStack className="items-center gap-3">
+              <HStack className="shrink-0 items-center gap-3">
                 {status && !phone ? <Box>{status}</Box> : null}
                 {headerActions}
                 {hasPreview ? (
