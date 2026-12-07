@@ -9,6 +9,7 @@ jest.mock("@/lib/api/session", () => ({
 jest.mock("@/lib/assistant/run", () => ({ runAssistant: jest.fn() }));
 jest.mock("@/lib/assistant/store", () => ({
   loadHistory: jest.fn(),
+  recentUserMessages: jest.fn(async () => []),
   createConversation: jest.fn(),
   appendMessages: jest.fn(),
   logAction: jest.fn(),
@@ -265,21 +266,13 @@ describe("POST /api/assistant/chat with a confirmResult event (auto-continue)", 
     expect(mockRun).not.toHaveBeenCalled();
   });
 
-  it("409 after 3 auto-continues since the last typed message", async () => {
+  it("409 after 3 auto-continues since the last typed message, counted on the stored user rows", async () => {
     const ev = { role: "user", content: `${EVENT_PREFIX}x` };
-    const a = { role: "assistant", content: "ok" };
-    mockStore.loadHistory.mockResolvedValue([{ role: "user", content: "hi" }, a, ev, a, ev, a, ev, a]);
+    (mockStore as any).recentUserMessages.mockResolvedValue([{ role: "user", content: "hi" }, ev, ev, ev]);
     const res = await post({ conversationId: "conv-1", event });
+    expect((mockStore as any).recentUserMessages).toHaveBeenCalledWith("conv-1", 4);
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("auto_continue_limit");
-    expect(mockRun).not.toHaveBeenCalled();
-  });
-
-  it("409 when this confirm already continued once (no second model call for the same action)", async () => {
-    mockStore.loadHistory.mockResolvedValue([{ role: "user", content: "hi" }, { role: "user", content: `${line} (ref p1)` }]);
-    const res = await post({ conversationId: "conv-1", event });
-    expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("already_continued");
     expect(mockRun).not.toHaveBeenCalled();
   });
 

@@ -5,7 +5,8 @@ export const EVENT_PREFIX = "[event] ";
 /** Auto-continues allowed between two messages the user typed (or submitted). */
 export const MAX_AUTO_CONTINUES = 3;
 
-const EVENT_LINE_RE = /^\s*\[event\]/i;
+// Leading whitespace AND invisible format characters (zero-width space, BOM, ...) are skipped.
+const EVENT_LINE_RE = /^[\s\p{Cf}]*\[event\]/iu;
 export function isEventLine(content: unknown): boolean {
   return typeof content === "string" && EVENT_LINE_RE.test(content);
 }

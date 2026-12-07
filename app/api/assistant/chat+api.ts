@@ -5,7 +5,8 @@
 //   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed, cards, sources, disclaimer?, notice?, title? }
 //   POST -> { conversationId, event: { type: "confirmResult", pendingId } } -> same shape (auto-continue
 //           after a confirm card, spec §2.8). Client text is ignored: the model-visible line is composed
-//           from the stored pending-action row. Not executed / forged -> 409; > 3 in a row -> 409.
+//           from the stored pending-action row. Not executed / forged / already continued -> 409;
+//           more than 3 in a row -> 409.
 // Gates, in order: session -> kill switch/allow-list -> per-account rate limit ->
 // daily token budget -> input validation. The model never receives or supplies
 // a user id: scope is session.user.id (the active billing account).
@@ -17,9 +18,9 @@ import {
   isAssistantEnabledFor,
 } from "@/lib/assistant/config";
 import { getLiveAttachment } from "@/lib/assistant/attachments";
-import { MAX_AUTO_CONTINUES, alreadyContinued, countTrailingEvents, resolveConfirmEvent } from "@/lib/assistant/confirm-event";
+import { MAX_AUTO_CONTINUES, countTrailingEvents, resolveConfirmEvent } from "@/lib/assistant/confirm-event";
 import { runAssistant, type RunAttachment } from "@/lib/assistant/run";
-import { appendMessages, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
+import { appendMessages, createConversation, loadHistory, logAction, recentUserMessages, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 import { deriveConversationTitle } from "@/lib/assistant/title";
 
 const MAX_MESSAGE_CHARS = 4000;
@@ -109,10 +110,8 @@ async function continueAfterConfirm(
     }
     const history = await loadHistory(conversationId, userId, actorId);
     if (history === null) return jsonResponse({ error: "Conversation not found." }, 404);
-    if (alreadyContinued(history, pendingId)) {
-      return jsonResponse({ error: "Already continued.", code: "already_continued" }, 409);
-    }
-    if (countTrailingEvents(history) >= MAX_AUTO_CONTINUES) {
+    // Counted on the user rows themselves: tool traffic must not push old events out of view.
+    if (countTrailingEvents(await recentUserMessages(conversationId, MAX_AUTO_CONTINUES + 1)) >= MAX_AUTO_CONTINUES) {
       return jsonResponse({ error: "Waiting for the user.", code: "auto_continue_limit" }, 409);
     }
     const resolved = await resolveConfirmEvent({ userId, conversationId, pendingId });

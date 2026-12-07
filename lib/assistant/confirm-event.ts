@@ -10,7 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { assistantAction } from "@/db/schema";
 import type { ChatMessage } from "@/lib/assistant/openai-client";
-import { getPendingAction, type PendingRow } from "@/lib/assistant/pending";
+import { PENDING_TTL_MS, claimContinue, type PendingRow } from "@/lib/assistant/pending";
 
 export { EVENT_PREFIX, MAX_AUTO_CONTINUES, isEventLine } from "@/lib/assistant/event-line";
 import { EVENT_PREFIX, isEventLine } from "@/lib/assistant/event-line";
@@ -35,7 +35,7 @@ const TOKEN = /^[A-Za-z0-9_\-/.]{1,40}$/;
 
 /** Typed text: any line that would read as a server event gets a visible marker instead. */
 export function neutralizeEventLines(text: string): string {
-  return text.replace(/^(\s*)\[event\]/gim, "$1(typed) [evt]");
+  return text.replace(/^([\s\p{Cf}]*)\[event\]/gimu, "$1(typed) [evt]");
 }
 
 /** Events since the last user message that was not an event. */
@@ -82,14 +82,10 @@ export function composeConfirmEventLine(tool: string, result: unknown, pendingId
   return `${EVENT_PREFIX}The user pressed the button on the ${safeTool} card. Result: done.${summary ? ` ${summary}` : ""}${ref}`;
 }
 
-/** One auto-continue per executed action: true when this pending id already produced an event line. */
-export function alreadyContinued(history: ChatMessage[], pendingId: string): boolean {
-  const tag = refTag(pendingId);
-  return history.some((m) => m.role === "user" && isEventLine(m.content) && typeof m.content === "string" && m.content.endsWith(tag));
-}
 
 export type ConfirmEventDeps = {
-  getPending: (id: string, userId: string) => Promise<PendingRow | null>;
+  /** Atomic confirmed -> continued claim (see pending.ts claimContinue). */
+  claim: (id: string, userId: string, conversationId: string, since: Date) => Promise<PendingRow | null>;
   /** The audit row's result for this executed action (scoped to the account). */
   getResult: (pendingId: string, userId: string) => Promise<unknown>;
 };
@@ -104,19 +100,22 @@ async function getConfirmedResult(pendingId: string, userId: string): Promise<un
   return row?.result ?? null;
 }
 
-const defaultDeps: ConfirmEventDeps = { getPending: getPendingAction, getResult: getConfirmedResult };
+const defaultDeps: ConfirmEventDeps = { claim: claimContinue, getResult: getConfirmedResult };
 
 /**
- * The pending action must be this account's, belong to this conversation and
- * have been executed ("confirmed"). Anything else (missing, foreign, other
- * conversation, pending, cancelled, failed, expired) is `not_executed`.
+ * The pending action must be this account's, belong to this conversation, have been
+ * executed ("confirmed") within the last PENDING_TTL_MS, and not have continued before.
+ * The check is one atomic claim, so concurrent requests for the same action run the model
+ * once. Anything else (missing, foreign, other chat, pending, cancelled, failed, old,
+ * already continued) is `not_executed`.
  */
 export async function resolveConfirmEvent(
-  args: { userId: string; conversationId: string; pendingId: string },
+  args: { userId: string; conversationId: string; pendingId: string; now?: Date },
   deps: ConfirmEventDeps = defaultDeps,
 ): Promise<{ ok: true; line: string } | { ok: false; code: "not_executed" }> {
-  const row = await deps.getPending(args.pendingId, args.userId);
-  if (!row || row.conversationId !== args.conversationId || row.status !== "confirmed") return { ok: false, code: "not_executed" };
+  const since = new Date((args.now ?? new Date()).getTime() - PENDING_TTL_MS);
+  const row = await deps.claim(args.pendingId, args.userId, args.conversationId, since);
+  if (!row) return { ok: false, code: "not_executed" };
   const result = await deps.getResult(row.id, args.userId);
   return { ok: true, line: composeConfirmEventLine(row.tool, result, row.id) };
 }

@@ -65,6 +65,12 @@ describe("confirmPendingAction", () => {
     expect(deps.claim).not.toHaveBeenCalled();
   });
 
+  it("a click on an action that already continued is also a replay, not a second run", async () => {
+    const { commit, deps } = setup({ status: "continued" });
+    expect(await confirmPendingAction(args, deps)).toMatchObject({ ok: true, replayed: true });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it("rejects an expired action (and marks it expired) without running it", async () => {
     const { commit, deps } = setup({ expiresAt: new Date(NOW.getTime() - 1) });
     const out = await confirmPendingAction(args, deps);

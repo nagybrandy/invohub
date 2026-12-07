@@ -329,6 +329,55 @@ describe("useAssistant auto-continue after a confirm card", () => {
     expect(h.current.actions.p1.status).toBe("done");
   });
 
+  it("an answer that returns after the user switched chats is not added to the new chat", async () => {
+    const h = await inConversation();
+    let finish: (v: unknown) => void = () => {};
+    mockApiFetch
+      .mockResolvedValueOnce({ ok: true, tool: "t", result: {} })
+      .mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    let pending: Promise<void> = Promise.resolve();
+    await act(async () => {
+      pending = h.current.confirm("p1");
+    });
+    act(() => h.current.reset());
+    await act(async () => {
+      finish({ conversationId: "c1", reply: "késői" });
+      await pending;
+    });
+    expect(h.current.messages).toEqual([]);
+    expect(h.current.sending).toBe(false);
+  });
+
+  it("does not continue while a typed message is still being answered", async () => {
+    const h = await inConversation();
+    let finish: (v: unknown) => void = () => {};
+    mockApiFetch.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    let typed: Promise<void> = Promise.resolve();
+    await act(async () => {
+      typed = h.current.send("még");
+    });
+    mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "t", result: {} });
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    await act(async () => {
+      finish({ conversationId: "c1", reply: "ok" });
+      await typed;
+    });
+    expect(mockApiFetch.mock.calls.filter((c) => c[0] === "/api/assistant/chat" && JSON.parse(c[1].body).event)).toHaveLength(0);
+  });
+
+  it("a spent daily budget on a continue is shown", async () => {
+    const h = await inConversation();
+    mockApiFetch
+      .mockResolvedValueOnce({ ok: true, tool: "t", result: {} })
+      .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 429, code: "token_budget" }));
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    expect(h.current.error).toBe("token_budget");
+  });
+
   it("continues at most 3 times until the user types again", async () => {
     const h = await inConversation();
     for (const id of ["p1", "p2", "p3", "p4"]) {
