@@ -267,7 +267,7 @@ describe("AssistantComposer", () => {
       expect(onSend).toHaveBeenCalledWith("szia", undefined);
     });
 
-    it.each(["failed", "tooShort", "noSpeech", "rateLimited", "unavailable"])("error %s: translated error notice, dismissable", (code) => {
+    it.each(["failed", "tooShort", "noSpeech", "rateLimited", "budget", "unavailable"])("error %s: translated error notice, dismissable", (code) => {
       mockDictation.current = dictation({ state: "error", error: code });
       const { r } = render();
       expect(text(r)).toContain(`assistant.dictation.errors.${code}`);

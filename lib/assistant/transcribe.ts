@@ -20,12 +20,11 @@ export { DICTATION_MAX_MS };
 /** Same cap as a chat message. */
 export const TRANSCRIPT_MAX_CHARS = 4000;
 
-/** Accepted container types (MediaRecorder: Chrome/Firefox webm or ogg opus, Safari mp4/aac). */
+/** Accepted container types (MediaRecorder: Chrome/Firefox webm or ogg opus, Safari mp4). Each maps to a file extension OpenAI accepts. */
 const AUDIO_TYPES: Record<string, string> = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
   "audio/mp4": "mp4",
-  "audio/aac": "aac",
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
   "audio/x-m4a": "m4a",

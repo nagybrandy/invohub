@@ -12,7 +12,7 @@ export const DICTATION_MIN_MS = 700;
 export const DICTATION_BITS_PER_SECOND = 64_000;
 
 export type DictationState = "idle" | "listening" | "transcribing" | "denied" | "error";
-export type DictationError = "failed" | "tooShort" | "noSpeech" | "rateLimited" | "unavailable";
+export type DictationError = "failed" | "tooShort" | "noSpeech" | "rateLimited" | "budget" | "unavailable";
 
 export type Dictation = {
   /** False where recording is impossible (native v1, old browsers): the mic button is not rendered. */
@@ -59,6 +59,7 @@ export function formatClock(ms: number): string {
 
 export function dictationErrorOf(error: unknown): DictationError {
   if (error instanceof ApiError) {
+    if (error.code === "token_budget") return "budget";
     if (error.status === 429) return "rateLimited";
     if (error.status === 503) return "unavailable";
   }

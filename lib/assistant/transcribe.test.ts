@@ -24,7 +24,7 @@ describe("normalizeAudioType", () => {
   });
 
   it("rejects everything else", () => {
-    for (const t of [null, "", "application/json", "video/webm", "text/plain", "audio/x-evil", "image/png"]) {
+    for (const t of [null, "", "application/json", "video/webm", "text/plain", "audio/x-evil", "image/png", "audio/aac"]) {
       expect(normalizeAudioType(t)).toBeNull();
     }
   });

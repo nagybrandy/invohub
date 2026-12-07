@@ -1,5 +1,5 @@
 // POST /api/assistant/transcribe: session -> flag/allow-list (404) -> stt rate limit ->
-// daily token budget -> type allow-list -> size cap -> transcription. Nothing is stored but
+// type allow-list -> size cap -> daily token budget -> transcription. Nothing is stored but
 // the usage ledger and a metadata-only audit row.
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
@@ -112,7 +112,7 @@ describe("POST /api/assistant/transcribe", () => {
     expect(mockTranscribe).not.toHaveBeenCalled();
   });
 
-  it("413 when the declared length is over the cap, before reading the body", async () => {
+  it("413 when the declared length is over the cap", async () => {
     const res = await post(AUDIO, { headers: { "Content-Length": String(TRANSCRIBE_MAX_BYTES + 1) } });
     expect(res.status).toBe(413);
     expect((await res.json()).code).toBe("tooLarge");

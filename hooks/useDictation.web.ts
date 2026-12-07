@@ -25,12 +25,13 @@ type RecorderLike = {
   stop: () => void;
   ondataavailable: ((e: { data: Blob }) => void) | null;
   onstop: (() => void) | null;
+  onerror?: (() => void) | null;
 };
 type RecorderCtor = (new (stream: MediaStream, options: { mimeType: string; audioBitsPerSecond: number }) => RecorderLike) & {
   isTypeSupported?: (type: string) => boolean;
 };
 type Meter = {
-  ctx: { close?: () => Promise<void> | void };
+  ctx: { close?: () => Promise<void> | void; resume?: () => Promise<void> | void };
   source: { disconnect?: () => void };
   analyser: { getByteTimeDomainData: (arr: Uint8Array) => void };
   buf: Uint8Array;
@@ -43,6 +44,7 @@ type Session = {
   startedAt: number;
   durationMs: number;
   discard: boolean;
+  finished: boolean;
   tick?: ReturnType<typeof setInterval>;
   autoStop?: ReturnType<typeof setTimeout>;
   meter?: Meter;
@@ -73,11 +75,14 @@ function openMeter(stream: MediaStream): Meter | undefined {
       createMediaStreamSource: (s: MediaStream) => { connect: (n: unknown) => void; disconnect?: () => void };
       createAnalyser: () => { fftSize: number; getByteTimeDomainData: (arr: Uint8Array) => void };
       close?: () => Promise<void> | void;
+      resume?: () => Promise<void> | void;
     };
     const source = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     source.connect(analyser);
+    // Created after an await, so Safari may start it suspended.
+    void Promise.resolve(ctx.resume?.()).catch(() => {});
     return { ctx, source, analyser, buf: new Uint8Array(256) };
   } catch {
     return undefined;
@@ -119,6 +124,8 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
   const [level, setLevel] = React.useState(0);
 
   const session = React.useRef<Session | null>(null);
+  const stateRef = React.useRef<DictationState>("idle");
+  stateRef.current = state;
   const starting = React.useRef(false);
   const mounted = React.useRef(true);
   const onTextRef = React.useRef(onText);
@@ -147,7 +154,8 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
 
   const finish = React.useCallback(
     async (s: Session) => {
-      if (s.discard || !mounted.current) return;
+      if (s.finished || s.discard || !mounted.current) return;
+      s.finished = true;
       const blob = new Blob(s.chunks, { type: s.mime });
       if (s.durationMs < DICTATION_MIN_MS || blob.size === 0) return fail("tooShort");
       const params = new URLSearchParams();
@@ -179,12 +187,15 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
     s.durationMs = Math.min(Date.now() - s.startedAt, DICTATION_MAX_MS);
     setLevel(0);
     setState(discard ? "idle" : "transcribing");
-    // recorder.stop() flushes the last chunk and fires onstop -> finish().
+    const wasRecording = s.recorder.state !== "inactive";
+    // recorder.stop() flushes the last chunk and fires onstop -> finish(). A recorder that already
+    // stopped by itself fires no second onstop, so finish here.
     release(s);
-  }, []);
+    if (!wasRecording && !discard) void finish(s);
+  }, [finish]);
 
   const start = React.useCallback(async () => {
-    if (!supported || session.current || starting.current) return;
+    if (!supported || session.current || starting.current || stateRef.current === "transcribing") return;
     const mime = recorderMime();
     const Recorder = g.MediaRecorder;
     const getUserMedia = g.navigator?.mediaDevices?.getUserMedia?.bind(g.navigator.mediaDevices);
@@ -226,12 +237,25 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
       startedAt: Date.now(),
       durationMs: 0,
       discard: false,
+      finished: false,
       meter: openMeter(stream),
     };
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) s.chunks.push(e.data);
     };
-    recorder.onstop = () => void finish(s);
+    recorder.onstop = () => {
+      // The recorder can stop on its own (mic unplugged, permission revoked): settle like a stop.
+      if (session.current === s) end(false);
+      else void finish(s);
+    };
+    recorder.onerror = () => {
+      if (session.current !== s) return;
+      session.current = null;
+      s.discard = true;
+      release(s);
+      setLevel(0);
+      fail("failed");
+    };
     s.tick = setInterval(() => {
       if (session.current !== s) return;
       setElapsedMs(Math.min(Date.now() - s.startedAt, DICTATION_MAX_MS));
@@ -242,10 +266,17 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
     }, DICTATION_MAX_MS);
 
     session.current = s;
+    try {
+      recorder.start();
+    } catch {
+      session.current = null;
+      s.discard = true;
+      release(s);
+      return fail("failed");
+    }
     setElapsedMs(0);
     setLevel(0);
     setState("listening");
-    recorder.start();
   }, [supported, fail, finish, end]);
 
   const stop = React.useCallback(() => end(false), [end]);

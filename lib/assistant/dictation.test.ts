@@ -23,9 +23,9 @@ describe("formatClock", () => {
 });
 
 describe("dictationErrorOf", () => {
-  it("maps rate limit and budget to rateLimited, 503 to unavailable, everything else to failed", () => {
+  it("maps rate limit, budget and 503; everything else is failed", () => {
     expect(dictationErrorOf(new ApiError("x", 429, "rate_limited"))).toBe("rateLimited");
-    expect(dictationErrorOf(new ApiError("x", 429, "token_budget"))).toBe("rateLimited");
+    expect(dictationErrorOf(new ApiError("x", 429, "token_budget"))).toBe("budget");
     expect(dictationErrorOf(new ApiError("x", 503, "unavailable"))).toBe("unavailable");
     expect(dictationErrorOf(new ApiError("x", 413, "tooLarge"))).toBe("failed");
     expect(dictationErrorOf(new Error("network"))).toBe("failed");

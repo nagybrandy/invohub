@@ -16,6 +16,10 @@ const mockApiFetch = apiFetch as jest.Mock;
 class FakeRecorder {
   static instances: FakeRecorder[] = [];
   static isTypeSupported = jest.fn((t: string) => t.startsWith("audio/webm"));
+  /** Real browsers fire onstop asynchronously. */
+  static asyncStop = false;
+  static throwOnStart = false;
+  onerror: (() => void) | null = null;
   state: "inactive" | "recording" = "inactive";
   mimeType: string;
   options: { mimeType?: string; audioBitsPerSecond?: number };
@@ -27,13 +31,18 @@ class FakeRecorder {
     FakeRecorder.instances.push(this);
   }
   start() {
+    if (FakeRecorder.throwOnStart) throw new Error("start failed");
     this.state = "recording";
   }
   stop() {
     if (this.state === "inactive") return;
     this.state = "inactive";
-    this.ondataavailable?.({ data: new Blob([new Uint8Array(1000)], { type: this.mimeType }) });
-    this.onstop?.();
+    const fire = () => {
+      this.ondataavailable?.({ data: new Blob([new Uint8Array(1000)], { type: this.mimeType }) });
+      this.onstop?.();
+    };
+    if (FakeRecorder.asyncStop) setTimeout(fire, 0);
+    else fire();
   }
 }
 
@@ -72,6 +81,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.setSystemTime(new Date("2026-12-07T12:00:00Z"));
   FakeRecorder.instances = [];
+  FakeRecorder.asyncStop = false;
+  FakeRecorder.throwOnStart = false;
   track.stop.mockClear();
   getUserMedia.mockReset().mockResolvedValue(stream);
   mockApiFetch.mockReset().mockResolvedValue({ text: "Csinálj egy számlát" });
@@ -269,5 +280,67 @@ describe("useDictation (web)", () => {
     expect(ref.current!.level).toBeGreaterThan(0);
     act(() => ref.current!.cancel());
     expect(close).toHaveBeenCalled();
+  });
+  it("an asynchronous onstop (real browsers) still transcribes once", async () => {
+    FakeRecorder.asyncStop = true;
+    const { ref, onText } = renderHook();
+    await startRecording(ref);
+    act(() => void jest.advanceTimersByTime(2_000));
+    act(() => ref.current!.stop());
+    expect(ref.current!.state).toBe("transcribing");
+    act(() => void jest.advanceTimersByTime(1));
+    await flush();
+    expect(mockApiFetch).toHaveBeenCalledTimes(1);
+    expect(onText).toHaveBeenCalledTimes(1);
+    expect(ref.current!.state).toBe("idle");
+  });
+
+  it("a recorder that stops by itself (mic unplugged) settles and can record again", async () => {
+    const { ref, onText } = renderHook();
+    await startRecording(ref);
+    act(() => void jest.advanceTimersByTime(2_000));
+    act(() => FakeRecorder.instances[0].stop());
+    await flush();
+    expect(mockApiFetch).toHaveBeenCalledTimes(1);
+    expect(onText).toHaveBeenCalled();
+    expect(ref.current!.state).toBe("idle");
+    expect(track.stop).toHaveBeenCalled();
+    // No stale session: the 60 s timer does nothing and a new recording starts.
+    act(() => void jest.advanceTimersByTime(60_000));
+    await flush();
+    expect(mockApiFetch).toHaveBeenCalledTimes(1);
+    await startRecording(ref);
+    expect(ref.current!.state).toBe("listening");
+  });
+
+  it("a recorder error releases the mic and shows failed", async () => {
+    const { ref } = renderHook();
+    await startRecording(ref);
+    act(() => FakeRecorder.instances[0].onerror!());
+    expect(ref.current!.state).toBe("error");
+    expect(ref.current!.error).toBe("failed");
+    expect(track.stop).toHaveBeenCalled();
+    await startRecording(ref);
+    expect(ref.current!.state).toBe("listening");
+  });
+
+  it("a recorder that cannot start releases the mic and shows failed", async () => {
+    FakeRecorder.throwOnStart = true;
+    const { ref } = renderHook();
+    await startRecording(ref);
+    expect(ref.current!.state).toBe("error");
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("start does nothing while a transcript is in flight", async () => {
+    mockApiFetch.mockReturnValue(new Promise(() => {}));
+    const { ref } = renderHook();
+    await startRecording(ref);
+    act(() => void jest.advanceTimersByTime(2_000));
+    act(() => ref.current!.stop());
+    await flush();
+    await startRecording(ref);
+    expect(ref.current!.state).toBe("transcribing");
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
   });
 });

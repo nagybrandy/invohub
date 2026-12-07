@@ -195,7 +195,6 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
         {listening ? (
           <HStack
             testID="assistant-dictation-listening"
-            accessibilityLiveRegion="polite"
             className="h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-err bg-err-wash pl-3 pr-1"
           >
             <Box className="h-2 w-2 rounded-full bg-err" />
