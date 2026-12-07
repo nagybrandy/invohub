@@ -128,6 +128,76 @@ describe("create_invoice_draft: asks back instead of guessing", () => {
   });
 });
 
+describe("create_invoice_draft: a new private-person buyer (no tax number)", () => {
+  const gödöllő = { clientZipCode: "2100", clientCity: "Gödöllő", clientAddress: "Szent János utca 14/b" };
+
+  it("creates the draft from name + address, with no tax number and no partner-create step", async () => {
+    mockListClients.mockResolvedValue([]);
+    const out = (await create().execute(
+      { clientName: "Nagy Bendegúz", clientType: "private_person", ...gödöllő, lineItems: [line] },
+      ctx,
+    )) as any;
+    expect(out.status).toBe("created");
+    const [, body] = mockCreate.mock.calls[0];
+    expect(body).toMatchObject({
+      status: "draft",
+      clientName: "Nagy Bendegúz",
+      clientZipCode: "2100",
+      clientCity: "Gödöllő",
+      clientAddress: "Szent János utca 14/b",
+      clientCountry: "HU",
+    });
+    expect(body.clientTaxNumber).toBeUndefined();
+  });
+
+  it("asks for the address (all parts at once) when a private buyer has none", async () => {
+    mockListClients.mockResolvedValue([]);
+    const out = (await create().execute(
+      { clientName: "Nagy Bendegúz", clientType: "private_person", lineItems: [line] },
+      ctx,
+    )) as any;
+    expect(out).toMatchObject({ status: "needs_info" });
+    expect(out.missing).toEqual(expect.arrayContaining(["clientZipCode", "clientCity", "clientAddress"]));
+    expect(out.missing).not.toContain("clientTaxNumber");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a tax number on a private person (it would change how NAV sees the buyer)", async () => {
+    mockListClients.mockResolvedValue([]);
+    const out = (await create().execute(
+      { clientName: "Nagy Bendegúz", clientType: "private_person", clientTaxNumber: "12345678-1-23", ...gödöllő, lineItems: [line] },
+      ctx,
+    )) as any;
+    expect(out.status).toBe("error");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("still needs a tax number for a new company, and says how to mark a private person", async () => {
+    mockListClients.mockResolvedValue([]);
+    const out = (await create().execute(
+      { clientName: "Ismeretlen Kft.", clientType: "company", ...gödöllő, lineItems: [line] },
+      ctx,
+    )) as any;
+    expect(out).toMatchObject({ status: "needs_info", missing: ["clientTaxNumber"] });
+    expect(out.hint).toMatch(/private_person/);
+  });
+
+  it("reports every missing fact in one answer so the user is asked once", async () => {
+    mockListClients.mockResolvedValue([]);
+    mockGetCompany.mockResolvedValue({ vatExempt: false, defaultPaymentTermDays: null });
+    const out = (await create().execute({ clientName: "Nagy Bendegúz", clientType: "private_person" }, ctx)) as any;
+    expect(out.status).toBe("needs_info");
+    expect(out.missing).toEqual(expect.arrayContaining(["clientAddress", "lineItems", "dueDate"]));
+    expect(out.hint).toMatch(/one message/i);
+  });
+
+  it("a saved partner is still used as-is, whatever clientType says", async () => {
+    const out = (await create().execute({ clientName: "DigitalConto Kft.", clientType: "private_person", lineItems: [line] }, ctx)) as any;
+    expect(out.status).toBe("created");
+    expect(mockCreate.mock.calls[0][1]).toMatchObject({ clientTaxNumber: "12345678-1-23", clientCity: "Budapest" });
+  });
+});
+
 describe("create_invoice_draft: due date is asked, not assumed", () => {
   it("asks for the due date when no dueDate, no dueInDays and no company default exist", async () => {
     mockGetCompany.mockResolvedValue({ vatExempt: false });
