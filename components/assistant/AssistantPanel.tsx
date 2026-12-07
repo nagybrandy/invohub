@@ -13,6 +13,7 @@ import { SourceCard } from "@/components/assistant/SourceCard";
 import { ThinkingRow } from "@/components/assistant/ThinkingRow";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
 import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
+import { InvoiceFormCard } from "@/components/assistant/cards/InvoiceFormCard";
 import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
 import { LinkCard } from "@/components/assistant/cards/LinkCard";
 import { LookPreviewCard } from "@/components/assistant/cards/LookPreviewCard";
@@ -25,7 +26,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import type { useAssistant } from "@/hooks/useAssistant";
-import type { AssistantCard, ChoiceOption, SecureFormKind } from "@/lib/assistant/cards";
+import type { AssistantCard, ChoiceOption, InvoiceFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import { openLookPreview } from "@/lib/assistant/open-look-preview";
 import type { SecureResult } from "@/lib/assistant/secure-update";
 import { routes } from "@/lib/navigation";
@@ -63,11 +64,26 @@ export type AssistantPanelProps = {
 export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPanelProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const { messages, sending, error, send, retry, actions, confirm, cancel } = assistant;
+  const { messages, sending, error, send, retry, actions, confirm, cancel, forms = {}, submitForm } = assistant;
   const scrollRef = React.useRef<ScrollView>(null);
   const [chosen, setChosen] = React.useState<Record<string, string>>({});
 
   const scrollToEnd = React.useCallback(() => scrollRef.current?.scrollToEnd?.({ animated: true }), []);
+
+  // Where the transcript and each message sit inside the scroll content (onLayout).
+  const transcriptY = React.useRef(0);
+  const messageY = React.useRef<Record<number, number>>({});
+  const pendingReveal = React.useRef<number | null>(null);
+  // Brings a message's top into view (a form opens at its fields, not at its buttons).
+  const revealMessage = React.useCallback((index: number) => {
+    const y = messageY.current[index];
+    if (y === undefined) {
+      pendingReveal.current = index;
+      return;
+    }
+    pendingReveal.current = null;
+    scrollRef.current?.scrollTo?.({ y: Math.max(0, transcriptY.current + y - 8), animated: true });
+  }, []);
 
   function openDraft(id: string) {
     router.push(routes.invoiceEdit(id));
@@ -94,8 +110,45 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
     void send(`[secure update] kind=${kind} result=${result}`, { display: t(`assistant.secure.result.${result}`) });
   }
 
-  function renderCard(card: AssistantCard, key: string, isLatest: boolean) {
+  // A form is answered once a later message carries its submission; only the LATEST
+  // unanswered form (last message of the chat) is editable, older ones collapse.
+  const submissions = new Map<string, InvoiceFormValues>();
+  for (const m of messages) if (m.formSubmit) submissions.set(m.formSubmit.formId, m.formSubmit.values);
+
+  const lastIndex = messages.length - 1;
+  const latestHasLiveForm = (messages[lastIndex]?.cards ?? []).some((c) => c.type === "form" && !submissions.has(c.formId));
+
+  // Follow the transcript only when a message arrives or the thinking row changes.
+  // Content growing inside a message (a form's error lines) must not drag the view
+  // to the bottom: it would hide the errors and undo the focus on the first field.
+  const followKey = React.useRef("");
+  function onContentSizeChange() {
+    const key = `${messages.length}:${sending ? 1 : 0}`;
+    if (key === followKey.current) return;
+    followKey.current = key;
+    if (latestHasLiveForm && !sending) revealMessage(lastIndex);
+    else scrollToEnd();
+  }
+
+  function renderCard(card: AssistantCard, key: string, isLatest: boolean, messageIndex: number) {
     switch (card.type) {
+      case "form": {
+        const answered = submissions.has(card.formId);
+        const state = forms[card.formId];
+        return (
+          <InvoiceFormCard
+            key={key}
+            card={card}
+            mode={answered ? "answered" : isLatest ? "live" : "superseded"}
+            submittedValues={submissions.get(card.formId)}
+            busy={state?.status === "busy"}
+            serverErrors={state?.errors ?? (state?.code ? [{ path: "", code: "rejected" }] : null)}
+            onSubmit={(values) => void submitForm?.(card, values)}
+            onInvalid={() => revealMessage(messageIndex)}
+            onOpenSettings={() => openRoute(routes.settingsBilling as string)}
+          />
+        );
+      }
       case "draft":
         return <InvoiceDraftCard key={key} card={card} onOpen={openDraft} />;
       case "confirm": {
@@ -143,10 +196,10 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
       testID="assistant-scroll"
       className="min-h-0 flex-1"
       keyboardShouldPersistTaps="handled"
-      onContentSizeChange={scrollToEnd}
+      onContentSizeChange={onContentSizeChange}
       contentContainerClassName="gap-3 px-[18px] py-4 phone:px-3.5 phone:py-3"
     >
-      <VStack className="gap-3" testID="assistant-transcript">
+      <VStack className="gap-3" testID="assistant-transcript" onLayout={(e) => { transcriptY.current = e.nativeEvent.layout.y; }}>
         {empty ? (
           <VStack className="gap-3" testID="assistant-panel-body">
             <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
@@ -174,12 +227,28 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
         {messages.map((m, i) => {
           const trail = [...new Set((m.toolsUsed ?? []).filter((tool) => TRAIL_TOOLS.has(tool)))];
           return (
-            <VStack key={i} className="gap-2">
-              {m.content.trim() !== "" || m.attachment || m.notice ? (
+            <VStack
+              key={i}
+              className="gap-2"
+              testID={`assistant-message-${i}`}
+              onLayout={(e) => {
+                messageY.current[i] = e.nativeEvent.layout.y;
+                if (pendingReveal.current === i) revealMessage(i);
+              }}
+            >
+              {m.content.trim() !== "" || m.attachment || m.notice || m.formSubmit ? (
                 <MessageBubble
                   role={m.role}
                   // A fixed server notice (no FAQ match / FAQ unavailable) replaces model text.
-                  text={m.notice ? t(`assistant.faq.${m.notice}`) : m.content}
+                  text={
+                    m.formSubmit
+                      ? t("assistant.form.submitted")
+                      : m.notice === "formDraftCreated"
+                        ? t("assistant.form.draftCreated")
+                        : m.notice
+                          ? t(`assistant.faq.${m.notice}`)
+                          : m.content
+                  }
                   attachment={m.attachment}
                   previewUri={m.attachment ? logoUris?.[m.attachment.id] : undefined}
                 />
@@ -195,7 +264,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
               {m.sources?.length || m.disclaimer ? <SourceCard sources={m.sources ?? []} disclaimer={m.disclaimer} /> : null}
               {(m.cards ?? []).map((card, c) => (
                 <Box key={`${i}-${c}`} className="self-stretch">
-                  {renderCard(card, `${i}-${c}`, i === messages.length - 1)}
+                  {renderCard(card, `${i}-${c}`, i === messages.length - 1, i)}
                 </Box>
               ))}
             </VStack>

@@ -70,6 +70,12 @@ export type ExternalInvoiceInput = {
   clientAddress?: string;
   clientCountry?: string;
   clientEuVatNumber?: string;
+  /**
+   * The saved partner this buyer snapshot comes from (the editor links it the same
+   * way; NAV reads the party type through it). On update: undefined keeps the
+   * existing link, null clears it.
+   */
+  clientId?: string | null;
   issueDate?: string;
   dueDate?: string;
   /** Teljesítés dátuma — ISO YYYY-MM-DD; a parseable ISO datetime is sliced to its date part. */
@@ -213,6 +219,7 @@ export async function createInvoiceFromPayload(
     clientAddress: body.clientAddress?.trim(),
     clientCountry: body.clientCountry?.trim(),
     clientEuVatNumber: body.clientEuVatNumber?.trim(),
+    clientId: body.clientId ?? undefined,
     issueDate,
     dueDate: body.dueDate ?? body.issueDate ?? now.slice(0, 10),
     fulfillmentDate,
@@ -279,6 +286,7 @@ export async function updateDraftInvoiceFromPayload(
     clientAddress: body.clientAddress?.trim() ?? existing.clientAddress,
     clientCountry: body.clientCountry?.trim() ?? existing.clientCountry,
     clientEuVatNumber: body.clientEuVatNumber?.trim() ?? existing.clientEuVatNumber,
+    clientId: body.clientId === undefined ? existing.clientId : (body.clientId ?? undefined),
     issueDate: body.issueDate ?? existing.issueDate,
     dueDate: body.dueDate ?? body.issueDate ?? existing.dueDate,
     status: body.status ?? existing.status,

@@ -6,13 +6,20 @@ import { buildSystemPrompt } from "@/lib/assistant/prompt";
 describe("system prompt: fast invoice drafting", () => {
   const prompt = buildSystemPrompt(new Date("2026-12-07T00:00:00Z"));
 
-  it("asks for all missing facts in one message, not one at a time", () => {
-    expect(prompt).toMatch(/needs_info, ask for ALL the missing facts in ONE short message/);
-    expect(prompt).not.toMatch(/ONE short question about the first missing item/);
+  it("tells the model a form is on screen: one short sentence, never the fields", () => {
+    expect(prompt).toMatch(/needs_info with form:"shown", a form is on screen/);
+    expect(prompt).toMatch(/Reply with ONE short sentence/);
+    expect(prompt).toMatch(/Never list or ask for the fields in text/);
+    expect(prompt).not.toMatch(/ask for ALL the missing facts in ONE short message/);
   });
 
-  it("calls create_invoice_draft on the first turn instead of a prose questionnaire", () => {
-    expect(prompt).toMatch(/call create_invoice_draft right away/);
+  it("keeps the one-question rule for other tools' needs_info (no form)", () => {
+    expect(prompt).toMatch(/without form:"shown".*ONE short question/);
+  });
+
+  it("calls create_invoice_draft at once, even with only the partner name", () => {
+    expect(prompt).toMatch(/call create_invoice_draft at once with what they said, even if it is only the partner name/);
+    expect(prompt).not.toMatch(/Do not write a questionnaire first/);
   });
 
   it("does not ask for values that have defaults", () => {
