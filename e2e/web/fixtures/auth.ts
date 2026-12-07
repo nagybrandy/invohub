@@ -101,11 +101,11 @@ export const test = base.extend<{ writeGuard: string[] }, { workerStorageState: 
 
 /**
  * Opens an in-app route and waits for the signed-in shell (desktop sidebar or
- * phone tab bar) instead of sleeping or waiting for the network to go idle.
+ * phone header; the tab bar is hidden on composer routes) instead of sleeping or waiting for the network to go idle.
  */
 export async function gotoApp(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByTestId(/^(app-sidebar|mobile-tab-bar)$/)).toBeVisible();
+  await expect(page.getByTestId(/^(app-sidebar|mobile-app-header)$/)).toBeVisible();
 }
 
 export { expect };
