@@ -5,6 +5,7 @@ import * as React from "react";
 import type { AssistantCard, FormCardData, InvoiceFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { apiFetch } from "@/lib/api/client";
+import { MAX_AUTO_CONTINUES, isEventLine } from "@/lib/assistant/event-line";
 
 /** What the chip in a user bubble shows. Never the bytes, never sent to the model. */
 export type AttachmentInfo = { id: string; mime: string; size: number; name?: string };
@@ -110,9 +111,14 @@ export function useAssistant(options: UseAssistantOptions = {}) {
   const [currentId, setCurrentId] = React.useState<string | undefined>(undefined);
   const [title, setTitle] = React.useState<string | undefined>(undefined);
   const lastSent = React.useRef<{ text: string; options?: SendOptions } | null>(null);
+  /** Auto-continues since the user last typed (the server enforces the same cap). */
+  const autoContinues = React.useRef(0);
+  /** A chat request (typed or auto-continue) is running. */
+  const inFlight = React.useRef(false);
 
   const post = React.useCallback(async (message: string, attachment?: AttachmentInfo) => {
     setError(null);
+    inFlight.current = true;
     setSending(true);
     try {
       const res = await apiFetch<ChatResponse>("/api/assistant/chat", {
@@ -140,6 +146,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
         setError((err as { code?: string })?.code ?? "generic");
       }
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   }, []);
@@ -149,6 +156,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       const message = text.trim();
       if (!message) return;
       lastSent.current = { text: message, options };
+      autoContinues.current = 0;
       setMessages((prev) => [
         ...prev,
         { role: "user", content: options?.display ?? message, ...(options?.attachment ? { attachment: options.attachment } : {}) },
@@ -177,20 +185,54 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     return res.attachment;
   }, []);
 
+  /**
+   * Auto-continue after a confirm card ran (spec §2.8): no user bubble, no text sent. The server
+   * composes the model's line from the executed pending action. A failure is silent: the card
+   * already shows the result, and retry() must not re-send the last typed message for it.
+   */
+  const continueAfterConfirm = React.useCallback(async (pendingId: string) => {
+    const startedIn = conversationId.current;
+    // One request at a time: never next to a typed message or another continue.
+    if (!startedIn || inFlight.current || autoContinues.current >= MAX_AUTO_CONTINUES) return;
+    autoContinues.current += 1;
+    inFlight.current = true;
+    setSending(true);
+    try {
+      const res = await apiFetch<ChatResponse>("/api/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify({ conversationId: startedIn, event: { type: "confirmResult", pendingId } }),
+      });
+      // The user may have opened another chat meanwhile: the answer belongs to the old one (it is stored there).
+      if (conversationId.current !== startedIn) return;
+      setMessages((prev) => [...prev, { role: "assistant", content: res.reply, ...answerExtras(res) }]);
+      onSavedRef.current?.({ conversationId: res.conversationId });
+    } catch (err) {
+      // Mostly silent: the card already shows the result. The spent daily budget is still worth saying.
+      if ((err as { code?: string })?.code === "token_budget" && conversationId.current === startedIn) setError("token_budget");
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  }, []);
+
   // The user's click on a confirm card. Goes straight to the confirm endpoint:
   // the model is not involved and cannot do this on the user's behalf.
   const confirm = React.useCallback(async (pendingId: string) => {
     setActions((prev) => ({ ...prev, [pendingId]: { status: "busy" } }));
+    let continueNow = false;
     try {
-      const res = await apiFetch<{ result?: Record<string, unknown> | null }>("/api/assistant/confirm", {
+      const res = await apiFetch<{ result?: Record<string, unknown> | null; replayed?: boolean }>("/api/assistant/confirm", {
         method: "POST",
         body: JSON.stringify({ pendingId }),
       });
       setActions((prev) => ({ ...prev, [pendingId]: { status: "done", result: res.result ?? null } }));
+      // A replayed confirm (second click on an executed card) already continued once.
+      continueNow = res.replayed !== true;
     } catch (err) {
       setActions((prev) => ({ ...prev, [pendingId]: { status: "error", code: (err as { code?: string })?.code ?? "generic" } }));
     }
-  }, []);
+    if (continueNow) await continueAfterConfirm(pendingId);
+  }, [continueAfterConfirm]);
 
   /**
    * The user pressed "save" on a form card. Goes straight to the form route:
@@ -246,6 +288,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     formsRef.current = {};
     setForms({});
     lastSent.current = null;
+    autoContinues.current = 0;
     try {
       const res = await apiFetch<{
         conversation: { id: string; title: string | null; pending?: Record<string, string>; messages: { role: "user" | "assistant"; content: string; ui: StoredUi | null }[] };
@@ -271,6 +314,8 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       setMessages(
         stored
           .filter((m, i) => !(m.role === "user" && m.ui?.formSubmit && !finished(i)))
+          // Server-composed auto-continue lines are not the user's words: no bubble.
+          .filter((m) => !(m.role === "user" && isEventLine(m.content)))
           .map((m) => ({
             role: m.role,
             content: m.content,
@@ -295,6 +340,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     setTitle(undefined);
     conversationId.current = undefined;
     lastSent.current = null;
+    autoContinues.current = 0;
     setMessages([]);
     setError(null);
   }, []);
