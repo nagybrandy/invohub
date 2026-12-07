@@ -668,6 +668,13 @@ bővül: cégnév, cím, adószám / közösségi adószám.]`
   meg, a képet nem.
 - **Bankszámlaszám:** ha a felhasználó beírja a chatbe, az a modellhez is
   eljut.
+- **Diktálás (2026-12-07, webes felület):** a mikrofongombbal felvett hang
+  az OpenAI `/v1/audio/transcriptions` végpontjára megy (alapértelmezés
+  `gpt-4o-mini-transcribe`), legfeljebb 60 másodperc. Sem a hangot, sem az
+  átírt szöveget nem tároljuk és nem naplózzuk; a naplóban csak a felvétel
+  mérete és hossza szerepel. A szöveg a beviteli mezőbe kerül, és csak akkor
+  megy tovább a chatbe, ha a Felhasználó elküldi. Az átírási végpontnak
+  nincs `store` kapcsolója.
 - **Tárolás az InvoHubban:**
   - a beszélgetések a felhasználó törléséig megmaradnak, automatikus
     lejárat nincs (tulajdonosi döntés, 2026-12-05);
@@ -718,6 +725,10 @@ bővül: cégnév, cím, adószám / közösségi adószám.]`
 > - Az adattovábbítás harmadik országba (USA) is irányulhat. Garancia:
 >   `[KITÖLTENDŐ: EU–USA adatvédelmi keret / általános szerződési
 >   feltételek]`.
+> - Ha a Felhasználó diktál, a hangfelvételt átírásra az OpenAI-nak
+>   továbbítjuk; a hangot és az átírt szöveget az InvoHub nem tárolja
+>   `[ellenőrizendő: az OpenAI megőrzési ideje hangfelvételnél a DPA
+>   szerint]`.
 
 **6.4 Jogalap**
 

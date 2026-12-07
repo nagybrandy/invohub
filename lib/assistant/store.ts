@@ -57,6 +57,21 @@ export async function loadHistory(conversationId: string, userId: string, actorI
     .map((r) => ({ role: r.role as "user" | "assistant", content: r.content }));
 }
 
+/**
+ * The newest `limit` USER rows of a conversation, newest first (role and content only).
+ * Used to count auto-continue events since the last typed message without the
+ * tool-traffic-diluted history window.
+ */
+export async function recentUserMessages(conversationId: string, limit: number): Promise<ChatMessage[]> {
+  const rows = await db
+    .select({ content: assistantMessage.content })
+    .from(assistantMessage)
+    .where(and(eq(assistantMessage.conversationId, conversationId), eq(assistantMessage.role, "user")))
+    .orderBy(desc(assistantMessage.createdAt))
+    .limit(limit);
+  return rows.reverse().map((r) => ({ role: "user" as const, content: r.content }));
+}
+
 export async function appendMessages(
   conversationId: string,
   messages: ChatMessage[],
@@ -124,9 +139,14 @@ export async function claimFormSubmission(args: {
   return rows.length > 0;
 }
 
-/** Undoes a claim when the draft could not be created, so the form can be submitted again. */
+/**
+ * Undoes a claim when the draft could not be created, so the form can be submitted again.
+ * A COMPLETED claim (invoiceId recorded, e.g. by a parallel re-claim that won) is never released.
+ */
 export async function releaseFormSubmission(formId: string): Promise<void> {
-  await db.delete(assistantMessage).where(eq(assistantMessage.id, `formsub-${formId}`));
+  await db
+    .delete(assistantMessage)
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`));
 }
 
 /** Records the created draft on the claim: a finished submit stays recognisable even if the result message failed. */
@@ -248,7 +268,8 @@ export async function getConversation(
   const now = Date.now();
   const pending: Record<string, PendingState> = {};
   for (const p of pendingRows) {
-    pending[p.id] = p.status === "pending" ? (p.expiresAt.getTime() <= now ? "expired" : "pending") : (p.status as PendingState);
+    // "continued" is an executed action that the assistant has already followed up on.
+    pending[p.id] = p.status === "pending" ? (p.expiresAt.getTime() <= now ? "expired" : "pending") : p.status === "continued" ? "confirmed" : (p.status as PendingState);
   }
   return { id: conversation.id, title: conversation.title, messages, pending };
 }

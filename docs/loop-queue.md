@@ -2200,7 +2200,9 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       new locale needs a `lib/i18n/locales/<lang>.ts` with key parity and
       the language picker extended; landing copy still has no
       future-feature claims.
-- [ ] **Recurring invoices (ismétlődő számlázás)** — requested by the owner
+- [x] **Recurring invoices (ismétlődő számlázás)** — shipped in PR #152
+      (core: templates, schedule, daily cron → drafts) and PR #159 (screen,
+      entry points, missed-runs). Original request by the owner
       2026-11-05; nothing exists yet (no table, route or cron). Today a
       monthly retainer has to be re-created by hand or with "Másolat".
       Scope for v1: save an issued invoice (or a draft) as a recurring
@@ -2318,7 +2320,8 @@ builds, Opus reviews.
       - The table editor is redesigned by Fable: denser, less whitespace.
       - Design on the Claude Design canvas first.
 
-- [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
+- [x] **AI top bar + saved chats.** Shipped (`AssistantTopBarField` in
+      `AppTopStrip`, `/api/assistant/conversations`). A prompt field on the LEFT of the top bar
       (no breadcrumb); typing there opens the assistant. Multiple saved
       conversations, reopenable from the top bar. Design on the Claude Design
       canvas first; builds on the `feat/assistant-*` branches.

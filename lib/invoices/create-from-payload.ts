@@ -10,7 +10,7 @@ import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { isPaymentMethod, PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
-import { BuyerAddressMissingError, FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
 import { hasBuyerAddress, requiresCompleteBuyerAddress } from "@/lib/invoices/types";
 import type {
   Invoice,
@@ -188,7 +188,9 @@ export function mapLineItems(
 
 export async function createInvoiceFromPayload(
   userId: string,
-  body: ExternalInvoiceInput
+  body: ExternalInvoiceInput,
+  /** A caller-planned id (assistant form idempotency): a retry with the same id upserts the same row. */
+  options: { id?: string } = {}
 ): Promise<Invoice> {
   const validationError = validateExternalInvoiceInput(body);
   if (validationError) {
@@ -208,7 +210,7 @@ export async function createInvoiceFromPayload(
     ? await autofillMissingExchangeRate({ currency, exchangeRate: body.exchangeRate, issueDate, fulfillmentDate })
     : undefined;
   const invoice: Invoice = {
-    id: createId(),
+    id: options.id ?? createId(),
     // Left blank on drafts — lib/invoices/service.ts assigns a number atomically at finalize time.
     invoiceNumber: body.invoiceNumber?.trim() ?? "",
     documentType: body.documentType ?? "invoice",
@@ -250,6 +252,7 @@ export type UpdateDraftInvoiceResult =
   | { ok: false; reason: "validation"; message: string }
   | { ok: false; reason: "buyer_address_missing" }
   | { ok: false; reason: "fulfillment_date_required" }
+  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
   | { ok: false; reason: "plan_limit_reached"; limit: number };
 
@@ -322,6 +325,9 @@ export async function updateDraftInvoiceFromPayload(
     }
     if (error instanceof FulfillmentDateRequiredError) {
       return { ok: false, reason: "fulfillment_date_required" };
+    }
+    if (error instanceof VatChoiceNotAllowedError) {
+      return { ok: false, reason: "vat_choice_not_allowed", problem: error.problem, lineIndex: error.lineIndex };
     }
     // A concurrent request finalized this draft first — the numbering
     // transaction rolled back without taking a number.
