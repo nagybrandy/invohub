@@ -9,6 +9,8 @@ import { AlertTriangle, Check, ChevronRight, Sparkles } from "lucide-react-nativ
 import { useTranslation } from "react-i18next";
 import { ScrollView } from "react-native";
 import { MessageBubble } from "@/components/assistant/MessageBubble";
+import { InvoiceListCard } from "@/components/assistant/cards/InvoiceListCard";
+import { UnpaidSummaryCard } from "@/components/assistant/cards/UnpaidSummaryCard";
 import { SourceCard } from "@/components/assistant/SourceCard";
 import { ThinkingRow } from "@/components/assistant/ThinkingRow";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
@@ -171,6 +173,17 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
         return <SecureFormCard key={key} kind={card.kind} onResult={secureResult} />;
       case "link":
         return <LinkCard key={key} card={card} onOpen={openRoute} />;
+      case "invoiceList":
+        return (
+          <InvoiceListCard
+            key={key}
+            card={card}
+            onOpenInvoice={(id, draft) => openRoute((draft ? routes.invoiceEdit(id) : routes.invoiceDetail(id)) as string)}
+            onOpenList={() => openRoute(routes.invoices as string)}
+          />
+        );
+      case "unpaidSummary":
+        return <UnpaidSummaryCard key={key} card={card} />;
       default:
         // Only the latest choice is still answerable; older ones are history.
         return (

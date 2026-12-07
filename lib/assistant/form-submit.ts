@@ -34,6 +34,7 @@ import {
 } from "@/lib/assistant/store";
 import { draftCard } from "@/lib/assistant/tools/draft-shared";
 import { getClientById } from "@/lib/clients/service";
+import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createInvoiceFromPayload, updateDraftInvoiceFromPayload, type ExternalInvoiceInput } from "@/lib/invoices/create-from-payload";
 import { getInvoiceById } from "@/lib/invoices/service";
@@ -183,6 +184,11 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
   } else {
     return { ok: false, code: "invalid", errors: [{ path: "partner", code: "required" }] };
   }
+  // Reverse charge needs a buyer with a tax number — for a saved partner only its stored record tells.
+  if (p.mode === "saved" && !buyerHasTaxNumber({ taxNumber: buyer.clientTaxNumber })) {
+    const vatErrors = validateInvoiceForm(values, options, { buyerHasTaxNumber: false });
+    if (vatErrors.length > 0) return { ok: false, code: "invalid", errors: vatErrors };
+  }
   if (form.mode === "update") {
     const draft = form.draftId ? await getInvoiceById(userId, form.draftId) : null;
     if (!draft || draft.status !== "draft") return { ok: false, code: "invalid", errors: [{ path: "draft", code: "notDraft" }] };
@@ -226,7 +232,7 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
       description: l.description.trim(),
       quantity: l.quantity as number,
       unitPrice: l.unitPrice as number,
-      ...vatCodeToLine(l.vat!),
+      ...vatCodeToLine(l.vat!, l.tamActivity),
       ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
     })),
   };

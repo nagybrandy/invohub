@@ -123,6 +123,8 @@ export type SecureFormCardData = { type: "secureForm"; kind: SecureFormKind };
 /** A deep link to a settings screen (refusals: API keys, account deletion ...). */
 export type LinkCardData = { type: "link"; route: string; reason: string };
 
+import type { TamActivityId } from "@/lib/invoices/vat-choices";
+
 /** VAT choices of the assistant's invoice form. Rates are normal lines; the rest are special categories at 0%. */
 export type VatCode = "27" | "18" | "5" | "0" | "AAM" | "TAM" | "FAD";
 
@@ -149,6 +151,8 @@ export type InvoiceFormLine = {
   unit: string;
   unitPrice: number | null;
   vat: VatCode | null;
+  /** TAM lines: the exempt activity, which picks the Áfa tv. reference printed on the invoice. */
+  tamActivity?: TamActivityId;
 };
 
 export type InvoiceFormValues = {
@@ -182,6 +186,35 @@ export type FormCardData = {
   dueDateSource: "user" | "account" | "fallback";
 };
 
+/** One row of the invoice-list result card (server-built from list_invoices). */
+export type InvoiceListRow = {
+  id: string;
+  /** Null for a draft (it gets its number on issue). */
+  number: string | null;
+  documentType: string;
+  clientName: string;
+  dueDate: string;
+  gross: number;
+  currency: string;
+  status: string;
+};
+
+/** Result card for list_invoices: up to 8 rows plus the total match count. */
+export type InvoiceListCardData = { type: "invoiceList"; rows: InvoiceListRow[]; total: number };
+
+/** Result card for unpaid_summary. Amounts in `currency` (HUF). */
+export type UnpaidSummaryCardData = {
+  type: "unpaidSummary";
+  outstanding: number;
+  overdue: number;
+  overdueCount: number;
+  oldestOverdueDays: number;
+  currency: string;
+};
+
+/** Result cards: at most one of each type per turn (run.ts keeps the last). */
+export const RESULT_CARD_TYPES = new Set(["invoiceList", "unpaidSummary"]);
+
 export type AssistantCard =
   | DraftCardData
   | ChoiceCardData
@@ -189,9 +222,11 @@ export type AssistantCard =
   | LookPreviewCardData
   | SecureFormCardData
   | LinkCardData
-  | FormCardData;
+  | FormCardData
+  | InvoiceListCardData
+  | UnpaidSummaryCardData;
 
-const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form"]);
+const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form", "invoiceList", "unpaidSummary"]);
 
 /** Narrow check used when lifting `card` out of a tool result. */
 export function isAssistantCard(value: unknown): value is AssistantCard {

@@ -54,3 +54,32 @@ export class FulfillmentDateRequiredError extends Error {
     this.name = "FulfillmentDateRequiredError";
   }
 }
+
+/**
+ * Thrown by upsertInvoice when a document is about to be numbered but a line's
+ * VAT treatment does not fit the seller or buyer (lib/invoices/vat-choices.ts,
+ * [NEEDS SIGN-OFF: tax]): AAM from a VAT-registered seller, fordított adózás
+ * to a buyer without a Hungarian tax number, or TAM without a legal reference.
+ * Raised before any number is taken. Routes answer 422 with
+ * `code: "vat_choice_not_allowed"`.
+ */
+export class VatChoiceNotAllowedError extends Error {
+  readonly code = "vat_choice_not_allowed" as const;
+  constructor(
+    readonly problem: "aamNotExempt" | "reverseChargeNeedsTaxNumber" | "tamNeedsActivity",
+    readonly lineIndex: number
+  ) {
+    super(`Line ${lineIndex + 1}: the VAT treatment is not allowed for this seller/buyer (${problem}).`);
+    this.name = "VatChoiceNotAllowedError";
+  }
+}
+
+/** The 422 body every route answers a VatChoiceNotAllowedError with. */
+export function vatChoiceErrorBody(e: { problem: VatChoiceNotAllowedError["problem"]; lineIndex: number }) {
+  return {
+    error: `Line ${e.lineIndex + 1}: this VAT treatment is not allowed for this seller or buyer.`,
+    code: "vat_choice_not_allowed" as const,
+    problem: e.problem,
+    lineIndex: e.lineIndex,
+  };
+}
