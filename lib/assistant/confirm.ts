@@ -45,7 +45,7 @@ export async function confirmPendingAction(
   if (!tool || tool.level !== "confirm" || !tool.commit || !tool.snapshot) return { ok: false, code: "not_found" };
 
   // Single use: a second click on an executed card is a no-op, not a second run.
-  if (row.status === "confirmed") return { ok: true, tool: row.tool, result: null, replayed: true };
+  if (row.status === "confirmed" || row.status === "continued") return { ok: true, tool: row.tool, result: null, replayed: true };
   if (row.status !== "pending") return { ok: false, code: "not_pending" };
 
   if (row.expiresAt.getTime() <= now.getTime()) {

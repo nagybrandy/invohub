@@ -4,7 +4,8 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { VatCategoryPicker } from "@/components/invoices/composer/VatCategoryPicker";
-import { VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
+import { VAT_RATES } from "@/lib/invoices/vat";
+import { TAM_ACTIVITIES, tamExemptionReason } from "@/lib/invoices/vat-choices";
 
 type SelectProps = {
   value: string;
@@ -27,7 +28,14 @@ function render(props: Partial<React.ComponentProps<typeof VatCategoryPicker>> =
   const onChange = props.onChange ?? jest.fn();
   act(() => {
     TestRenderer.create(
-      <VatCategoryPicker category={props.category ?? "normal"} rate={props.rate ?? 27} onChange={onChange} t={t} />
+      <VatCategoryPicker
+        category={props.category ?? "normal"}
+        rate={props.rate ?? 27}
+        exemptionReason={props.exemptionReason}
+        buyerHasTaxNumber={props.buyerHasTaxNumber ?? true}
+        onChange={onChange}
+        t={t}
+      />
     );
   });
   return { select: lastSelect!, onChange };
@@ -38,43 +46,64 @@ describe("VatCategoryPicker", () => {
     lastSelect = null;
   });
 
-  it("offers every taxed rate and every special category, nothing else", () => {
-    const { select } = render();
-    const values = select.options.map((o) => o.value);
+  it("offers the taxed rates, one TAM entry per activity, and the other special categories, never AAM", () => {
+    const values = render().select.options.map((o) => o.value);
     for (const rate of VAT_RATES) expect(values).toContain(`normal:${rate}`);
-    for (const category of VAT_CATEGORIES.filter((c) => c !== "normal")) expect(values).toContain(category);
-    expect(values).toHaveLength(VAT_RATES.length + VAT_CATEGORIES.length - 1);
+    for (const a of TAM_ACTIVITIES) expect(values).toContain(`TAM:${a.id}`);
+    for (const c of ["KBAET", "AHK", "FAD", "ATK"]) expect(values).toContain(c);
+    expect(values).not.toContain("AAM");
+    expect(values).not.toContain("TAM");
+    expect(values).toHaveLength(VAT_RATES.length + TAM_ACTIVITIES.length + 4);
   });
 
-  it("lists the rates first (highest to lowest), then the categories with their full existing names", () => {
+  it("hides reverse charge (FAD) when the buyer has no tax number", () => {
+    const values = render({ buyerHasTaxNumber: false }).select.options.map((o) => o.value);
+    expect(values).not.toContain("FAD");
+  });
+
+  it("keeps a current treatment that is no longer offered visible, so the field never goes blank", () => {
+    expect(render({ category: "FAD", rate: 0, buyerHasTaxNumber: false }).select.options.map((o) => o.value)).toContain("FAD");
+    expect(render({ category: "AAM", rate: 0 }).select.options.map((o) => o.value)).toContain("AAM");
+    const legacyTam = render({ category: "TAM", rate: 0 }).select;
+    expect(legacyTam.value).toBe("TAM");
+    expect(legacyTam.options.map((o) => o.value)).toContain("TAM");
+  });
+
+  it("lists the rates first (highest to lowest), then the categories with their full names", () => {
     const { select } = render();
     expect(select.options.slice(0, 4).map((o) => o.label)).toEqual(["27%", "18%", "5%", "0%"]);
-    expect(select.options.find((o) => o.value === "AAM")?.label).toBe("invoices.vat.category.AAM");
     expect(select.options.find((o) => o.value === "FAD")?.label).toBe("invoices.vat.category.FAD");
+    expect(select.options.find((o) => o.value === "TAM:education")?.label).toBe("invoices.vat.tamActivity.education");
   });
 
   it("keeps the closed field short: the rate for a taxed line, the code for a special one", () => {
     expect(render({ category: "normal", rate: 18 }).select.display).toBe("18%");
-    expect(render({ category: "AAM", rate: 0 }).select.display).toBe("AAM");
+    expect(render({ category: "TAM", rate: 0, exemptionReason: tamExemptionReason("sport") }).select.display).toBe("TAM");
   });
 
-  it("selects the current treatment and labels itself 'ÁFA kezelés'", () => {
+  it("selects the current treatment, including the TAM activity, and labels itself 'ÁFA kezelés'", () => {
     const taxed = render({ category: "normal", rate: 5 }).select;
     expect(taxed.value).toBe("normal:5");
     expect(taxed.accessibilityLabel).toBe("invoices.vat.categoryLabel");
-    expect(render({ category: "TAM", rate: 0 }).select.value).toBe("TAM");
+    expect(render({ category: "TAM", rate: 0, exemptionReason: tamExemptionReason("sport") }).select.value).toBe("TAM:sport");
   });
 
-  it("reports a rate pick as one change: category normal with that rate", () => {
-    const { select, onChange } = render({ category: "AAM", rate: 0 });
+  it("reports a rate pick as category normal with that rate and no exemption reason", () => {
+    const { select, onChange } = render({ category: "TAM", rate: 0, exemptionReason: tamExemptionReason("sport") });
     act(() => select.onChange("normal:18"));
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith({ category: "normal", rate: 18 });
+    expect(onChange).toHaveBeenCalledWith({ category: "normal", rate: 18, vatExemptionReason: undefined });
   });
 
-  it("reports a special category pick as category with a 0% rate", () => {
-    const { select, onChange } = render({ category: "normal", rate: 27 });
-    act(() => select.onChange("AAM"));
-    expect(onChange).toHaveBeenCalledWith({ category: "AAM", rate: 0 });
+  it("reports a TAM activity pick with its legal-reference reason", () => {
+    const { select, onChange } = render();
+    act(() => select.onChange("TAM:education"));
+    expect(onChange).toHaveBeenCalledWith({ category: "TAM", rate: 0, vatExemptionReason: tamExemptionReason("education") });
+  });
+
+  it("reports another special category pick at 0% with the category's stock reason", () => {
+    const { select, onChange } = render();
+    act(() => select.onChange("FAD"));
+    expect(onChange).toHaveBeenCalledWith({ category: "FAD", rate: 0, vatExemptionReason: undefined });
   });
 });

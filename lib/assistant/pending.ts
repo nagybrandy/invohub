@@ -5,6 +5,7 @@
 // target's state when the card was shown). Statuses (free text in the table):
 //   pending -> executing (atomic claim) -> confirmed | failed
 //   pending -> cancelled | expired
+//   confirmed -> continued (the one auto-continue after the click, see confirm-event.ts)
 import { createHash } from "crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
@@ -14,7 +15,7 @@ import { createId } from "@/lib/id";
 /** Cards are valid for 10 minutes (plan §2.1). */
 export const PENDING_TTL_MS = 10 * 60_000;
 
-export type PendingStatus = "pending" | "executing" | "confirmed" | "failed" | "cancelled" | "expired";
+export type PendingStatus = "pending" | "executing" | "confirmed" | "continued" | "failed" | "cancelled" | "expired";
 
 export type PendingRow = typeof assistantPendingAction.$inferSelect;
 
@@ -89,4 +90,27 @@ export async function setPendingStatus(id: string, status: PendingStatus): Promi
     .update(assistantPendingAction)
     .set({ status, resolvedAt: new Date() })
     .where(eq(assistantPendingAction.id, id));
+}
+
+/**
+ * Atomically moves confirmed -> continued for an action of this account in this conversation
+ * that was executed after `since`. Returns the row, or null when it was not executed, is
+ * someone else's, belongs to another chat, is too old, or already continued once (also under
+ * concurrent requests: exactly one gets the row).
+ */
+export async function claimContinue(id: string, userId: string, conversationId: string, since: Date): Promise<PendingRow | null> {
+  const rows = await db
+    .update(assistantPendingAction)
+    .set({ status: "continued" })
+    .where(
+      and(
+        eq(assistantPendingAction.id, id),
+        eq(assistantPendingAction.userId, userId),
+        eq(assistantPendingAction.conversationId, conversationId),
+        eq(assistantPendingAction.status, "confirmed"),
+        gt(assistantPendingAction.resolvedAt, since),
+      ),
+    )
+    .returning();
+  return rows[0] ?? null;
 }

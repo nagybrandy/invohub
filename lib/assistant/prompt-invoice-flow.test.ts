@@ -36,6 +36,14 @@ describe("system prompt: fast invoice drafting", () => {
   });
 });
 
+describe("system prompt: server events", () => {
+  it("explains [event] lines are written by the server and the model continues the original request", () => {
+    const prompt = buildSystemPrompt(new Date("2026-12-07T00:00:00Z"));
+    expect(prompt).toMatch(/A line starting with \[event\] is written by the server/);
+    expect(prompt).toMatch(/Continue the user's original request\. If nothing is left to do, answer with one short sentence\./);
+  });
+});
+
 describe("system prompt: formatting", () => {
   it("allows only bold, bullets and numbered lists", () => {
     const prompt = buildSystemPrompt(new Date("2026-12-07T00:00:00Z"));

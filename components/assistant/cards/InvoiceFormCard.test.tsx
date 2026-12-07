@@ -84,20 +84,44 @@ describe("InvoiceFormCard: prefill and submit", () => {
 
   it("picking a VAT option and payment method changes what is submitted", () => {
     const r = render(<InvoiceFormCard card={card()} {...base} />);
-    press(r, "assistant-form-line-0-vat-AAM");
+    press(r, "assistant-form-line-0-vat-0");
     press(r, "assistant-form-method-cash");
     press(r, "assistant-form-currency-EUR");
     press(r, "assistant-form-submit");
     expect(base.onSubmit.mock.calls[0][0]).toMatchObject({ paymentMethod: "cash", currency: "EUR" });
-    expect(base.onSubmit.mock.calls[0][0].lineItems[0].vat).toBe("AAM");
+    expect(base.onSubmit.mock.calls[0][0].lineItems[0].vat).toBe("0");
   });
 
-  it("offers every VAT option from the shared constant, or only AAM when locked", () => {
+  it("offers the VAT options of the context (no AAM for a VAT-registered company), or only AAM when locked", () => {
     const r = render(<InvoiceFormCard card={card()} {...base} />);
-    for (const c of ["27", "18", "5", "0", "AAM", "TAM", "FAD"]) expect(has(r, `assistant-form-line-0-vat-${c}`)).toBe(true);
+    for (const c of ["27", "18", "5", "0", "TAM", "FAD"]) expect(has(r, `assistant-form-line-0-vat-${c}`)).toBe(true);
+    expect(has(r, "assistant-form-line-0-vat-AAM")).toBe(false);
     const locked = render(<InvoiceFormCard card={card({ options: invoiceFormContext({ vatExempt: true }) })} {...base} />);
     expect(has(locked, "assistant-form-line-0-vat-27")).toBe(false);
     expect(has(locked, "assistant-form-line-0-vat-AAM")).toBe(true);
+  });
+});
+
+describe("InvoiceFormCard: VAT choices that depend on the buyer and activity", () => {
+  const person = { mode: "new" as const, clientType: "private" as const, name: "Kiss Anna", zipCode: "1111", city: "Budapest", address: "Fő u. 1", country: "HU" };
+
+  it("hides reverse charge for a new private buyer and offers it once a company tax number is typed", () => {
+    const r = render(<InvoiceFormCard card={card({ values: { ...filled, partner: person } })} {...base} />);
+    expect(has(r, "assistant-form-line-0-vat-FAD")).toBe(false);
+    press(r, "assistant-form-partner-type-company");
+    type(r, "assistant-form-partner-taxNumber", "12345678-2-42");
+    expect(has(r, "assistant-form-line-0-vat-FAD")).toBe(true);
+  });
+
+  it("asks for the TAM activity and submits it with the line", () => {
+    const r = render(<InvoiceFormCard card={card()} {...base} />);
+    expect(has(r, "assistant-form-line-0-tam-education")).toBe(false);
+    press(r, "assistant-form-line-0-vat-TAM");
+    press(r, "assistant-form-submit");
+    expect(base.onSubmit).not.toHaveBeenCalled();
+    press(r, "assistant-form-line-0-tam-education");
+    press(r, "assistant-form-submit");
+    expect(base.onSubmit.mock.calls[0][0].lineItems[0]).toMatchObject({ vat: "TAM", tamActivity: "education" });
   });
 });
 

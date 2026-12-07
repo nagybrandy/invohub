@@ -10,6 +10,7 @@ import { chatCompletion, type ChatMessage, type CompletionRequest, type Completi
 import { RESULT_CARD_TYPES, isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
 import { redactDeep, redactSecrets } from "@/lib/assistant/secret-guard";
 import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
+import { neutralizeEventLines } from "@/lib/assistant/confirm-event";
 import { finalizeFaqReply, prepareFaq, type FaqNotice, type FaqSource } from "@/lib/assistant/faq-grounding";
 import { openAiToolDefinitions, toolRegistry, type AssistantTool, type ToolContext } from "@/lib/assistant/registry";
 
@@ -43,6 +44,11 @@ export type RunInput = {
   attachments?: RunAttachment[];
   /** Tokens this account may still spend today; the turn stops once a round pushes past it. */
   tokenBudget?: number;
+  /**
+   * The user message is a server-composed `[event]` line (auto-continue after a confirm card),
+   * not text the user typed: it is passed as-is, gives tools no user-typed texts and skips FAQ search.
+   */
+  event?: boolean;
 };
 
 export type RunDeps = {
@@ -84,20 +90,21 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
   const history = input.history.map((m) =>
     (m.role === "user" || m.role === "assistant") && typeof m.content === "string" ? { ...m, content: redactSecrets(m.content) } : m,
   ) as ChatMessage[];
-  const typed = redactSecrets(input.userMessage);
+  // A typed line can never pose as a server event; only the chat route's event path writes one.
+  const typed = input.event ? input.userMessage : neutralizeEventLines(redactSecrets(input.userMessage));
   // The model learns of an upload by id, kind, mime and size: no name, no bytes, no SVG text.
   const attachmentLines = (input.attachments ?? []).map((a) => `[attachment id=${a.id} kind=logo mime=${a.mime} size=${a.size}]`);
   const userContent = [typed, ...attachmentLines].join("\n");
   const toolCtx: ToolContext = {
     ...input.ctx,
     conversationId: input.conversationId,
-    // Provenance for typed-by-the-user checks: the CURRENT message only.
-    userTexts: [typed],
+    // Provenance for typed-by-the-user checks: the CURRENT message only (none for a server event).
+    userTexts: input.event ? [] : [typed],
   };
 
   const newMessages: ChatMessage[] = [{ role: "user", content: userContent }];
   // FAQ entries for this turn only: appended to the request, never stored (spec §6.5).
-  const faq = prepareFaq(typed);
+  const faq = prepareFaq(input.event ? "" : typed);
   const toolsUsed: string[] = [];
   const usage = { promptTokens: 0, completionTokens: 0 };
 
