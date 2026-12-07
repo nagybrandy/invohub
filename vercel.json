@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run vercel-build",
+  "buildCommand": "node scripts/vercel-build-once.mjs",
   "outputDirectory": "dist/client",
   "framework": null,
   "git": {
