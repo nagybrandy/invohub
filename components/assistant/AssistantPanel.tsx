@@ -70,6 +70,21 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
 
   const scrollToEnd = React.useCallback(() => scrollRef.current?.scrollToEnd?.({ animated: true }), []);
 
+  // Where the transcript and each message sit inside the scroll content (onLayout).
+  const transcriptY = React.useRef(0);
+  const messageY = React.useRef<Record<number, number>>({});
+  const pendingReveal = React.useRef<number | null>(null);
+  // Brings a message's top into view (a form opens at its fields, not at its buttons).
+  const revealMessage = React.useCallback((index: number) => {
+    const y = messageY.current[index];
+    if (y === undefined) {
+      pendingReveal.current = index;
+      return;
+    }
+    pendingReveal.current = null;
+    scrollRef.current?.scrollTo?.({ y: Math.max(0, transcriptY.current + y - 8), animated: true });
+  }, []);
+
   function openDraft(id: string) {
     router.push(routes.invoiceEdit(id));
     onNavigate?.();
@@ -100,7 +115,22 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
   const submissions = new Map<string, InvoiceFormValues>();
   for (const m of messages) if (m.formSubmit) submissions.set(m.formSubmit.formId, m.formSubmit.values);
 
-  function renderCard(card: AssistantCard, key: string, isLatest: boolean) {
+  const lastIndex = messages.length - 1;
+  const latestHasLiveForm = (messages[lastIndex]?.cards ?? []).some((c) => c.type === "form" && !submissions.has(c.formId));
+
+  // Follow the transcript only when a message arrives or the thinking row changes.
+  // Content growing inside a message (a form's error lines) must not drag the view
+  // to the bottom: it would hide the errors and undo the focus on the first field.
+  const followKey = React.useRef("");
+  function onContentSizeChange() {
+    const key = `${messages.length}:${sending ? 1 : 0}`;
+    if (key === followKey.current) return;
+    followKey.current = key;
+    if (latestHasLiveForm && !sending) revealMessage(lastIndex);
+    else scrollToEnd();
+  }
+
+  function renderCard(card: AssistantCard, key: string, isLatest: boolean, messageIndex: number) {
     switch (card.type) {
       case "form": {
         const answered = submissions.has(card.formId);
@@ -114,6 +144,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
             busy={state?.status === "busy"}
             serverErrors={state?.errors ?? (state?.code ? [{ path: "", code: "rejected" }] : null)}
             onSubmit={(values) => void submitForm?.(card, values)}
+            onInvalid={() => revealMessage(messageIndex)}
             onOpenSettings={() => openRoute(routes.settingsBilling as string)}
           />
         );
@@ -165,10 +196,10 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
       testID="assistant-scroll"
       className="min-h-0 flex-1"
       keyboardShouldPersistTaps="handled"
-      onContentSizeChange={scrollToEnd}
+      onContentSizeChange={onContentSizeChange}
       contentContainerClassName="gap-3 px-[18px] py-4 phone:px-3.5 phone:py-3"
     >
-      <VStack className="gap-3" testID="assistant-transcript">
+      <VStack className="gap-3" testID="assistant-transcript" onLayout={(e) => { transcriptY.current = e.nativeEvent.layout.y; }}>
         {empty ? (
           <VStack className="gap-3" testID="assistant-panel-body">
             <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
@@ -196,7 +227,15 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
         {messages.map((m, i) => {
           const trail = [...new Set((m.toolsUsed ?? []).filter((tool) => TRAIL_TOOLS.has(tool)))];
           return (
-            <VStack key={i} className="gap-2">
+            <VStack
+              key={i}
+              className="gap-2"
+              testID={`assistant-message-${i}`}
+              onLayout={(e) => {
+                messageY.current[i] = e.nativeEvent.layout.y;
+                if (pendingReveal.current === i) revealMessage(i);
+              }}
+            >
               {m.content.trim() !== "" || m.attachment || m.notice || m.formSubmit ? (
                 <MessageBubble
                   role={m.role}
@@ -225,7 +264,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
               {m.sources?.length || m.disclaimer ? <SourceCard sources={m.sources ?? []} disclaimer={m.disclaimer} /> : null}
               {(m.cards ?? []).map((card, c) => (
                 <Box key={`${i}-${c}`} className="self-stretch">
-                  {renderCard(card, `${i}-${c}`, i === messages.length - 1)}
+                  {renderCard(card, `${i}-${c}`, i === messages.length - 1, i)}
                 </Box>
               ))}
             </VStack>

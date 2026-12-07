@@ -41,6 +41,8 @@ export type InvoiceFormCardProps = {
   serverErrors?: FormError[] | null;
   onSubmit: (values: InvoiceFormValues) => void;
   onOpenSettings?: () => void;
+  /** A submit failed validation and no text field could take focus (e.g. only the VAT chips are wrong): bring the card's top into view. */
+  onInvalid?: () => void;
 };
 
 type Row = { key: number; description: string; quantity: string; unit: string; unitPrice: string; vat: VatCode | null };
@@ -122,7 +124,7 @@ export function InvoiceFormCard(props: InvoiceFormCardProps) {
   return <LiveForm {...props} icons={icons} onCancel={() => setCancelled(true)} />;
 }
 
-function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, onCancel, icons }: InvoiceFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
+function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, onInvalid, onCancel, icons }: InvoiceFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
   const { t } = useTranslation();
   const [partner, setPartner] = React.useState<FormPartner>(card.values.partner);
   const [rows, setRows] = React.useState<Row[]>(() => card.values.lineItems.map(toRow));
@@ -180,7 +182,8 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
     if (found.length > 0) {
       // Focus the first invalid text field (chips have no text caret; the alert row covers them).
       const first = found.map((e) => inputs.current[fieldId(e.path)]).find(Boolean);
-      focusElement(first);
+      if (first) focusElement(first);
+      else onInvalid?.();
       return;
     }
     onSubmit({ ...values, lineItems: values.lineItems.map((l) => ({ ...l, description: l.description.trim() })) });
