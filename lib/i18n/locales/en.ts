@@ -560,6 +560,26 @@ export default {
       blocked: "That looks like a password or a key, so it was not sent. Use the secure form instead.",
       openForm: "Open the secure form",
     },
+    results: {
+      list: {
+        title: "Invoices",
+        shown: "{{shown}} of {{total}}",
+        noNumber: "Draft",
+        due: "due {{date}}",
+        rowLabel: "{{client}}, {{number}}, {{amount}}. Open",
+        all: "Open all invoices",
+      },
+      unpaid: {
+        title: "Outstanding",
+        outstanding: "Total outstanding",
+        overdue: "Of which overdue",
+        overdueCount_one: "{{count}} overdue invoice",
+        overdueCount_other: "{{count}} overdue invoices",
+        oldest_one: "The oldest is {{count}} day overdue",
+        oldest_other: "The oldest is {{count}} days overdue",
+        noneOverdue: "Nothing is overdue.",
+      },
+    },
     draft: {
       type: {
         invoice: "Invoice draft",

@@ -7,7 +7,7 @@
 // other name (e.g. via text hidden in a partner name) gets "unknown tool" and
 // nothing runs. Every call is audited via `logAction`.
 import { chatCompletion, type ChatMessage, type CompletionRequest, type CompletionResult } from "@/lib/assistant/openai-client";
-import { isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
+import { RESULT_CARD_TYPES, isAssistantCard, type AssistantCard } from "@/lib/assistant/cards";
 import { redactDeep, redactSecrets } from "@/lib/assistant/secret-guard";
 import { buildSystemPrompt, wrapToolResult } from "@/lib/assistant/prompt";
 import { finalizeFaqReply, prepareFaq, type FaqNotice, type FaqSource } from "@/lib/assistant/faq-grounding";
@@ -159,7 +159,14 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
             let output = rawOutput;
             if (rawOutput && typeof rawOutput === "object" && "card" in rawOutput) {
               const { card, ...rest } = rawOutput as { card?: unknown };
-              if (isAssistantCard(card)) cards.push(card);
+              if (isAssistantCard(card)) {
+                // Result cards (list, summary): one per type per turn, the last one wins.
+                if (RESULT_CARD_TYPES.has(card.type)) {
+                  const at = cards.findIndex((c) => c.type === card.type);
+                  if (at !== -1) cards.splice(at, 1);
+                }
+                cards.push(card);
+              }
               output = rest;
             }
             toolsUsed.push(name);
