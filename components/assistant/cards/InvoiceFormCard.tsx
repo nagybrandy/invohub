@@ -207,6 +207,8 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
         </Notice>
       ) : null}
 
+      <ErrorLine path="draft" />
+
       {/* Buyer */}
       <VStack className="gap-2">
         <Text className="text-[13px] font-semibold text-muted-ink">{t("assistant.form.partner.label")}</Text>
@@ -222,7 +224,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
               disabled={lock}
               testID="assistant-form-partner-change"
               onPress={() => setPartner({ mode: "new", clientType: "private", name: "", country: "HU" })}
-              className="min-h-[40px] justify-center px-2"
+              className="min-h-[40px] phone:min-h-[44px] justify-center px-2"
             >
               <Text className="text-[13px] font-semibold text-primary">{t("assistant.form.partner.change")}</Text>
             </Pressable>
@@ -271,11 +273,21 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
             <ErrorLine path="partner.name" />
             {partner.clientType === "company" ? (
               <>
-                {field("assistant-form-partner-taxNumber", t("assistant.form.partner.taxNumber"), partner.taxNumber ?? "", (v) => patchPartner({ taxNumber: v }), {
-                  placeholder: t("assistant.form.partner.taxNumberHint"),
-                  keyboardType: "numbers-and-punctuation",
-                })}
-                <ErrorLine path="partner.taxNumber" />
+                {field("assistant-form-partner-country", t("assistant.form.partner.country"), partner.country ?? "HU", (v) => patchPartner({ country: v.toUpperCase().slice(0, 2) }), { autoCapitalize: "characters", maxLength: 2 })}
+                {(partner.country ?? "HU").toUpperCase() === "HU" ? (
+                  <>
+                    {field("assistant-form-partner-taxNumber", t("assistant.form.partner.taxNumber"), partner.taxNumber ?? "", (v) => patchPartner({ taxNumber: v }), {
+                      placeholder: t("assistant.form.partner.taxNumberHint"),
+                      keyboardType: "numbers-and-punctuation",
+                    })}
+                    <ErrorLine path="partner.taxNumber" />
+                  </>
+                ) : (
+                  <>
+                    {field("assistant-form-partner-euVatNumber", t("assistant.form.partner.euVatNumber"), partner.euVatNumber ?? "", (v) => patchPartner({ euVatNumber: v.toUpperCase() }), { autoCapitalize: "characters" })}
+                    <ErrorLine path="partner.euVatNumber" />
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -310,7 +322,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
                     touch();
                     setRows((prev) => prev.filter((x) => x.key !== r.key));
                   }}
-                  className="h-10 w-10 items-center justify-center"
+                  className="h-10 w-10 phone:h-11 phone:w-11 items-center justify-center"
                 >
                   <Trash2 size={16} color={icons.muted} />
                 </Pressable>
@@ -367,7 +379,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
           </Notice>
         ) : null}
         {card.dueDateSource === "fallback" && onOpenSettings ? (
-          <Pressable accessibilityRole="link" accessibilityLabel={t("assistant.form.dueDateSettings")} testID="assistant-form-settings-link" onPress={onOpenSettings} className="min-h-[40px] justify-center">
+          <Pressable accessibilityRole="link" accessibilityLabel={t("assistant.form.dueDateSettings")} testID="assistant-form-settings-link" onPress={onOpenSettings} className="min-h-[40px] phone:min-h-[44px] justify-center">
             <Text className="text-[13px] font-semibold text-primary">{t("assistant.form.dueDateSettings")}</Text>
           </Pressable>
         ) : null}

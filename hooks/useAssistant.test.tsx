@@ -242,7 +242,7 @@ describe("useAssistant form cards", () => {
         messages: [
           { role: "assistant", content: "", ui: { cards: [form] } },
           { role: "user", content: "[form invoiceDraft submitted] {}", ui: { formSubmit: { formId: "f1", values } } },
-          { role: "assistant", content: "Draft saved", ui: { notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }] } },
+          { role: "assistant", content: "Draft saved", ui: { formId: "f1", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }] } },
         ],
       },
     });
@@ -252,5 +252,23 @@ describe("useAssistant form cards", () => {
     });
     expect(h.current.messages[1]).toMatchObject({ role: "user", formSubmit: { formId: "f1" } });
     expect(h.current.messages[2]).toMatchObject({ notice: "formDraftCreated" });
+  });
+
+  it("a saved chat with an unfinished submission drops the claim bubble, so the form can be submitted again", async () => {
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9", title: null, pending: {},
+        messages: [
+          { role: "assistant", content: "", ui: { cards: [form] } },
+          { role: "user", content: "[form invoiceDraft submitted] {}", ui: { formSubmit: { formId: "f1", values } } },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.messages).toHaveLength(1);
+    expect(h.current.messages[0].cards?.[0]).toMatchObject({ type: "form" });
   });
 });

@@ -233,3 +233,32 @@ describe("InvoiceFormCard: focus", () => {
     expect(focusElement).toHaveBeenCalled();
   });
 });
+
+describe("InvoiceFormCard: server errors on the draft, phone tap targets, foreign company", () => {
+  it("shows an error line for a server error on the draft itself", () => {
+    const r = render(<InvoiceFormCard card={card()} {...base} serverErrors={[{ path: "draft", code: "buyer_address_missing" }]} />);
+    expect(has(r, "assistant-form-error-draft")).toBe(true);
+    expect(text(r)).toContain("assistant.form.errors.buyer_address_missing");
+  });
+
+  it("small controls grow to 44 px on phones", () => {
+    const two = card({ values: { ...filled, lineItems: [filled.lineItems[0], filled.lineItems[0]] }, dueDateSource: "fallback" });
+    const r = render(<InvoiceFormCard card={two} {...base} />);
+    for (const id of ["assistant-form-partner-change", "assistant-form-remove-line-0", "assistant-form-settings-link"]) {
+      expect(byId(r, id)[0].props.className).toMatch(/phone:(min-h-\[44px\]|h-11)/);
+    }
+  });
+
+  it("a company buyer has a country field; outside HU it asks for the EU VAT number instead of the tax number", () => {
+    const co = card({ values: { ...filled, partner: { mode: "new", clientType: "company", name: "Muster GmbH", country: "DE" } } });
+    const r = render(<InvoiceFormCard card={co} {...base} />);
+    expect(has(r, "assistant-form-partner-euVatNumber")).toBe(true);
+    expect(has(r, "assistant-form-partner-taxNumber")).toBe(false);
+    type(r, "assistant-form-partner-country", "hu");
+    expect(has(r, "assistant-form-partner-taxNumber")).toBe(true);
+    type(r, "assistant-form-partner-country", "de");
+    type(r, "assistant-form-partner-euVatNumber", "DE123456789");
+    press(r, "assistant-form-submit");
+    expect(base.onSubmit.mock.calls[0][0].partner).toMatchObject({ clientType: "company", country: "DE", euVatNumber: "DE123456789" });
+  });
+});

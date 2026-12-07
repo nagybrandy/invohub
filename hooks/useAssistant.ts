@@ -265,13 +265,18 @@ export function useAssistant(options: UseAssistantOptions = {}) {
         }
       }
       setActions(restored);
+      // A submission claim with no result after it (the request died) is not shown: the form stays live.
+      const stored = res.conversation.messages;
+      const finished = (i: number) => stored.slice(i + 1).some((n) => n.role === "assistant" && n.ui?.notice === "formDraftCreated" && (n.ui as { formId?: string }).formId === stored[i].ui?.formSubmit?.formId);
       setMessages(
-        res.conversation.messages.map((m) => ({
-          role: m.role,
-          content: m.content,
-          ...(m.role === "assistant" ? answerExtras(m.ui) : {}),
-          ...(m.role === "user" && m.ui?.formSubmit ? { formSubmit: m.ui.formSubmit } : {}),
-        })),
+        stored
+          .filter((m, i) => !(m.role === "user" && m.ui?.formSubmit && !finished(i)))
+          .map((m) => ({
+            role: m.role,
+            content: m.content,
+            ...(m.role === "assistant" ? answerExtras(m.ui) : {}),
+            ...(m.role === "user" && m.ui?.formSubmit ? { formSubmit: m.ui.formSubmit } : {}),
+          })),
       );
     } catch (err) {
       conversationId.current = undefined;
