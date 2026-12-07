@@ -8,9 +8,9 @@
 // it); NotificationBanner is no longer rendered here: the bell badge replaces it.
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
-import { Slot, usePathname, useRouter } from "expo-router";
+import { Slot, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AssistantHostProvider } from "@/components/assistant/AssistantHost";
+import { AssistantDockSlot, AssistantHostProvider, useAssistantHost } from "@/components/assistant/AssistantHost";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
@@ -25,6 +25,7 @@ import { MoreSheet } from "@/components/navigation/MoreSheet";
 import { NewSheet } from "@/components/navigation/NewSheet";
 import { useSidebarCollapsed } from "@/components/navigation/useSidebarCollapsed";
 import { NotificationPanel } from "@/components/notifications/NotificationPanel";
+import { readAskParam } from "@/lib/assistant/launcher";
 import { signOut, useSession } from "@/lib/auth-client";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { takePendingInvite } from "@/lib/workspaces/pending-invite";
@@ -43,10 +44,13 @@ export type AppShellProps = {
 /**
  * The assistant host sits above the shell so the top-bar field, the phone header pill and the
  * Főoldal card all open one shared dialog (it renders nothing when the assistant is off).
+ * On desktop the docked assistant panel (opt-in, >= 1280 px) sits beside the page, under the
+ * top bar, so the page shrinks instead of being covered. `?ask=<text>` on any signed-in URL
+ * puts a short static prompt in the assistant's composer (never sent) and is then removed.
  */
 export function AppShell(props: AppShellProps = {}) {
   return (
-    <AssistantHostProvider>
+    <AssistantHostProvider viewportWidthForTest={props.viewportWidthForTest}>
       <AppShellContent {...props} />
     </AssistantHostProvider>
   );
@@ -72,6 +76,17 @@ function AppShellContent({ viewportWidthForTest }: AppShellProps = {}) {
     if (pending) router.replace({ pathname: "/invite", params: { token: pending } } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
+  // ?ask=: prefill only (openWith never sends), once the assistant is known to be on.
+  const assistantHost = useAssistantHost();
+  const { ask: askParam } = useGlobalSearchParams<{ ask?: string | string[] }>();
+  React.useEffect(() => {
+    if (askParam === undefined || !assistantHost?.available) return;
+    const prompt = readAskParam(askParam);
+    if (prompt) assistantHost.openWith({ prompt });
+    router.setParams({ ask: undefined } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askParam, assistantHost?.available]);
+
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const { collapsed, toggleCollapsed } = useSidebarCollapsed(width);
 
@@ -174,9 +189,12 @@ function AppShellContent({ viewportWidthForTest }: AppShellProps = {}) {
               notificationsOpen={panelOpen}
             />
             {foreignBanner}
-            <Box className="flex-1">
-              <Slot />
-            </Box>
+            <HStack className="min-h-0 flex-1">
+              <Box className="min-w-0 flex-1">
+                <Slot />
+              </Box>
+              <AssistantDockSlot />
+            </HStack>
           </VStack>
         </HStack>
         {overlays}

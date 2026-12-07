@@ -207,6 +207,12 @@ export default {
     title: "Asszisztens",
     newChat: "Új beszélgetés",
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
+    launcher: {
+      dock: "Rögzítés oldalra",
+      undock: "Leválasztás az oldalról",
+      inProgress: "Folyamatban lévő beszélgetés",
+      resumeLabel: "Beszélgetés folytatása: {{title}}",
+    },
     topbar: {
       placeholder: "Kérdezz vagy kérj valamit…",
       label: "Kérdezd az asszisztenst",

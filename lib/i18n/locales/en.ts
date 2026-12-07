@@ -207,6 +207,12 @@ export default {
     title: "Assistant",
     newChat: "New conversation",
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
+    launcher: {
+      dock: "Dock to the side",
+      undock: "Undock from the side",
+      inProgress: "Conversation in progress",
+      resumeLabel: "Continue the conversation: {{title}}",
+    },
     topbar: {
       placeholder: "Ask or request something…",
       label: "Ask the assistant",
