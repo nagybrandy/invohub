@@ -39,6 +39,11 @@ export function parseFormNumber(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Community VAT number of a foreign company: two letters + 2..12 letters/digits (no spaces). */
+export function isValidFormEuVatNumber(value: string): boolean {
+  return /^[A-Z]{2}[A-Z0-9]{2,12}$/.test(value.replace(/\s/g, "").toUpperCase());
+}
+
 export function isValidFormTaxNumber(value: string): boolean {
   return /^\d{8}-\d-\d{2}$/.test(value.trim());
 }
@@ -70,8 +75,11 @@ function validatePartner(p: FormPartner, out: FormError[]) {
   if (name.length < 2) out.push({ path: "partner.name", code: "required" });
   else if (name.length > 100) out.push({ path: "partner.name", code: "tooLong" });
   if (p.clientType === "company") {
-    if (blank(p.taxNumber)) out.push({ path: "partner.taxNumber", code: "required" });
-    else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: "partner.taxNumber", code: "invalid" });
+    if ((p.country ?? "HU").toUpperCase() === "HU") {
+      if (blank(p.taxNumber)) out.push({ path: "partner.taxNumber", code: "required" });
+      else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: "partner.taxNumber", code: "invalid" });
+    } else if (blank(p.euVatNumber)) out.push({ path: "partner.euVatNumber", code: "required" });
+    else if (!isValidFormEuVatNumber(p.euVatNumber!)) out.push({ path: "partner.euVatNumber", code: "invalid" });
     return;
   }
   if (blank(p.zipCode)) out.push({ path: "partner.zipCode", code: "required" });
@@ -122,22 +130,25 @@ export function validateInvoiceForm(values: InvoiceFormValues, options: InvoiceF
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const onlyKeys = (o: Record<string, unknown>, allowed: string[]) => Object.keys(o).every((k) => allowed.includes(k));
-const optStr = (v: unknown) => v === undefined || typeof v === "string";
+const MAX_STR = 1000;
+const str = (v: unknown, max = MAX_STR) => typeof v === "string" && v.length <= max;
+const optStr = (v: unknown, max = MAX_STR) => v === undefined || str(v, max);
 
 function shapeOfPartner(p: unknown): boolean {
   if (!isObj(p)) return false;
   switch (p.mode) {
     case "saved":
-      return onlyKeys(p, ["mode", "clientId", "name", "detail"]) && typeof p.clientId === "string" && typeof p.name === "string" && optStr(p.detail);
+      return onlyKeys(p, ["mode", "clientId", "name", "detail"]) && str(p.clientId, 100) && str(p.name, 200) && optStr(p.detail, 300);
     case "new":
       return (
-        onlyKeys(p, ["mode", "clientType", "name", "taxNumber", "zipCode", "city", "address", "country"]) &&
+        onlyKeys(p, ["mode", "clientType", "name", "taxNumber", "euVatNumber", "zipCode", "city", "address", "country"]) &&
         (p.clientType === "private" || p.clientType === "company") &&
-        typeof p.name === "string" &&
-        optStr(p.taxNumber) && optStr(p.zipCode) && optStr(p.city) && optStr(p.address) && optStr(p.country)
+        str(p.name, 200) &&
+        optStr(p.taxNumber, 50) && optStr(p.euVatNumber, 50) && optStr(p.zipCode, 50) && optStr(p.city, 200) && optStr(p.address, 300) &&
+        (p.country === undefined || (typeof p.country === "string" && /^[A-Z]{2}$/.test(p.country)))
       );
     case "candidates":
-      return onlyKeys(p, ["mode", "options"]) && Array.isArray(p.options);
+      return onlyKeys(p, ["mode", "options"]) && Array.isArray(p.options) && p.options.length <= 20;
     case "empty":
       return onlyKeys(p, ["mode"]);
     default:
@@ -153,10 +164,10 @@ export function strictParseInvoiceFormValues(raw: unknown): { ok: true; value: I
   if (!Array.isArray(raw.lineItems) || raw.lineItems.length > INVOICE_FORM_MAX_LINES + 10) return { ok: false };
   for (const l of raw.lineItems) {
     if (!isObj(l) || !onlyKeys(l, ["description", "quantity", "unit", "unitPrice", "vat"])) return { ok: false };
-    if (typeof l.description !== "string" || typeof l.unit !== "string" || !numOrNull(l.quantity) || !numOrNull(l.unitPrice)) return { ok: false };
-    if (l.vat !== null && typeof l.vat !== "string") return { ok: false };
+    if (!str(l.description) || !str(l.unit, 100) || !numOrNull(l.quantity) || !numOrNull(l.unitPrice)) return { ok: false };
+    if (l.vat !== null && !str(l.vat, 10)) return { ok: false };
   }
-  if (typeof raw.issueDate !== "string" || typeof raw.dueDate !== "string" || typeof raw.paymentMethod !== "string" || typeof raw.currency !== "string") {
+  if (!str(raw.issueDate, 20) || !str(raw.dueDate, 20) || !str(raw.paymentMethod, 20) || !str(raw.currency, 10)) {
     return { ok: false };
   }
   return { ok: true, value: raw as unknown as InvoiceFormValues };

@@ -9,6 +9,8 @@ import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/se
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
 import { submitInvoiceForm } from "@/lib/assistant/form-submit";
 
+const MAX_BODY_BYTES = 64 * 1024;
+
 type SessionLike = { user: { id: string; email?: string | null }; scope?: { actorId?: string } };
 
 export async function POST(request: Request) {
@@ -28,9 +30,15 @@ export async function POST(request: Request) {
     );
   }
 
+  // Cap the body before parsing: declared length first, then the real text.
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) return jsonResponse({ error: "Request too large.", code: "too_large" }, 413);
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) return jsonResponse({ error: "Request too large.", code: "too_large" }, 413);
+
   let body: { conversationId?: unknown; formId?: unknown; values?: unknown };
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return jsonResponse({ error: "Invalid JSON body.", code: "invalid_body" }, 400);
   }

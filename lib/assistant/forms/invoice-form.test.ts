@@ -87,6 +87,20 @@ describe("validateInvoiceForm", () => {
     expect(isValidFormTaxNumber("12345678")).toBe(false);
   });
 
+  it("foreign company: needs an EU VAT number instead of a Hungarian tax number, and is not a private person", () => {
+    const de = { mode: "new" as const, clientType: "company" as const, name: "Muster GmbH", country: "DE", euVatNumber: "DE123456789" };
+    expect(codes(values({ partner: de }))).toEqual([]);
+    expect(codes(values({ partner: { ...de, euVatNumber: "" } }))).toEqual(["partner.euVatNumber:required"]);
+    expect(codes(values({ partner: { ...de, euVatNumber: "12" } }))).toEqual(["partner.euVatNumber:invalid"]);
+    // A Hungarian number does not make a German company valid, and HU companies still need it.
+    expect(codes(values({ partner: { ...de, country: "HU", euVatNumber: undefined, taxNumber: "" } }))).toEqual(["partner.taxNumber:required"]);
+    // deriveNavCustomer: the snapshot the form path stores reads as a VAT-registered foreign company.
+    const { deriveNavCustomer } = require("@/lib/nav/customer");
+    const nav = deriveNavCustomer({ name: de.name, euVatNumber: de.euVatNumber, address: { country: "DE" } });
+    expect(nav.vatStatus).toBe("OTHER");
+    expect(nav.communityVatNumber).toBe("DE123456789");
+  });
+
   it("needs 1 to 30 rows", () => {
     expect(codes(values({ lineItems: [] }))).toContain("lineItems:required");
     expect(codes(values({ lineItems: Array.from({ length: 31 }, () => row) }))).toContain("lineItems:tooMany");
@@ -125,6 +139,15 @@ describe("strictParseInvoiceFormValues", () => {
     expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, vatCategory: "AAM" } as never] })).ok).toBe(false);
     expect(strictParseInvoiceFormValues(values({ partner: { mode: "saved", clientId: "c1", name: "x", userId: "v" } as never })).ok).toBe(false);
     expect(strictParseInvoiceFormValues(null).ok).toBe(false);
+    const long = (n: number) => "x".repeat(n);
+    expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, description: long(1001) }] })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "saved", clientId: long(101), name: "x" } })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: long(201) } })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: "x", address: long(301) } })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: "x", country: "hu" } })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: "x", country: "HUN" } })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: "x", country: "DE" } })).ok).toBe(true);
+    expect(strictParseInvoiceFormValues(values({ currency: long(11) })).ok).toBe(false);
     expect(strictParseInvoiceFormValues({ ...values(), lineItems: "x" }).ok).toBe(false);
   });
 });

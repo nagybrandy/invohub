@@ -133,6 +133,8 @@ export type FormPartner =
       clientType: "private" | "company";
       name: string;
       taxNumber?: string;
+      /** Foreign (EU) company: its community VAT number instead of a Hungarian tax number. */
+      euVatNumber?: string;
       zipCode?: string;
       city?: string;
       address?: string;

@@ -50,6 +50,14 @@ describe("POST /api/assistant/form", () => {
     expect((await post(ok)).status).toBe(429);
   });
 
+  it("413 when the body is larger than 64 KB (declared or actual), and nothing is submitted", async () => {
+    const big = { ...ok, values: { pad: "x".repeat(70_000) } };
+    expect((await post(big)).status).toBe(413);
+    const declared = await POST(new Request("http://localhost/api/assistant/form", { method: "POST", headers: { "content-length": "999999" }, body: JSON.stringify(ok) }));
+    expect(declared.status).toBe(413);
+    expect(mockSubmit).not.toHaveBeenCalled();
+  });
+
   it("400 on bad JSON or missing ids", async () => {
     expect((await post("{")).status).toBe(400);
     expect((await post({ formId: "f1", values: {} })).status).toBe(400);
@@ -86,7 +94,7 @@ describe("POST /api/assistant/form", () => {
     expect((await post(ok)).status).toBe(409);
   });
 
-  it("502-generic on an unexpected failure, without leaking the message", async () => {
+  it("500 with a generic message on an unexpected failure, without leaking the detail", async () => {
     mockSubmit.mockRejectedValue(new Error("secret db detail"));
     const res = await post(ok);
     expect(res.status).toBe(500);

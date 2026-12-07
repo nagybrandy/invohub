@@ -548,3 +548,37 @@ describe("updateDraftInvoiceFromPayload", () => {
     expect(result.invoice.status).toBe("unpaid");
   });
 });
+
+describe("buyer link and explicit buyer fields (assistant form path)", () => {
+  const lines = [{ description: "x", quantity: 1, unitPrice: 1 }];
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetCompanyByUserId.mockResolvedValue(null);
+    mockUpsertInvoice.mockImplementation((_uid, inv) => Promise.resolve(inv));
+  });
+
+  it("create stores the saved partner's id as clientId, and none when omitted", async () => {
+    expect((await createInvoiceFromPayload("u", { clientName: "A", clientId: "c1", lineItems: lines })).clientId).toBe("c1");
+    expect((await createInvoiceFromPayload("u", { clientName: "A", lineItems: lines })).clientId).toBeUndefined();
+  });
+
+  it("update: clientId undefined keeps the link, null clears it, a string re-links", async () => {
+    mockGetInvoiceById.mockResolvedValue(makeInvoice({ id: "inv-1", status: "draft", clientId: "old" }));
+    const run = (clientId?: string | null) => updateDraftInvoiceFromPayload("u", "inv-1", { clientName: "A", clientId, lineItems: lines });
+    expect(((await run(undefined)) as any).invoice.clientId).toBe("old");
+    expect(((await run(null)) as any).invoice.clientId).toBeUndefined();
+    expect(((await run("new")) as any).invoice.clientId).toBe("new");
+  });
+
+  it("update: an explicit empty buyer field overwrites the old value instead of keeping it", async () => {
+    mockGetInvoiceById.mockResolvedValue(
+      makeInvoice({ id: "inv-1", status: "draft", clientTaxNumber: "12345678-2-41", clientEuVatNumber: "DE123456789", clientZipCode: "1011" }),
+    );
+    const out = (await updateDraftInvoiceFromPayload("u", "inv-1", {
+      clientName: "A", clientTaxNumber: "", clientEuVatNumber: "", clientZipCode: "", lineItems: lines,
+    })) as any;
+    expect(out.invoice.clientTaxNumber).toBeFalsy();
+    expect(out.invoice.clientEuVatNumber).toBeFalsy();
+    expect(out.invoice.clientZipCode).toBeFalsy();
+  });
+});

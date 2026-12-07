@@ -88,21 +88,37 @@ export async function appendMessages(
     .where(eq(assistantConversation.id, conversationId));
 }
 
+/** A claim with no result older than this is considered abandoned (the request died) and may be re-claimed. */
+export const FORM_CLAIM_STALE_MS = 2 * 60 * 1000;
+
 /**
  * Idempotency claim for a form submission: inserts the submission's user message
  * under a primary key derived from the form id. Returns false when that key
  * already exists (the form was already submitted, or a parallel submit won).
+ * An UNFINISHED claim (no invoiceId recorded) older than FORM_CLAIM_STALE_MS is
+ * deleted first, so a request that died mid-way does not block the form forever.
  */
 export async function claimFormSubmission(args: {
-  id: string;
   conversationId: string;
   formId: string;
   content: string;
   ui: Record<string, unknown>;
+  now?: Date;
 }): Promise<boolean> {
+  const id = `formsub-${args.formId}`;
+  const now = args.now ?? new Date();
+  await db
+    .delete(assistantMessage)
+    .where(
+      and(
+        eq(assistantMessage.id, id),
+        lt(assistantMessage.createdAt, new Date(now.getTime() - FORM_CLAIM_STALE_MS)),
+        sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`,
+      ),
+    );
   const rows = await db
     .insert(assistantMessage)
-    .values({ id: `formsub-${args.id}`, conversationId: args.conversationId, role: "user", content: args.content, ui: args.ui, createdAt: new Date() })
+    .values({ id, conversationId: args.conversationId, role: "user", content: args.content, ui: args.ui, createdAt: now })
     .onConflictDoNothing()
     .returning({ id: assistantMessage.id });
   return rows.length > 0;
@@ -111,6 +127,14 @@ export async function claimFormSubmission(args: {
 /** Undoes a claim when the draft could not be created, so the form can be submitted again. */
 export async function releaseFormSubmission(formId: string): Promise<void> {
   await db.delete(assistantMessage).where(eq(assistantMessage.id, `formsub-${formId}`));
+}
+
+/** Records the created draft on the claim: a finished submit stays recognisable even if the result message failed. */
+export async function completeFormSubmission(formId: string, invoiceId: string): Promise<void> {
+  await db
+    .update(assistantMessage)
+    .set({ ui: sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,invoiceId}', to_jsonb(${invoiceId}::text))` })
+    .where(eq(assistantMessage.id, `formsub-${formId}`));
 }
 
 export async function logAction(entry: ActionLogEntry): Promise<void> {
