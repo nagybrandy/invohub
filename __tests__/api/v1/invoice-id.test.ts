@@ -129,6 +129,14 @@ describe("PATCH /api/v1/invoices/[id]", () => {
     expect((await response.json()).code).toBe("fulfillment_date_required");
   });
 
+  it("returns 422 with code vat_choice_not_allowed when a line's VAT treatment does not fit", async () => {
+    authOk("user-1");
+    mockUpdate.mockResolvedValue({ ok: false, reason: "vat_choice_not_allowed", problem: "reverseChargeNeedsTaxNumber", lineIndex: 1 });
+    const response = await PATCH(req("PATCH", "inv-1", { status: "sent" }), params("inv-1"));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ code: "vat_choice_not_allowed", problem: "reverseChargeNeedsTaxNumber", lineIndex: 1 });
+  });
+
   it("returns 400 with the validation message on invalid input", async () => {
     authOk("user-1");
     mockUpdate.mockResolvedValue({ ok: false, reason: "validation", message: "clientName is required." });

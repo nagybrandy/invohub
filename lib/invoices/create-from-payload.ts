@@ -10,7 +10,7 @@ import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { isPaymentMethod, PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
-import { BuyerAddressMissingError, FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
 import { hasBuyerAddress, requiresCompleteBuyerAddress } from "@/lib/invoices/types";
 import type {
   Invoice,
@@ -250,6 +250,7 @@ export type UpdateDraftInvoiceResult =
   | { ok: false; reason: "validation"; message: string }
   | { ok: false; reason: "buyer_address_missing" }
   | { ok: false; reason: "fulfillment_date_required" }
+  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
   | { ok: false; reason: "plan_limit_reached"; limit: number };
 
@@ -322,6 +323,9 @@ export async function updateDraftInvoiceFromPayload(
     }
     if (error instanceof FulfillmentDateRequiredError) {
       return { ok: false, reason: "fulfillment_date_required" };
+    }
+    if (error instanceof VatChoiceNotAllowedError) {
+      return { ok: false, reason: "vat_choice_not_allowed", problem: error.problem, lineIndex: error.lineIndex };
     }
     // A concurrent request finalized this draft first — the numbering
     // transaction rolled back without taking a number.

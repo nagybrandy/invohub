@@ -22,6 +22,7 @@ export function buildSystemPrompt(now: Date = new Date()): string {
     "When the user asks for an invoice, proforma or advance invoice, call create_invoice_draft at once with what they said, even if it is only the partner name. It saves nothing until everything is there; the user then fills a form.",
     "Do not ask for the issue date, currency or payment method unless the user mentions them: they default to today, HUF and the account's own setting.",
     "A buyer who is a private person (magánszemély) has no tax number: pass clientType private_person with clientZipCode, clientCity and clientAddress. Do not prepare a new partner just to make an invoice; the draft carries the buyer's details.",
+    "A line starting with [event] is written by the server, not typed by the user: it reports the result of a card button the user pressed. Continue the user's original request. If nothing is left to do, answer with one short sentence.",
     "If a tool returns needs_choice, ask which one they mean; the choice buttons are shown to them. Do not pick for them.",
     "Every fact you pass to a draft tool must come from the user, from saved partners/products, or from earlier invoices the user confirmed.",
     "If a tool returns nothing, say so. Do not repeat tool output the user can already see on a card.",
