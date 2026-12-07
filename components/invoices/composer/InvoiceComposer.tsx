@@ -389,15 +389,20 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
       <Pressable
         onPress={() => setOpenRequest((prev) => ({ id: regions.missingForIssue[0], nonce: (prev?.nonce ?? 0) + 1 }))}
         accessibilityRole="button"
-        className="min-h-11 justify-center self-start"
+        className="min-h-11 justify-center self-start phone:-my-2"
         testID="composer-missing-chip"
       >
-        <Text className="text-[13px] font-semibold text-[#8C1D18]">{t("composer.todo.missingCount", { count: missingCount })}</Text>
+        <Box className="h-[26px] flex-row items-center gap-1.5 rounded-full bg-err-wash px-2.5">
+          <Text className="text-[13px] font-semibold text-[#8C1D18]">{t("composer.todo.missingCount", { count: missingCount })}</Text>
+        </Box>
       </Pressable>
     ) : (
-      <Text className="text-[13px] font-semibold text-ok" testID="composer-missing-chip">
-        {t("composer.todo.allDone")}
-      </Text>
+      <Box
+        className="h-[26px] flex-row items-center gap-1.5 self-start rounded-full bg-ok-wash px-2.5"
+        testID="composer-missing-chip"
+      >
+        <Text className="text-[13px] font-semibold text-ok">{t("composer.todo.allDone")}</Text>
+      </Box>
     )
   ) : undefined;
 

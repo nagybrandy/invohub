@@ -947,6 +947,8 @@ export default {
     totals: {
       netTotal: "Net total",
       grossTotal: "Gross total",
+      netInline: "net {{amount}}",
+      grossShort: "Gross",
     },
     actions: {
       preview: "Preview",

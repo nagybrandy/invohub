@@ -947,6 +947,8 @@ export default {
     totals: {
       netTotal: "Nettó összesen",
       grossTotal: "Bruttó összesen",
+      netInline: "nettó {{amount}}",
+      grossShort: "Bruttó",
     },
     actions: {
       preview: "Előnézet",
