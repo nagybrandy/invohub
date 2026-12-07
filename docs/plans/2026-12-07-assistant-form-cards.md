@@ -374,3 +374,5 @@ Tests: `lib/assistant/transcribe.test.ts` (injected fetcher/env),
 2. The docked side panel is opt-in and the centred dialog stays the default. Or should wide screens dock by default?
 3. The form's VAT list offers TAM and fordított adózás besides the rates and AAM
    (other special categories stay in the editor). Default: yes.
+
+**Owner answers (2026-12-07):** all three defaults accepted (dictation via OpenAI with a privacy-notice line; docked panel opt-in; TAM and fordított adózás in the form's VAT list). The owner also signed off the form's VAT behaviour, which matches the editor: 0% without exemption text, the generic TAM/FAD texts, no FAD buyer check, AAM selectable, the issue + 8 days due-date fallback, and no fulfillment-date field on the form.
