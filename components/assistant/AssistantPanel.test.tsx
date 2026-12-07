@@ -225,3 +225,88 @@ describe("AssistantPanel", () => {
     });
   });
 });
+
+describe("AssistantPanel: form cards", () => {
+  const submitForm = jest.fn();
+  const values: any = { partner: { mode: "saved", clientId: "c1", name: "Nagy" }, lineItems: [{ description: "x", quantity: 1, unit: "db", unitPrice: 1, vat: "27" }], issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF" };
+  const form = (formId: string): any => ({ type: "form", kind: "invoiceDraft", formId, mode: "create", documentType: "invoice", values, missing: [], options: { vat: ["27"], currencies: ["HUF"], units: ["db"] }, dueDateSource: "account" });
+
+  it("only the latest unanswered form is editable; older ones collapse", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("f1")] },
+      { role: "user", content: "again" },
+      { role: "assistant", content: "", cards: [form("f2")] },
+    ] }));
+    expect(byId(r, "assistant-form-superseded").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-submit").length).toBeGreaterThan(0);
+  });
+
+  it("submitting calls submitForm with the card and the values", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("f1")] }] }));
+    act(() => byId(r, "assistant-form-submit")[0].props.onPress());
+    expect(submitForm).toHaveBeenCalledWith(expect.objectContaining({ formId: "f1" }), values);
+  });
+
+  it("an answered form shows the summary, the fixed user line and the fixed server line", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("f1")] },
+      { role: "user", content: "", formSubmit: { formId: "f1", values } },
+      { role: "assistant", content: "", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1", documentType: "invoice", clientName: "Nagy", currency: "HUF", gross: 1, dueDate: "2026-12-15", lineCount: 1 }] },
+    ] }));
+    expect(byId(r, "assistant-form-summary").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-submit")).toHaveLength(0);
+    expect(json(r)).toContain("assistant.form.submitted");
+    expect(json(r)).toContain("assistant.form.draftCreated");
+    expect(byId(r, "assistant-draft-card").length).toBeGreaterThan(0);
+  });
+});
+
+describe("AssistantPanel: scrolling around forms", () => {
+  const values: any = { partner: { mode: "new", clientType: "private_person", name: "Kovács Anna" }, lineItems: [{ description: "x", quantity: 1, unit: "db", unitPrice: 1, vat: null }], issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF" };
+  const form: any = { type: "form", kind: "invoiceDraft", formId: "f1", mode: "create", documentType: "invoice", values, missing: [], options: { vat: ["27"], currencies: ["HUF"], units: ["db"] }, dueDateSource: "fallback" };
+
+  function scrollSpies(r: TestRenderer.ReactTestRenderer) {
+    const inst = r.root.findByType(ScrollView).instance as any;
+    inst.scrollToEnd = jest.fn();
+    inst.scrollTo = jest.fn();
+    return inst as { scrollToEnd: jest.Mock; scrollTo: jest.Mock };
+  }
+  const grow = (r: TestRenderer.ReactTestRenderer) =>
+    act(() => r.root.findByType(ScrollView).props.onContentSizeChange(400, 900));
+  const layout = (r: TestRenderer.ReactTestRenderer, id: string, y: number) =>
+    act(() => byId(r, id)[0].props.onLayout({ nativeEvent: { layout: { x: 0, y, width: 300, height: 200 } } }));
+
+  it("a new text message still follows the transcript to the end", () => {
+    const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+    const s = scrollSpies(r);
+    grow(r);
+    expect(s.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("content growing inside the same message (form errors) does not pull the view to the bottom", () => {
+    const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+    const s = scrollSpies(r);
+    grow(r);
+    grow(r);
+    expect(s.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("a newly arrived form opens at its top, not at its buttons", () => {
+    const r = render(api({ submitForm: jest.fn(), messages: [{ role: "user", content: "q" }, { role: "assistant", content: "Kérem a címet.", cards: [form] }] }));
+    const s = scrollSpies(r);
+    layout(r, "assistant-transcript", 16);
+    layout(r, "assistant-message-1", 120);
+    grow(r);
+    expect(s.scrollToEnd).not.toHaveBeenCalled();
+    expect(s.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 128 }));
+  });
+
+  it("a failed form submit with no text field to focus brings the form's top (the alert) into view", () => {
+    const r = render(api({ submitForm: jest.fn(), messages: [{ role: "user", content: "q" }, { role: "assistant", content: "", cards: [{ ...form, values: { ...values, partner: { mode: "saved", clientId: "c1", name: "Nagy" } } }] }] }));
+    const s = scrollSpies(r);
+    layout(r, "assistant-transcript", 16);
+    layout(r, "assistant-message-1", 120);
+    act(() => byId(r, "assistant-form-submit")[0].props.onPress());
+    expect(s.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 128 }));
+  });
+});
