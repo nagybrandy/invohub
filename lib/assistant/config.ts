@@ -45,3 +45,8 @@ export function assistantRateLimitPerMinute(env: Env = process.env): number {
 export function assistantDailyTokenBudget(env: Env = process.env): number {
   return intEnv(env, "ASSISTANT_DAILY_TOKEN_BUDGET", 200_000);
 }
+
+/** Dictation (speech-to-text) requests per account per minute: stricter than chat (plan 2026-12-07 §5). */
+export function assistantSttRateLimitPerMinute(env: Env = process.env): number {
+  return intEnv(env, "ASSISTANT_STT_RATE_LIMIT_PER_MINUTE", 6);
+}
