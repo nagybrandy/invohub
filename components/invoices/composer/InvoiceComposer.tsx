@@ -50,6 +50,7 @@ import { composerLimit } from "@/lib/billing/composer-limit";
 import type { Invoice } from "@/lib/invoices/types";
 import { routes } from "@/lib/navigation";
 import { confirmAsync } from "@/lib/ui/confirm";
+import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
 import { type } from "@/lib/ui/type";
 
 const DOCUMENT_TYPES: { value: Exclude<DocumentType, "receipt">; i18nKey: string }[] = [
@@ -627,6 +628,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
             onLoadPreviousItems={composer.loadPreviousItems}
             dense
             aam={aam}
+            buyerHasTaxNumber={buyerHasTaxNumber({ taxNumber: composer.clientTaxNumber, euVatNumber: composer.clientEuVatNumber })}
             isModification={invoice?.documentType === "modify"}
             error={errors.lineItems}
             focusField={focusField}

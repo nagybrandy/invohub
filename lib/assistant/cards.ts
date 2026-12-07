@@ -123,6 +123,8 @@ export type SecureFormCardData = { type: "secureForm"; kind: SecureFormKind };
 /** A deep link to a settings screen (refusals: API keys, account deletion ...). */
 export type LinkCardData = { type: "link"; route: string; reason: string };
 
+import type { TamActivityId } from "@/lib/invoices/vat-choices";
+
 /** VAT choices of the assistant's invoice form. Rates are normal lines; the rest are special categories at 0%. */
 export type VatCode = "27" | "18" | "5" | "0" | "AAM" | "TAM" | "FAD";
 
@@ -149,6 +151,8 @@ export type InvoiceFormLine = {
   unit: string;
   unitPrice: number | null;
   vat: VatCode | null;
+  /** TAM lines: the exempt activity, which picks the Áfa tv. reference printed on the invoice. */
+  tamActivity?: TamActivityId;
 };
 
 export type InvoiceFormValues = {

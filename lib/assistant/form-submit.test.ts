@@ -38,7 +38,7 @@ const values: InvoiceFormValues = {
   partner: { mode: "saved", clientId: "c1", name: "Nagy Bendegúz" },
   lineItems: [
     { description: " Könyvelés ", quantity: 2, unit: "óra", unitPrice: 10000, vat: "27" },
-    { description: "Ügyintézés", quantity: 1, unit: "", unitPrice: 5000, vat: "AAM" },
+    { description: "Ügyintézés", quantity: 1, unit: "", unitPrice: 5000, vat: "TAM", tamActivity: "education" },
   ],
   issueDate: "2026-12-07",
   dueDate: "2026-12-15",
@@ -80,7 +80,14 @@ describe("submitInvoiceForm", () => {
     expect(body).toMatchObject({ status: "draft", documentType: "invoice", clientName: "Nagy Bendegúz", clientZipCode: "2100", clientId: "c1", issueDate: "2026-12-07", dueDate: "2026-12-15", currency: "HUF", paymentMethod: "transfer" });
     expect(body.lineItems).toEqual([
       { description: "Könyvelés", quantity: 2, unitPrice: 10000, vatRate: 27, vatCategory: "normal", unit: "óra" },
-      { description: "Ügyintézés", quantity: 1, unitPrice: 5000, vatRate: 0, vatCategory: "AAM" },
+      {
+        description: "Ügyintézés",
+        quantity: 1,
+        unitPrice: 5000,
+        vatRate: 0,
+        vatCategory: "TAM",
+        vatExemptionReason: "Tárgyi adómentes – Áfa tv. 85. § (1) i) (oktatás, képzés)",
+      },
     ]);
     // Nothing that could number, send or report anything.
     for (const k of ["submitToNav", "sendEmail", "emailTo", "invoiceNumber"]) expect(body).not.toHaveProperty(k);
@@ -170,12 +177,30 @@ describe("submitInvoiceForm", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it("refuses reverse charge for a saved partner without a tax number (checked on the server's record)", async () => {
+    const v: InvoiceFormValues = { ...values, lineItems: [{ ...values.lineItems[0], vat: "FAD" }] };
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values: v });
+    expect(out).toMatchObject({ ok: false, code: "invalid", errors: [{ path: "lineItems[0].vat", code: "reverseChargeNeedsTaxNumber" }] });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows reverse charge for a saved partner whose record has a tax number", async () => {
+    mockGetClient.mockResolvedValue({ id: "c1", name: "Minta Kft", taxNumber: "12345678-2-42", zipCode: "2100", city: "Gödöllő", address: "Fő u. 1", country: "HU" });
+    const v: InvoiceFormValues = { ...values, lineItems: [{ ...values.lineItems[0], vat: "FAD" }] };
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values: v });
+    expect(out).toMatchObject({ ok: true });
+    expect(mockCreate.mock.calls[0][1].lineItems[0]).toMatchObject({ vatRate: 0, vatCategory: "FAD" });
+  });
+
   it("locks a VAT-exempt company to AAM on the server, whatever the client sent", async () => {
     mockGetCompany.mockResolvedValue({ vatExempt: true });
     const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
     expect(out).toMatchObject({ ok: false, code: "invalid" });
     if (out.ok || out.code !== "invalid") throw new Error();
-    expect(out.errors).toEqual([{ path: "lineItems[0].vat", code: "notAllowed" }]);
+    expect(out.errors).toEqual([
+      { path: "lineItems[0].vat", code: "notAllowed" },
+      { path: "lineItems[1].vat", code: "notAllowed" },
+    ]);
   });
 
   it("a draft card belonging to ANOTHER form in the chat is never returned for this one", async () => {

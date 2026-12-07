@@ -53,6 +53,7 @@ export function LineItemRow({
   focusDescription = false,
   dense = false,
   aam = false,
+  buyerHasTaxNumber = true,
   onFocusHandled,
   t,
 }: {
@@ -77,6 +78,8 @@ export function LineItemRow({
   dense?: boolean;
   /** AAM user: no ÁFA picker, one Összesen cell (presentation only). */
   aam?: boolean;
+  /** Buyer has a tax number: only then does the ÁFA picker offer fordított adózás. */
+  buyerHasTaxNumber?: boolean;
   onFocusHandled?: () => void;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
@@ -228,9 +231,16 @@ export function LineItemRow({
     <VatCategoryPicker
       category={item.vatCategory}
       rate={item.vatRate}
+      exemptionReason={item.vatExemptionReason}
+      buyerHasTaxNumber={buyerHasTaxNumber}
       testID={`lineItem-${index}-vat`}
-      onChange={({ category, rate }: { category: VatCategory; rate: VatRate }) =>
-        onChange({ vatCategory: category, vatRate: rate, ...keepGross({ vatCategory: category, vatRate: rate }) })
+      onChange={({ category, rate, vatExemptionReason }: { category: VatCategory; rate: VatRate; vatExemptionReason: string | undefined }) =>
+        onChange({
+          vatCategory: category,
+          vatRate: rate,
+          vatExemptionReason,
+          ...keepGross({ vatCategory: category, vatRate: rate }),
+        })
       }
       t={t}
     />

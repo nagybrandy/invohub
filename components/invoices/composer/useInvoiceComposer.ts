@@ -19,6 +19,7 @@ import {
   validateDueDate,
   validateExchangeRateInput,
   validateLineItemsStep,
+  validateLineItemsVat,
   validatePartnerStep,
 } from "@/components/invoices/composer/composer-logic";
 import { recentInvoicesForCopy } from "@/components/invoices/composer/composer-view";
@@ -27,6 +28,7 @@ import { useCompany } from "@/hooks/useCompany";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useProducts } from "@/hooks/useProducts";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
 import { isPlanLimitError } from "@/lib/billing/composer-limit";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import { partnerAutoSaveNoticeFor, rememberPartnerAutoSaveNotice } from "@/lib/invoices/partner-autosave-notice";
@@ -704,6 +706,21 @@ export function useInvoiceComposer({
       setStep("partner");
       setShowDatesPayment(true);
       return undefined;
+    }
+
+    // [NEEDS SIGN-OFF: tax] A document that leaves "draft" must carry VAT
+    // treatments that fit the seller and buyer (lib/invoices/vat-choices.ts).
+    if (status !== "draft") {
+      const vatCheck = validateLineItemsVat(lineItems, {
+        sellerVatExempt: company?.vatExempt === true,
+        buyerHasTaxNumber: buyerHasTaxNumber({ taxNumber: clientTaxNumber, euVatNumber: clientEuVatNumber }),
+      });
+      if (!vatCheck.valid) {
+        setErrors({ lineItems: t(vatCheck.errorKey!) });
+        setStep("items");
+        setFocusField(vatCheck.focusField ?? null);
+        return undefined;
+      }
     }
 
     // Áfa tv. 169. § e) — a document that leaves "draft" (any action other

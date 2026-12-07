@@ -16,10 +16,12 @@ import { Input, InputField } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { TAM_ACTIVITIES, type TamActivityId } from "@/lib/invoices/vat-choices";
 import type { FormCardData, FormPartner, InvoiceFormLine, InvoiceFormValues, VatCode } from "@/lib/assistant/cards";
 import {
   INVOICE_FORM_MAX_LINES,
   parseFormNumber,
+  formBuyerHasTaxNumber,
   validateInvoiceForm,
   type FormError,
 } from "@/lib/assistant/forms/invoice-form";
@@ -45,7 +47,7 @@ export type InvoiceFormCardProps = {
   onInvalid?: () => void;
 };
 
-type Row = { key: number; description: string; quantity: string; unit: string; unitPrice: string; vat: VatCode | null };
+type Row = { key: number; description: string; quantity: string; unit: string; unitPrice: string; vat: VatCode | null; tamActivity?: TamActivityId };
 
 const numText = (n: number | null) => (n === null || n === undefined ? "" : String(n));
 /** Blank -> null; text that is not a number -> NaN (the validator reports it as invalid). */
@@ -60,7 +62,7 @@ function fieldId(path: string): string {
 }
 
 let rowKey = 0;
-const toRow = (l: InvoiceFormLine): Row => ({ key: rowKey++, description: l.description, quantity: numText(l.quantity), unit: l.unit, unitPrice: numText(l.unitPrice), vat: l.vat });
+const toRow = (l: InvoiceFormLine): Row => ({ key: rowKey++, description: l.description, quantity: numText(l.quantity), unit: l.unit, unitPrice: numText(l.unitPrice), vat: l.vat, ...(l.tamActivity ? { tamActivity: l.tamActivity } : {}) });
 
 function Chips<T extends string>({ options, value, onChange, label, testPrefix, disabled }: {
   options: { value: T; label: string }[];
@@ -139,7 +141,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
   const values: InvoiceFormValues = React.useMemo(
     () => ({
       partner,
-      lineItems: rows.map((r) => ({ description: r.description, quantity: textNum(r.quantity), unit: r.unit, unitPrice: textNum(r.unitPrice), vat: r.vat })),
+      lineItems: rows.map((r) => ({ description: r.description, quantity: textNum(r.quantity), unit: r.unit, unitPrice: textNum(r.unitPrice), vat: r.vat, ...(r.vat === "TAM" && r.tamActivity ? { tamActivity: r.tamActivity } : {}) })),
       issueDate: issueDate.trim(),
       dueDate: dueDate.trim(),
       paymentMethod: method,
@@ -198,7 +200,14 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
     </VStack>
   );
 
-  const vatOptions = card.options.vat.map((c) => ({ value: c, label: t(`assistant.form.vat.${c}`) }));
+  // Reverse charge only for a buyer with a tax number: hidden while a new buyer has none
+  // (a saved buyer's record is checked by the server). A line that already holds it keeps it visible.
+  const noBuyerTaxNumber = formBuyerHasTaxNumber(partner) === false;
+  const vatOptionsFor = (current: VatCode | null) =>
+    card.options.vat
+      .filter((c) => c !== "FAD" || !noBuyerTaxNumber || current === "FAD")
+      .map((c) => ({ value: c, label: t(`assistant.form.vat.${c}`) }));
+  const tamOptions = TAM_ACTIVITIES.map((a) => ({ value: a.id, label: t(`assistant.form.tamActivity.${a.id}`) }));
   const hasErrors = errors.length > 0;
 
   return (
@@ -346,8 +355,15 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
             {field(`assistant-form-line-${i}-unitPrice`, t("assistant.form.lines.unitPrice"), r.unitPrice, (v) => patchRow(r.key, { unitPrice: v }), { keyboardType: "decimal-pad" })}
             <ErrorLine path={`lineItems[${i}].unitPrice`} />
             <Text className="text-[13px] text-muted-ink">{t("assistant.form.lines.vat")}</Text>
-            <Chips options={vatOptions} value={r.vat} onChange={(v) => patchRow(r.key, { vat: v })} label={t("assistant.form.lines.vat")} testPrefix={`assistant-form-line-${i}-vat`} disabled={lock} />
+            <Chips options={vatOptionsFor(r.vat)} value={r.vat} onChange={(v) => patchRow(r.key, { vat: v })} label={t("assistant.form.lines.vat")} testPrefix={`assistant-form-line-${i}-vat`} disabled={lock} />
             <ErrorLine path={`lineItems[${i}].vat`} />
+            {r.vat === "TAM" ? (
+              <>
+                <Text className="text-[13px] text-muted-ink">{t("assistant.form.lines.tamActivity")}</Text>
+                <Chips options={tamOptions} value={r.tamActivity ?? null} onChange={(v) => patchRow(r.key, { tamActivity: v })} label={t("assistant.form.lines.tamActivity")} testPrefix={`assistant-form-line-${i}-tam`} disabled={lock} />
+                <ErrorLine path={`lineItems[${i}].tamActivity`} />
+              </>
+            ) : null}
           </VStack>
         ))}
         {card.options.vatLocked ? <Text className="text-xs text-muted-ink">{t("assistant.form.vatLocked")}</Text> : null}
@@ -361,7 +377,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
             testID="assistant-form-add-line"
             onPress={() => {
               touch();
-              setRows((prev) => [...prev, toRow({ description: "", quantity: null, unit: "db", unitPrice: null, vat: rows[rows.length - 1]?.vat ?? null })]);
+              setRows((prev) => [...prev, toRow({ description: "", quantity: null, unit: "db", unitPrice: null, vat: rows[rows.length - 1]?.vat ?? null, tamActivity: rows[rows.length - 1]?.tamActivity })]);
             }}
           >
             <Plus size={16} color={icons.primary} />

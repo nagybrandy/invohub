@@ -6,6 +6,7 @@
 import type { FormPartner, InvoiceFormOptions, InvoiceFormValues, VatCode } from "@/lib/assistant/cards";
 import { PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import type { VatCategory, VatRate } from "@/lib/invoices/types";
+import { buyerHasTaxNumber, isTamActivityId, tamExemptionReason, type TamActivityId } from "@/lib/invoices/vat-choices";
 
 /**
  * The VAT options the form offers, in display order. Owner confirmed (2026-12-07,
@@ -20,11 +21,14 @@ export const FORM_FALLBACK_TERM_DAYS = 8;
 
 export type FormError = { path: string; code: string };
 
-/** The options a form is built and validated with. `vatExempt` companies are locked to AAM. */
+/**
+ * The options a form is built and validated with. `vatExempt` companies are locked to AAM;
+ * every other company never gets AAM (lib/invoices/vat-choices.ts, [NEEDS SIGN-OFF: tax]).
+ */
 export function invoiceFormContext(company: { vatExempt?: boolean | null } | null | undefined): InvoiceFormOptions {
   const locked = company?.vatExempt === true;
   return {
-    vat: locked ? ["AAM"] : [...FORM_VAT_OPTIONS],
+    vat: locked ? ["AAM"] : FORM_VAT_OPTIONS.filter((c) => c !== "AAM"),
     ...(locked ? { vatLocked: "AAM" as const } : {}),
     currencies: [...FORM_CURRENCIES],
     units: [...FORM_UNITS],
@@ -48,9 +52,26 @@ export function isValidFormTaxNumber(value: string): boolean {
   return /^\d{8}-\d-\d{2}$/.test(value.trim());
 }
 
+/**
+ * Whether a new buyer typed into the form has tax data. A saved buyer's record
+ * lives on the server: undefined here, checked by the submit route instead.
+ */
+export function formBuyerHasTaxNumber(p: FormPartner): boolean | undefined {
+  if (p.mode !== "new") return undefined;
+  if (p.clientType !== "company") return false;
+  const hu = (p.country ?? "HU").toUpperCase() === "HU";
+  return buyerHasTaxNumber(hu ? { taxNumber: p.taxNumber } : { euVatNumber: p.euVatNumber });
+}
+
 /** The service-level VAT of a form choice. A category other than "normal" is always 0%. */
-export function vatCodeToLine(code: VatCode): { vatRate: VatRate; vatCategory: VatCategory } {
-  if (code === "AAM" || code === "TAM" || code === "FAD") return { vatRate: 0, vatCategory: code };
+export function vatCodeToLine(
+  code: VatCode,
+  tamActivity?: TamActivityId
+): { vatRate: VatRate; vatCategory: VatCategory; vatExemptionReason?: string } {
+  if (code === "TAM") {
+    return { vatRate: 0, vatCategory: "TAM", ...(tamActivity ? { vatExemptionReason: tamExemptionReason(tamActivity) } : {}) };
+  }
+  if (code === "AAM" || code === "FAD") return { vatRate: 0, vatCategory: code };
   return { vatRate: Number(code) as VatRate, vatCategory: "normal" };
 }
 
@@ -90,8 +111,17 @@ function validatePartner(p: FormPartner, out: FormError[]) {
   else if (p.address!.trim().length > 200) out.push({ path: "partner.address", code: "tooLong" });
 }
 
-export function validateInvoiceForm(values: InvoiceFormValues, options: InvoiceFormOptions): FormError[] {
+/**
+ * `buyer.buyerHasTaxNumber` overrides what the form itself knows about the buyer
+ * (the submit route passes it for a saved client it has loaded).
+ */
+export function validateInvoiceForm(
+  values: InvoiceFormValues,
+  options: InvoiceFormOptions,
+  buyer: { buyerHasTaxNumber?: boolean } = {}
+): FormError[] {
   const out: FormError[] = [];
+  const hasTaxNumber = buyer.buyerHasTaxNumber ?? formBuyerHasTaxNumber(values.partner);
   validatePartner(values.partner, out);
 
   const rows = values.lineItems ?? [];
@@ -111,6 +141,9 @@ export function validateInvoiceForm(values: InvoiceFormValues, options: InvoiceF
     else if (r.unitPrice < 0) out.push({ path: at("unitPrice"), code: "negative" });
     if (r.vat === null || r.vat === undefined) out.push({ path: at("vat"), code: "required" });
     else if (!options.vat.includes(r.vat)) out.push({ path: at("vat"), code: "notAllowed" });
+    // Reverse charge moves the VAT to the buyer: only a buyer with a tax number can take it.
+    else if (r.vat === "FAD" && hasTaxNumber === false) out.push({ path: at("vat"), code: "reverseChargeNeedsTaxNumber" });
+    else if (r.vat === "TAM" && !isTamActivityId(r.tamActivity)) out.push({ path: at("tamActivity"), code: "required" });
   });
 
   const issueOk = isFormDate(values.issueDate);
@@ -163,7 +196,8 @@ export function strictParseInvoiceFormValues(raw: unknown): { ok: true; value: I
   if (!shapeOfPartner(raw.partner)) return { ok: false };
   if (!Array.isArray(raw.lineItems) || raw.lineItems.length > INVOICE_FORM_MAX_LINES + 10) return { ok: false };
   for (const l of raw.lineItems) {
-    if (!isObj(l) || !onlyKeys(l, ["description", "quantity", "unit", "unitPrice", "vat"])) return { ok: false };
+    if (!isObj(l) || !onlyKeys(l, ["description", "quantity", "unit", "unitPrice", "vat", "tamActivity"])) return { ok: false };
+    if (l.tamActivity !== undefined && !str(l.tamActivity, 40)) return { ok: false };
     if (!str(l.description) || !str(l.unit, 100) || !numOrNull(l.quantity) || !numOrNull(l.unitPrice)) return { ok: false };
     if (l.vat !== null && !str(l.vat, 10)) return { ok: false };
   }
