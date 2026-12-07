@@ -16,6 +16,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { AssistantBar } from "@/components/assistant/AssistantBar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { DashboardStatList } from "@/components/dashboard/DashboardStatList";
 import { DashboardStatCard } from "@/components/dashboard/DashboardStatCard";
 import { M2mDemoCard } from "@/components/dashboard/M2mDemoCard";
 import { NextActionsCard, type NextActionTarget } from "@/components/dashboard/NextActionsCard";
@@ -108,6 +109,10 @@ export default function DashboardScreen() {
     }
   }
 
+  const receivedSub = t("home.stats.receivedSub", {
+    month: formatMonthLabel(today, language),
+    count: summary.revenuePaidCount,
+  });
   const hasOutstanding = summary.outstanding > 0;
 
   const hero = (
@@ -129,10 +134,7 @@ export default function DashboardScreen() {
       testID="dashboard-stat-received"
       label={t("home.stats.received")}
       amount={formatCurrency(summary.revenue, CURRENCY)}
-      sub={t("home.stats.receivedSub", {
-        month: formatMonthLabel(today, language),
-        count: summary.revenuePaidCount,
-      })}
+      sub={receivedSub}
       loading={loading}
     />
   );
@@ -238,10 +240,32 @@ export default function DashboardScreen() {
             // Narrower: the hero, then the two stat cards side by side.
             <VStack className="gap-4" testID="dashboard-grid">
               {hero}
-              <HStack className="items-stretch gap-4">
-                {receivedCard}
-                {vatCard}
-              </HStack>
+              {breakpoint === "phone" ? (
+                <DashboardStatList
+                  loading={loading}
+                  rows={[
+                    {
+                      testID: "dashboard-stat-received",
+                      label: t("home.stats.received"),
+                      amount: formatCurrency(summary.revenue, CURRENCY),
+                      sub: receivedSub,
+                    },
+                    {
+                      testID: "dashboard-stat-vat",
+                      label: t("dashboard.kpi.estimatedVat"),
+                      amount: formatCurrency(Math.round(summary.estimatedVat), CURRENCY),
+                      sub: vatPeriod,
+                      info: t("dashboard.vatPeriodNote", { period: vatPeriod }),
+                      infoLabel: t("home.stats.vatInfoLabel"),
+                    },
+                  ]}
+                />
+              ) : (
+                <HStack className="items-stretch gap-4">
+                  {receivedCard}
+                  {vatCard}
+                </HStack>
+              )}
             </VStack>
           )}
         </Box>

@@ -6,6 +6,11 @@ import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
 const mockPush = jest.fn();
+let mockWindowWidth = 900;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: mockWindowWidth, height: 800, scale: 1, fontScale: 1 }),
+}));
 
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: jest.fn() },
@@ -155,6 +160,28 @@ function ids(renderer: TestRenderer.ReactTestRenderer, within: string) {
   const root = renderer.root.findAll((n) => n.props.testID === within)[0];
   return root ? root.findAll((n) => typeof n.props.testID === "string").map((n) => n.props.testID as string) : [];
 }
+
+describe("Főoldal on a phone (B5)", () => {
+  afterEach(() => {
+    mockWindowWidth = 900;
+  });
+
+  it("shows ONE stat card of two rows instead of two side-by-side cards", () => {
+    mockWindowWidth = 375;
+    const renderer = render();
+    measure(renderer, 343);
+    const grid = ids(renderer, "dashboard-grid");
+    expect(grid).toContain("dashboard-stat-list");
+    expect(grid).toContain("dashboard-stat-received");
+    expect(grid).toContain("dashboard-stat-vat");
+  });
+
+  it("tablets keep the two separate stat cards", () => {
+    const renderer = render();
+    measure(renderer, 800);
+    expect(ids(renderer, "dashboard-grid")).not.toContain("dashboard-stat-list");
+  });
+});
 
 describe("Főoldal top row layout", () => {
   it("container >= 1100: two columns — hero + stats and the recent list on the left, a 340px next-steps column on the right", () => {
