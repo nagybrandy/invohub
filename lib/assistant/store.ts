@@ -139,9 +139,14 @@ export async function claimFormSubmission(args: {
   return rows.length > 0;
 }
 
-/** Undoes a claim when the draft could not be created, so the form can be submitted again. */
+/**
+ * Undoes a claim when the draft could not be created, so the form can be submitted again.
+ * A COMPLETED claim (invoiceId recorded, e.g. by a parallel re-claim that won) is never released.
+ */
 export async function releaseFormSubmission(formId: string): Promise<void> {
-  await db.delete(assistantMessage).where(eq(assistantMessage.id, `formsub-${formId}`));
+  await db
+    .delete(assistantMessage)
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`));
 }
 
 /** Records the created draft on the claim: a finished submit stays recognisable even if the result message failed. */
