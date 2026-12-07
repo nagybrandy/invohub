@@ -97,7 +97,7 @@ describe("submitInvoiceForm", () => {
 
   it("stores the submission and the result, so the model and a reload both see them, and audits it", async () => {
     await submitInvoiceForm({ ...scope, formId: "form-1", values });
-    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "conv-1", formId: "form-1", ui: { formSubmit: { formId: "form-1", values } } }));
+    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "conv-1", formId: "form-1", ui: { formSubmit: { formId: "form-1", values, draftId: expect.any(String) } } }));
     expect(mockComplete).toHaveBeenCalledWith("form-1", "inv-9");
     expect(mockClaim.mock.calls[0][0].content).toMatch(/^\[form invoiceDraft submitted\]/);
     const [conv, messages, , ui] = mockAppend.mock.calls[0];
@@ -131,6 +131,7 @@ describe("submitInvoiceForm", () => {
 
   it("releases the claim when the draft could not be created, so the user can retry", async () => {
     mockCreate.mockRejectedValue(new Error("boom"));
+    mockGetInvoice.mockResolvedValue(null);
     await expect(submitInvoiceForm({ ...scope, formId: "form-1", values })).rejects.toThrow("boom");
     expect(mockRelease).toHaveBeenCalledWith("form-1");
     expect(mockAppend).not.toHaveBeenCalled();
@@ -201,6 +202,69 @@ describe("submitInvoiceForm", () => {
     expect(out).toMatchObject({ ok: true, duplicate: false });
     expect(mockClaim).toHaveBeenCalled();
     expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("crash after the draft was saved: a STALE claim whose planned draft exists returns that draft, creates nothing", async () => {
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "inv-9" } } },
+      ]),
+    );
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockGetInvoice).toHaveBeenCalledWith("acc-1", "inv-9");
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(mockComplete).toHaveBeenCalledWith("form-1", "inv-9");
+    expect(mockAppend).toHaveBeenCalledTimes(1);
+  });
+
+  it("crash before the draft was saved: the re-claim keeps the planned id, so a late original upserts the same row", async () => {
+    mockGetInvoice.mockResolvedValue(null);
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "planned-7" } } },
+      ]),
+    );
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: false });
+    expect(mockClaim.mock.calls[0][0].ui.formSubmit.draftId).toBe("planned-7");
+    expect(mockCreate.mock.calls[0][2]).toEqual({ id: "planned-7" });
+  });
+
+  it("a new create plans the draft id on the claim and creates with that id", async () => {
+    await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    const planned = mockClaim.mock.calls[0][0].ui.formSubmit.draftId;
+    expect(typeof planned).toBe("string");
+    expect(mockCreate.mock.calls[0][2]).toEqual({ id: planned });
+  });
+
+  it("a create that loses a race on the planned id returns the winner's draft and keeps the claim", async () => {
+    mockCreate.mockRejectedValue(new Error("duplicate key value violates unique constraint"));
+    mockGetInvoice.mockResolvedValue({ ...saved });
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockRelease).not.toHaveBeenCalled();
+  });
+
+  it("the stale pre-check survives a failing claim completion", async () => {
+    mockComplete.mockRejectedValue(new Error("db down"));
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "inv-9" } } },
+      ]),
+    );
+    expect(await submitInvoiceForm({ ...scope, formId: "form-1", values })).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("update mode plans no draft id", async () => {
+    mockGetConversation.mockResolvedValue(withForm(formCard({ mode: "update", draftId: "inv-9" })));
+    await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(mockClaim.mock.calls[0][0].ui.formSubmit).not.toHaveProperty("draftId");
   });
 
   it("a FRESH unfinished claim stays in progress", async () => {

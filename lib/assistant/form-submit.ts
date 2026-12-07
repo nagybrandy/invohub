@@ -9,7 +9,11 @@
 //                 the draft id comes from the stored card, never from the client.
 //   idempotency - the submission is CLAIMED by inserting a message whose primary
 //                 key derives from formId; a second submit finds the earlier
-//                 result (or loses the claim) and creates nothing.
+//                 result (or loses the claim) and creates nothing. On create the
+//                 draft id is PLANNED on the claim before the draft is written, so
+//                 after a crash between "draft saved" and "claim completed" the
+//                 stale claim finds that draft instead of creating a second one, and
+//                 a re-claim reuses the id (a late original then upserts the same row).
 import type { AssistantCard, DraftCardData, FormCardData, InvoiceFormValues } from "@/lib/assistant/cards";
 import {
   invoiceFormContext,
@@ -33,6 +37,7 @@ import { getClientById } from "@/lib/clients/service";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createInvoiceFromPayload, updateDraftInvoiceFromPayload, type ExternalInvoiceInput } from "@/lib/invoices/create-from-payload";
 import { getInvoiceById } from "@/lib/invoices/service";
+import { createId } from "@/lib/id";
 
 export type FormSubmitInput = {
   userId: string;
@@ -59,7 +64,7 @@ function findForm(messages: StoredMsg[], formId: string): FormCardData | null {
   return null;
 }
 
-type Earlier = { kind: "none" } | { kind: "pending"; since: Date } | { kind: "done"; invoiceId?: string; card?: DraftCardData };
+type Earlier = { kind: "none" } | { kind: "pending"; since: Date; draftId?: string } | { kind: "done"; invoiceId?: string; card?: DraftCardData };
 
 /**
  * The earlier outcome of this form. The claim message carries formSubmit (and the
@@ -73,7 +78,8 @@ function earlierOutcome(messages: StoredMsg[], formId: string): Earlier {
   const card = ((result?.ui?.cards ?? []) as AssistantCard[]).find((c): c is DraftCardData => c.type === "draft");
   const invoiceId = (claim.ui?.formSubmit as { invoiceId?: string }).invoiceId ?? card?.id;
   if (card || invoiceId) return { kind: "done", invoiceId, card };
-  return { kind: "pending", since: claim.createdAt };
+  const draftId = (claim.ui?.formSubmit as { draftId?: unknown }).draftId;
+  return { kind: "pending", since: claim.createdAt, draftId: typeof draftId === "string" ? draftId : undefined };
 }
 
 /** The line the MODEL reads on its next turn (server-composed; the buyer name is the stored one, not client text). */
@@ -121,6 +127,18 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
   if (earlier.kind === "done") return duplicateResult(userId, conversationId, formId, earlier);
   // A fresh unfinished claim is a submit still running; a stale one is re-claimed below.
   if (earlier.kind === "pending" && Date.now() - earlier.since.getTime() < FORM_CLAIM_STALE_MS) return { ok: false, code: "in_progress" };
+  // A stale claim whose planned draft exists: the request died after saving it. Finish the bookkeeping, create nothing.
+  if (earlier.kind === "pending" && earlier.draftId && form.mode !== "update") {
+    const existing = await getInvoiceById(userId, earlier.draftId);
+    if (existing) {
+      try {
+        await completeFormSubmission(formId, existing.id);
+      } catch (error) {
+        console.error("[assistant form] claim completion failed", error instanceof Error ? error.message : "error");
+      }
+      return duplicateResult(userId, conversationId, formId, { kind: "done", invoiceId: existing.id });
+    }
+  }
 
   const parsed = strictParseInvoiceFormValues(input.values);
   if (!parsed.ok) return { ok: false, code: "invalid", errors: [{ path: "", code: "invalid" }] };
@@ -170,12 +188,16 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
     if (!draft || draft.status !== "draft") return { ok: false, code: "invalid", errors: [{ path: "draft", code: "notDraft" }] };
   }
 
+  const create = form.mode !== "update";
+  // The draft id is fixed on the claim before the draft exists; a re-claim keeps the dead request's id.
+  const plannedId = create ? (earlier.kind === "pending" && earlier.draftId) || createId() : undefined;
+
   // Claim BEFORE writing anything: a repeat or a parallel submit stops here.
   const claimed = await claimFormSubmission({
     conversationId,
     formId,
     content: submissionLine(values, buyer.clientName),
-    ui: { formSubmit: { formId, values } },
+    ui: { formSubmit: { formId, values, ...(plannedId ? { draftId: plannedId } : {}) } },
   });
   if (!claimed) {
     const again = await getConversation(conversationId, userId, actorId);
@@ -183,7 +205,6 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
     return outcome.kind === "done" ? duplicateResult(userId, conversationId, formId, outcome) : { ok: false, code: "in_progress" };
   }
 
-  const create = form.mode !== "update";
   // On create an empty buyer field is simply left out; on update it must overwrite.
   const f = (v: string) => (create && v === "" ? undefined : v);
   const body: ExternalInvoiceInput = {
@@ -220,9 +241,12 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
       }
       invoice = result.invoice;
     } else {
-      invoice = await createInvoiceFromPayload(userId, body);
+      invoice = await createInvoiceFromPayload(userId, body, { id: plannedId });
     }
   } catch (error) {
+    // A planned draft that exists now was written by a parallel (re-)claim of this form: that is the result.
+    const winner = plannedId ? await getInvoiceById(userId, plannedId).catch(() => null) : null;
+    if (winner) return duplicateResult(userId, conversationId, formId, { kind: "done", invoiceId: winner.id });
     // Nothing was saved: free the form so the user can press the button again.
     await releaseFormSubmission(formId);
     const message = error instanceof Error ? error.message : "";

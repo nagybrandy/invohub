@@ -207,6 +207,12 @@ describe("createInvoiceFromPayload", () => {
     );
   });
 
+  it("uses a caller-planned id when given (idempotent retries upsert the same row)", async () => {
+    const saved = await createInvoiceFromPayload("user-1", input, { id: "planned-1" });
+    expect(saved.id).toBe("planned-1");
+    expect(mockUpsertInvoice.mock.calls[0][1].id).toBe("planned-1");
+  });
+
   it("leaves invoiceNumber blank so it's assigned at finalize", async () => {
     const saved = await createInvoiceFromPayload("user-1", input);
     expect(saved.invoiceNumber).toBe("");

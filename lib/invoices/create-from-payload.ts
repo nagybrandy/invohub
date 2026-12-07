@@ -188,7 +188,9 @@ export function mapLineItems(
 
 export async function createInvoiceFromPayload(
   userId: string,
-  body: ExternalInvoiceInput
+  body: ExternalInvoiceInput,
+  /** A caller-planned id (assistant form idempotency): a retry with the same id upserts the same row. */
+  options: { id?: string } = {}
 ): Promise<Invoice> {
   const validationError = validateExternalInvoiceInput(body);
   if (validationError) {
@@ -208,7 +210,7 @@ export async function createInvoiceFromPayload(
     ? await autofillMissingExchangeRate({ currency, exchangeRate: body.exchangeRate, issueDate, fulfillmentDate })
     : undefined;
   const invoice: Invoice = {
-    id: createId(),
+    id: options.id ?? createId(),
     // Left blank on drafts — lib/invoices/service.ts assigns a number atomically at finalize time.
     invoiceNumber: body.invoiceNumber?.trim() ?? "",
     documentType: body.documentType ?? "invoice",
