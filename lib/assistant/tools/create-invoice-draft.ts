@@ -28,6 +28,12 @@ export type CreateInvoiceDraftInput = {
   documentType?: DraftDocumentType;
   clientName?: string;
   clientTaxNumber?: string;
+  /** Only for a partner that is not saved yet. A private person needs an address, no tax number. */
+  clientType?: "private_person" | "company";
+  clientZipCode?: string;
+  clientCity?: string;
+  clientAddress?: string;
+  clientCountry?: string;
   clientId?: string;
   lineItems?: ParsedLineItem[];
   issueDate?: string;
@@ -42,14 +48,20 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
   name: "create_invoice_draft",
   description:
     "Create a DRAFT invoice (documentType invoice), proforma (díjbekérő) or advance invoice (előlegszámla). It only saves a draft: the user opens it in the editor and issues it themselves. " +
-    "Identify the partner with clientId (from find_partner) or clientName. If anything is missing the tool answers needs_info: ask the user ONE question about it, never guess amounts, items or VAT rates.",
+    "Identify the partner with clientId (from find_partner) or clientName. For a buyer that is not saved yet: a private person (magánszemély) needs clientType private_person plus clientZipCode, clientCity and clientAddress and NO tax number; a company needs clientTaxNumber. " +
+    "Call it as soon as the user asks for an invoice, with whatever is known: if anything is missing the tool answers needs_info listing ALL missing facts; ask for them together in one short message. Never guess amounts, items or VAT rates.",
   level: "draft",
   parameters: {
     type: "object",
     properties: {
       documentType: { type: "string", enum: DRAFT_DOCUMENT_TYPES, description: "Default invoice." },
       clientName: { type: "string", description: "Partner name when no clientId is known." },
-      clientTaxNumber: { type: "string", description: "Adószám, only for a partner that is not saved yet." },
+      clientTaxNumber: { type: "string", description: "Adószám, only for a COMPANY that is not saved yet." },
+      clientType: { type: "string", enum: ["private_person", "company"], description: "Only for a partner that is not saved yet." },
+      clientZipCode: { type: "string", description: "Postal code of a partner that is not saved yet." },
+      clientCity: { type: "string", description: "City of a partner that is not saved yet." },
+      clientAddress: { type: "string", description: "Street and number of a partner that is not saved yet." },
+      clientCountry: { type: "string", description: "ISO country code of a partner that is not saved yet. Default HU." },
       ...COMMON_JSON_PROPERTIES,
     },
     additionalProperties: false,
@@ -59,6 +71,11 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
       documentType: { type: "enum", values: DRAFT_DOCUMENT_TYPES },
       clientName: { type: "string", max: 100 },
       clientTaxNumber: { type: "string", max: 30 },
+      clientType: { type: "enum", values: ["private_person", "company"] },
+      clientZipCode: { type: "string", max: 20 },
+      clientCity: { type: "string", max: 100 },
+      clientAddress: { type: "string", max: 200 },
+      clientCountry: { type: "string", max: 2 },
       ...COMMON_SPEC,
     }),
 
@@ -67,7 +84,9 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
     const vatExempt = company?.vatExempt ?? false;
     const missing: string[] = [];
 
-    // 1) Partner: a saved one (by id or name), or a name + adószám for a new one.
+    // 1) Partner: a saved one (by id or name), or a new one given inline:
+    //    a private person by name + address (NAV: PRIVATE_PERSON, no tax data),
+    //    a company by name + adószám.
     let partner: Client | null = null;
     let freeName: string | undefined;
     if (input.clientId) {
@@ -86,7 +105,18 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
         };
       }
       if (matches.length === 1) partner = matches[0];
-      else if (input.clientTaxNumber) freeName = input.clientName;
+      else if (input.clientType === "private_person") {
+        if (input.clientTaxNumber) {
+          return {
+            status: "error",
+            message: "A private person has no tax number on the invoice. Drop clientTaxNumber, or use clientType company if the buyer is a business.",
+          };
+        }
+        freeName = input.clientName;
+        if (!input.clientZipCode?.trim()) missing.push("clientZipCode");
+        if (!input.clientCity?.trim()) missing.push("clientCity");
+        if (!input.clientAddress?.trim()) missing.push("clientAddress");
+      } else if (input.clientTaxNumber) freeName = input.clientName;
       else missing.push("clientTaxNumber");
     } else {
       missing.push("client");
@@ -102,11 +132,11 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
         status: "needs_info",
         missing,
         hint:
-          missing[0] === "clientTaxNumber"
-            ? "That partner is not saved. Ask for the adószám (or use lookup_company)."
-            : missing[0] === "dueDate"
-              ? "Ask the user for the payment deadline (e.g. how many days), do not assume one."
-              : "Ask the user for the first missing item only.",
+          "Ask for ALL the missing facts together in one message (a short list), not one by one. " +
+          (missing.includes("clientTaxNumber")
+            ? "The partner is not saved: if it is a private person (magánszemély), call again with clientType private_person and the address instead of a tax number; for a company ask the adószám (or use lookup_company). "
+            : "") +
+          (missing.includes("dueDate") ? "For the payment deadline ask how many days; do not assume one. " : ""),
       };
     }
 
@@ -118,11 +148,11 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
         documentType: input.documentType ?? "invoice",
         status: "draft",
         clientName: partner?.name ?? freeName!,
-        clientTaxNumber: partner?.taxNumber ?? input.clientTaxNumber,
-        clientZipCode: partner?.zipCode,
-        clientCity: partner?.city,
-        clientAddress: partner?.address,
-        clientCountry: partner?.country,
+        clientTaxNumber: partner ? partner.taxNumber : input.clientTaxNumber,
+        clientZipCode: partner ? partner.zipCode : input.clientZipCode?.trim(),
+        clientCity: partner ? partner.city : input.clientCity?.trim(),
+        clientAddress: partner ? partner.address : input.clientAddress?.trim(),
+        clientCountry: partner ? partner.country : (input.clientCountry ?? "HU").toUpperCase(),
         clientEuVatNumber: partner?.euVatNumber,
         issueDate,
         dueDate,
