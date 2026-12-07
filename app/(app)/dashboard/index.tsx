@@ -54,9 +54,9 @@ export default function DashboardScreen() {
   const breakpoint = breakpointForWidth(windowWidth);
   // The top row decides from its own (container) width, not the window: the
   // sidebar eats 248px, so a 1440 window gives a ~1110 container. From
-  // LAYOUT.wideMin it is three columns with "Következő lépések" as the third.
+  // LAYOUT.wideMin it is two columns: hero + stats over the recent list on the left, "Következő lépések" (340px) on the right.
   const { width: rowWidth, onLayout: onRowLayout } = useMeasuredWidth();
-  const threeColumns = rowWidth >= LAYOUT.wideMin;
+  const twoColumns = rowWidth >= LAYOUT.wideMin;
   const supportEmail = getSupportEmail();
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
@@ -108,9 +108,11 @@ export default function DashboardScreen() {
     }
   }
 
+  const hasOutstanding = summary.outstanding > 0;
+
   const hero = (
     <OutstandingCard
-      className={breakpoint === "wide" || threeColumns ? "flex-1" : ""}
+      className={breakpoint === "wide" || twoColumns ? "flex-1" : ""}
       outstanding={summary.outstanding}
       overdueTotal={summary.overdueTotal}
       outstandingCount={outstandingCount}
@@ -160,6 +162,16 @@ export default function DashboardScreen() {
     />
   );
 
+  const recent = (
+    <RecentInvoices
+      invoices={summary.recentInvoices}
+      loading={loading}
+      onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
+      onOpenAll={() => router.push(routes.invoices)}
+      onDelete={handleDeleteInvoice}
+    />
+  );
+
   return (
     <ScreenLayout
       header={
@@ -186,19 +198,27 @@ export default function DashboardScreen() {
         {/* Renders nothing unless ASSISTANT_ENABLED + the allow-list include this user. */}
         <AssistantBar />
         <Box onLayout={onRowLayout} className="w-full" testID="dashboard-top-row">
-          {threeColumns ? (
-            // Container >= 1100: Kintlévőség | received + VAT | next steps.
-            // The next-steps cards stack inside their (narrow) column. Columns are
-            // top-aligned (not stretched) so each keeps its natural height.
+          {twoColumns ? (
+            // Container >= 1100: [hero | stats] over the recent list, and a 340px
+            // next-steps column. Top-aligned so each column keeps its height.
             <HStack className="items-start gap-4" testID="dashboard-grid">
-              <Box className="min-w-0" style={{ flex: 1.4 }} testID="dashboard-col-outstanding">
-                {hero}
-              </Box>
-              <VStack className="min-w-0 gap-4" style={{ flex: 1 }} testID="dashboard-col-stats">
-                {receivedCard}
-                {vatCard}
+              <VStack className="min-w-0 flex-1 gap-3" testID="dashboard-col-main">
+                <HStack className="items-stretch gap-4">
+                  <Box className="min-w-0" style={{ flex: 1.4 }} testID="dashboard-col-outstanding">
+                    {hero}
+                  </Box>
+                  <Box
+                    className={hasOutstanding ? "min-w-0 gap-4" : "min-w-0 flex-row gap-4"}
+                    style={{ flex: hasOutstanding ? 1 : 2 }}
+                    testID="dashboard-col-stats"
+                  >
+                    {receivedCard}
+                    {vatCard}
+                  </Box>
+                </HStack>
+                {recent}
               </VStack>
-              <Box className="min-w-0" style={{ flex: 1.15 }} testID="dashboard-col-next-steps">
+              <Box className="w-[340px] shrink-0" testID="dashboard-col-next-steps">
                 {React.cloneElement(nextActions, { showTitle: false })}
               </Box>
             </HStack>
@@ -226,15 +246,9 @@ export default function DashboardScreen() {
           )}
         </Box>
 
-        {threeColumns ? null : nextActions}
+        {twoColumns ? null : nextActions}
 
-        <RecentInvoices
-          invoices={summary.recentInvoices}
-          loading={loading}
-          onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
-          onOpenAll={() => router.push(routes.invoices)}
-          onDelete={handleDeleteInvoice}
-        />
+        {twoColumns ? null : recent}
 
         <UsageCard status={billingStatus} onOpen={() => router.push(routes.settingsSubscription)} />
 

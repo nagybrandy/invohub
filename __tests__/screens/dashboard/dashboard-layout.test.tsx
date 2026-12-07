@@ -1,6 +1,6 @@
 // __tests__/screens/dashboard/dashboard-layout.test.tsx
 // Főoldal top row (owner feedback 2026-11-06): from a 1100px CONTAINER the
-// row is Kintlévőség | received + VAT | Következő lépések; narrower it stays
+// row is two columns (Kintlévőség + stats over Legutóbbi számlák | Következő lépések); narrower it stays
 // as before (hero, stat cards, then the next-steps section on its own row).
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
@@ -95,7 +95,12 @@ jest.mock("@/components/dashboard/NextActionsCard", () => ({
     return <View testID="dashboard-next-steps" showTitle={props.showTitle ?? true} />;
   },
 }));
-jest.mock("@/components/dashboard/RecentInvoices", () => ({ RecentInvoices: () => null }));
+jest.mock("@/components/dashboard/RecentInvoices", () => ({
+  RecentInvoices: () => {
+    const { View } = require("react-native");
+    return <View testID="dashboard-recent" />;
+  },
+}));
 
 jest.mock("@/components/layout/ScreenLayout", () => ({
   ScreenLayout: ({ header, children }: { header?: React.ReactNode; children?: React.ReactNode }) => (
@@ -152,7 +157,33 @@ function ids(renderer: TestRenderer.ReactTestRenderer, within: string) {
 }
 
 describe("Főoldal top row layout", () => {
-  it("container >= 1100: next steps is the third column of the top row", () => {
+  it("container >= 1100: two columns — hero + stats and the recent list on the left, a 340px next-steps column on the right", () => {
+    const renderer = render();
+    measure(renderer, 1110);
+    const grid = ids(renderer, "dashboard-grid");
+    expect(grid).toContain("dashboard-col-main");
+    expect(ids(renderer, "dashboard-col-main")).toEqual(
+      expect.arrayContaining(["dashboard-col-outstanding", "dashboard-col-stats", "dashboard-recent"]),
+    );
+    expect(ids(renderer, "dashboard-col-next-steps")).not.toContain("dashboard-recent");
+    expect(renderer.root.findAll((n) => n.props.testID === "dashboard-col-next-steps")[0].props.className).toContain("w-[340px]");
+    // with an outstanding balance the stat cards stack
+    expect(renderer.root.findAll((n) => n.props.testID === "dashboard-col-stats")[0].props.className).not.toContain("flex-row");
+  });
+
+  it("container >= 1100 with nothing outstanding: the stat cards sit side by side", () => {
+    const saved = mockDashboard.summary.outstanding;
+    mockDashboard.summary.outstanding = 0;
+    try {
+      const renderer = render();
+      measure(renderer, 1110);
+      expect(renderer.root.findAll((n) => n.props.testID === "dashboard-col-stats")[0].props.className).toContain("flex-row");
+    } finally {
+      mockDashboard.summary.outstanding = saved;
+    }
+  });
+
+  it("container >= 1100: next steps is the right column of the grid", () => {
     const renderer = render();
     measure(renderer, 1110);
     const grid = ids(renderer, "dashboard-grid");
@@ -192,7 +223,9 @@ describe("Főoldal top row layout", () => {
     expect(grid).toContain("dashboard-stat-received");
     expect(grid).not.toContain("dashboard-col-next-steps");
     expect(grid).not.toContain("dashboard-next-steps");
+    expect(grid).not.toContain("dashboard-recent");
     expect(renderer.root.findAll((n) => n.props.testID === "dashboard-next-steps")).not.toHaveLength(0);
+    expect(renderer.root.findAll((n) => n.props.testID === "dashboard-recent")).not.toHaveLength(0);
   });
 
   it("not yet measured: renders the narrow layout", () => {
