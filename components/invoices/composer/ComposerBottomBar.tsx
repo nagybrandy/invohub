@@ -72,11 +72,11 @@ export function ComposerBottomBar({
   if (phone) {
     return (
       <Box
-        className="relative z-20 gap-2 border-t border-line bg-surface px-4 pb-2.5 pt-2"
-        style={{ paddingBottom: 10 + (insets?.bottom ?? 0) }}
+        className="relative z-20 gap-1.5 border-t border-line bg-surface px-4 pt-1.5"
+        style={{ paddingBottom: 8 + (insets?.bottom ?? 0) }}
         testID={testID}
       >
-        <Box className="min-h-7 flex-row items-center justify-between gap-2" testID="composer-bottom-row">
+        <Box className="min-h-[26px] flex-row items-center justify-between gap-2" testID="composer-bottom-row">
           {lead ?? (netText ? <Text className="text-xs text-muted-ink">{t("invoices.totals.netInline", { amount: netText })}</Text> : <Box />)}
           <Box className="flex-row items-baseline gap-2" testID="composer-bottom-totals">
             {lead && netText ? (

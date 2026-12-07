@@ -100,10 +100,10 @@ export function ComposerPage({
           )}
 
           <Box
-            className={`bg-canvas pb-2 pt-1 tab:px-6 ${phone ? "pl-1.5 pr-4" : "px-4"}`}
+            className={`bg-canvas tab:px-6 ${phone ? "pb-1 pl-1.5 pr-3 pt-0" : "px-4 pb-2 pt-1"}`}
             testID="composer-action-bar"
           >
-            <HStack className="min-h-[42px] items-center justify-between gap-3">
+            <HStack className={`min-h-[42px] items-center justify-between ${phone ? "gap-2" : "gap-3"}`}>
               {phone && parent ? (
                 <Pressable
                   onPress={() => router.push(parent.href!)}
@@ -116,14 +116,14 @@ export function ComposerPage({
                 </Pressable>
               ) : null}
               <Heading
-                className={`${phone ? "truncate text-xl font-bold text-ink" : type.pageTitle} min-w-0 flex-1`}
+                className={`${phone ? "truncate whitespace-nowrap text-xl font-bold text-ink" : type.pageTitle} min-w-0 flex-1`}
                 accessibilityRole="header"
                 accessibilityLabel={phone && phoneTitle ? title : undefined}
                 numberOfLines={phone ? 1 : undefined}
               >
                 {phone ? (phoneTitle ?? title) : title}
               </Heading>
-              <HStack className="shrink-0 items-center gap-3">
+              <HStack className={`shrink-0 items-center ${phone ? "gap-2" : "gap-3"}`}>
                 {status && !phone ? <Box>{status}</Box> : null}
                 {headerActions}
                 {hasPreview ? (

@@ -140,7 +140,7 @@ export function SegmentedControl<T extends string = string>({
         const selected = index === selectedIndex;
         const disabled = Boolean(option.disabled);
         const segmentClass = [
-          fit ? "flex-none items-center justify-center px-3" : "min-w-0 flex-1 items-center justify-center px-3",
+          fit ? "flex-none items-center justify-center px-2.5 tab:px-3" : "min-w-0 flex-1 items-center justify-center px-3",
           small ? "min-h-[30px] rounded-[7px]" : "min-h-9 rounded-control",
           selected ? "bg-seg-active" : "data-[hover=true]:bg-seg-hover",
           disabled ? "opacity-[0.45]" : "",

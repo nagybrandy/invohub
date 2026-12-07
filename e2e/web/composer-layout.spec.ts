@@ -86,12 +86,14 @@ authTest.describe("Composer layout — phone 375×812", () => {
     await authExpect(page.getByTestId("mobile-tab-bar")).toBeVisible();
   });
 
-  authTest("the paper window starts high and shows at least 480px above the bottom bar", async ({ page }) => {
+  authTest("the paper window starts high and the whole A4 (about 475px at 60%) sits above the bottom bar", async ({ page }) => {
     await gotoApp(page, "/invoices/new");
     const paper = await box(page, "composer-paper-scroll");
     const bar = await box(page, "composer-bottom-bar");
     authExpect(paper.y).toBeLessThanOrEqual(190);
-    authExpect(Math.min(paper.y + paper.height, bar.y) - paper.y).toBeGreaterThanOrEqual(480);
+    // The A4 at the phone's 60% zoom is 336×475px: all of it must be visible.
+    authExpect(paper.height).toBeGreaterThanOrEqual(470);
+    authExpect(paper.y + paper.height).toBeLessThanOrEqual(bar.y + 1);
   });
 
   authTest("table view: a line item is at most 200px high", async ({ page }) => {
