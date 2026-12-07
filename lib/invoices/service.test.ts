@@ -793,6 +793,35 @@ describe("finalizeInvoice", () => {
     expect(mockDb.update).not.toHaveBeenCalled();
   });
 
+  it("refuses to finalize reverse charge for a buyer without a Hungarian tax number (never allocates a number)", async () => {
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice", clientTaxNumber: null })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "FAD", vatRate: 0 })],
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice", clientTaxNumber: null })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "FAD", vatRate: 0 })],
+    ];
+    const result = await finalizeInvoice("user-1", "inv-1");
+    expect(result).toEqual({ ok: false, reason: "vat_choice_not_allowed", problem: "reverseChargeNeedsTaxNumber", lineIndex: 0 });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to finalize AAM from a VAT-registered seller and TAM without a legal reference", async () => {
+    for (const [line, problem] of [
+      [{ vatCategory: "AAM", vatRate: 0 }, "aamNotExempt"],
+      [{ vatCategory: "TAM", vatRate: 0, vatExemptionReason: null }, "tamNeedsActivity"],
+    ] as const) {
+      mockSelectQueue = [
+        [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice" })],
+        [dbLineItemRow({ invoiceId: "inv-1", ...line })],
+        [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice" })],
+        [dbLineItemRow({ invoiceId: "inv-1", ...line })],
+      ];
+      const result = await finalizeInvoice("user-1", "inv-1");
+      expect(result).toMatchObject({ ok: false, reason: "vat_choice_not_allowed", problem });
+    }
+  });
+
   it("finalizes a proforma with no buyer address at all — a díjbekérő isn't an accounting document", async () => {
     mockSequenceQueue = [1];
     const proformaRowNoAddress = (overrides: Record<string, unknown> = {}) =>

@@ -12,7 +12,8 @@ import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { autoSavePartnerForInvoice, type PartnerAutoSaveResult } from "@/lib/clients/auto-save";
 import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
-import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
+import { buyerHasTaxNumber, vatChoiceProblem } from "@/lib/invoices/vat-choices";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId } from "@/lib/id";
@@ -365,6 +366,22 @@ async function assertCompanyProfileComplete(userId: string): Promise<NonNullable
   return company;
 }
 
+/**
+ * [NEEDS SIGN-OFF: tax] The server-side twin of the composer's finalize check:
+ * every issuing path (assistant issue_invoice, API, e-mail finalize-on-send)
+ * reaches here before a number is taken. A proforma is not an accounting
+ * document, and a storno / helyesbítő keeps the corrected invoice's treatment,
+ * so those are not judged.
+ */
+function assertVatChoicesFit(data: Invoice, issuer: { vatExempt?: boolean | null }): void {
+  if (data.documentType === "proforma" || data.documentType === "storno" || data.documentType === "modify") return;
+  const ctx = { sellerVatExempt: issuer.vatExempt === true, buyerHasTaxNumber: buyerHasTaxNumber({ taxNumber: data.clientTaxNumber }) };
+  data.lineItems.forEach((line, index) => {
+    const problem = vatChoiceProblem(line, ctx);
+    if (problem) throw new VatChoiceNotAllowedError(problem, index);
+  });
+}
+
 /** The neon-http `db` or a runInTransaction `tx` — both drizzle PgDatabase instances. */
 type InvoiceWriter = Pick<PgDatabase<PgQueryResultHKT, any, any>, "insert" | "update" | "delete">;
 
@@ -508,6 +525,7 @@ export async function upsertInvoice(
       throw new InvoiceAlreadyFinalizedError(existing.invoiceNumber);
     }
     const issuer = await assertCompanyProfileComplete(userId);
+    assertVatChoicesFit(data, issuer);
     // The PDF appearance as of issuance is frozen onto the document in the
     // same write that numbers it, so a later template change never restyles it.
     const appearance = await getPdfTemplate(userId);
@@ -559,7 +577,8 @@ export type FinalizeInvoiceResult =
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "buyer_address_missing" }
   | { ok: false; reason: "fulfillment_date_required" }
-  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
+  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
+  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number };
 
 /**
  * Turns a draft into an issued document — the same "Véglegesítés" action
@@ -605,6 +624,9 @@ export async function finalizeInvoice(
       return { ok: false, reason: "company_profile_incomplete", missingFields: error.missingFields };
     }
     // A recurring-origin draft needs a teljesítés date the user entered.
+    if (error instanceof VatChoiceNotAllowedError) {
+      return { ok: false, reason: "vat_choice_not_allowed", problem: error.problem, lineIndex: error.lineIndex };
+    }
     if (error instanceof FulfillmentDateRequiredError) {
       return { ok: false, reason: "fulfillment_date_required" };
     }
