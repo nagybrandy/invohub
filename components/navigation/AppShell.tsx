@@ -28,6 +28,7 @@ import { NotificationPanel } from "@/components/notifications/NotificationPanel"
 import { signOut, useSession } from "@/lib/auth-client";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { takePendingInvite } from "@/lib/workspaces/pending-invite";
+import { hidesTabBar } from "@/lib/app-navigation";
 import { DESKTOP_BREAKPOINT } from "@/lib/useIsDesktop";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useCompany } from "@/hooks/useCompany";
@@ -196,14 +197,16 @@ function AppShellContent({ viewportWidthForTest }: AppShellProps = {}) {
       <Box className="flex-1">
         <Slot />
       </Box>
-      <MobileTabBar
-        pathname={pathname}
-        onNavigate={navigate}
-        onOpenNew={() => setNewOpen(true)}
-        onOpenMore={() => setMoreOpen(true)}
-        newOpen={newOpen}
-        moreOpen={moreOpen}
-      />
+      {hidesTabBar(pathname) ? null : (
+        <MobileTabBar
+          pathname={pathname}
+          onNavigate={navigate}
+          onOpenNew={() => setNewOpen(true)}
+          onOpenMore={() => setMoreOpen(true)}
+          newOpen={newOpen}
+          moreOpen={moreOpen}
+        />
+      )}
       <NewSheet
         open={newOpen}
         onClose={() => setNewOpen(false)}

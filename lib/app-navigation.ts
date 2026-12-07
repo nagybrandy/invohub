@@ -198,6 +198,12 @@ export function isNavActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** The three routes that render ComposerPage own the bottom edge: no phone tab bar there. */
+export function hidesTabBar(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return path === "/invoices/new" || path === "/receipts/new" || /^\/invoices\/[^/]+\/edit$/.test(path);
+}
+
 // ---------------------------------------------------------------------------
 // Breadcrumbs (SPEC §5.6)
 // ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import {
   DASHBOARD_FEATURE_NAV,
   getBreadcrumb,
   getDashboardFeatures,
+  hidesTabBar,
   getMobileMoreNav,
   getSettingsBreadcrumbLabelKey,
   getPageTitleLabelKey,
@@ -281,5 +282,18 @@ describe("getBreadcrumb", () => {
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();
+  });
+});
+
+describe("hidesTabBar", () => {
+  it("is true on the three composer routes (trailing slash ignored)", () => {
+    for (const path of ["/invoices/new", "/invoices/abc/edit", "/receipts/new", "/invoices/new/"]) {
+      expect(hidesTabBar(path)).toBe(true);
+    }
+  });
+  it("is false elsewhere", () => {
+    for (const path of ["/invoices", "/invoices/abc", "/dashboard", "/receipts", "/invoices/recurring"]) {
+      expect(hidesTabBar(path)).toBe(false);
+    }
   });
 });

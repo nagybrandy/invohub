@@ -235,6 +235,18 @@ describe("AppShell", () => {
       act(() => tree.unmount());
     });
 
+    it("phone: no tab bar on the composer routes, still there on the list", async () => {
+      mockPathname = "/invoices/new";
+      const composer = await mount(375);
+      expect(present(composer, "mobile-app-header")).toBe(true);
+      expect(present(composer, "mobile-tab-bar")).toBe(false);
+      act(() => composer.unmount());
+      mockPathname = "/invoices";
+      const list = await mount(375);
+      expect(present(list, "mobile-tab-bar")).toBe(true);
+      act(() => list.unmount());
+    });
+
     it("renders the sidebar shell at 820px (tablet, the rail) and exactly at 701px", async () => {
       for (const width of [701, 820, 1099]) {
         const tree = await mount(width);
