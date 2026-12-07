@@ -7,7 +7,7 @@
   },
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{dist/server/_expo/**,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}"
+      "includeFiles": "{dist/server/_expo/**,dist/server/**/*.html,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}"
     }
   },
   "rewrites": [
