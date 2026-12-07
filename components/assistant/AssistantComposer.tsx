@@ -3,8 +3,10 @@
 // note. Enter sends. A message that looks like it carries a secret is NOT sent:
 // it is cleared and the secure form is offered instead (secrets never go
 // through the model; the server redacts the same patterns as a backstop).
+// Dictation (web only, plan 2026-12-07 §5): the mic records, the server transcribes, and the text
+// is appended to the draft. It is never sent automatically: the user reads it and presses send.
 import * as React from "react";
-import { ArrowUp, Lock, Paperclip } from "lucide-react-native";
+import { ArrowUp, Lock, Mic, Paperclip, Square, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AttachmentChip } from "@/components/assistant/AttachmentChip";
 import { Notice } from "@/components/assistant/cards/Notice";
@@ -12,9 +14,12 @@ import { Box } from "@/components/ui/box";
 import { Button } from "@/components/ui/button";
 import { HStack } from "@/components/ui/hstack";
 import { Input, InputField } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import type { AttachmentInfo } from "@/hooks/useAssistant";
+import { useDictation } from "@/hooks/useDictation";
+import { DICTATION_MAX_MS, formatClock } from "@/lib/assistant/dictation";
 import type { SecureFormKind } from "@/lib/assistant/cards";
 import { guessSecureKind, looksLikeSecret } from "@/lib/assistant/secret-guard";
 import { LOGO_MAX_BYTES } from "@/lib/companies/logo-validation";
@@ -41,15 +46,34 @@ export type AssistantComposerProps = {
   seedText?: string;
 };
 
+const MAX_CHARS = 4000;
+const LEVEL_BARS = [0.45, 0.8, 1, 0.7, 0.5];
+// Class buckets instead of an inline style (web DOM rule, AGENTS.md §1).
+const BAR_HEIGHTS = ["h-1", "h-2", "h-3", "h-4", "h-5"];
+const barHeight = (value: number) => BAR_HEIGHTS[Math.min(BAR_HEIGHTS.length - 1, Math.floor(Math.max(0, value) * 1.6 * BAR_HEIGHTS.length))];
+
 type Staged =
   | { state: "uploading"; previewUri?: string }
   | { state: "ready"; info: AttachmentInfo; previewUri?: string }
   | { state: "error"; code: string };
 
 export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText }: AssistantComposerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const icons = useIconColors();
   const [draft, setDraft] = React.useState("");
+  const [dictated, setDictated] = React.useState(false);
+  const inputRef = React.useRef<{ focus?: () => void } | null>(null);
+  const dictation = useDictation({
+    language: i18n?.language,
+    onText: (text) => {
+      setDraft((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text).slice(0, MAX_CHARS));
+      setDictated(true);
+      inputRef.current?.focus?.();
+    },
+  });
+  const listening = dictation.state === "listening";
+  const transcribing = dictation.state === "transcribing";
+  const dictationBusy = listening || transcribing;
   const [staged, setStaged] = React.useState<Staged | null>(null);
   const [blocked, setBlocked] = React.useState<SecureFormKind | null>(null);
 
@@ -60,7 +84,8 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
   }, [seedText]);
 
   const ready = staged?.state === "ready" ? staged.info : undefined;
-  const canSend = !sending && !budgetExhausted && staged?.state !== "uploading" && (draft.trim() !== "" || !!ready);
+  const canSend =
+    !sending && !budgetExhausted && !dictationBusy && staged?.state !== "uploading" && (draft.trim() !== "" || !!ready);
 
   function submit() {
     if (!canSend) return;
@@ -71,6 +96,7 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
       return;
     }
     setBlocked(null);
+    setDictated(false);
     setDraft("");
     // A failed attachment stays until the user removes it; text still sends.
     if (staged?.state === "ready") setStaged(null);
@@ -117,6 +143,31 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
           </Button>
         </Box>
       ) : null}
+      {dictation.state === "denied" || dictation.state === "error" ? (
+        <HStack className="items-start gap-2">
+          <Box className="min-w-0 flex-1">
+            <Notice
+              tone={dictation.state === "denied" ? "warn" : "err"}
+              testID="assistant-dictation-notice"
+              accessibilityRole="alert"
+            >
+              {dictation.state === "denied"
+                ? t("assistant.dictation.denied")
+                : t(`assistant.dictation.errors.${dictation.error ?? "failed"}`)}
+            </Notice>
+          </Box>
+          <Button
+            variant="tertiary"
+            size="icon"
+            className="h-11 w-11"
+            accessibilityLabel={t("assistant.dictation.dismiss")}
+            testID="assistant-dictation-dismiss"
+            onPress={dictation.dismiss}
+          >
+            <X size={16} color={icons.muted} />
+          </Button>
+        </HStack>
+      ) : null}
       {staged ? (
         <AttachmentChip
           state={staged.state}
@@ -135,34 +186,91 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
             className="h-11 w-11"
             accessibilityLabel={t("assistant.attach.button")}
             testID="assistant-attach"
-            isDisabled={sending || budgetExhausted}
+            isDisabled={sending || budgetExhausted || dictationBusy}
             onPress={() => void pickAndUpload()}
           >
             <Paperclip size={18} color={icons.primary} />
           </Button>
         ) : null}
-        <Input className={`h-11 min-w-0 flex-1 ${budgetExhausted ? "bg-neutral-wash" : ""}`}>
-          <InputField
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={submit}
-            placeholder={
-              budgetExhausted
-                ? t("assistant.budgetPlaceholder")
-                : attach?.supported
-                  ? t("assistant.attach.placeholder")
-                  : t("assistant.inputPlaceholder")
-            }
-            accessibilityLabel={t("assistant.inputLabel")}
-            testID="assistant-input"
-            returnKeyType="send"
-            maxLength={4000}
-            editable={!budgetExhausted}
-            // Web Sheet focuses the element marked data-autofocus when it opens.
-            {...({ dataSet: { autofocus: "" } } as Record<string, unknown>)}
-            autoFocus
-          />
-        </Input>
+        {listening ? (
+          <HStack
+            testID="assistant-dictation-listening"
+            accessibilityLiveRegion="polite"
+            className="h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-err bg-err-wash pl-3 pr-1"
+          >
+            <Box className="h-2 w-2 rounded-full bg-err" />
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-err">
+              {t("assistant.dictation.listening")}
+            </Text>
+            <HStack testID="assistant-dictation-level" className="h-5 items-center gap-0.5" importantForAccessibility="no-hide-descendants">
+              {LEVEL_BARS.map((weight, i) => (
+                <Box key={i} className={`w-1 rounded-full bg-err ${barHeight(dictation.level * weight)}`} />
+              ))}
+            </HStack>
+            <Text className="text-xs tabular-nums text-err">
+              {`${formatClock(dictation.elapsedMs)} / ${formatClock(DICTATION_MAX_MS)}`}
+            </Text>
+            <Button
+              variant="tertiary"
+              size="icon"
+              className="h-11 w-11"
+              accessibilityLabel={t("assistant.dictation.cancel")}
+              testID="assistant-dictation-cancel"
+              onPress={dictation.cancel}
+            >
+              <X size={16} color={icons.destructive} />
+            </Button>
+          </HStack>
+        ) : (
+          <Input className={`h-11 min-w-0 flex-1 ${budgetExhausted || transcribing ? "bg-neutral-wash" : ""}`}>
+            <InputField
+              ref={inputRef as never}
+              value={draft}
+              onChangeText={(value: string) => {
+                setDraft(value);
+                setDictated(false);
+              }}
+              onSubmitEditing={submit}
+              placeholder={
+                budgetExhausted
+                  ? t("assistant.budgetPlaceholder")
+                  : attach?.supported
+                    ? t("assistant.attach.placeholder")
+                    : t("assistant.inputPlaceholder")
+              }
+              accessibilityLabel={t("assistant.inputLabel")}
+              testID="assistant-input"
+              returnKeyType="send"
+              maxLength={MAX_CHARS}
+              editable={!budgetExhausted && !transcribing}
+              // Web Sheet focuses the element marked data-autofocus when it opens.
+              {...({ dataSet: { autofocus: "" } } as Record<string, unknown>)}
+              autoFocus
+            />
+          </Input>
+        )}
+        {dictation.supported ? (
+          <Button
+            variant={listening ? "dangerSolid" : "secondary"}
+            size="icon"
+            className="h-11 w-11"
+            accessibilityLabel={t(listening ? "assistant.dictation.stop" : "assistant.dictation.start")}
+            testID="assistant-mic"
+            isDisabled={transcribing || (!listening && (sending || budgetExhausted || staged?.state === "uploading"))}
+            onPress={() => {
+              if (listening) dictation.stop();
+              else void dictation.start();
+            }}
+          >
+            {transcribing ? (
+              <Spinner size="small" />
+            ) : listening ? (
+              <Square size={14} color="#ffffff" fill="#ffffff" />
+            ) : (
+              <Mic size={18} color={icons.primary} />
+            )}
+          </Button>
+        ) : null}
         <Button
           size="icon"
           className="h-11 w-11"
@@ -174,6 +282,22 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
           <ArrowUp size={18} color="#ffffff" />
         </Button>
       </HStack>
+      {transcribing ? (
+        <HStack testID="assistant-dictation-transcribing" accessibilityLiveRegion="polite" className="items-center gap-1.5">
+          <Spinner size="small" />
+          <Text className="text-xs text-muted-ink">{t("assistant.dictation.transcribing")}</Text>
+        </HStack>
+      ) : null}
+      {dictated && !dictationBusy ? (
+        <Text testID="assistant-dictation-ready" accessibilityLiveRegion="polite" className="text-xs text-muted-ink">
+          {t("assistant.dictation.ready")}
+        </Text>
+      ) : null}
+      {listening ? (
+        <Text testID="assistant-dictation-privacy" className="text-xs text-muted-ink">
+          {t("assistant.dictation.privacy")}
+        </Text>
+      ) : null}
       <HStack className="items-center gap-1.5">
         <Lock size={12} color={icons.muted} />
         <Text className="text-xs text-muted-ink">{t("assistant.footNote")}</Text>

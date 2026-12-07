@@ -4,6 +4,7 @@ import { AssistantComposer } from "@/components/assistant/AssistantComposer";
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => (opts ? `${key}:${JSON.stringify(opts)}` : key),
+    i18n: { language: "hu" },
   }),
 }));
 jest.mock("lucide-react-native", () => {
@@ -16,6 +17,19 @@ jest.mock("@/lib/theme/icon-colors", () => ({
 for (const m of ["box", "hstack", "text", "pressable", "vstack", "button"]) {
   jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
 }
+jest.mock("@/components/ui/spinner", () => {
+  const { View } = require("react-native");
+  return { Spinner: View };
+});
+// Dictation is driven through a mocked hook; hooks/useDictation.test.tsx covers the recorder.
+const mockDictation: { current: Record<string, unknown>; onText?: (text: string) => void; language?: string } = { current: {} };
+jest.mock("@/hooks/useDictation", () => ({
+  useDictation: (options: { onText: (text: string) => void; language?: string }) => {
+    mockDictation.onText = options.onText;
+    mockDictation.language = options.language;
+    return mockDictation.current;
+  },
+}));
 jest.mock("@/components/ui/input", () => {
   const { View, TextInput } = require("react-native");
   return { Input: View, InputField: TextInput };
@@ -35,6 +49,25 @@ function render(props: Partial<React.ComponentProps<typeof AssistantComposer>> =
   return { r, onSend };
 }
 afterEach(() => act(() => void mounted.splice(0).forEach((m) => m.unmount())));
+
+function dictation(over: Record<string, unknown> = {}) {
+  return {
+    supported: true,
+    state: "idle",
+    error: undefined,
+    elapsedMs: 0,
+    level: 0,
+    start: jest.fn(async () => {}),
+    stop: jest.fn(),
+    cancel: jest.fn(),
+    dismiss: jest.fn(),
+    ...over,
+  };
+}
+beforeEach(() => {
+  mockDictation.current = dictation({ supported: false });
+});
+const text = (r: TestRenderer.ReactTestRenderer) => JSON.stringify(r.toJSON());
 
 describe("AssistantComposer", () => {
   it("sends the trimmed text on submit and clears the input; ignores blank input", () => {
@@ -154,5 +187,92 @@ describe("AssistantComposer", () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(byId(r, "assistant-secret-blocked").length).toBeGreaterThan(0);
     expect(byId(r, "assistant-input")[0].props.value).toBe("a jelszavam: hunter2hunter2");
+  });
+  describe("dictation", () => {
+    it("no mic button where recording is unsupported (native v1)", () => {
+      expect(byId(render().r, "assistant-mic")).toHaveLength(0);
+    });
+
+    it("idle: a labelled 44 px mic button starts listening; disabled while sending or out of budget", () => {
+      mockDictation.current = dictation();
+      const { r } = render();
+      const mic = byId(r, "assistant-mic")[0];
+      expect(mic.props.accessibilityLabel).toBe("assistant.dictation.start");
+      expect(mic.props.className).toContain("h-11 w-11");
+      expect(mic.props.isDisabled).toBe(false);
+      act(() => void mic.props.onPress());
+      expect(mockDictation.current.start).toHaveBeenCalled();
+      expect(byId(render({ sending: true }).r, "assistant-mic")[0].props.isDisabled).toBe(true);
+      expect(byId(render({ budgetExhausted: true }).r, "assistant-mic")[0].props.isDisabled).toBe(true);
+    });
+
+    it("listening: timer, level bars, discard (X) and stop; send disabled; the privacy line is shown", () => {
+      mockDictation.current = dictation({ state: "listening", elapsedMs: 7_200, level: 0.5 });
+      const { r } = render();
+      expect(byId(r, "assistant-dictation-listening").length).toBeGreaterThan(0);
+      expect(text(r)).toContain("0:07 / 1:00");
+      expect(byId(r, "assistant-dictation-level").length).toBeGreaterThan(0);
+      expect(text(r)).toContain("assistant.dictation.privacy");
+      expect(byId(r, "assistant-send")[0].props.isDisabled).toBe(true);
+      expect(byId(r, "assistant-input")).toHaveLength(0);
+      act(() => byId(r, "assistant-dictation-cancel")[0].props.onPress());
+      expect(mockDictation.current.cancel).toHaveBeenCalled();
+      const stop = byId(r, "assistant-mic")[0];
+      expect(stop.props.accessibilityLabel).toBe("assistant.dictation.stop");
+      act(() => void stop.props.onPress());
+      expect(mockDictation.current.stop).toHaveBeenCalled();
+    });
+
+    it("transcribing: the field is locked and shows progress; mic and send are disabled", () => {
+      mockDictation.current = dictation({ state: "transcribing" });
+      const { r } = render();
+      expect(byId(r, "assistant-dictation-transcribing").length).toBeGreaterThan(0);
+      expect(byId(r, "assistant-input")[0].props.editable).toBe(false);
+      expect(byId(r, "assistant-mic")[0].props.isDisabled).toBe(true);
+      expect(byId(r, "assistant-send")[0].props.isDisabled).toBe(true);
+    });
+
+    it("the transcript lands in the input (appended) and is never sent by itself", () => {
+      mockDictation.current = dictation();
+      const { r, onSend } = render();
+      type(r, "Szia,");
+      act(() => mockDictation.onText!("csinálj egy számlát"));
+      expect(byId(r, "assistant-input")[0].props.value).toBe("Szia, csinálj egy számlát");
+      expect(onSend).not.toHaveBeenCalled();
+      expect(text(r)).toContain("assistant.dictation.ready");
+      act(() => byId(r, "assistant-input")[0].props.onSubmitEditing());
+      expect(onSend).toHaveBeenCalledWith("Szia, csinálj egy számlát", undefined);
+    });
+
+    it("into an empty input the transcript stands alone, capped at 4000 characters", () => {
+      mockDictation.current = dictation();
+      const { r } = render();
+      act(() => mockDictation.onText!("x".repeat(4100)));
+      expect(byId(r, "assistant-input")[0].props.value).toHaveLength(4000);
+    });
+
+    it("passes the UI language to the hook", () => {
+      mockDictation.current = dictation();
+      render();
+      expect(mockDictation.language).toBe("hu");
+    });
+
+    it("permission denied: warn notice, typing still works", () => {
+      mockDictation.current = dictation({ state: "denied" });
+      const { r, onSend } = render();
+      expect(text(r)).toContain("assistant.dictation.denied");
+      expect(byId(r, "assistant-dictation-notice")[0].props.accessibilityRole).toBe("alert");
+      type(r, "szia");
+      act(() => byId(r, "assistant-input")[0].props.onSubmitEditing());
+      expect(onSend).toHaveBeenCalledWith("szia", undefined);
+    });
+
+    it.each(["failed", "tooShort", "noSpeech", "rateLimited", "unavailable"])("error %s: translated error notice, dismissable", (code) => {
+      mockDictation.current = dictation({ state: "error", error: code });
+      const { r } = render();
+      expect(text(r)).toContain(`assistant.dictation.errors.${code}`);
+      act(() => byId(r, "assistant-dictation-dismiss")[0].props.onPress());
+      expect(mockDictation.current.dismiss).toHaveBeenCalled();
+    });
   });
 });
