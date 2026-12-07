@@ -26,6 +26,13 @@ describe("vercel.json includeFiles for api/index.ts", () => {
     "dist/server/vendor/node_modules/@resvg/resvg-js-linux-x64-gnu/resvgjs.linux-x64-gnu.node",
     "dist/client/marketing/index.html",
     "dist/client/favicon.ico",
+    // Statically rendered pages live at the dist/server root, not under _expo.
+    // Missing them 500'd every HTML route on 2026-12-06 (API routes still worked).
+    "dist/server/index.html",
+    "dist/server/login.html",
+    "dist/server/+not-found.html",
+    "dist/server/(app)/settings/index.html",
+    "dist/server/blog/index.html",
   ])("ships %s", (file) => {
     expect(ships(file)).toBe(true);
   });
