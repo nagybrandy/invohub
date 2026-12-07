@@ -4,6 +4,7 @@
 // Slice 4: the resume rule, openWith prefill, Cmd/Ctrl+K and the docked side panel.
 import TestRenderer, { act } from "react-test-renderer";
 import * as React from "react";
+import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { AssistantDockSlot, AssistantHostProvider, useAssistantHost, type AssistantHostApi } from "@/components/assistant/AssistantHost";
 
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "hu" } }) }));
@@ -364,6 +365,79 @@ describe("AssistantHostProvider", () => {
       expect(mockOpen).toHaveBeenCalledWith("c2");
       expect(mockSend).toHaveBeenCalledWith("folytasd");
       expect(mockReset).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("review fixes", () => {
+    function runningChat(r: TestRenderer.ReactTestRenderer) {
+      mockMessages = [{ role: "user", content: "szia" }];
+      mockSending = true;
+      rerender(r);
+    }
+
+    it("ask(text) while an answer is still on its way does not send a second request: the text waits in the composer", () => {
+      mockConversationId = "c9";
+      const r = render();
+      runningChat(r); // still sending
+      act(() => host!.ask("és még?"));
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(byId(r, "assistant-input")[0].props.value).toBe("és még?");
+    });
+
+    it("a remembered chat that is no longer in the saved list is not resumed", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "deleted", at: Date.now() - 60_000 }));
+      render();
+      expect(host!.current).toBeNull();
+      act(() => host!.resume());
+      expect(mockOpen).not.toHaveBeenCalled();
+      expect(mockReset).toHaveBeenCalled();
+    });
+
+    it("deleting the running chat forgets it", async () => {
+      mockConversationId = "c1";
+      const r = render();
+      runningChat(r);
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeTruthy();
+      act(() => host!.resume());
+      const dialog = r.root.findByType(AssistantDialog);
+      await act(async () => dialog.props.onDelete("c1"));
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+    });
+
+    it("a chat that the server says is gone is forgotten", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      const r = render();
+      mockError = "conversation_gone";
+      rerender(r);
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+      expect(host!.current).toBeNull();
+    });
+
+    it("askSecret also forgets the previous running chat", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      render();
+      act(() => host!.askSecret("jelszavam: hunter2hunter2"));
+      expect(host!.current).toBeNull();
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+    });
+
+    it("openWith with secret-looking text shows the secret warning and sends nothing", () => {
+      const r = render();
+      act(() => host!.openWith({ prompt: "jelszavam: hunter2hunter2" }));
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(byId(r, "assistant-secret-blocked").length).toBeGreaterThan(0);
+    });
+
+    it("Cmd/Ctrl+K does not close the assistant from under another dialog opened on top of it", () => {
+      const r = render();
+      act(() => host!.newChat());
+      for (let i = 0; i < 2; i++) {
+        const el = document.createElement("div");
+        el.setAttribute("aria-modal", "true");
+        document.body.appendChild(el);
+      }
+      pressKey({ key: "k", metaKey: true });
+      expect(panels(r).length).toBeGreaterThan(0);
     });
   });
 

@@ -8,9 +8,10 @@
 // it); NotificationBanner is no longer rendered here: the bell badge replaces it.
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
-import { Slot, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { Slot, usePathname, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AssistantDockSlot, AssistantHostProvider, useAssistantHost } from "@/components/assistant/AssistantHost";
+import { AssistantAskParam } from "@/components/assistant/AssistantAskParam";
+import { AssistantDockSlot, AssistantHostProvider } from "@/components/assistant/AssistantHost";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
@@ -25,7 +26,6 @@ import { MoreSheet } from "@/components/navigation/MoreSheet";
 import { NewSheet } from "@/components/navigation/NewSheet";
 import { useSidebarCollapsed } from "@/components/navigation/useSidebarCollapsed";
 import { NotificationPanel } from "@/components/notifications/NotificationPanel";
-import { readAskParam } from "@/lib/assistant/launcher";
 import { signOut, useSession } from "@/lib/auth-client";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { takePendingInvite } from "@/lib/workspaces/pending-invite";
@@ -51,6 +51,7 @@ export type AppShellProps = {
 export function AppShell(props: AppShellProps = {}) {
   return (
     <AssistantHostProvider viewportWidthForTest={props.viewportWidthForTest}>
+      <AssistantAskParam />
       <AppShellContent {...props} />
     </AssistantHostProvider>
   );
@@ -76,17 +77,6 @@ function AppShellContent({ viewportWidthForTest }: AppShellProps = {}) {
     if (pending) router.replace({ pathname: "/invite", params: { token: pending } } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
-  // ?ask=: prefill only (openWith never sends), once the assistant is known to be on.
-  const assistantHost = useAssistantHost();
-  const { ask: askParam } = useGlobalSearchParams<{ ask?: string | string[] }>();
-  React.useEffect(() => {
-    if (askParam === undefined || !assistantHost?.available) return;
-    const prompt = readAskParam(askParam);
-    if (prompt) assistantHost.openWith({ prompt });
-    router.setParams({ ask: undefined } as never);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askParam, assistantHost?.available]);
-
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const { collapsed, toggleCollapsed } = useSidebarCollapsed(width);
 

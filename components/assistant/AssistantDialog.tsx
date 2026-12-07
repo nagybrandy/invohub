@@ -165,7 +165,8 @@ export function AssistantDialog({
     />
   );
 
-  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={onClose} />;
+  // Docked, the page stays usable beside the chat: following a card link keeps the panel open.
+  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={docked ? undefined : onClose} />;
 
   if (docked) {
     if (!open) return null;

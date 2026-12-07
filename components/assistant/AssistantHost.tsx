@@ -126,7 +126,12 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       return { kind: "current" };
     }
     const saved = remembered.current;
-    if (!conversationId && messages.length === 0 && saved && isResumable({ hasMessages: true, lastActivityAt: saved.at, now })) {
+    if (
+      !conversationId &&
+      messages.length === 0 &&
+      saved &&
+      conversations.conversations.some((c) => c.id === saved.id) &&
+      isResumable({ hasMessages: true, lastActivityAt: saved.at, now })) {
       return { kind: "remembered", id: saved.id };
     }
     return { kind: "new" };
@@ -154,15 +159,25 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
     if (remember) writeRailPref(value);
   }, []);
 
-  const startNew = React.useCallback(() => {
-    assistant.reset();
-    setSeed(undefined);
+  const forget = React.useCallback(() => {
     setLocalActivity(null);
     remembered.current = null;
     clearCurrentChat();
+    expire(); // the ref change alone would not re-render the launchers
+  }, []);
+
+  // The server says the chat is gone (deleted elsewhere): never offer to resume it.
+  React.useEffect(() => {
+    if (assistant.error === "conversation_gone") forget();
+  }, [assistant.error, forget]);
+
+  const startNew = React.useCallback(() => {
+    assistant.reset();
+    setSeed(undefined);
+    forget();
     setOpen(true);
     if (narrow) setRailOpen(false);
-  }, [assistant, narrow]);
+  }, [assistant, narrow, forget]);
 
   const openSaved = React.useCallback(
     (id: string) => {
@@ -187,9 +202,16 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       ask: (text) => {
         const to = resumeTarget();
         if (to.kind === "current") {
-          setSeed(undefined);
           setOpen(true);
-          void assistant.send(text);
+          if (sending) {
+            // An answer is still on its way: a second request now could fork the chat. The text
+            // waits in the composer instead.
+            setSeed(text);
+            setSeedNonce((n) => n + 1);
+          } else {
+            setSeed(undefined);
+            void assistant.send(text);
+          }
         } else if (to.kind === "remembered") {
           void Promise.resolve(openSaved(to.id)).then(() => assistant.send(text));
         } else {
@@ -212,10 +234,9 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
         setSeedNonce((n) => n + 1);
       },
       askSecret: (text) => {
-        assistant.reset();
-        setOpen(true);
-        // A fresh object each time is not needed: the text itself changes the composer.
+        startNew();
         setSeed(text);
+        setSeedNonce((n) => n + 1);
       },
       openChat: (id) => void openSaved(id),
       openList: () => {
@@ -223,8 +244,13 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
         setOpen(true);
         setRail(true, false);
         const latest = conversations.conversations[0];
+        setLocalActivity(null);
+        remembered.current = null;
         if (latest) void assistant.open(latest.id);
-        else assistant.reset();
+        else {
+          assistant.reset();
+          clearCurrentChat();
+        }
       },
       showAllChats: () => {
         setSeed(undefined);
@@ -249,6 +275,18 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       if (!s.available) return;
       if (isFocusShortcut(e)) {
         if (s.open) {
+          if (s.docked) {
+            // Docked and the page has focus: go to the composer instead of closing.
+            const dock = document.querySelector('[data-testid="assistant-dock"]');
+            if (dock && !dock.contains(document.activeElement)) {
+              e.preventDefault();
+              (dock.querySelector('[data-testid="assistant-input"]') as HTMLElement | null)?.focus?.();
+              return;
+            }
+          } else if (document.querySelectorAll('[aria-modal="true"]').length > 1) {
+            // Another dialog sits on top of the assistant: leave both alone.
+            return;
+          }
           e.preventDefault();
           s.close();
           return;
@@ -291,8 +329,11 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       onRename={conversations.rename}
       onDelete={async (id) => {
         await conversations.remove(id);
+        if (readCurrentChat()?.id === id) clearCurrentChat();
+        if (remembered.current?.id === id) remembered.current = null;
         // Deleting the open chat: open the next one, or the empty state.
         if (assistant.conversationId === id) {
+          setLocalActivity(null);
           const next = conversations.conversations.find((c) => c.id !== id);
           if (next) void assistant.open(next.id);
           else assistant.reset();
