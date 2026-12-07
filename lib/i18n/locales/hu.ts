@@ -1583,6 +1583,7 @@ export default {
       vatInfoLabel: "A becsült ÁFA magyarázata",
     },
     nextSteps: {
+      openShort: "Megnyitás",
       badgeLabel: "{{count}} teendő",
       bank: {
         label: "Banki kivonat",

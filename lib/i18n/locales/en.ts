@@ -1584,6 +1584,7 @@ export default {
       vatInfoLabel: "About the estimated VAT",
     },
     nextSteps: {
+      openShort: "Open",
       badgeLabel: "{{count}} to-do",
       bank: {
         label: "Bank statement",

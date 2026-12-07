@@ -196,10 +196,11 @@ describe("NextActionsCard — NAV error card", () => {
     expect(props.onOpenInvoice).toHaveBeenCalledWith("1");
   });
 
-  it("'Mind megnézem' opens the NAV-failed list", () => {
+  it("'Mind megnézem' opens the NAV-failed list, and only shows with more than one failure", () => {
     const { tree, props } = renderCard({ navFailedCount: 3 });
     press(tree, "next-step-nav-all");
     expect(props.onSelect).toHaveBeenCalledWith("navFailed");
+    expect(hosts(renderCard({ navFailedCount: 1 }).tree, "next-step-nav-all")).toHaveLength(0);
   });
 
   it("has no NAV resubmit and no reminder button anywhere (SPEC §11)", () => {
@@ -229,9 +230,29 @@ describe("NextActionsCard — overdue card", () => {
     expect(props.onSelect).toHaveBeenCalledWith("overdue");
   });
 
-  it("rows are at least 40px tall tap targets", () => {
+  it("rows are one compact line (32px, 44px on phones) with the age inline", () => {
     const { tree } = renderCard({ overdueCount: 2, overdueTotal: 1 });
-    expect(String(hosts(tree, "next-step-overdue-row")[0].props.className)).toMatch(/min-h-10/);
+    const cls = String(hosts(tree, "next-step-overdue-row")[0].props.className);
+    expect(cls).toMatch(/min-h-8/);
+    expect(cls).toMatch(/phone:min-h-11/);
+    expect(textOf(tree, "next-step-overdue-row")).toContain("Budapest Bistro Kft.");
+    expect(textOf(tree, "next-step-overdue-row")).toContain("home.nextSteps.overdue.daysAgo");
+  });
+
+  it("has no full-width secondary buttons: one header link with the long accessible name and a 44px hit area", () => {
+    const { tree } = renderCard({ navFailedCount: 1, bankReviewCount: 1, overdueCount: 2, overdueTotal: 1, draftCount: 1 });
+    for (const [id, label] of [
+      ["next-step-nav-open", "home.nextSteps.nav.open"],
+      ["next-step-bank-open", "home.nextSteps.bank.open"],
+      ["next-step-overdue-open", "home.nextSteps.overdue.open"],
+      ["next-step-drafts-open", "home.nextSteps.drafts.open"],
+    ]) {
+      const link = hosts(tree, id)[0];
+      expect(link.props.accessibilityRole).toBe("link");
+      expect(link.props.accessibilityLabel).toBe(label);
+      expect(String(link.props.className)).toContain("min-h-11");
+    }
+    expect(JSON.stringify(tree.toJSON())).toContain("home.nextSteps.openShort");
   });
 });
 

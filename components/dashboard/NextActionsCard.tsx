@@ -9,11 +9,10 @@
 // NO reminder button here: both would be new send entry points (SPEC §11).
 // Count badge next to the title = number of cards.
 import * as React from "react";
-import { AlertTriangle, Check, Clock, FileText, Landmark } from "lucide-react-native";
+import { AlertTriangle, ArrowRight, Check, Clock, FileText, Landmark } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
-import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -130,7 +129,7 @@ export function NextActionsCard({
 
       <Box onLayout={onLayout} className="w-full">
         {loading ? (
-          <Card testID="next-actions-loading" className="gap-3 px-5 py-[18px]">
+          <Card testID="next-actions-loading" className="gap-2 px-5 py-4">
             <Box className="h-4 w-32 animate-pulse rounded bg-neutral-wash" />
             <Box className="h-5 w-3/4 animate-pulse rounded bg-neutral-wash" />
             <Box className="h-4 w-full animate-pulse rounded bg-neutral-wash" />
@@ -161,14 +160,17 @@ type CardFrameProps = {
   testID: string;
   critical?: boolean;
   icon: LucideIcon;
-  /** Tailwind classes for the 30px icon circle (ignored for the critical bare triangle). */
+  /** Tailwind classes for the 24px icon circle (ignored for the critical bare triangle). */
   circleClass: string;
   iconColor: string;
   label: string;
   labelClass?: string;
   title: string;
   children?: React.ReactNode;
-  actions: React.ReactNode;
+  /** The top-right "Megnyitás →" link: keeps the long accessible name and the card's testID. */
+  link: { testID: string; accessibilityLabel: string; text?: string; onPress: () => void };
+  /** Optional text link under the rows ("Mind megnézem"). */
+  footer?: React.ReactNode;
 };
 
 function CardFrame({
@@ -181,26 +183,41 @@ function CardFrame({
   labelClass = "text-muted-ink",
   title,
   children,
-  actions,
+  link,
+  footer,
 }: CardFrameProps) {
+  const { t } = useTranslation();
+  const icons = useIconColors();
   return (
     <Card
       testID={testID}
-      className={`h-full gap-3 px-5 py-[18px] ${critical ? "border-[1.5px] border-err-line" : ""}`}
+      className={`h-full gap-2 px-5 py-4 ${critical ? "border-[1.5px] border-err-line" : ""}`}
     >
       <HStack className="items-center gap-2.5">
         {critical ? (
-          <Icon size={22} color={iconColor} />
+          <Icon size={20} color={iconColor} />
         ) : (
-          <Box className={`h-[30px] w-[30px] items-center justify-center rounded-full ${circleClass}`}>
-            <Icon size={16} color={iconColor} />
+          <Box className={`h-6 w-6 items-center justify-center rounded-full ${circleClass}`}>
+            <Icon size={14} color={iconColor} />
           </Box>
         )}
-        <Text className={`text-[13px] ${critical ? "font-semibold" : "font-medium"} ${labelClass}`}>{label}</Text>
+        <Text className={`min-w-0 flex-1 text-[13px] ${critical ? "font-semibold" : "font-medium"} ${labelClass}`}>
+          {label}
+        </Text>
+        <Pressable
+          testID={link.testID}
+          accessibilityRole="link"
+          accessibilityLabel={link.accessibilityLabel}
+          onPress={link.onPress}
+          className="-my-2 min-h-11 shrink-0 flex-row items-center justify-center gap-1 data-[hover=true]:opacity-80"
+        >
+          <Text className="text-[13px] font-semibold text-primary">{link.text ?? t("home.nextSteps.openShort")}</Text>
+          <ArrowRight size={14} color={icons.primary} />
+        </Pressable>
       </HStack>
       <Text className={type.itemTitle}>{title}</Text>
-      <Box className="flex-1 gap-0.5">{children}</Box>
-      <HStack className="items-center gap-2">{actions}</HStack>
+      <Box className="gap-0.5">{children}</Box>
+      {footer}
     </Card>
   );
 }
@@ -236,10 +253,10 @@ function InvoiceRow({
       testID={testID}
       accessibilityRole="button"
       onPress={() => onPress(invoice.id)}
-      className="-mx-2 min-h-10 justify-center rounded-control px-2 py-1.5 data-[hover=true]:bg-wash2"
+      className="-mx-2 min-h-8 justify-center rounded-control px-2 py-1 phone:min-h-11 data-[hover=true]:bg-wash2"
     >
-      <HStack className="items-start justify-between gap-3">
-        <VStack className="min-w-0 flex-1">{left}</VStack>
+      <HStack className="items-center justify-between gap-3">
+        <Box className="min-w-0 flex-1">{left}</Box>
         {right}
       </HStack>
     </Pressable>
@@ -272,20 +289,22 @@ function NavFailedCard({
       label={t("home.nextSteps.nav.label")}
       labelClass="text-err"
       title={t("home.nextSteps.nav.title", { count })}
-      actions={
-        <>
-          <Button
-            testID="next-step-nav-open"
-            variant="primary"
-            className="flex-1"
-            onPress={() => (first ? onOpenInvoice(first.id) : onSelect("navFailed"))}
+      link={{
+        testID: "next-step-nav-open",
+        accessibilityLabel: t("home.nextSteps.nav.open"),
+        onPress: () => (first ? onOpenInvoice(first.id) : onSelect("navFailed")),
+      }}
+      footer={
+        count > 1 ? (
+          <Pressable
+            testID="next-step-nav-all"
+            accessibilityRole="link"
+            onPress={() => onSelect("navFailed")}
+            className="min-h-11 justify-center self-start"
           >
-            <ButtonText>{t("home.nextSteps.nav.open")}</ButtonText>
-          </Button>
-          <Button testID="next-step-nav-all" variant="tertiary" onPress={() => onSelect("navFailed")}>
-            <ButtonText>{t("home.nextSteps.nav.openAll")}</ButtonText>
-          </Button>
-        </>
+            <Text className="text-[13px] font-semibold text-primary">{t("home.nextSteps.nav.openAll")}</Text>
+          </Pressable>
+        ) : null
       }
     >
       {loading && invoices.length === 0 ? (
@@ -298,7 +317,7 @@ function NavFailedCard({
             invoice={invoice}
             onPress={onOpenInvoice}
             left={
-              <Text className="text-[13px] text-ink">
+              <Text className="text-[13px] text-ink" numberOfLines={1}>
                 {[invoice.invoiceNumber, invoice.clientName].filter(Boolean).join(" · ")}
               </Text>
             }
@@ -323,11 +342,12 @@ function BankCard({ count, onOpen }: { count: number; onOpen: () => void }) {
       iconColor={icons.warn}
       label={t("home.nextSteps.bank.label")}
       title={t("home.nextSteps.bank.title", { count })}
-      actions={
-        <Button testID="next-step-bank-open" variant="secondary" className="flex-1" onPress={onOpen}>
-          <ButtonText>{t("home.nextSteps.bank.open")}</ButtonText>
-        </Button>
-      }
+      link={{
+        testID: "next-step-bank-open",
+        accessibilityLabel: t("home.nextSteps.bank.open"),
+        text: t("home.nextSteps.bank.open"),
+        onPress: onOpen,
+      }}
     />
   );
 }
@@ -358,16 +378,11 @@ function OverdueCard({
       iconColor={icons.warn}
       label={t("home.nextSteps.overdue.label", { count })}
       title={t("home.nextSteps.overdue.title", { amount: formatCurrency(total, "HUF") })}
-      actions={
-        <Button
-          testID="next-step-overdue-open"
-          variant="secondary"
-          className="flex-1"
-          onPress={() => onSelect("overdue")}
-        >
-          <ButtonText>{t("home.nextSteps.overdue.open")}</ButtonText>
-        </Button>
-      }
+      link={{
+        testID: "next-step-overdue-open",
+        accessibilityLabel: t("home.nextSteps.overdue.open"),
+        onPress: () => onSelect("overdue"),
+      }}
     >
       {loading && invoices.length === 0 ? (
         <RowSkeleton />
@@ -381,12 +396,13 @@ function OverdueCard({
               invoice={invoice}
               onPress={onOpenInvoice}
               left={
-                <>
-                  <Text className="text-[13px] text-ink">{invoice.clientName}</Text>
+                <Text className="text-[13px] text-ink" numberOfLines={1}>
+                  {invoice.clientName}
                   <Text className="text-xs text-warn">
+                    {" · "}
                     {days > 0 ? t("home.nextSteps.overdue.daysAgo", { count: days }) : t("home.nextSteps.overdue.dueToday")}
                   </Text>
-                </>
+                </Text>
               }
               right={<Text className={`text-[13px] font-bold text-ink ${type.money}`}>{amountOf(invoice)}</Text>}
             />
@@ -420,16 +436,11 @@ function DraftsCard({
       iconColor={icons.muted}
       label={t("home.nextSteps.drafts.label", { count })}
       title={t("home.nextSteps.drafts.title", { count })}
-      actions={
-        <Button
-          testID="next-step-drafts-open"
-          variant="secondary"
-          className="flex-1"
-          onPress={() => onSelect("draft")}
-        >
-          <ButtonText>{t("home.nextSteps.drafts.open")}</ButtonText>
-        </Button>
-      }
+      link={{
+        testID: "next-step-drafts-open",
+        accessibilityLabel: t("home.nextSteps.drafts.open"),
+        onPress: () => onSelect("draft"),
+      }}
     >
       {loading && invoices.length === 0 ? (
         <RowSkeleton />
