@@ -65,4 +65,20 @@ describe("OutstandingCard", () => {
     expect(tree.root.findByProps({ testID: "dashboard-outstanding-skeleton" })).toBeTruthy();
     expect(tree.root.findAllByProps({ testID: "dashboard-outstanding-amount" })).toHaveLength(0);
   });
+
+  it("with nothing outstanding there is no empty bar and no legend, just the zero state", async () => {
+    const { tree } = await render({ outstanding: 0, overdueTotal: 0, outstandingCount: 0, overdueCount: 0 });
+    const ids = (id: string) => tree.root.findAll((n) => n.props?.testID === id);
+    expect(ids("dashboard-outstanding-bar-empty")).toHaveLength(0);
+    expect(ids("dashboard-outstanding-legend-not-due")).toHaveLength(0);
+    expect(ids("dashboard-outstanding-legend-overdue")).toHaveLength(0);
+    expect(ids("dashboard-outstanding-count").length).toBeGreaterThan(0);
+  });
+
+  it("with an outstanding balance the bar and legend stay", async () => {
+    const { tree } = await render();
+    const ids = (id: string) => tree.root.findAll((n) => n.props?.testID === id);
+    expect(ids("dashboard-outstanding-bar").length).toBeGreaterThan(0);
+    expect(ids("dashboard-outstanding-legend-not-due").length).toBeGreaterThan(0);
+  });
 });

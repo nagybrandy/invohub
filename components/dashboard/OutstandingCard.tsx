@@ -62,7 +62,7 @@ export function OutstandingCard({
   return (
     <Card
       testID="dashboard-outstanding"
-      className={`on-navy relative gap-0 overflow-hidden border-0 bg-navy px-[22px] py-5 ${className}`}
+      className={`on-navy relative gap-0 overflow-hidden border-0 bg-navy px-[22px] py-4 phone:px-4 ${className}`}
     >
       <BrandRibbons id="dashboard-outstanding" intensity={0.85} testID="dashboard-outstanding-ribbons" />
       <HStack className="relative items-baseline justify-between gap-3">
@@ -99,7 +99,7 @@ export function OutstandingCard({
           </Text>
 
           {split.hasBar ? (
-            <HStack testID="dashboard-outstanding-bar" className="relative mt-6 h-4 gap-[3px]">
+            <HStack testID="dashboard-outstanding-bar" className="relative mt-4 h-3 gap-[3px]">
               {split.notDueShare > 0 ? (
                 <Pressable
                   testID="dashboard-outstanding-segment-not-due"
@@ -107,8 +107,8 @@ export function OutstandingCard({
                   accessibilityLabel={t("home.outstanding.openNotDue")}
                   onPress={onOpenNotDue}
                   style={{ flexGrow: split.notDueShare, flexBasis: 0, minWidth: 10 }}
-                  className={`h-4 bg-cornflower data-[hover=true]:opacity-90 ${
-                    bothSegments ? "rounded-l-[8px] rounded-r-[3px]" : "rounded-[8px]"
+                  className={`h-3 bg-cornflower data-[hover=true]:opacity-90 ${
+                    bothSegments ? "rounded-l-[6px] rounded-r-[3px]" : "rounded-[6px]"
                   }`}
                 />
               ) : null}
@@ -119,17 +119,18 @@ export function OutstandingCard({
                   accessibilityLabel={t("home.outstanding.openOverdue")}
                   onPress={onOpenOverdue}
                   style={{ flexGrow: split.overdueShare, flexBasis: 0, minWidth: 10 }}
-                  className={`h-4 ${OVERDUE_BG} data-[hover=true]:opacity-90 ${
-                    bothSegments ? "rounded-l-[3px] rounded-r-[8px]" : "rounded-[8px]"
+                  className={`h-3 ${OVERDUE_BG} data-[hover=true]:opacity-90 ${
+                    bothSegments ? "rounded-l-[3px] rounded-r-[6px]" : "rounded-[6px]"
                   }`}
                 />
               ) : null}
             </HStack>
-          ) : (
-            <Box testID="dashboard-outstanding-bar-empty" className="relative mt-6 h-4 rounded-[8px] bg-white/15" />
-          )}
+          ) : outstanding > 0 ? (
+            <Box testID="dashboard-outstanding-bar-empty" className="relative mt-4 h-3 rounded-[6px] bg-white/15" />
+          ) : null}
 
-          <HStack className="relative mt-3 flex-wrap gap-x-6 gap-y-1">
+          {outstanding > 0 ? (
+          <HStack className="relative mt-2 flex-wrap gap-x-6 gap-y-0.5">
             <LegendRow
               testID="dashboard-outstanding-legend-not-due"
               dotClass="bg-cornflower"
@@ -151,6 +152,7 @@ export function OutstandingCard({
               accessibilityLabel={t("home.outstanding.openOverdue")}
             />
           </HStack>
+          ) : null}
         </>
       )}
     </Card>
