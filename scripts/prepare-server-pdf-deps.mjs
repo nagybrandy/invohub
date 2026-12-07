@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
-const { RESVG_MAIN_PACKAGE, resvgPackagesToVendor } = createRequire(import.meta.url)("./lib/resvg-vendor.cjs");
+const { RESVG_MAIN_PACKAGE, resvgVendorSources } = createRequire(import.meta.url)("./lib/resvg-vendor.cjs");
 
 const root = process.cwd();
 const require = createRequire(path.join(root, "package.json"));
@@ -136,19 +136,19 @@ if (!resvgDir) {
   console.error(`Missing ${RESVG_MAIN_PACKAGE} - run npm ci first (SVG logos need it in production).`);
   process.exit(1);
 }
-const resvgPackages = resvgPackagesToVendor(path.dirname(resvgDir));
-if (resvgPackages.length === 1) {
+const resvgSources = resvgVendorSources(path.dirname(resvgDir), process.env.INVOHUB_EXTRA_RESVG_SCOPE_DIR || undefined);
+if (resvgSources.length === 1) {
   console.warn(
     "WARNING: no @resvg/resvg-js-<platform> binary package is installed; SVG logos will fall back to the monogram at runtime. " +
-      "Expected on a local export for another OS, NOT on the Vercel build."
+      "Expected on a local export for another OS, NOT on a production build."
   );
 }
 // Copy straight from the scope dir: a binary-only package has no JS entry for
 // require.resolve (copyPackageTree) to find.
-for (const name of resvgPackages) {
+for (const { name, src } of resvgSources) {
   const destDir = destForPackage(name);
   fs.mkdirSync(path.dirname(destDir), { recursive: true });
-  fs.cpSync(path.join(path.dirname(resvgDir), name.split("/")[1]), destDir, { recursive: true, dereference: true });
+  fs.cpSync(src, destDir, { recursive: true, dereference: true });
   console.log(`Vendored ${name} -> ${path.relative(root, destDir)}`);
 }
 

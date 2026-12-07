@@ -10,7 +10,7 @@ const path = require("path");
 const STAMP_FILE = ".vercel-build-stamp.json";
 
 function currentBuildId(env) {
-  return env.VERCEL_DEPLOYMENT_ID || env.VERCEL_URL || null;
+  return env.INVOHUB_BUILD_ID || env.VERCEL_DEPLOYMENT_ID || env.VERCEL_URL || null;
 }
 
 function distReady(distDir) {

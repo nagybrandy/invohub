@@ -27,3 +27,12 @@ describe("Vercel build runs the Expo export once per deployment", () => {
     expect(guard).not.toMatch(/\["run", "vercel-build"\]/);
   });
 });
+
+describe("production deploys build locally", () => {
+  it("npm run deploy:prod runs the prebuilt deploy script", () => {
+    expect(pkg.scripts["deploy:prod"]).toBe("node scripts/deploy-prebuilt.mjs");
+    const script = fs.readFileSync(path.join(root, "scripts", "deploy-prebuilt.mjs"), "utf8");
+    expect(script).toContain('"deploy", "--prebuilt", "--prod"');
+    expect(script).not.toContain('"pull"');
+  });
+});
