@@ -186,6 +186,35 @@ export type FormCardData = {
   dueDateSource: "user" | "account" | "fallback";
 };
 
+/** One row of the invoice-list result card (server-built from list_invoices). */
+export type InvoiceListRow = {
+  id: string;
+  /** Null for a draft (it gets its number on issue). */
+  number: string | null;
+  documentType: string;
+  clientName: string;
+  dueDate: string;
+  gross: number;
+  currency: string;
+  status: string;
+};
+
+/** Result card for list_invoices: up to 8 rows plus the total match count. */
+export type InvoiceListCardData = { type: "invoiceList"; rows: InvoiceListRow[]; total: number };
+
+/** Result card for unpaid_summary. Amounts in `currency` (HUF). */
+export type UnpaidSummaryCardData = {
+  type: "unpaidSummary";
+  outstanding: number;
+  overdue: number;
+  overdueCount: number;
+  oldestOverdueDays: number;
+  currency: string;
+};
+
+/** Result cards: at most one of each type per turn (run.ts keeps the last). */
+export const RESULT_CARD_TYPES = new Set(["invoiceList", "unpaidSummary"]);
+
 export type AssistantCard =
   | DraftCardData
   | ChoiceCardData
@@ -193,9 +222,11 @@ export type AssistantCard =
   | LookPreviewCardData
   | SecureFormCardData
   | LinkCardData
-  | FormCardData;
+  | FormCardData
+  | InvoiceListCardData
+  | UnpaidSummaryCardData;
 
-const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form"]);
+const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form", "invoiceList", "unpaidSummary"]);
 
 /** Narrow check used when lifting `card` out of a tool result. */
 export function isAssistantCard(value: unknown): value is AssistantCard {

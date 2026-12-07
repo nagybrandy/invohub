@@ -563,6 +563,26 @@ export default {
       blocked: "Ez jelszónak vagy kulcsnak tűnik, ezért nem küldtem el. Használd inkább a biztonságos űrlapot.",
       openForm: "Biztonságos űrlap megnyitása",
     },
+    results: {
+      list: {
+        title: "Számlák",
+        shown: "{{shown}} / {{total}}",
+        noNumber: "Piszkozat",
+        due: "határidő {{date}}",
+        rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Megnyitás",
+        all: "Összes számla megnyitása",
+      },
+      unpaid: {
+        title: "Kintlévőség",
+        outstanding: "Összes kintlévőség",
+        overdue: "Ebből lejárt",
+        overdueCount_one: "{{count}} lejárt számla",
+        overdueCount_other: "{{count}} lejárt számla",
+        oldest_one: "A legrégebbi {{count}} napja lejárt",
+        oldest_other: "A legrégebbi {{count}} napja lejárt",
+        noneOverdue: "Nincs lejárt számla.",
+      },
+    },
     draft: {
       type: {
         invoice: "Számla piszkozat",

@@ -43,3 +43,10 @@ describe("system prompt: server events", () => {
     expect(prompt).toMatch(/Continue the user's original request\. If nothing is left to do, answer with one short sentence\./);
   });
 });
+
+describe("system prompt: formatting", () => {
+  it("allows only bold, bullets and numbered lists", () => {
+    const prompt = buildSystemPrompt(new Date("2026-12-07T00:00:00Z"));
+    expect(prompt).toMatch(/You may use \*\*bold\*\*, '- ' bullets and '1\.' lists\. No other markdown, no links, no tables\./);
+  });
+});

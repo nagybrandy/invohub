@@ -420,3 +420,20 @@ describe("useAssistant auto-continue after a confirm card", () => {
     expect(h.current.messages.map((m) => m.content)).toEqual(["állítsd ki", "Nyomd meg.", "Kiállítva."]);
   });
 });
+
+describe("useAssistant result cards after a reload", () => {
+  it("a reopened chat brings back the invoice list and unpaid summary cards", async () => {
+    const cards = [
+      { type: "invoiceList", total: 1, rows: [{ id: "i1", number: "2026-1", documentType: "invoice", clientName: "A", dueDate: "2026-12-12", gross: 1, currency: "HUF", status: "unpaid" }] },
+      { type: "unpaidSummary", outstanding: 1, overdue: 0, overdueCount: 0, oldestOverdueDays: 0, currency: "HUF" },
+    ];
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: { id: "c1", title: "t", messages: [{ role: "user", content: "számlák?", ui: null }, { role: "assistant", content: "Itt vannak.", ui: { cards } }] },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c1");
+    });
+    expect(h.current.messages[1].cards).toEqual(cards);
+  });
+});
