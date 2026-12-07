@@ -40,6 +40,13 @@ describe("MessageBubble", () => {
     expect(text).not.toContain("**");
   });
 
+  it("bold keeps the body size (no 16 px default inside 14 px text)", () => {
+    const r = render(<MessageBubble role="assistant" text="a **b** c" />);
+    const bold = r.root.findAll((n) => n.props.testID === "assistant-rich-bold" && n.props.size !== undefined)[0];
+    expect(bold.props.size).toBe("sm");
+    expect(bold.props.className).toContain("text-sm");
+  });
+
   it("links and HTML stay literal text and nothing is pressable", () => {
     const raw = "[x](https://evil.example) <img src=x onerror=alert(1)>";
     const r = render(<MessageBubble role="assistant" text={raw} />);

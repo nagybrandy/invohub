@@ -79,6 +79,9 @@ describe("InvoiceListCard", () => {
     const row = pressables(r, "assistant-invoice-row")[0];
     expect(row.props.accessibilityRole).toBe("button");
     expect(row.props.accessibilityLabel).toContain("Alfa Kft.");
+    // Status and due date are read out too (the label replaces the row's content for screen readers).
+    expect(row.props.accessibilityLabel).toContain("status");
+    expect(row.props.accessibilityLabel).toContain("assistant.results.list.due");
   });
 });
 

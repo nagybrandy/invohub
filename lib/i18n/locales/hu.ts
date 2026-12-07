@@ -566,7 +566,7 @@ export default {
         shown: "{{shown}} / {{total}}",
         noNumber: "Piszkozat",
         due: "határidő {{date}}",
-        rowLabel: "{{client}}, {{number}}, {{amount}}. Megnyitás",
+        rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Megnyitás",
         all: "Összes számla megnyitása",
       },
       unpaid: {

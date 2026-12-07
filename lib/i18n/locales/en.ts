@@ -566,7 +566,7 @@ export default {
         shown: "{{shown}} of {{total}}",
         noNumber: "Draft",
         due: "due {{date}}",
-        rowLabel: "{{client}}, {{number}}, {{amount}}. Open",
+        rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Open",
         all: "Open all invoices",
       },
       unpaid: {

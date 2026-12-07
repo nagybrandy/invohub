@@ -61,4 +61,22 @@ describe("parseRichText", () => {
     expect(parseRichText("")).toEqual([]);
     expect(parseRichText("\n\n  \n")).toEqual([]);
   });
+
+  it("a lone Hungarian ordinal is not a list; a list starts at 1 or spans two lines", () => {
+    expect(parseRichText("15. napon belül fizetendő")[0].type).toBe("paragraph");
+    expect(parseRichText("3. negyedév")[0].type).toBe("paragraph");
+    expect(parseRichText("1. első")[0].type).toBe("numbered");
+    expect(parseRichText("Szöveg\n3. negyedév zárása")[0]).toEqual({
+      type: "paragraph",
+      lines: [[{ text: "Szöveg", bold: false }], [{ text: "3. negyedév zárása", bold: false }]],
+    });
+  });
+
+  it("very long input is cut, and many unclosed ** stay fast", () => {
+    const started = Date.now();
+    const out = parseRichText("**a ".repeat(100_000));
+    expect(Date.now() - started).toBeLessThan(2000);
+    const len = out.flatMap((b) => (b.type === "paragraph" ? b.lines.flat() : b.items.flat())).reduce((n, s) => n + s.text.length, 0);
+    expect(len).toBeLessThanOrEqual(20_000);
+  });
 });

@@ -32,7 +32,11 @@ export function parseInline(line: string): RichLine {
   return spans.length ? spans : [{ text: line, bold: false }];
 }
 
-export function parseRichText(text: string): Block[] {
+/** Longer answers are cut before parsing (the model's replies are far shorter; this bounds the work). */
+export const MAX_RICH_TEXT_CHARS = 20_000;
+
+export function parseRichText(input: string): Block[] {
+  const text = input.length > MAX_RICH_TEXT_CHARS ? input.slice(0, MAX_RICH_TEXT_CHARS) : input;
   const blocks: Block[] = [];
   let current: Block | null = null;
   const flush = () => {
@@ -40,13 +44,17 @@ export function parseRichText(text: string): Block[] {
     current = null;
   };
 
-  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  for (const [index, raw] of lines.entries()) {
     if (raw.trim() === "") {
       flush();
       continue;
     }
     const bullet = BULLET.exec(raw);
-    const numbered = bullet ? null : NUMBERED.exec(raw);
+    let numbered = bullet ? null : NUMBERED.exec(raw);
+    // A lone "15. napon belül" or "3. negyedév" is a Hungarian ordinal, not a list: a numbered
+    // list starts at 1 or runs over at least two lines.
+    if (numbered && current?.type !== "numbered" && numbered[1] !== "1" && !NUMBERED.test(lines[index + 1] ?? "")) numbered = null;
     if (bullet) {
       if (current?.type !== "bullets") {
         flush();

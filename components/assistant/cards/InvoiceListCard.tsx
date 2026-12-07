@@ -13,6 +13,7 @@ import { VStack } from "@/components/ui/vstack";
 import type { InvoiceListCardData } from "@/lib/assistant/cards";
 import { formatDateOnly } from "@/lib/dates/format";
 import { formatCurrency } from "@/lib/invoices/calculations";
+import { STATUS_I18N_KEY } from "@/lib/invoices/status-i18n";
 import { STATUS_VISUALS } from "@/lib/invoices/status-visuals";
 import type { InvoiceCurrency, InvoiceStatus } from "@/lib/invoices/types";
 import { useIconColors } from "@/lib/theme/icon-colors";
@@ -40,13 +41,14 @@ export function InvoiceListCard({ card, onOpenInvoice, onOpenList }: InvoiceList
           const draft = row.status === "draft";
           const amount = formatCurrency(row.gross, row.currency as InvoiceCurrency);
           const number = row.number ?? t("assistant.results.list.noNumber");
-          const status = (row.status in STATUS_VISUALS ? row.status : "draft") as InvoiceStatus;
+          const status = (Object.prototype.hasOwnProperty.call(STATUS_VISUALS, row.status) ? row.status : "draft") as InvoiceStatus;
+          const due = t("assistant.results.list.due", { date: formatDateOnly(row.dueDate) });
           return (
             <Pressable
               key={row.id}
               testID="assistant-invoice-row"
               accessibilityRole="button"
-              accessibilityLabel={t("assistant.results.list.rowLabel", { client: row.clientName, number, amount })}
+              accessibilityLabel={t("assistant.results.list.rowLabel", { client: row.clientName, number, amount, status: t(STATUS_I18N_KEY[status]), due })}
               onPress={() => onOpenInvoice(row.id, draft)}
               className={`min-h-[52px] phone:min-h-[56px] flex-row items-center gap-3 px-1 py-2 data-[hover=true]:bg-wash2 ${
                 i > 0 ? "border-t border-line" : ""
@@ -57,7 +59,7 @@ export function InvoiceListCard({ card, onOpenInvoice, onOpenList }: InvoiceList
                   {row.clientName}
                 </Text>
                 <Text numberOfLines={1} className="text-xs text-muted-ink">
-                  {`${number} · ${t("assistant.results.list.due", { date: formatDateOnly(row.dueDate) })}`}
+                  {`${number} · ${due}`}
                 </Text>
               </VStack>
               <VStack className="items-end gap-1">

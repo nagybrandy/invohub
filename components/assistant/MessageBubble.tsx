@@ -3,6 +3,7 @@
 // (paragraphs, bullets, numbered lists, **bold**) as Text nodes only: never
 // HTML, links or images. User bubbles stay plain. Only assistant bubbles are
 // live regions (the user's own text is not re-announced).
+import * as React from "react";
 import { AttachmentChip } from "@/components/assistant/AttachmentChip";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
@@ -18,7 +19,8 @@ function Line({ spans }: { spans: RichLine }) {
     <Text className={BODY}>
       {spans.map((s, i) =>
         s.bold ? (
-          <Text key={i} testID="assistant-rich-bold" className="font-semibold text-ink">
+          // size + the body classes again: the Text default (md, 16 px) would otherwise win over the parent's 14 px.
+          <Text key={i} testID="assistant-rich-bold" size="sm" className={`${BODY} font-semibold`}>
             {s.text}
           </Text>
         ) : (
@@ -31,7 +33,7 @@ function Line({ spans }: { spans: RichLine }) {
 
 /** The parsed blocks of an assistant answer. Exported for the tests and other read-only surfaces. */
 export function RichText({ text }: { text: string }) {
-  const blocks = parseRichText(text);
+  const blocks = React.useMemo(() => parseRichText(text), [text]);
   return (
     <VStack className="gap-2">
       {blocks.map((block, b) => {
