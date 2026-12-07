@@ -4,7 +4,11 @@ import {
   COMPOSER_GRID_COLUMNS,
   DENSE_GRID_COLUMNS,
   DENSE_ROW_LAYOUT_MIN_WIDTH,
+  DENSE_GRID_COLUMNS_AAM,
+  DENSE_GRID_COLUMNS_MEDIUM,
   denseColumns,
+  denseColumnsForWidth,
+  rowMinWidth,
   ROW_LAYOUT_MIN_WIDTH,
   fixedColumnsWidth,
   isCompactWidth,
@@ -77,5 +81,39 @@ describe("dense table view columns (spec 2026-12-05 §2.5)", () => {
     const keys = denseColumns(true).map((c) => c.key);
     expect(keys).toEqual(["index", "description", "quantity", "unit", "unitPrice", "total", "actions"]);
     expect(denseColumns(false)).toBe(DENSE_GRID_COLUMNS);
+  });
+});
+
+describe("medium dense set and denseColumnsForWidth (A6)", () => {
+  it("rowMinWidth is 824 / 680 / 624", () => {
+    expect(rowMinWidth(DENSE_GRID_COLUMNS)).toBe(824);
+    expect(rowMinWidth(DENSE_GRID_COLUMNS_MEDIUM)).toBe(680);
+    expect(rowMinWidth(DENSE_GRID_COLUMNS_AAM)).toBe(624);
+    expect(DENSE_ROW_LAYOUT_MIN_WIDTH).toBe(824);
+  });
+
+  it("the medium set has no Nettó column and keeps class names in step with widths", () => {
+    expect(DENSE_GRID_COLUMNS_MEDIUM.map((c) => c.key)).toEqual(["index", "description", "quantity", "unit", "unitPrice", "vat", "gross", "actions"]);
+    for (const col of DENSE_GRID_COLUMNS_MEDIUM) if (col.width) expect(col.className).toContain(`w-[${col.width}px]`);
+  });
+
+  it("picks full from 824, medium from 680, stacked below", () => {
+    expect(denseColumnsForWidth(824, false)).toBe(DENSE_GRID_COLUMNS);
+    expect(denseColumnsForWidth(823, false)).toBe(DENSE_GRID_COLUMNS_MEDIUM);
+    expect(denseColumnsForWidth(680, false)).toBe(DENSE_GRID_COLUMNS_MEDIUM);
+    expect(denseColumnsForWidth(679, false)).toBeNull();
+    expect(denseColumnsForWidth(null, false)).toBeNull();
+  });
+
+  it("AAM keeps its own set from 624", () => {
+    expect(denseColumnsForWidth(624, true)).toBe(DENSE_GRID_COLUMNS_AAM);
+    expect(denseColumnsForWidth(623, true)).toBeNull();
+  });
+
+  it("lineItemLayoutForWidth is a row whenever a dense set fits", () => {
+    expect(lineItemLayoutForWidth(700, true)).toBe("row");
+    expect(lineItemLayoutForWidth(679, true)).toBe("stacked");
+    expect(lineItemLayoutForWidth(650, true, true)).toBe("row");
+    expect(lineItemLayoutForWidth(700, false)).toBe("stacked");
   });
 });

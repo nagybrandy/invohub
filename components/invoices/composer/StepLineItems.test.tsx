@@ -8,7 +8,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { StepLineItems } from "@/components/invoices/composer/StepLineItems";
-import { COMPOSER_GRID_COLUMNS, DENSE_GRID_COLUMNS, denseColumns } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, DENSE_GRID_COLUMNS, DENSE_GRID_COLUMNS_MEDIUM, denseColumns } from "@/components/invoices/composer/grid-columns";
 import { makeLineItem } from "@/__tests__/fixtures/invoices";
 import type { Product } from "@/lib/products/service";
 
@@ -41,6 +41,7 @@ jest.mock("@/components/invoices/composer/LineItemRow", () => ({
     focusDescription,
     dense,
     aam,
+    columns,
   }: {
     item: { id: string; description: string };
     layout: string;
@@ -49,10 +50,11 @@ jest.mock("@/components/invoices/composer/LineItemRow", () => ({
     focusDescription: boolean;
     dense?: boolean;
     aam?: boolean;
+    columns?: { key: string }[];
   }) => {
     const { Text } = require("react-native");
     return (
-      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription};dense:${!!dense};aam:${!!aam}`}>
+      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription};dense:${!!dense};aam:${!!aam};cols:${columns ? columns.map((c) => c.key).join(",") : "-"}`}>
         {item.description}
       </Text>
     );
@@ -266,6 +268,25 @@ describe("StepLineItems — dense table view", () => {
     expect(header!.children).toHaveLength(DENSE_GRID_COLUMNS.length);
     expect(byTestID(tree.root, "line-items-table")).not.toHaveLength(0);
     expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("dense:true");
+  });
+
+  it("at 700px (table beside the open preview) the header has no Nettó column and rows are single rows", () => {
+    const { tree } = render({ dense: true });
+    measure(tree, 700);
+    const header = byTestID(tree.root, "line-items-grid-header").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(header).toBeTruthy();
+    expect(header!.children).toHaveLength(DENSE_GRID_COLUMNS_MEDIUM.length);
+    expect(json(tree)).not.toContain("composer.table.net");
+    const hint = byTestID(tree.root, "row-l1")[0].props.accessibilityHint;
+    expect(hint).toContain("layout:row");
+    expect(hint).not.toContain(",net,");
+  });
+
+  it("below 680px the lines stack with no header", () => {
+    const { tree } = render({ dense: true });
+    measure(tree, 600);
+    expect(byTestID(tree.root, "line-items-grid-header")).toHaveLength(0);
+    expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("layout:stacked");
   });
 
   it("AAM shows only the single Összesen column", () => {

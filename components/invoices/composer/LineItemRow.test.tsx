@@ -7,7 +7,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { LineItemRow } from "@/components/invoices/composer/LineItemRow";
-import { COMPOSER_GRID_COLUMNS, denseColumns } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, DENSE_GRID_COLUMNS_MEDIUM, denseColumns } from "@/components/invoices/composer/grid-columns";
 import { makeLineItem } from "@/__tests__/fixtures/invoices";
 import { confirmAsync } from "@/lib/ui/confirm";
 import type { Product } from "@/lib/products/service";
@@ -86,6 +86,7 @@ function render(overrides: Partial<React.ComponentProps<typeof LineItemRow>> = {
         priceMode={overrides.priceMode}
         dense={overrides.dense}
         aam={overrides.aam}
+        columns={overrides.columns}
         t={t}
       />
     );
@@ -333,6 +334,43 @@ describe("LineItemRow — dense table row", () => {
     expect(lastVat).toBeNull();
     expect(byTestID(tree.root, "lineItem-0-net")).toHaveLength(0);
     expect(byTestID(tree.root, "lineItem-0-total")).not.toHaveLength(0);
+  });
+});
+
+describe("LineItemRow — medium dense row (A6)", () => {
+  it("has no Nettó cell; the Bruttó cell shows gross and the nettó sub-line", () => {
+    const { tree } = render({ dense: true, columns: DENSE_GRID_COLUMNS_MEDIUM });
+    const row = byTestID(tree.root, "lineItem-0-row").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(row!.children).toHaveLength(DENSE_GRID_COLUMNS_MEDIUM.length);
+    expect(byTestID(tree.root, "lineItem-0-net")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-total")).not.toHaveLength(0);
+    expect(texts(tree)).toContain("invoices.lineItemEditor.netAbbrev");
+    expect(String(row!.props.className)).toContain("min-h-[46px]");
+  });
+});
+
+describe("LineItemRow — compact stacked card (A7)", () => {
+  it("keeps ÁFA on the numbers line and puts the note toggle on the footer line with the amount", () => {
+    const { tree } = render({ layout: "stacked", compact: true });
+    const numbers = byTestID(tree.root, "lineItem-0-numbers")[0];
+    expect(String(numbers.props.className)).toContain("flex-wrap");
+    const footer = byTestID(tree.root, "lineItem-0-total-line")[0];
+    expect(footer.findAll((n) => n.props?.testID === "lineItem-0-comment-add").length).toBeGreaterThan(0);
+    expect(footer.findAll((n) => n.props?.testID === "lineItem-0-total").length).toBeGreaterThan(0);
+  });
+
+  it("uses the tighter widths: Egység 68, ÁFA 84", () => {
+    const { tree } = render({ layout: "stacked", compact: true });
+    const classes = tree.root.findAll((n) => typeof n.props?.className === "string").map((n) => String(n.props.className));
+    expect(classes.some((c) => c.includes("w-[68px]"))).toBe(true);
+    expect(classes.some((c) => c.includes("w-[84px]"))).toBe(true);
+    expect(classes.some((c) => c.includes("min-w-[88px]"))).toBe(true);
+  });
+
+  it("roomy stacked cards keep the toggle under the description", () => {
+    const { tree } = render({ layout: "stacked", compact: false });
+    expect(byTestID(tree.root, "lineItem-0-total-line")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-comment-add").length).toBeGreaterThan(0);
   });
 });
 

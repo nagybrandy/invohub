@@ -17,7 +17,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { ItemSelect } from "@/components/invoices/composer/ItemSelect";
 import { UNIT_OPTIONS } from "@/components/invoices/composer/composer-logic";
-import { COMPOSER_GRID_COLUMNS, denseColumns, type LineItemLayout } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, denseColumns, type ComposerGridColumn, type LineItemLayout } from "@/components/invoices/composer/grid-columns";
 import { VatCategoryPicker } from "@/components/invoices/composer/VatCategoryPicker";
 import {
   formatCurrency,
@@ -53,6 +53,7 @@ export function LineItemRow({
   focusDescription = false,
   dense = false,
   aam = false,
+  columns: columnsProp,
   onFocusHandled,
   t,
 }: {
@@ -77,6 +78,8 @@ export function LineItemRow({
   dense?: boolean;
   /** AAM user: no ÁFA picker, one Összesen cell (presentation only). */
   aam?: boolean;
+  /** Dense row: the column set the container fits (StepLineItems); defaults to the full / AAM set. */
+  columns?: ComposerGridColumn[];
   onFocusHandled?: () => void;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
@@ -123,6 +126,19 @@ export function LineItemRow({
 
   // --- shared fields (identical behaviour in both layouts) ---------------
 
+  // Compact stacked card: the note toggle shares the footer line with the amount.
+  const noteInFooter = compact && layout === "stacked";
+  const noteToggle = (
+    <Pressable
+      onPress={() => setNoteOpen(true)}
+      accessibilityRole="button"
+      testID={`lineItem-${index}-comment-add`}
+      className="min-h-8 justify-center self-start"
+    >
+      <Text className="text-xs font-semibold text-primary">{t("composer.itemNoteAdd")}</Text>
+    </Pressable>
+  );
+
   const descriptionField = (
     <Box className="relative">
       <Input className={CELL}>
@@ -162,15 +178,8 @@ export function LineItemRow({
             className="min-w-0 text-sm"
           />
         </Input>
-      ) : (
-        <Pressable
-          onPress={() => setNoteOpen(true)}
-          accessibilityRole="button"
-          testID={`lineItem-${index}-comment-add`}
-          className="mt-1 min-h-8 justify-center self-start"
-        >
-          <Text className="text-xs font-semibold text-primary">{t("composer.itemNoteAdd")}</Text>
-        </Pressable>
+      ) : noteInFooter ? null : (
+        <Box className="mt-1 self-start">{noteToggle}</Box>
       )}
     </Box>
   );
@@ -261,7 +270,9 @@ export function LineItemRow({
   ) : null;
 
   if (layout === "row" && dense) {
-    const columns = denseColumns(aam);
+    const columns = columnsProp ?? denseColumns(aam);
+    // Medium set: no Nettó column, the Bruttó cell carries the "nettó …" sub-line.
+    const medium = !aam && !columns.some((c) => c.key === "net");
     const cellFor = (key: (typeof columns)[number]["key"]): React.ReactNode => {
       switch (key) {
         case "index":
@@ -288,6 +299,8 @@ export function LineItemRow({
             </Text>
           );
         case "gross":
+          if (medium) return <Box className="items-end">{amount}</Box>;
+        // falls through
         case "total":
           return (
             <Text
@@ -307,7 +320,7 @@ export function LineItemRow({
     };
     return (
       <Box
-        className={`${stackClass} min-h-9 flex-row items-start gap-2 border-b border-line py-1`}
+        className={`${stackClass} ${medium ? "min-h-[46px] items-center" : "min-h-9 items-start"} flex-row gap-2 border-b border-line py-1`}
         testID={`lineItem-${index}-row`}
       >
         {columns.map((col) => (
@@ -337,7 +350,7 @@ export function LineItemRow({
 
   return (
     <Box
-      className={`${stackClass} gap-3 py-3 ${index > 0 ? "border-t border-line" : ""}`}
+      className={`${stackClass} ${compact ? "gap-2 py-2.5" : "gap-3 py-3"} ${index > 0 ? "border-t border-line" : ""}`}
       testID={`lineItem-${index}-stacked`}
     >
       <Box className="flex-row items-start gap-2">
@@ -353,11 +366,11 @@ export function LineItemRow({
           {label(t("invoices.lineItemEditor.quantity"))}
           {quantityField}
         </Box>
-        <Box className={compact ? "w-[76px]" : "w-[84px]"}>
+        <Box className={compact ? "w-[68px]" : "w-[84px]"}>
           {label(t("invoices.lineItemEditor.unitShort"))}
           {unitField}
         </Box>
-        <Box className="min-w-[96px] flex-1" testID={`lineItem-${index}-unitPrice-box`}>
+        <Box className={`${compact ? "min-w-[88px]" : "min-w-[96px]"} flex-1`} testID={`lineItem-${index}-unitPrice-box`}>
           {label(
             `${t("invoices.lineItemEditor.unitPrice")} (${t(
               priceMode === "net" ? "invoices.lineItemEditor.priceNet" : "invoices.lineItemEditor.priceGross"
@@ -366,7 +379,7 @@ export function LineItemRow({
           {unitPriceField}
         </Box>
         {aam ? null : (
-          <Box className={compact ? "w-[100px]" : "w-[112px]"}>
+          <Box className={compact ? "w-[84px]" : "w-[112px]"}>
             {label(t("invoices.fields.vat"))}
             {vatPicker}
           </Box>
@@ -381,10 +394,10 @@ export function LineItemRow({
 
       {compact ? (
         <Box
-          className="flex-row items-start justify-between gap-3 border-t border-dashed border-line-strong pt-2"
+          className="min-h-9 flex-row items-center justify-between gap-3"
           testID={`lineItem-${index}-total-line`}
         >
-          <Text className="text-xs text-muted-ink">{t("invoices.lineItemEditor.amountColumn")}</Text>
+          {item.comment || noteOpen ? <Box /> : noteToggle}
           <Box className="items-end">{amount}</Box>
         </Box>
       ) : null}

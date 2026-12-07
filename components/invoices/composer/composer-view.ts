@@ -58,8 +58,6 @@ export function resolveComposerView(stored: unknown): ComposerView {
 export const PREVIEW_SIDE_MIN_WIDTH = 1100;
 /** Width of the side preview column in px (tokens.md §6.18). */
 export const PREVIEW_COLUMN_WIDTH = 420;
-/** Line items switch from the two-line card to one row at this container width. */
-export const ITEM_ROW_MIN_WIDTH = 820;
 /** Below this container width the line total drops to its own line. */
 export const ITEM_TOTAL_OWN_LINE_MAX = 480;
 /** The copy-from-invoice popover lists this many recent invoices. */

@@ -49,8 +49,24 @@ export const DENSE_GRID_COLUMNS: ComposerGridColumn[] = [
   { key: "actions", labelKey: "", width: 32, className: "w-[32px] items-center" },
 ];
 
+/**
+ * Medium dense set (container 680–823px, e.g. the table view beside the open
+ * 420px preview): no separate Nettó column — the Bruttó cell carries the
+ * "nettó …" sub-line, so no amount is lost.
+ */
+export const DENSE_GRID_COLUMNS_MEDIUM: ComposerGridColumn[] = [
+  { key: "index", labelKey: "composer.table.lineNumber", width: 24, className: "w-[24px]" },
+  { key: "description", labelKey: "invoices.lineItemEditor.description", className: "min-w-[164px] flex-1" },
+  { key: "quantity", labelKey: "invoices.lineItemEditor.quantity", width: 56, className: "w-[56px]" },
+  { key: "unit", labelKey: "invoices.lineItemEditor.unitShort", width: 64, className: "w-[64px]" },
+  { key: "unitPrice", labelKey: "invoices.lineItemEditor.unitPrice", width: 100, className: "w-[100px]" },
+  { key: "vat", labelKey: "invoices.fields.vat", width: 72, className: "w-[72px]" },
+  { key: "gross", labelKey: "composer.table.gross", width: 112, className: "w-[112px] items-end" },
+  { key: "actions", labelKey: "", width: 32, className: "w-[32px] items-center" },
+];
+
 /** AAM users: no ÁFA, Nettó or Bruttó — one Összesen column (presentation only). */
-const DENSE_GRID_COLUMNS_AAM: ComposerGridColumn[] = [
+export const DENSE_GRID_COLUMNS_AAM: ComposerGridColumn[] = [
   ...DENSE_GRID_COLUMNS.filter((c) => ["index", "description", "quantity", "unit", "unitPrice"].includes(c.key)),
   { key: "total", labelKey: "composer.table.total", width: 116, className: "w-[116px] items-end" },
   DENSE_GRID_COLUMNS[DENSE_GRID_COLUMNS.length - 1],
@@ -66,16 +82,36 @@ export const GRID_COLUMN_GAP = 8;
 /** Container width from which each item is a single row (the design's 820px). */
 export const ROW_LAYOUT_MIN_WIDTH = 820;
 
-/** Dense table: the fixed columns + gaps + the 160px Megnevezés minimum (re-derived from DENSE_GRID_COLUMNS). */
-export const DENSE_ROW_LAYOUT_MIN_WIDTH = 824;
+/** Fixed columns + the gaps between all columns + the description minimum: the narrowest container a set fits. */
+export function rowMinWidth(columns: ComposerGridColumn[]): number {
+  const fixed = columns.reduce((sum, col) => sum + (col.width ?? 0), 0);
+  const descriptionMin = Number(/min-w-\[(\d+)px\]/.exec(columns.find((c) => c.key === "description")?.className ?? "")?.[1] ?? 0);
+  return fixed + GRID_COLUMN_GAP * (columns.length - 1) + descriptionMin;
+}
+
+/** Dense table: 824 for the full set (re-derived from DENSE_GRID_COLUMNS). */
+export const DENSE_ROW_LAYOUT_MIN_WIDTH = rowMinWidth(DENSE_GRID_COLUMNS);
+
+/**
+ * The dense column set a measured container gets: full from 824, medium from
+ * 680, otherwise null (stacked card). AAM has its own set, which fits from 624.
+ */
+export function denseColumnsForWidth(width: number | null, aam: boolean): ComposerGridColumn[] | null {
+  if (!width || width <= 0) return null;
+  if (aam) return width >= rowMinWidth(DENSE_GRID_COLUMNS_AAM) ? DENSE_GRID_COLUMNS_AAM : null;
+  if (width >= rowMinWidth(DENSE_GRID_COLUMNS)) return DENSE_GRID_COLUMNS;
+  if (width >= rowMinWidth(DENSE_GRID_COLUMNS_MEDIUM)) return DENSE_GRID_COLUMNS_MEDIUM;
+  return null;
+}
 
 /** Below this container width the line total moves to its own line and the cells shrink. */
 export const COMPACT_MAX_WIDTH = 560;
 
 /** Row layout when the measured container fits it; stacked otherwise (and while unmeasured: it cannot overflow). */
-export function lineItemLayoutForWidth(width: number | null, dense = false): LineItemLayout {
+export function lineItemLayoutForWidth(width: number | null, dense = false, aam = false): LineItemLayout {
   if (!width || width <= 0) return "stacked";
-  return width >= (dense ? DENSE_ROW_LAYOUT_MIN_WIDTH : ROW_LAYOUT_MIN_WIDTH) ? "row" : "stacked";
+  if (dense) return denseColumnsForWidth(width, aam) ? "row" : "stacked";
+  return width >= ROW_LAYOUT_MIN_WIDTH ? "row" : "stacked";
 }
 
 /** True for a narrow container: cells shrink and Összesen gets its own line. Unmeasured counts as narrow. */

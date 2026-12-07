@@ -22,6 +22,7 @@ import { QUICK_PRODUCT_COUNT } from "@/components/invoices/composer/composer-vie
 import {
   COMPOSER_GRID_COLUMNS,
   denseColumns,
+  denseColumnsForWidth,
   isCompactWidth,
   lineItemLayoutForWidth,
 } from "@/components/invoices/composer/grid-columns";
@@ -80,8 +81,10 @@ export function StepLineItems({
   const vatRows = groupVatRows(lineItems);
   const [priceMode, setPriceMode] = React.useState<UnitPriceMode>("net");
   const { width, onLayout } = useMeasuredWidth();
-  const layout = lineItemLayoutForWidth(width, dense);
-  const columns = dense ? denseColumns(aam) : COMPOSER_GRID_COLUMNS;
+  const layout = lineItemLayoutForWidth(width, dense, aam);
+  // Dense: the set that fits this container (full / medium / AAM); stacked has no header.
+  const denseSet = dense ? denseColumnsForWidth(width, aam) : null;
+  const columns = dense ? (denseSet ?? denseColumns(aam)) : COMPOSER_GRID_COLUMNS;
   const compact = layout === "stacked" && isCompactWidth(width);
   const quickProducts = products.slice(0, QUICK_PRODUCT_COUNT);
   const grossEntry = priceMode === "gross";
@@ -149,6 +152,7 @@ export function StepLineItems({
               priceMode={priceMode}
               dense={dense}
               aam={aam}
+              columns={denseSet ?? undefined}
               focusDescription={index === 0 && focusField === "lineItem-0-description"}
               onFocusHandled={onFocusHandled}
               onChange={(patch) => onUpdate(item.id, patch)}
