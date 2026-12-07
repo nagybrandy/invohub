@@ -16,7 +16,14 @@ jest.mock("@/components/invoices/InvoiceCard", () => {
   const { View } = require("react-native");
   return { InvoiceCard: ({ invoice }: { invoice: Invoice }) => <View testID={`card-${invoice.id}`} /> };
 });
-jest.mock("@/components/invoices/InvoiceListTable", () => ({ InvoiceListTable: () => null }));
+let lastTableProps: Record<string, unknown> | null = null;
+jest.mock("@/components/invoices/InvoiceListTable", () => ({
+  InvoiceListTable: (props: Record<string, unknown>) => {
+    lastTableProps = props;
+    const { View } = require("react-native");
+    return <View testID="recent-table" />;
+  },
+}));
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/heading", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/hstack", () => require("@/__tests__/mocks/gluestack-ui"));
@@ -38,6 +45,32 @@ function render(props: Partial<React.ComponentProps<typeof RecentInvoices>> = {}
 
 const hosts = (tree: TestRenderer.ReactTestRenderer, testID: string) =>
   tree.root.findAll((n) => n.props.testID === testID && typeof n.type === "string");
+
+function measure(tree: TestRenderer.ReactTestRenderer, width: number) {
+  const box = tree.root.find((n) => typeof n.props.onLayout === "function" && typeof n.type === "string");
+  act(() => {
+    box.props.onLayout({ nativeEvent: { layout: { width, height: 300, x: 0, y: 0 } } });
+  });
+}
+
+describe("RecentInvoices table threshold (dashboard only)", () => {
+  it("is a table from 720px, forced, with the NAV column hidden while <= 820px", () => {
+    const tree = render({ invoices: [{ id: "a" } as Invoice] });
+    measure(tree, 720);
+    expect(hosts(tree, "recent-table")).toHaveLength(1);
+    expect(lastTableProps).toMatchObject({ layout: "table", hiddenColumns: ["nav"] });
+    measure(tree, 821);
+    expect(lastTableProps).toMatchObject({ layout: "table" });
+    expect(lastTableProps!.hiddenColumns).toBeUndefined();
+  });
+
+  it("is cards below 720px", () => {
+    const tree = render({ invoices: [{ id: "a" } as Invoice] });
+    measure(tree, 719);
+    expect(hosts(tree, "recent-table")).toHaveLength(0);
+    expect(hosts(tree, "card-a")).toHaveLength(1);
+  });
+});
 
 describe("RecentInvoices", () => {
   it("shows the empty text when there are no invoices", () => {

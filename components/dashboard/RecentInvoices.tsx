@@ -1,7 +1,7 @@
 // components/dashboard/RecentInvoices.tsx
 // "Legutóbbi számlák" (tokens.md §6.16): the title and the "Összes" link sit
-// OUTSIDE the box; inside is the same list as Számlák (table from 820px of
-// container width, cards below).
+// OUTSIDE the box; inside is the same list as Számlák (table from 720px of
+// container width with the NAV column hidden up to 820px, cards below).
 // TODO(lists track): switch to the shared components/lists list once it has
 // landed; until then this reuses InvoiceListTable / InvoiceCard.
 import { useTranslation } from "react-i18next";
@@ -30,7 +30,7 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
   const { t } = useTranslation();
   const { width, measured, onLayout } = useMeasuredWidth();
   // Cards until measured: a phone never flashes the wide table.
-  const asTable = measured && width > LAYOUT.listCardsMax;
+  const asTable = measured && width >= LAYOUT.dashboardTableMin;
 
   const empty = <Text className="p-4 text-muted-ink">{t("dashboard.table.noInvoices")}</Text>;
 
@@ -56,6 +56,8 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
             loading={loading}
             onRowPress={(invoice) => onOpenInvoice(invoice.id)}
             menuItemsFor={() => []}
+            layout="table"
+            hiddenColumns={width <= LAYOUT.listCardsMax ? ["nav"] : undefined}
             empty={empty}
           />
         ) : loading && invoices.length === 0 ? (

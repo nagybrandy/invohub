@@ -54,6 +54,8 @@ export type InvoiceListProps = {
   footer?: React.ReactNode;
   attachedToTabs?: boolean;
   layout?: "table" | "cards";
+  /** Columns left out of the table (the dashboard hides NAV in its narrow column). */
+  hiddenColumns?: ReadonlyArray<"nav">;
 };
 
 /** "Piszkozat" (faint) for an unnumbered draft, the number otherwise. */
@@ -124,11 +126,12 @@ export function InvoiceList({
   footer,
   attachedToTabs,
   layout,
+  hiddenColumns,
 }: InvoiceListProps) {
   const { t } = useTranslation();
   const w = INVOICE_LIST_COLUMN_WIDTHS;
 
-  const columns: ListColumn<Invoice>[] = [
+  const allColumns: ListColumn<Invoice>[] = [
     {
       key: "serial",
       header: t("invoices.list.columnNumber"),
@@ -195,6 +198,8 @@ export function InvoiceList({
       ),
     },
   ];
+
+  const columns = allColumns.filter((column) => !hiddenColumns?.includes(column.key as "nav"));
 
   const menu = (invoice: Invoice) => (
     <OverflowMenu items={menuItemsFor(invoice)} label={t("invoices.list.rowMenuLabel")} />

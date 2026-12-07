@@ -26,6 +26,7 @@ export function InvoiceListTable({
   footer,
   attachedToTabs,
   layout,
+  hiddenColumns,
 }: {
   invoices: Invoice[];
   loading?: boolean;
@@ -42,6 +43,7 @@ export function InvoiceListTable({
   attachedToTabs?: boolean;
   /** Force the table or the cards; by default the list's own width decides. */
   layout?: "table" | "cards";
+  hiddenColumns?: ReadonlyArray<"nav">;
 }) {
   return (
     <InvoiceList
@@ -58,6 +60,7 @@ export function InvoiceListTable({
       footer={footer}
       attachedToTabs={attachedToTabs}
       layout={layout}
+      hiddenColumns={hiddenColumns}
     />
   );
 }

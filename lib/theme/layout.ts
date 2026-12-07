@@ -29,6 +29,8 @@ export const LAYOUT = {
   wideMin: 1100,
   /** A list whose own (measured) width is at most this renders cards instead of a table. */
   listCardsMax: 820,
+  /** Főoldal's recent-invoices list stays a table from this (measured) width; Számlák keeps listCardsMax. */
+  dashboardTableMin: 720,
   /** A settings pane at least this wide goes two-column (label left, control right). */
   settingsTwoColumnMin: 640,
   /** Invoice customisation: preview beside the form from this pane width. */

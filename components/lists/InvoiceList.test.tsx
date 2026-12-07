@@ -35,6 +35,16 @@ function render(props: Partial<React.ComponentProps<typeof InvoiceList>> & { inv
   return tree!;
 }
 
+describe("InvoiceList hiddenColumns", () => {
+  it("leaves the NAV column out when asked, and keeps every other column", () => {
+    const json = JSON.stringify(render({ invoices: [makeInvoice()], hiddenColumns: ["nav"] }).toJSON());
+    const header = json.slice(0, json.indexOf("invoice-list-row"));
+    expect(header).not.toContain('"NAV"');
+    expect(header).toContain('"invoices.list.columnGross"');
+    expect(header).toContain('"invoices.list.columnStatus"');
+  });
+});
+
 describe("InvoiceList table", () => {
   it("has exactly the columns Sorszám, Partner, Kelt, Fizetési határidő, Státusz, NAV, Bruttó összeg", () => {
     const tree = render({ invoices: [makeInvoice()] });
