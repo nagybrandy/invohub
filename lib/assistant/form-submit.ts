@@ -167,7 +167,7 @@ export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSub
     return { ok: false, code: "invalid", errors: [{ path: "partner", code: "required" }] };
   }
   // Reverse charge needs a buyer with a tax number — for a saved partner only its stored record tells.
-  if (p.mode === "saved" && !buyerHasTaxNumber({ taxNumber: buyer.clientTaxNumber, euVatNumber: buyer.clientEuVatNumber })) {
+  if (p.mode === "saved" && !buyerHasTaxNumber({ taxNumber: buyer.clientTaxNumber })) {
     const vatErrors = validateInvoiceForm(values, options, { buyerHasTaxNumber: false });
     if (vatErrors.length > 0) return { ok: false, code: "invalid", errors: vatErrors };
   }

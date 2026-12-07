@@ -254,12 +254,19 @@ export function useInvoiceComposer({
     [applyPartnerFields]
   );
 
+  /** Seller + buyer facts the VAT check needs; null while the company profile is loading. */
+  function vatChoiceContext() {
+    if (!company) return null;
+    return { sellerVatExempt: company.vatExempt === true, buyerHasTaxNumber: buyerHasTaxNumber({ taxNumber: clientTaxNumber }) };
+  }
+
   // Clear a step's error banner as soon as its condition is actually fixed,
   // instead of leaving a stale "Legalább egy tételt adj meg." on screen
   // after the user has already added one (spec §2.6, INV-3).
   React.useEffect(() => {
     if (!errors.lineItems) return;
-    if (validateLineItemsStep(lineItems).valid) {
+    const vatContext = vatChoiceContext();
+    if (validateLineItemsStep(lineItems).valid && (!vatContext || validateLineItemsVat(lineItems, vatContext).valid)) {
       setErrors((prev) => ({ ...prev, lineItems: undefined }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -710,11 +717,11 @@ export function useInvoiceComposer({
 
     // [NEEDS SIGN-OFF: tax] A document that leaves "draft" must carry VAT
     // treatments that fit the seller and buyer (lib/invoices/vat-choices.ts).
-    if (status !== "draft") {
-      const vatCheck = validateLineItemsVat(lineItems, {
-        sellerVatExempt: company?.vatExempt === true,
-        buyerHasTaxNumber: buyerHasTaxNumber({ taxNumber: clientTaxNumber, euVatNumber: clientEuVatNumber }),
-      });
+    // A helyesbítő keeps the corrected invoice's treatment, and a seller whose
+    // profile has not loaded yet cannot be judged — neither is checked here.
+    const vatContext = vatChoiceContext();
+    if (status !== "draft" && vatContext && invoice?.documentType !== "modify") {
+      const vatCheck = validateLineItemsVat(lineItems, vatContext);
       if (!vatCheck.valid) {
         setErrors({ lineItems: t(vatCheck.errorKey!) });
         setStep("items");

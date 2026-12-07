@@ -11,20 +11,30 @@ import { VAT_CATEGORIES } from "@/lib/invoices/vat";
 export type VatChoiceContext = {
   /** The seller's company profile is alanyi adómentes (Áfa tv. XIII. fejezet). */
   sellerVatExempt: boolean;
-  /** The buyer has a Hungarian tax number or an EU community VAT number. */
+  /** The buyer has a valid Hungarian tax number (domestic reverse charge needs one). */
   buyerHasTaxNumber: boolean;
 };
 
-export function buyerHasTaxNumber(buyer: { taxNumber?: string | null; euVatNumber?: string | null }): boolean {
-  return Boolean(buyer.taxNumber?.trim() || buyer.euVatNumber?.trim());
+/**
+ * FAD here is the DOMESTIC reverse charge (NAV vatDomesticReverseCharge, Áfa tv.
+ * 142. §): the buyer must be a Hungarian taxable person, so only a well-formed
+ * Hungarian tax number counts. An EU VAT number alone does not (EU B2B services
+ * are a place-of-supply case, not this category).
+ */
+export function buyerHasTaxNumber(buyer: { taxNumber?: string | null }): boolean {
+  return /^\d{8}-\d-\d{2}$/.test(buyer.taxNumber?.trim() ?? "");
 }
+
+/** NAV OSA vatExemption reason limit. */
+export const VAT_REASON_MAX = 200;
 
 /**
  * The categories a line may take:
  * - an alanyi adómentes seller: AAM only (its editor shows no VAT picker);
  * - anyone else: never AAM;
  * - fordított adózás (FAD) only to a buyer with a tax number — reverse charge
- *   moves the VAT to the buyer, who must be a taxable person (Áfa tv. 142. §).
+ *   moves the VAT to the buyer, who must be a Hungarian taxable person (Áfa tv. 142. §).
+ *   Which 142. § case applies is still the seller's call (see the PR's sign-off list).
  */
 export function allowedVatCategories(ctx: VatChoiceContext): VatCategory[] {
   if (ctx.sellerVatExempt) return ["AAM"];
@@ -85,6 +95,9 @@ export function vatChoiceProblem(
   if (ctx.sellerVatExempt) return undefined;
   if (line.vatCategory === "AAM") return "aamNotExempt";
   if (line.vatCategory === "FAD" && !ctx.buyerHasTaxNumber) return "reverseChargeNeedsTaxNumber";
-  if (line.vatCategory === "TAM" && !line.vatExemptionReason?.includes("§")) return "tamNeedsActivity";
+  if (line.vatCategory === "TAM") {
+    const reason = line.vatExemptionReason?.trim() ?? "";
+    if (!reason.includes("§") || reason.length > VAT_REASON_MAX) return "tamNeedsActivity";
+  }
   return undefined;
 }

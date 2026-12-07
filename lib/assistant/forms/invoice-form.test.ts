@@ -75,6 +75,10 @@ describe("VAT choices that depend on the buyer and the activity", () => {
       "lineItems[0].vat:reverseChargeNeedsTaxNumber"
     );
   });
+  it("refuses reverse charge for a foreign company with only an EU VAT number (not domestic reverse charge)", () => {
+    const eu = { mode: "new" as const, clientType: "company" as const, name: "Muster GmbH", euVatNumber: "DE123456789", country: "DE" };
+    expect(codes(values({ partner: eu, lineItems: [{ ...row, vat: "FAD" }] }))).toContain("lineItems[0].vat:reverseChargeNeedsTaxNumber");
+  });
   it("accepts reverse charge for a new company buyer with a tax number", () => {
     expect(codes(values({ partner: company, lineItems: [{ ...row, vat: "FAD" }] }))).toEqual([]);
   });

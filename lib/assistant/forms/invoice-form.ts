@@ -59,8 +59,9 @@ export function isValidFormTaxNumber(value: string): boolean {
 export function formBuyerHasTaxNumber(p: FormPartner): boolean | undefined {
   if (p.mode !== "new") return undefined;
   if (p.clientType !== "company") return false;
-  const hu = (p.country ?? "HU").toUpperCase() === "HU";
-  return buyerHasTaxNumber(hu ? { taxNumber: p.taxNumber } : { euVatNumber: p.euVatNumber });
+  // Domestic reverse charge: a Hungarian company with a valid tax number only.
+  if ((p.country ?? "HU").toUpperCase() !== "HU") return false;
+  return buyerHasTaxNumber({ taxNumber: p.taxNumber });
 }
 
 /** The service-level VAT of a form choice. A category other than "normal" is always 0%. */

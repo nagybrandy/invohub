@@ -9,9 +9,10 @@ import {
 } from "@/lib/invoices/vat-choices";
 
 describe("buyerHasTaxNumber", () => {
-  it("is true for a Hungarian tax number or an EU VAT number", () => {
+  it("is true only for a well-formed Hungarian tax number (domestic reverse charge)", () => {
     expect(buyerHasTaxNumber({ taxNumber: "12345678-1-42" })).toBe(true);
-    expect(buyerHasTaxNumber({ euVatNumber: "DE123456789" })).toBe(true);
+    expect(buyerHasTaxNumber({ taxNumber: "abc" })).toBe(false);
+    expect(buyerHasTaxNumber({ euVatNumber: "DE123456789" } as never)).toBe(false);
   });
 
   it("is false for a buyer without either (private person)", () => {
@@ -94,6 +95,10 @@ describe("vatChoiceProblem", () => {
     expect(
       vatChoiceProblem({ vatCategory: "TAM", vatExemptionReason: "Tárgyi adómentes – Áfa tv. 85. § (1) e)" }, registered)
     ).toBeUndefined();
+    // NAV's reason field holds at most 200 characters.
+    expect(
+      vatChoiceProblem({ vatCategory: "TAM", vatExemptionReason: `Áfa tv. 85. § ${"x".repeat(200)}` }, registered)
+    ).toBe("tamNeedsActivity");
   });
 
   it("does not second-guess an exempt seller's lines (their editor has no VAT picker)", () => {
