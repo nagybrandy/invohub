@@ -59,11 +59,16 @@ describe("RecentInvoices table threshold (dashboard only)", () => {
     const tree = render({ invoices: [{ id: "a" } as Invoice] });
     measure(tree, 720);
     expect(hosts(tree, "recent-table")).toHaveLength(1);
-    expect(lastTableProps).toMatchObject({ layout: "table", hiddenColumns: ["nav"], compact: true });
+    expect(lastTableProps).toMatchObject({ layout: "table", hiddenColumns: ["nav"], compact: true, showMenu: false });
     measure(tree, 821);
     expect(lastTableProps).toMatchObject({ layout: "table" });
     expect(lastTableProps!.hiddenColumns).toBeUndefined();
     expect(lastTableProps!.compact).toBe(false);
+  });
+
+  it("the Összes link is a 44px target on phones", () => {
+    const tree = render();
+    expect(String(hosts(tree, "dashboard-recent-all")[0].props.className)).toContain("phone:min-h-11");
   });
 
   it("is cards below 720px", () => {

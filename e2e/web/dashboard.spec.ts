@@ -160,6 +160,8 @@ authTest.describe("Főoldal layout — desktop 1440×900 (authenticated, read-on
   authTest("every next-step card is at most 200px high", async ({ page }) => {
     await gotoApp(page, "/dashboard");
     await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    // Wait for the cards (or the all-clear card) so the loop below cannot pass vacuously.
+    await authExpect(page.getByTestId("next-actions-rows").or(page.getByTestId("next-actions-all-clear"))).toBeVisible();
     for (const id of ["next-step-nav", "next-step-bank", "next-step-overdue", "next-step-drafts"]) {
       const card = page.getByTestId(id);
       if ((await card.count()) === 0) continue;
@@ -181,12 +183,18 @@ authTest.describe("Főoldal layout — phone 375×812 (authenticated, read-only)
 
   authTest("one merged stat card and 64px two-line recent rows", async ({ page }) => {
     await gotoApp(page, "/dashboard");
-    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    const recent = page.getByTestId("dashboard-recent");
+    await authExpect(recent).toBeVisible();
+    // Loaded content first (a row or the empty text), the skeleton is a different height.
+    await authExpect(
+      page.getByTestId("dashboard-recent-row").first().or(recent.getByText(/Még nincs számla|Nincs/)),
+    ).toBeVisible({ timeout: 20000 });
+    await authExpect(page.getByTestId("dashboard-stat-received-skeleton")).toHaveCount(0);
     const stats = await boxOf(page, "dashboard-stat-list");
     authExpect(stats.height).toBeLessThanOrEqual(96);
-    const row = page.getByTestId("dashboard-recent-row");
-    authTest.skip((await row.count()) === 0, "The test account has no invoices yet.");
-    authExpect((await row.first().boundingBox())!.height).toBeLessThanOrEqual(68);
+    const rows = page.getByTestId("dashboard-recent-row");
+    authExpect(await rows.count(), "the test account needs at least one recent invoice for the row check").toBeGreaterThan(0);
+    authExpect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(68);
   });
 
   authTest("no horizontal overflow", async ({ page }) => {

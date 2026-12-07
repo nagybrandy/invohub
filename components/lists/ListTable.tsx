@@ -161,7 +161,7 @@ export function ListTable<T>({
 
   if (loading && rows.length === 0) {
     return (
-      <Box testID={testID} className={frame}>
+      <Box key="loading" testID={testID} className={frame}>
         <StateView kind="loading" title="" rows={6} />
       </Box>
     );
@@ -179,7 +179,9 @@ export function ListTable<T>({
       : (measured ? width : window.width) <= LAYOUT.listCardsMax;
 
   return (
-    <Box testID={testID} onLayout={onLayout} className={frame}>
+    // A different key from the loading frame: the box must MOUNT with its onLayout,
+    // otherwise react-native-web never reports the width and the window decides.
+    <Box key="loaded" testID={testID} onLayout={onLayout} className={frame}>
       {useCards && renderCard ? (
         <VStack testID={`${testID}-cards`}>
           {rows.map((row) => (

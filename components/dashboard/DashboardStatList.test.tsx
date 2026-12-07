@@ -58,6 +58,9 @@ describe("DashboardStatList", () => {
     expect(info.props.accessibilityLabel).toBe("Az ÁFA időszakáról");
     expect(hosts(tree, "dashboard-stat-vat-tooltip")).toHaveLength(1);
     expect(hosts(tree, "dashboard-stat-received-info")).toHaveLength(0);
+    // 44px hit area on web (hitSlop is ignored by react-native-web), with the 18px circle inside
+    expect(String(info.props.className)).toContain("h-11");
+    expect(String(info.props.className)).toContain("w-11");
   });
 
   it("shows two skeleton rows while loading", () => {

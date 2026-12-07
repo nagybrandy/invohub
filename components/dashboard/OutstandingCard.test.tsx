@@ -81,4 +81,10 @@ describe("OutstandingCard", () => {
     expect(ids("dashboard-outstanding-bar").length).toBeGreaterThan(0);
     expect(ids("dashboard-outstanding-legend-not-due").length).toBeGreaterThan(0);
   });
+
+  it("the hero number is a 44px target on phones", async () => {
+    const { tree } = await render();
+    const open = tree.root.findAll((n) => n.props?.testID === "dashboard-outstanding-open-all")[0];
+    expect(String(open.props.className)).toContain("phone:min-h-11");
+  });
 });

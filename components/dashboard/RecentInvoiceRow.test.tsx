@@ -46,9 +46,11 @@ describe("RecentInvoiceRow", () => {
     expect(onPress).toHaveBeenCalledWith(invoice);
   });
 
-  it("a draft shows Piszkozat instead of a number, and has no menu", () => {
-    const { tree } = render(makeInvoice({ invoiceNumber: "", status: "draft" }));
-    expect(JSON.stringify(tree.toJSON())).toContain("invoices.status.draft");
+  it("a draft shows Piszkozat instead of a number, keeps the date, and has no menu", () => {
+    const { tree } = render(makeInvoice({ invoiceNumber: "", status: "draft", issueDate: "2026-09-10" }));
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain("invoices.status.draft · ");
+    expect(json).toMatch(/2026\. ?09\. ?10/);
     expect(hosts(tree, "overflow-menu-trigger")).toHaveLength(0);
   });
 

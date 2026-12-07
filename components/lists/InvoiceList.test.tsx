@@ -3,7 +3,7 @@
 // the overdue / due-in line, the converted label, the NAV icon and the row
 // menu. The row tests were ported from the old InvoiceListRow.
 import TestRenderer, { act } from "react-test-renderer";
-import { InvoiceList } from "@/components/lists/InvoiceList";
+import { InvoiceList, INVOICE_LIST_COLUMN_WIDTHS_COMPACT } from "@/components/lists/InvoiceList";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 jest.mock("react-i18next", () => ({
@@ -42,6 +42,26 @@ describe("InvoiceList hiddenColumns", () => {
     expect(header).not.toContain('"NAV"');
     expect(header).toContain('"invoices.list.columnGross"');
     expect(header).toContain('"invoices.list.columnStatus"');
+  });
+});
+
+describe("InvoiceList — dashboard options", () => {
+  it("showMenu={false} drops the row-menu column", () => {
+    const withMenu = JSON.stringify(render({ invoices: [makeInvoice()] }).toJSON());
+    const without = JSON.stringify(render({ invoices: [makeInvoice()], showMenu: false }).toJSON());
+    expect(withMenu).toContain('"width":44');
+    expect(without).not.toContain('"width":44');
+  });
+
+  it("compact widths keep the due header wide enough for one line", () => {
+    expect(INVOICE_LIST_COLUMN_WIDTHS_COMPACT.due).toBeGreaterThanOrEqual(128);
+  });
+
+  it("the partner name can shrink and ellipsise inside its cell", () => {
+    const tree = render({ invoices: [makeInvoice({ clientName: "Nagyon Hosszú Partner Neve Kft." })] });
+    const text = tree.root.findAll((n) => n.props?.numberOfLines === 1 && JSON.stringify(n.props.children) === '"Nagyon Hosszú Partner Neve Kft."')[0];
+    expect(String(text.props.className)).toContain("max-w-full");
+    expect(String(text.props.className)).toContain("truncate");
   });
 });
 

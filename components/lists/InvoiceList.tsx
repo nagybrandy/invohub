@@ -36,7 +36,7 @@ export const INVOICE_LIST_COLUMN_WIDTHS = {
 export const INVOICE_LIST_COLUMN_WIDTHS_COMPACT = {
   serial: 132,
   issued: 112,
-  due: 116,
+  due: 128,
   status: 104,
   nav: 56,
   gross: 124,
@@ -68,6 +68,8 @@ export type InvoiceListProps = {
   hiddenColumns?: ReadonlyArray<"nav">;
   /** Use the narrower fixed column widths. */
   compact?: boolean;
+  /** Show the trailing "..." row-menu column (default); the dashboard turns it off. */
+  showMenu?: boolean;
 };
 
 /** "Piszkozat" (faint) for an unnumbered draft, the number otherwise. */
@@ -140,6 +142,7 @@ export function InvoiceList({
   layout,
   hiddenColumns,
   compact = false,
+  showMenu = true,
 }: InvoiceListProps) {
   const { t } = useTranslation();
   const w = compact ? INVOICE_LIST_COLUMN_WIDTHS_COMPACT : INVOICE_LIST_COLUMN_WIDTHS;
@@ -155,7 +158,7 @@ export function InvoiceList({
       key: "partner",
       header: t("invoices.list.columnPartner"),
       render: (invoice) => (
-        <Text numberOfLines={1} className="whitespace-nowrap text-sm text-ink">
+        <Text numberOfLines={1} className="max-w-full truncate whitespace-nowrap text-sm text-ink">
           {invoice.clientName}
         </Text>
       ),
@@ -255,7 +258,7 @@ export function InvoiceList({
       keyExtractor={(invoice) => invoice.id}
       renderCard={renderCard}
       onRowPress={onRowPress}
-      rowMenu={menu}
+      rowMenu={showMenu ? menu : undefined}
       sort={sort}
       onSortChange={onSortChange ? (key) => onSortChange(key as InvoiceSortKey) : undefined}
       loading={loading}

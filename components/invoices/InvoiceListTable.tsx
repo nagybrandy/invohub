@@ -28,6 +28,7 @@ export function InvoiceListTable({
   layout,
   hiddenColumns,
   compact,
+  showMenu,
 }: {
   invoices: Invoice[];
   loading?: boolean;
@@ -46,6 +47,7 @@ export function InvoiceListTable({
   layout?: "table" | "cards";
   hiddenColumns?: ReadonlyArray<"nav">;
   compact?: boolean;
+  showMenu?: boolean;
 }) {
   return (
     <InvoiceList
@@ -64,6 +66,7 @@ export function InvoiceListTable({
       layout={layout}
       hiddenColumns={hiddenColumns}
       compact={compact}
+      showMenu={showMenu}
     />
   );
 }

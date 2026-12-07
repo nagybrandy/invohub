@@ -51,10 +51,11 @@ export function DashboardStatList({ rows, loading = false }: { rows: DashboardSt
                       testID={`${row.testID}-info`}
                       accessibilityRole="button"
                       accessibilityLabel={row.infoLabel ?? row.label}
-                      hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
-                      className="h-[18px] w-[18px] items-center justify-center rounded-full border border-line-strong data-[hover=true]:bg-neutral-wash"
+                      className="-m-[13px] h-11 w-11 items-center justify-center"
                     >
-                      <Info size={10} color={icons.muted} />
+                      <Box className="h-[18px] w-[18px] items-center justify-center rounded-full border border-line-strong">
+                        <Info size={10} color={icons.muted} />
+                      </Box>
                     </Pressable>
                   </Tooltip>
                 ) : null}

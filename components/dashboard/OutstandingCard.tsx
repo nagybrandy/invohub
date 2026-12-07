@@ -83,7 +83,7 @@ export function OutstandingCard({
             accessibilityRole="button"
             accessibilityLabel={t("home.outstanding.openAll")}
             onPress={onOpenAll}
-            className="relative mt-3 self-start data-[hover=true]:opacity-80"
+            className="relative mt-3 justify-center self-start phone:min-h-11 data-[hover=true]:opacity-80"
           >
             <HStack className="items-baseline gap-1.5">
               <Text className={`${type.heroNumber} text-white`} testID="dashboard-outstanding-amount">

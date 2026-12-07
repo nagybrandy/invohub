@@ -28,9 +28,7 @@ export function RecentInvoiceRow({
   const amount = formatCurrency(calculateInvoiceTotals(invoice.lineItems).totalAmount, invoice.currency);
   const status = isOverdue(invoice, now) ? "overdue" : invoice.status;
   const numbered = hasInvoiceNumber(invoice);
-  const meta = numbered
-    ? `${invoice.invoiceNumber} · ${formatDateOnly(invoice.issueDate)}`
-    : t("invoices.status.draft");
+  const meta = `${numbered ? invoice.invoiceNumber : t("invoices.status.draft")} · ${formatDateOnly(invoice.issueDate)}`;
 
   return (
     <Pressable

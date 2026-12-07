@@ -43,7 +43,7 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
           accessibilityRole="link"
           accessibilityLabel={t("home.recent.allA11y")}
           onPress={onOpenAll}
-          className="min-h-10 justify-center px-1 data-[hover=true]:opacity-80"
+          className="min-h-10 justify-center px-1 phone:min-h-11 data-[hover=true]:opacity-80"
         >
           <Text className="text-sm font-semibold text-primary">{t("home.recent.all")}</Text>
         </Pressable>
@@ -56,6 +56,7 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
             loading={loading}
             onRowPress={(invoice) => onOpenInvoice(invoice.id)}
             menuItemsFor={() => []}
+            showMenu={false}
             layout="table"
             hiddenColumns={width <= LAYOUT.listCardsMax ? ["nav"] : undefined}
             compact={width <= LAYOUT.listCardsMax}
