@@ -32,6 +32,16 @@ export const INVOICE_LIST_COLUMN_WIDTHS = {
   gross: 148,
 } as const;
 
+/** Narrower fixed columns for a table in a ~720–820px container (the dashboard's left column). */
+export const INVOICE_LIST_COLUMN_WIDTHS_COMPACT = {
+  serial: 132,
+  issued: 112,
+  due: 116,
+  status: 104,
+  nav: 56,
+  gross: 124,
+} as const;
+
 export type InvoiceStatusFilterProps = {
   value: InvoiceStatus | "all";
   options: StatusOption<InvoiceStatus | "all">[];
@@ -56,6 +66,8 @@ export type InvoiceListProps = {
   layout?: "table" | "cards";
   /** Columns left out of the table (the dashboard hides NAV in its narrow column). */
   hiddenColumns?: ReadonlyArray<"nav">;
+  /** Use the narrower fixed column widths. */
+  compact?: boolean;
 };
 
 /** "Piszkozat" (faint) for an unnumbered draft, the number otherwise. */
@@ -127,9 +139,10 @@ export function InvoiceList({
   attachedToTabs,
   layout,
   hiddenColumns,
+  compact = false,
 }: InvoiceListProps) {
   const { t } = useTranslation();
-  const w = INVOICE_LIST_COLUMN_WIDTHS;
+  const w = compact ? INVOICE_LIST_COLUMN_WIDTHS_COMPACT : INVOICE_LIST_COLUMN_WIDTHS;
 
   const allColumns: ListColumn<Invoice>[] = [
     {

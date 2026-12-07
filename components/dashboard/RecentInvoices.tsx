@@ -58,6 +58,7 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
             menuItemsFor={() => []}
             layout="table"
             hiddenColumns={width <= LAYOUT.listCardsMax ? ["nav"] : undefined}
+            compact={width <= LAYOUT.listCardsMax}
             empty={empty}
           />
         ) : loading && invoices.length === 0 ? (

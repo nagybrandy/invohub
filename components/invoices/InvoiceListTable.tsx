@@ -27,6 +27,7 @@ export function InvoiceListTable({
   attachedToTabs,
   layout,
   hiddenColumns,
+  compact,
 }: {
   invoices: Invoice[];
   loading?: boolean;
@@ -44,6 +45,7 @@ export function InvoiceListTable({
   /** Force the table or the cards; by default the list's own width decides. */
   layout?: "table" | "cards";
   hiddenColumns?: ReadonlyArray<"nav">;
+  compact?: boolean;
 }) {
   return (
     <InvoiceList
@@ -61,6 +63,7 @@ export function InvoiceListTable({
       attachedToTabs={attachedToTabs}
       layout={layout}
       hiddenColumns={hiddenColumns}
+      compact={compact}
     />
   );
 }

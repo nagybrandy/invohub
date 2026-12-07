@@ -47,10 +47,15 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     await authExpect(page.getByTestId("dashboard-outstanding-open-all")).toContainText(/\d/);
     await authExpect(page.getByText(/\d+ kifizetetlen számla|Nincs kifizetetlen/)).toBeVisible();
     await authExpect(page.getByText(/mai állapot, \d{4}\. \d{2}\. \d{2}\./)).toBeVisible();
-    // Either the split bar or its empty twin, never neither.
-    await authExpect(
-      page.getByTestId("dashboard-outstanding-bar").or(page.getByTestId("dashboard-outstanding-bar-empty"))
-    ).toBeVisible();
+    // The split bar when something is outstanding; with a zero balance there is no
+    // bar and no legend, only the count line.
+    const bar = page.getByTestId("dashboard-outstanding-bar").or(page.getByTestId("dashboard-outstanding-bar-empty"));
+    if ((await page.getByText("Nincs kifizetetlen").count()) > 0) {
+      await authExpect(bar).toHaveCount(0);
+      await authExpect(page.getByTestId("dashboard-outstanding-count")).toBeVisible();
+    } else {
+      await authExpect(bar).toBeVisible();
+    }
   });
 
   authTest("the hero card opens the unpaid list on the Számlák screen", async ({ page }) => {
@@ -89,7 +94,7 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     await gotoApp(page, "/dashboard");
     const open = page.getByTestId("next-step-overdue-open");
     await authExpect(
-      open.or(page.getByTestId("next-actions-all-clear")).or(page.getByTestId("next-step-drafts"))
+      open.or(page.getByTestId("next-actions-all-clear")).or(page.getByTestId("next-step-drafts")).first()
     ).toBeVisible();
     authTest.skip((await open.count()) === 0, "The test account has no overdue invoices right now.");
 
@@ -103,7 +108,7 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     const recent = page.getByTestId("dashboard-recent");
     await authExpect(recent.getByRole("heading", { name: "Legutóbbi számlák" })).toBeVisible();
     await authExpect(
-      recent.locator('[data-testid^="invoice-list-table"], [data-testid="invoice-card-press"]').first().or(recent.getByText(/Még nincs számla|Nincs/))
+      recent.locator('[data-testid^="invoice-list-table"], [data-testid="dashboard-recent-row"]').first().or(recent.getByText(/Még nincs számla|Nincs/))
     ).toBeVisible();
 
     await page.getByTestId("dashboard-recent-all").click();
@@ -126,5 +131,68 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     await gotoApp(page, "/dashboard");
     await authExpect(page.getByTestId("dashboard-header")).toContainText(/teendő vár rád|Minden elintézve/);
     await authExpect(page.getByText(/\b(home|dashboard|lists|nav)\.[a-zA-Z]+\.[a-zA-Z.]+/)).toHaveCount(0);
+  });
+});
+
+
+// Compact pass 2026-12-07 (docs/plans/2026-12-07-compact-dashboard-composer.md, Slice B).
+async function boxOf(page: import("@playwright/test").Page, id: string) {
+  const b = await page.getByTestId(id).first().boundingBox();
+  authExpect(b, `${id} is rendered`).not.toBeNull();
+  return b!;
+}
+
+authTest.describe("Főoldal layout — desktop 1440×900 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs.");
+  authTest.use({ viewport: { width: 1440, height: 900 } });
+
+  authTest("the recent list starts high; next steps is a 340px column to its right", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    const recent = await boxOf(page, "dashboard-recent");
+    const next = await boxOf(page, "dashboard-col-next-steps");
+    authExpect(recent.y).toBeLessThanOrEqual(420);
+    authExpect(Math.abs(next.width - 340)).toBeLessThanOrEqual(1);
+    authExpect(next.x).toBeGreaterThanOrEqual(recent.x + recent.width - 1);
+    await authExpect(page.getByTestId("dashboard-recent-all")).toBeVisible();
+  });
+
+  authTest("every next-step card is at most 200px high", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    for (const id of ["next-step-nav", "next-step-bank", "next-step-overdue", "next-step-drafts"]) {
+      const card = page.getByTestId(id);
+      if ((await card.count()) === 0) continue;
+      authExpect((await card.first().boundingBox())!.height).toBeLessThanOrEqual(200);
+    }
+  });
+
+  authTest("no horizontal overflow", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    const overflow = await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
+    authExpect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+authTest.describe("Főoldal layout — phone 375×812 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs.");
+  authTest.use({ viewport: { width: 375, height: 812 } });
+
+  authTest("one merged stat card and 64px two-line recent rows", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    const stats = await boxOf(page, "dashboard-stat-list");
+    authExpect(stats.height).toBeLessThanOrEqual(96);
+    const row = page.getByTestId("dashboard-recent-row");
+    authTest.skip((await row.count()) === 0, "The test account has no invoices yet.");
+    authExpect((await row.first().boundingBox())!.height).toBeLessThanOrEqual(68);
+  });
+
+  authTest("no horizontal overflow", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
+    const overflow = await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
+    authExpect(overflow).toBeLessThanOrEqual(0);
   });
 });

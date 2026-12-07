@@ -77,7 +77,7 @@ function CellBox({
   const items = align === "right" ? "items-end" : align === "center" ? "items-center" : "items-start";
   return (
     <Box
-      className={`${width ? "shrink-0" : "min-w-0 flex-1"} px-2.5 ${items} ${className}`}
+      className={`${width ? "shrink-0" : "min-w-0 flex-1 overflow-hidden"} px-2.5 ${items} ${className}`}
       style={width ? { width } : undefined}
     >
       {children}
