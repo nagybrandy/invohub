@@ -45,10 +45,10 @@ describe("stripServerSourceMaps", () => {
   });
 });
 
-describe("vercel-build", () => {
+describe("vercel-build:export", () => {
   it("strips the server source maps right after the Expo export", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "package.json"), "utf8"));
-    const steps = String(pkg.scripts["vercel-build"]).split("&&").map((s: string) => s.trim());
+    const steps = String(pkg.scripts["vercel-build:export"]).split("&&").map((s: string) => s.trim());
     expect(steps[0]).toBe("expo export -p web");
     expect(steps[1]).toBe("node scripts/strip-server-sourcemaps.mjs");
   });
