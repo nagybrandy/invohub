@@ -174,3 +174,83 @@ describe("useAssistant confirm / cancel", () => {
     expect(h.current.actions.p1.status).toBe("cancelled");
   });
 });
+
+describe("useAssistant form cards", () => {
+  const values: any = { partner: { mode: "saved", clientId: "c1", name: "N" }, lineItems: [], issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF" };
+  const form: any = { type: "form", kind: "invoiceDraft", formId: "f1", values };
+
+  async function withForm() {
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "Töltsd ki.", cards: [form] });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.send("csinálj számlát");
+    });
+    return h;
+  }
+
+  it("submitForm posts conversationId, formId and values to the form route (no chat call)", async () => {
+    const h = await withForm();
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }], duplicate: false });
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(mockApiFetch.mock.calls[1][0]).toBe("/api/assistant/form");
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body)).toEqual({ conversationId: "c1", formId: "f1", values });
+    const last = h.current.messages.slice(-2);
+    expect(last[0]).toMatchObject({ role: "user", formSubmit: { formId: "f1", values } });
+    expect(last[1]).toMatchObject({ role: "assistant", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }] });
+    expect(h.current.forms.f1).toMatchObject({ status: "done" });
+  });
+
+  it("is busy while the request runs and ignores a second press", async () => {
+    const h = await withForm();
+    let release!: (v: unknown) => void;
+    mockApiFetch.mockReturnValueOnce(new Promise((r) => (release = r)));
+    act(() => void h.current.submitForm(form, values));
+    expect(h.current.forms.f1.status).toBe("busy");
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(mockApiFetch).toHaveBeenCalledTimes(2);
+    await act(async () => release({ conversationId: "c1", notice: "formDraftCreated", cards: [] }));
+  });
+
+  it("keeps the form editable and keeps the server's {path, code} errors on a 422", async () => {
+    const h = await withForm();
+    const errors = [{ path: "dueDate", code: "beforeIssue" }];
+    mockApiFetch.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 422, code: "invalid", body: { errors } }));
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(h.current.forms.f1).toMatchObject({ status: "error", errors });
+    expect(h.current.messages).toHaveLength(2);
+  });
+
+  it("maps other failures to a code and allows a retry", async () => {
+    const h = await withForm();
+    mockApiFetch.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 500, code: "internal" }));
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(h.current.forms.f1).toMatchObject({ status: "error", code: "internal" });
+  });
+
+  it("restores a submission from a saved chat (user bubble marker + draft notice)", async () => {
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9", title: null, pending: {},
+        messages: [
+          { role: "assistant", content: "", ui: { cards: [form] } },
+          { role: "user", content: "[form invoiceDraft submitted] {}", ui: { formSubmit: { formId: "f1", values } } },
+          { role: "assistant", content: "Draft saved", ui: { notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }] } },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.messages[1]).toMatchObject({ role: "user", formSubmit: { formId: "f1" } });
+    expect(h.current.messages[2]).toMatchObject({ notice: "formDraftCreated" });
+  });
+});

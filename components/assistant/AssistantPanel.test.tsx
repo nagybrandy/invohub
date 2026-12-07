@@ -225,3 +225,38 @@ describe("AssistantPanel", () => {
     });
   });
 });
+
+describe("AssistantPanel: form cards", () => {
+  const submitForm = jest.fn();
+  const values: any = { partner: { mode: "saved", clientId: "c1", name: "Nagy" }, lineItems: [{ description: "x", quantity: 1, unit: "db", unitPrice: 1, vat: "27" }], issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF" };
+  const form = (formId: string): any => ({ type: "form", kind: "invoiceDraft", formId, mode: "create", documentType: "invoice", values, missing: [], options: { vat: ["27"], currencies: ["HUF"], units: ["db"] }, dueDateSource: "account" });
+
+  it("only the latest unanswered form is editable; older ones collapse", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("f1")] },
+      { role: "user", content: "again" },
+      { role: "assistant", content: "", cards: [form("f2")] },
+    ] }));
+    expect(byId(r, "assistant-form-superseded").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-submit").length).toBeGreaterThan(0);
+  });
+
+  it("submitting calls submitForm with the card and the values", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("f1")] }] }));
+    act(() => byId(r, "assistant-form-submit")[0].props.onPress());
+    expect(submitForm).toHaveBeenCalledWith(expect.objectContaining({ formId: "f1" }), values);
+  });
+
+  it("an answered form shows the summary, the fixed user line and the fixed server line", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("f1")] },
+      { role: "user", content: "", formSubmit: { formId: "f1", values } },
+      { role: "assistant", content: "", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1", documentType: "invoice", clientName: "Nagy", currency: "HUF", gross: 1, dueDate: "2026-12-15", lineCount: 1 }] },
+    ] }));
+    expect(byId(r, "assistant-form-summary").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-submit")).toHaveLength(0);
+    expect(json(r)).toContain("assistant.form.submitted");
+    expect(json(r)).toContain("assistant.form.draftCreated");
+    expect(byId(r, "assistant-draft-card").length).toBeGreaterThan(0);
+  });
+});
