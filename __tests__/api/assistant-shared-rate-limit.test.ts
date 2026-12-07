@@ -26,6 +26,7 @@ jest.mock("@/lib/assistant/store", () => ({
   renameConversation: jest.fn(),
 }));
 jest.mock("@/lib/assistant/confirm", () => ({ cancelPendingAction: jest.fn(), confirmPendingAction: jest.fn() }));
+jest.mock("@/lib/assistant/confirm-event", () => ({ ...jest.requireActual("@/lib/assistant/event-line"), countTrailingEvents: jest.fn(() => 0), alreadyContinued: jest.fn(() => false), resolveConfirmEvent: jest.fn() }));
 jest.mock("@/lib/api/resolve-id-param", () => ({ resolveIdParam: jest.fn(async () => "c1") }));
 
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";

@@ -272,3 +272,102 @@ describe("useAssistant form cards", () => {
     expect(h.current.messages[0].cards?.[0]).toMatchObject({ type: "form" });
   });
 });
+
+describe("useAssistant auto-continue after a confirm card", () => {
+  async function inConversation() {
+    const h = render(() => useAssistant());
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "Nyomd meg a gombot." });
+    await act(async () => {
+      await h.current.send("állítsd ki");
+    });
+    mockApiFetch.mockClear();
+    return h;
+  }
+
+  it("after a successful confirm it asks the server to continue: event only, no message, no user bubble", async () => {
+    const h = await inConversation();
+    mockApiFetch
+      .mockResolvedValueOnce({ ok: true, tool: "issue_invoice", result: { invoiceNumber: "2026-7" } })
+      .mockResolvedValueOnce({ conversationId: "c1", reply: "Kiállítva." });
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    expect(mockApiFetch.mock.calls[1][0]).toBe("/api/assistant/chat");
+    expect(JSON.parse(mockApiFetch.mock.calls[1][1].body)).toEqual({ conversationId: "c1", event: { type: "confirmResult", pendingId: "p1" } });
+    expect(h.current.messages.map((m) => m.role)).toEqual(["user", "assistant", "assistant"]);
+    expect(h.current.messages[2].content).toBe("Kiállítva.");
+  });
+
+  it("cancel, a refused confirm and a replayed confirm do not continue", async () => {
+    const h = await inConversation();
+    mockApiFetch.mockResolvedValueOnce({ ok: true });
+    await act(async () => {
+      await h.current.cancel("p1");
+    });
+    mockApiFetch.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 409, code: "changed_since" }));
+    await act(async () => {
+      await h.current.confirm("p2");
+    });
+    mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "issue_invoice", result: null, replayed: true });
+    await act(async () => {
+      await h.current.confirm("p3");
+    });
+    expect(mockApiFetch.mock.calls.every((c) => c[0] === "/api/assistant/confirm")).toBe(true);
+    expect(h.current.messages).toHaveLength(2);
+  });
+
+  it("a failed continue leaves no error banner and no retry of the last typed message", async () => {
+    const h = await inConversation();
+    mockApiFetch
+      .mockResolvedValueOnce({ ok: true, tool: "issue_invoice", result: {} })
+      .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 409, code: "auto_continue_limit" }));
+    await act(async () => {
+      await h.current.confirm("p1");
+    });
+    expect(h.current.error).toBeNull();
+    expect(h.current.sending).toBe(false);
+    expect(h.current.actions.p1.status).toBe("done");
+  });
+
+  it("continues at most 3 times until the user types again", async () => {
+    const h = await inConversation();
+    for (const id of ["p1", "p2", "p3", "p4"]) {
+      mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "t", result: {} });
+      if (id !== "p4") mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: `r-${id}` });
+      await act(async () => {
+        await h.current.confirm(id);
+      });
+    }
+    const events = () => mockApiFetch.mock.calls.filter((c) => c[0] === "/api/assistant/chat").length;
+    expect(events()).toBe(3);
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", reply: "ok" });
+    await act(async () => {
+      await h.current.send("még valami");
+    });
+    mockApiFetch.mockResolvedValueOnce({ ok: true, tool: "t", result: {} }).mockResolvedValueOnce({ conversationId: "c1", reply: "r-p5" });
+    await act(async () => {
+      await h.current.confirm("p5");
+    });
+    expect(events()).toBe(5);
+  });
+
+  it("a reopened chat hides the server's event lines (no user bubble)", async () => {
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c1",
+        title: "t",
+        messages: [
+          { role: "user", content: "állítsd ki", ui: null },
+          { role: "assistant", content: "Nyomd meg.", ui: null },
+          { role: "user", content: "[event] The user pressed the button on the issue_invoice card. Result: done.", ui: null },
+          { role: "assistant", content: "Kiállítva.", ui: null },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c1");
+    });
+    expect(h.current.messages.map((m) => m.content)).toEqual(["állítsd ki", "Nyomd meg.", "Kiállítva."]);
+  });
+});
