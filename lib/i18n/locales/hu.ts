@@ -405,7 +405,9 @@ export default {
         unit: "Egység",
         unitPrice: "Nettó egységár",
         vat: "ÁFA",
+        tamActivity: "Tárgyi adómentes tevékenység",
       },
+      tamActivity: { health: "TAM — egészségügyi ellátás (Áfa tv. 85. § (1) b))", education: "TAM — oktatás, képzés (Áfa tv. 85. § (1) i))", sport: "TAM — sportszolgáltatás (Áfa tv. 85. § (1) m))", realEstateRental: "TAM — ingatlan bérbeadása (Áfa tv. 86. § (1) l))" },
       vat: { "27": "27%", "18": "18%", "5": "5%", "0": "0%", AAM: "AAM", TAM: "TAM", FAD: "Fordított adózás" },
       vatLocked: "Alanyi adómentes cégnél csak az AAM választható.",
       issueDate: "Kelte",
@@ -441,6 +443,7 @@ export default {
         mustBePositive: "Nullánál nagyobb szám kell.",
         negative: "Nem lehet negatív.",
         notAllowed: "Ez az érték nem választható.",
+        reverseChargeNeedsTaxNumber: "Fordított adózás csak magyar adószámos vevőnek választható.",
         beforeIssue: "A határidő nem lehet a kelte előtt.",
         notFound: "Ez a partner nem található.",
         notDraft: "Ez a dokumentum már nem piszkozat.",
@@ -578,6 +581,26 @@ export default {
     secret: {
       blocked: "Ez jelszónak vagy kulcsnak tűnik, ezért nem küldtem el. Használd inkább a biztonságos űrlapot.",
       openForm: "Biztonságos űrlap megnyitása",
+    },
+    results: {
+      list: {
+        title: "Számlák",
+        shown: "{{shown}} / {{total}}",
+        noNumber: "Piszkozat",
+        due: "határidő {{date}}",
+        rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Megnyitás",
+        all: "Összes számla megnyitása",
+      },
+      unpaid: {
+        title: "Kintlévőség",
+        outstanding: "Összes kintlévőség",
+        overdue: "Ebből lejárt",
+        overdueCount_one: "{{count}} lejárt számla",
+        overdueCount_other: "{{count}} lejárt számla",
+        oldest_one: "A legrégebbi {{count}} napja lejárt",
+        oldest_other: "A legrégebbi {{count}} napja lejárt",
+        noneOverdue: "Nincs lejárt számla.",
+      },
     },
     draft: {
       type: {
@@ -1076,6 +1099,10 @@ export default {
       saveFailed: "Nem sikerült menteni.",
       clientRequired: "Az ügyfél neve kötelező.",
       lineItemRequired: "Legalább egy tételt adj meg.",
+      vatReverseChargeNeedsTaxNumber: "Fordított adózás csak magyar adószámos vevőnek választható. Add meg a vevő adószámát, vagy válassz más ÁFA-kezelést.",
+      vatAamNotExempt: "AAM csak alanyi adómentes cégnél választható. Válassz áfakulcsot vagy más adózási módot.",
+      vatChoiceNotAllowed: "Egy tétel ÁFA-kezelése nem illik az eladóhoz vagy a vevőhöz (AAM, fordított adózás vagy tárgyi adómentesség). Javítsd a tételt, majd próbáld újra.",
+      vatTamNeedsActivity: "Tárgyi adómentes tételnél válaszd ki a tevékenységet, hogy a számlára a jogszabályhely kerüljön.",
       clientEmailRequired: "Email küldéshez add meg a partner e-mail címét.",
       navSubmitFailed: "A számla mentve, de a NAV beküldés sikertelen.",
       navSubmitFailedWithReason: "A számla mentve, de a NAV beküldés sikertelen: {{reason}}",
@@ -1209,6 +1236,7 @@ export default {
       reasonPlaceholder: "Üresen hagyva a NAV szerinti alapszöveg jelenik meg",
       exemptNotice: "Alanyi adómentes",
       reverseChargeNotice: "Fordított adózás",
+      tamActivity: { health: "TAM — egészségügyi ellátás (Áfa tv. 85. § (1) b))", education: "TAM — oktatás, képzés (Áfa tv. 85. § (1) i))", sport: "TAM — sportszolgáltatás (Áfa tv. 85. § (1) m))", realEstateRental: "TAM — ingatlan bérbeadása (Áfa tv. 86. § (1) l))" },
     },
     lineItemEditor: {
       unitPriceMode: "Egységár megadása:",

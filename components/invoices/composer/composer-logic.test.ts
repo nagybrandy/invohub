@@ -13,6 +13,7 @@ import {
   validateExchangeRateInput,
   validateComposerStep,
   validateLineItemsStep,
+  validateLineItemsVat,
   validatePartnerStep,
 } from "@/components/invoices/composer/composer-logic";
 
@@ -263,5 +264,39 @@ describe("shouldSendOnAction — the toggle and the action both mean 'send'", ()
 
   it("never sends a draft, whatever the toggle says", () => {
     expect(shouldSendOnAction("draft", true)).toBe(false);
+  });
+});
+
+describe("validateLineItemsVat (finalize: VAT choice must fit seller and buyer)", () => {
+  const registered = { sellerVatExempt: false, buyerHasTaxNumber: true };
+  const privateBuyer = { sellerVatExempt: false, buyerHasTaxNumber: false };
+
+  it("passes taxed lines", () => {
+    expect(validateLineItemsVat([makeLineItem({ vatCategory: "normal", vatRate: 27 })], privateBuyer).valid).toBe(true);
+  });
+
+  it("flags reverse charge to a buyer without a tax number, on that line's VAT cell", () => {
+    const result = validateLineItemsVat(
+      [makeLineItem({ vatCategory: "normal" }), makeLineItem({ vatCategory: "FAD", vatRate: 0 })],
+      privateBuyer
+    );
+    expect(result).toEqual({
+      valid: false,
+      errorKey: "invoices.errors.vatReverseChargeNeedsTaxNumber",
+      focusField: "lineItem-1-vat",
+    });
+  });
+
+  it("flags AAM from a VAT-registered seller and TAM without a legal reference", () => {
+    expect(validateLineItemsVat([makeLineItem({ vatCategory: "AAM", vatRate: 0 })], registered).errorKey).toBe(
+      "invoices.errors.vatAamNotExempt"
+    );
+    expect(validateLineItemsVat([makeLineItem({ vatCategory: "TAM", vatRate: 0 })], registered).errorKey).toBe(
+      "invoices.errors.vatTamNeedsActivity"
+    );
+  });
+
+  it("ignores empty starter lines (no description)", () => {
+    expect(validateLineItemsVat([makeLineItem({ description: "", vatCategory: "FAD" })], privateBuyer).valid).toBe(true);
   });
 });
