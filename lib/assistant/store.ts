@@ -88,6 +88,31 @@ export async function appendMessages(
     .where(eq(assistantConversation.id, conversationId));
 }
 
+/**
+ * Idempotency claim for a form submission: inserts the submission's user message
+ * under a primary key derived from the form id. Returns false when that key
+ * already exists (the form was already submitted, or a parallel submit won).
+ */
+export async function claimFormSubmission(args: {
+  id: string;
+  conversationId: string;
+  formId: string;
+  content: string;
+  ui: Record<string, unknown>;
+}): Promise<boolean> {
+  const rows = await db
+    .insert(assistantMessage)
+    .values({ id: `formsub-${args.id}`, conversationId: args.conversationId, role: "user", content: args.content, ui: args.ui, createdAt: new Date() })
+    .onConflictDoNothing()
+    .returning({ id: assistantMessage.id });
+  return rows.length > 0;
+}
+
+/** Undoes a claim when the draft could not be created, so the form can be submitted again. */
+export async function releaseFormSubmission(formId: string): Promise<void> {
+  await db.delete(assistantMessage).where(eq(assistantMessage.id, `formsub-${formId}`));
+}
+
 export async function logAction(entry: ActionLogEntry): Promise<void> {
   try {
     await db.insert(assistantAction).values({
