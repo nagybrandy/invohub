@@ -1,0 +1,130 @@
+import {
+  FORM_VAT_OPTIONS,
+  invoiceFormContext,
+  isValidFormTaxNumber,
+  parseFormNumber,
+  strictParseInvoiceFormValues,
+  validateInvoiceForm,
+  vatCodeToLine,
+} from "@/lib/assistant/forms/invoice-form";
+import type { InvoiceFormValues } from "@/lib/assistant/cards";
+
+const ctx = invoiceFormContext({ vatExempt: false });
+const row = { description: "Könyvelés", quantity: 1, unit: "db", unitPrice: 50000, vat: "27" as const };
+function values(over: Partial<InvoiceFormValues> = {}): InvoiceFormValues {
+  return {
+    partner: { mode: "saved", clientId: "c1", name: "Nagy Bendegúz" },
+    lineItems: [row],
+    issueDate: "2026-12-07",
+    dueDate: "2026-12-15",
+    paymentMethod: "transfer",
+    currency: "HUF",
+    ...over,
+  };
+}
+const codes = (v: InvoiceFormValues, c = ctx) => validateInvoiceForm(v, c).map((e) => `${e.path}:${e.code}`);
+
+describe("parseFormNumber", () => {
+  it("accepts spaces as thousands separators and a decimal comma", () => {
+    expect(parseFormNumber("15 000")).toBe(15000);
+    expect(parseFormNumber("1,5")).toBe(1.5);
+    expect(parseFormNumber(" 2.25 ")).toBe(2.25);
+    expect(parseFormNumber("15 000")).toBe(15000);
+  });
+  it("returns null for empty or non-numeric text", () => {
+    expect(parseFormNumber("")).toBeNull();
+    expect(parseFormNumber("abc")).toBeNull();
+    expect(parseFormNumber("1e3")).toBeNull();
+  });
+});
+
+describe("vat options and mapping", () => {
+  it("offers rates, AAM, TAM and FAD from one constant", () => {
+    expect(FORM_VAT_OPTIONS).toEqual(["27", "18", "5", "0", "AAM", "TAM", "FAD"]);
+  });
+  it("maps a rate to a normal line and a special code to its category at 0%", () => {
+    expect(vatCodeToLine("27")).toEqual({ vatRate: 27, vatCategory: "normal" });
+    expect(vatCodeToLine("0")).toEqual({ vatRate: 0, vatCategory: "normal" });
+    expect(vatCodeToLine("AAM")).toEqual({ vatRate: 0, vatCategory: "AAM" });
+    expect(vatCodeToLine("FAD")).toEqual({ vatRate: 0, vatCategory: "FAD" });
+  });
+  it("locks the options to AAM for a VAT-exempt company", () => {
+    const locked = invoiceFormContext({ vatExempt: true });
+    expect(locked.vat).toEqual(["AAM"]);
+    expect(locked.vatLocked).toBe("AAM");
+    expect(codes(values({ lineItems: [{ ...row, vat: "27" }] }), locked)).toContain("lineItems[0].vat:notAllowed");
+  });
+});
+
+describe("validateInvoiceForm", () => {
+  it("accepts a complete form", () => {
+    expect(codes(values())).toEqual([]);
+  });
+
+  it("requires a chosen partner (candidates / empty are not enough)", () => {
+    expect(codes(values({ partner: { mode: "empty" } }))).toContain("partner:required");
+    expect(codes(values({ partner: { mode: "candidates", options: [{ id: "a", label: "A" }] } }))).toContain("partner:required");
+    expect(codes(values({ partner: { mode: "saved", clientId: "", name: "x" } }))).toContain("partner:required");
+  });
+
+  it("private new buyer needs name, zip, city and street but no tax number", () => {
+    const base = { mode: "new" as const, clientType: "private" as const, name: "Nagy Bendegúz", zipCode: "2100", city: "Gödöllő", address: "Szent János u. 14" };
+    expect(codes(values({ partner: base }))).toEqual([]);
+    expect(codes(values({ partner: { ...base, name: "N", zipCode: "", city: " ", address: "" } }))).toEqual([
+      "partner.name:required",
+      "partner.zipCode:required",
+      "partner.city:required",
+      "partner.address:required",
+    ]);
+  });
+
+  it("company new buyer needs a name and a valid tax number", () => {
+    const base = { mode: "new" as const, clientType: "company" as const, name: "Acme Kft.", taxNumber: "12345678-1-23" };
+    expect(codes(values({ partner: base }))).toEqual([]);
+    expect(codes(values({ partner: { ...base, taxNumber: "123" } }))).toEqual(["partner.taxNumber:invalid"]);
+    expect(codes(values({ partner: { ...base, taxNumber: "" } }))).toEqual(["partner.taxNumber:required"]);
+    expect(isValidFormTaxNumber("12345678-1-23")).toBe(true);
+    expect(isValidFormTaxNumber("12345678")).toBe(false);
+  });
+
+  it("needs 1 to 30 rows", () => {
+    expect(codes(values({ lineItems: [] }))).toContain("lineItems:required");
+    expect(codes(values({ lineItems: Array.from({ length: 31 }, () => row) }))).toContain("lineItems:tooMany");
+  });
+
+  it("checks every row field", () => {
+    const bad = { description: " ", quantity: 0, unit: "x".repeat(21), unitPrice: -1, vat: null };
+    expect(codes(values({ lineItems: [bad] }))).toEqual([
+      "lineItems[0].description:required",
+      "lineItems[0].quantity:mustBePositive",
+      "lineItems[0].unit:tooLong",
+      "lineItems[0].unitPrice:negative",
+      "lineItems[0].vat:required",
+    ]);
+    expect(codes(values({ lineItems: [{ ...row, quantity: null, unitPrice: null }] }))).toEqual([
+      "lineItems[0].quantity:required",
+      "lineItems[0].unitPrice:required",
+    ]);
+    expect(codes(values({ lineItems: [{ ...row, unitPrice: Infinity }] }))).toContain("lineItems[0].unitPrice:invalid");
+    expect(codes(values({ lineItems: [{ ...row, description: "x".repeat(201) }] }))).toContain("lineItems[0].description:tooLong");
+  });
+
+  it("checks dates, due >= issue, currency and payment method", () => {
+    expect(codes(values({ issueDate: "2026-13-40" }))).toContain("issueDate:invalid");
+    expect(codes(values({ dueDate: "tomorrow" }))).toContain("dueDate:invalid");
+    expect(codes(values({ dueDate: "2026-12-01" }))).toContain("dueDate:beforeIssue");
+    expect(codes(values({ currency: "XXX" }))).toContain("currency:notAllowed");
+    expect(codes(values({ paymentMethod: "bitcoin" as never }))).toContain("paymentMethod:notAllowed");
+  });
+});
+
+describe("strictParseInvoiceFormValues", () => {
+  it("accepts a valid shape and rejects unknown keys at any level", () => {
+    expect(strictParseInvoiceFormValues(values()).ok).toBe(true);
+    expect(strictParseInvoiceFormValues({ ...values(), status: "sent" }).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, vatCategory: "AAM" } as never] })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ partner: { mode: "saved", clientId: "c1", name: "x", userId: "v" } as never })).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(null).ok).toBe(false);
+    expect(strictParseInvoiceFormValues({ ...values(), lineItems: "x" }).ok).toBe(false);
+  });
+});

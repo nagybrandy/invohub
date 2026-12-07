@@ -4,7 +4,8 @@
 // "draft"; there is no way through this tool to number, send or submit.
 // Missing facts come back as {status:"needs_info", missing:[...]} so the model
 // asks the user instead of guessing; ambiguous partners come back as a choice.
-import type { ChoiceCardData } from "@/lib/assistant/cards";
+import type { ChoiceCardData, FormPartner } from "@/lib/assistant/cards";
+import { buildInvoiceForm, FORM_SHOWN_HINT, newBuyerPartner, toFormMissing } from "@/lib/assistant/forms/build-invoice-form";
 import { getClientById, listClients, type Client } from "@/lib/clients/service";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createInvoiceFromPayload } from "@/lib/invoices/create-from-payload";
@@ -49,7 +50,7 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
   description:
     "Create a DRAFT invoice (documentType invoice), proforma (díjbekérő) or advance invoice (előlegszámla). It only saves a draft: the user opens it in the editor and issues it themselves. " +
     "Identify the partner with clientId (from find_partner) or clientName. For a buyer that is not saved yet: a private person (magánszemély) needs clientType private_person plus clientZipCode, clientCity and clientAddress and NO tax number; a company needs clientTaxNumber. " +
-    "Call it as soon as the user asks for an invoice, with whatever is known: if anything is missing the tool answers needs_info listing ALL missing facts; ask for them together in one short message. Never guess amounts, items or VAT rates.",
+    "Call it as soon as the user asks for an invoice, with whatever is known (even only the partner name): if anything is missing the tool answers needs_info and the user sees a form for it; reply with one short sentence and do not list the fields. Never guess amounts, items or VAT rates.",
   level: "draft",
   parameters: {
     type: "object",
@@ -83,19 +84,44 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
     const company = await getCompanyByUserId(ctx.userId);
     const vatExempt = company?.vatExempt ?? false;
     const missing: string[] = [];
+    const prefill = {
+      lineItems: input.lineItems,
+      issueDate: input.issueDate,
+      dueDate: input.dueDate,
+      dueInDays: input.dueInDays,
+      currency: input.currency,
+      paymentMethod: input.paymentMethod,
+    };
+    const documentType = input.documentType ?? "invoice";
+    const form = (partner: FormPartner, miss: string[]) => ({
+      status: "needs_info",
+      form: "shown",
+      hint: FORM_SHOWN_HINT,
+      card: buildInvoiceForm({ documentType, partner, input: prefill, company, today: today(), missing: toFormMissing(miss, input.clientType) }),
+    });
+
+    // The facts other than the partner: items (never invented; VAT is not defaulted for a
+    // VAT-registered company) and the payment deadline (explicit > relative > account term;
+    // with none the form prefills issue + 8 days and flags it).
+    const termDays = input.dueInDays ?? company?.defaultPaymentTermDays ?? undefined;
+    const otherMissing = missingLineFacts(input.lineItems, vatExempt);
+    if (input.dueDate === undefined && (termDays === undefined || termDays === null)) otherMissing.push("dueDate");
 
     // 1) Partner: a saved one (by id or name), or a new one given inline:
     //    a private person by name + address (NAV: PRIVATE_PERSON, no tax data),
     //    a company by name + adószám.
     let partner: Client | null = null;
     let freeName: string | undefined;
+    let formPartner: FormPartner = { mode: "empty" };
     if (input.clientId) {
       partner = await getClientById(ctx.userId, input.clientId);
       if (!partner) return { status: "error", message: "No such partner in this account. Use find_partner." };
     } else if (input.clientName) {
       const matches = matchByName(await listClients(ctx.userId), input.clientName);
       if (matches.length > 1) {
-        const card: ChoiceCardData = { type: "choice", kind: "partner", options: matches.slice(0, 6).map(partnerOption) };
+        const options = matches.slice(0, 6).map(partnerOption);
+        if (otherMissing.length > 0) return form({ mode: "candidates", options }, ["client", ...otherMissing]);
+        const card: ChoiceCardData = { type: "choice", kind: "partner", options };
         return {
           status: "needs_choice",
           kind: "partner",
@@ -105,47 +131,36 @@ export const createInvoiceDraftTool: AssistantTool<CreateInvoiceDraftInput> = {
         };
       }
       if (matches.length === 1) partner = matches[0];
-      else if (input.clientType === "private_person") {
-        if (input.clientTaxNumber) {
+      else {
+        if (input.clientType === "private_person" && input.clientTaxNumber) {
           return {
             status: "error",
             message: "A private person has no tax number on the invoice. Drop clientTaxNumber, or use clientType company if the buyer is a business.",
           };
         }
-        freeName = input.clientName;
-        if (!input.clientZipCode?.trim()) missing.push("clientZipCode");
-        if (!input.clientCity?.trim()) missing.push("clientCity");
-        if (!input.clientAddress?.trim()) missing.push("clientAddress");
-      } else if (input.clientTaxNumber) freeName = input.clientName;
-      else missing.push("clientTaxNumber");
+        formPartner = newBuyerPartner(input);
+        if (input.clientType === "private_person") {
+          freeName = input.clientName;
+          if (!input.clientZipCode?.trim()) missing.push("clientZipCode");
+          if (!input.clientCity?.trim()) missing.push("clientCity");
+          if (!input.clientAddress?.trim()) missing.push("clientAddress");
+        } else if (input.clientTaxNumber) freeName = input.clientName;
+        else missing.push("clientTaxNumber");
+      }
     } else {
       missing.push("client");
     }
+    if (partner) formPartner = { mode: "saved", clientId: partner.id, name: partner.name, detail: partnerOption(partner).detail };
 
-    // 2) Items (never invented; a VAT rate is not defaulted for a VAT-registered company).
-    missing.push(...missingLineFacts(input.lineItems, vatExempt));
-    // 3) The payment deadline: explicit > relative > the company's own default term. Otherwise ask.
-    const termDays = input.dueInDays ?? company?.defaultPaymentTermDays ?? undefined;
-    if (input.dueDate === undefined && (termDays === undefined || termDays === null)) missing.push("dueDate");
-    if (missing.length > 0) {
-      return {
-        status: "needs_info",
-        missing,
-        hint:
-          "Ask for ALL the missing facts together in one message (a short list), not one by one. " +
-          (missing.includes("clientTaxNumber")
-            ? "The partner is not saved: if it is a private person (magánszemély), call again with clientType private_person and the address instead of a tax number; for a company ask the adószám (or use lookup_company). "
-            : "") +
-          (missing.includes("dueDate") ? "For the payment deadline ask how many days; do not assume one. " : ""),
-      };
-    }
+    missing.push(...otherMissing);
+    if (missing.length > 0) return form(formPartner, missing);
 
     const issueDate = input.issueDate ?? today();
     const dueDate = input.dueDate ?? addDays(issueDate, termDays as number);
 
     try {
       const invoice = await createInvoiceFromPayload(ctx.userId, {
-        documentType: input.documentType ?? "invoice",
+        documentType,
         status: "draft",
         clientName: partner?.name ?? freeName!,
         clientTaxNumber: partner ? partner.taxNumber : input.clientTaxNumber,

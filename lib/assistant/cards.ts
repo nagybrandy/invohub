@@ -123,15 +123,73 @@ export type SecureFormCardData = { type: "secureForm"; kind: SecureFormKind };
 /** A deep link to a settings screen (refusals: API keys, account deletion ...). */
 export type LinkCardData = { type: "link"; route: string; reason: string };
 
+/** VAT choices of the assistant's invoice form. Rates are normal lines; the rest are special categories at 0%. */
+export type VatCode = "27" | "18" | "5" | "0" | "AAM" | "TAM" | "FAD";
+
+export type FormPartner =
+  | { mode: "saved"; clientId: string; name: string; detail?: string }
+  | {
+      mode: "new";
+      clientType: "private" | "company";
+      name: string;
+      taxNumber?: string;
+      zipCode?: string;
+      city?: string;
+      address?: string;
+      country?: string;
+    }
+  | { mode: "candidates"; options: ChoiceOption[] }
+  | { mode: "empty" };
+
+export type InvoiceFormLine = {
+  description: string;
+  quantity: number | null;
+  unit: string;
+  unitPrice: number | null;
+  vat: VatCode | null;
+};
+
+export type InvoiceFormValues = {
+  partner: FormPartner;
+  lineItems: InvoiceFormLine[];
+  issueDate: string;
+  dueDate: string;
+  paymentMethod: "transfer" | "cash" | "card" | "other";
+  currency: string;
+};
+
+export type InvoiceFormOptions = { vat: VatCode[]; vatLocked?: "AAM"; currencies: string[]; units: string[] };
+
+/**
+ * A form the SERVER builds from a tool's own state (never model-authored). The
+ * values are prefill only; nothing counts until the user submits (POST /api/assistant/form).
+ */
+export type FormCardData = {
+  type: "form";
+  kind: "invoiceDraft";
+  /** Server uuid; the submit is idempotent on it. */
+  formId: string;
+  mode: "create" | "update";
+  draftId?: string;
+  documentType: "invoice" | "proforma" | "advance";
+  values: InvoiceFormValues;
+  /** Field paths to mark / focus first. */
+  missing: string[];
+  options: InvoiceFormOptions;
+  /** "fallback" = no account default, 8 days was written in: the card shows the Settings hint. */
+  dueDateSource: "user" | "account" | "fallback";
+};
+
 export type AssistantCard =
   | DraftCardData
   | ChoiceCardData
   | ConfirmCardData
   | LookPreviewCardData
   | SecureFormCardData
-  | LinkCardData;
+  | LinkCardData
+  | FormCardData;
 
-const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link"]);
+const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form"]);
 
 /** Narrow check used when lifting `card` out of a tool result. */
 export function isAssistantCard(value: unknown): value is AssistantCard {

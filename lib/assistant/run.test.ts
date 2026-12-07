@@ -369,3 +369,17 @@ describe("secrets and attachments in the model's view", () => {
     expect(out.newMessages[0]).toEqual({ role: "user", content: "[attachment id=other-account-1 kind=logo mime=image/png size=1]" });
   });
 });
+
+describe("runAssistant: form cards", () => {
+  it("lifts a form card out of the tool result: the UI gets it, the model reads only status, form and hint", async () => {
+    const formCard = { type: "form", kind: "invoiceDraft", formId: "f1", values: { partner: { mode: "empty" } } };
+    findPartner.mockResolvedValue({ status: "needs_info", form: "shown", hint: "A form is shown to the user.", card: formCard });
+    const complete = jest.fn().mockResolvedValueOnce(call("find_partner", {})).mockResolvedValueOnce(reply("Töltsd ki az űrlapot."));
+    const out = await runAssistant({ history: [], userMessage: "csinálj számlát", ctx: { userId: "acc" } }, { complete, tools, logAction: jest.fn() });
+    expect(out.cards).toEqual([formCard]);
+    const toolMessage = out.newMessages.find((m) => m.role === "tool")!.content as string;
+    expect(toolMessage).toContain('"form":"shown"');
+    expect(toolMessage).not.toContain("formId");
+    expect(toolMessage).not.toContain("kind");
+  });
+});

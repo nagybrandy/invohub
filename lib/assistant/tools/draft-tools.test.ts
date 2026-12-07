@@ -85,13 +85,16 @@ describe("create_invoice_draft: input validation", () => {
 describe("create_invoice_draft: asks back instead of guessing", () => {
   it("asks for the items when none were given (digitalconto, 8 days, no item)", async () => {
     const out = (await create().execute({ clientName: "digitalconto", dueInDays: 8 }, ctx)) as any;
-    expect(out).toMatchObject({ status: "needs_info", missing: ["lineItems"] });
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.missing).toEqual(["lineItems"]);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it("asks for the VAT rate of a line when the company is not VAT exempt and none was given", async () => {
     const out = (await create().execute({ clientId: "c1", lineItems: [{ description: "x", quantity: 1, unitPrice: 10 }] }, ctx)) as any;
-    expect(out).toMatchObject({ status: "needs_info", missing: ["lineItems[0].vatRate"] });
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.missing).toEqual(["lineItems[0].vat"]);
+    expect(out.card.values.lineItems[0].vat).toBeNull();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -104,7 +107,8 @@ describe("create_invoice_draft: asks back instead of guessing", () => {
   it("asks for the tax number when the partner is unknown", async () => {
     mockListClients.mockResolvedValue([]);
     const out = (await create().execute({ clientName: "Ismeretlen Kft.", lineItems: [line] }, ctx)) as any;
-    expect(out).toMatchObject({ status: "needs_info", missing: ["clientTaxNumber"] });
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.values.partner).toMatchObject({ mode: "new", clientType: "company", name: "Ismeretlen Kft." });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -156,9 +160,10 @@ describe("create_invoice_draft: a new private-person buyer (no tax number)", () 
       { clientName: "Nagy Bendegúz", clientType: "private_person", lineItems: [line] },
       ctx,
     )) as any;
-    expect(out).toMatchObject({ status: "needs_info" });
-    expect(out.missing).toEqual(expect.arrayContaining(["clientZipCode", "clientCity", "clientAddress"]));
-    expect(out.missing).not.toContain("clientTaxNumber");
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.missing).toEqual(expect.arrayContaining(["partner.zipCode", "partner.city", "partner.address"]));
+    expect(out.card.missing).not.toContain("partner.taxNumber");
+    expect(out.card.values.partner).toMatchObject({ mode: "new", clientType: "private", name: "Nagy Bendegúz" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -178,8 +183,9 @@ describe("create_invoice_draft: a new private-person buyer (no tax number)", () 
       { clientName: "Ismeretlen Kft.", clientType: "company", ...gödöllő, lineItems: [line] },
       ctx,
     )) as any;
-    expect(out).toMatchObject({ status: "needs_info", missing: ["clientTaxNumber"] });
-    expect(out.hint).toMatch(/private_person/);
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.missing).toEqual(["partner.taxNumber"]);
+    expect(out.card.values.partner).toMatchObject({ clientType: "company", zipCode: "2100" });
   });
 
   it("reports every missing fact in one answer so the user is asked once", async () => {
@@ -187,8 +193,10 @@ describe("create_invoice_draft: a new private-person buyer (no tax number)", () 
     mockGetCompany.mockResolvedValue({ vatExempt: false, defaultPaymentTermDays: null });
     const out = (await create().execute({ clientName: "Nagy Bendegúz", clientType: "private_person" }, ctx)) as any;
     expect(out.status).toBe("needs_info");
-    expect(out.missing).toEqual(expect.arrayContaining(["clientAddress", "lineItems", "dueDate"]));
-    expect(out.hint).toMatch(/one message/i);
+    expect(out.card.missing).toEqual(expect.arrayContaining(["partner.address", "lineItems", "dueDate"]));
+    // One form for everything: the model is told not to list the fields.
+    expect(out.hint).toMatch(/ONE short sentence/);
+    expect(out.missing).toBeUndefined();
   });
 
   it("a saved partner is still used as-is, whatever clientType says", async () => {
@@ -198,11 +206,13 @@ describe("create_invoice_draft: a new private-person buyer (no tax number)", () 
   });
 });
 
-describe("create_invoice_draft: due date is asked, not assumed", () => {
-  it("asks for the due date when no dueDate, no dueInDays and no company default exist", async () => {
+describe("create_invoice_draft: due date is prefilled and flagged, not silently assumed", () => {
+  it("shows the form with issue + 8 days (flagged fallback) when no dueDate, dueInDays or company default exist", async () => {
     mockGetCompany.mockResolvedValue({ vatExempt: false });
-    const out = (await create().execute({ clientId: "c1", lineItems: [line] }, ctx)) as any;
-    expect(out).toMatchObject({ status: "needs_info", missing: ["dueDate"] });
+    const out = (await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04" }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card).toMatchObject({ type: "form", dueDateSource: "fallback", missing: ["dueDate"] });
+    expect(out.card.values.dueDate).toBe("2026-12-12");
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -215,6 +225,51 @@ describe("create_invoice_draft: due date is asked, not assumed", () => {
     await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04", dueDate: "2026-12-30" }, ctx);
     await create().execute({ clientId: "c1", lineItems: [line], issueDate: "2026-12-04", dueInDays: 3 }, ctx);
     expect(mockCreate.mock.calls.map((c) => c[1].dueDate)).toEqual(["2026-12-30", "2026-12-07"]);
+  });
+});
+
+describe("create_invoice_draft: the form card", () => {
+  it("a saved partner is prefilled, with model-given line facts as editable prefill", async () => {
+    mockGetCompany.mockResolvedValue({ vatExempt: false, defaultPaymentTermDays: 8, defaultVatRate: null });
+    const out = (await create().execute({ clientName: "digitalconto", lineItems: [{ description: "Díj", quantity: 1, unitPrice: 100 }] }, ctx)) as any;
+    expect(out.card.values.partner).toMatchObject({ mode: "saved", clientId: "c1", name: "DigitalConto Kft." });
+    expect(out.card.values.lineItems[0]).toMatchObject({ description: "Díj", quantity: 1, unitPrice: 100, vat: null });
+    expect(out.card.dueDateSource).toBe("account");
+    expect(out.card.mode).toBe("create");
+  });
+
+  it("several matching partners go into the form's partner section (candidates) when other facts are missing", async () => {
+    mockListClients.mockResolvedValue([{ id: "n1", name: "Nagy Péter EV" }, { id: "n2", name: "Nagy és Társa Bt." }]);
+    const out = (await create().execute({ clientName: "Nagy" }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card.type).toBe("form");
+    expect(out.card.values.partner.mode).toBe("candidates");
+    expect(out.card.values.partner.options.map((o: any) => o.id)).toEqual(["n1", "n2"]);
+  });
+
+  it("with an unknown name and nothing else it still opens a form for a new buyer", async () => {
+    mockListClients.mockResolvedValue([]);
+    const out = (await create().execute({ clientName: "Nagy Bendegúz" }, ctx)) as any;
+    expect(out.status).toBe("needs_info");
+    expect(out.card.values.partner).toMatchObject({ mode: "new", clientType: "private", name: "Nagy Bendegúz" });
+    expect(out.card.values.lineItems).toHaveLength(1);
+  });
+
+  it("creates the draft straight away when nothing is missing", async () => {
+    const out = (await create().execute({ clientId: "c1", lineItems: [line] }, ctx)) as any;
+    expect(out.status).toBe("created");
+    expect(out.card.type).toBe("draft");
+  });
+});
+
+describe("update_invoice_draft: the form card", () => {
+  it("opens an update form for the draft when the new lines lack a VAT rate", async () => {
+    mockGetInvoice.mockResolvedValue(savedInvoice());
+    const out = (await update().execute({ id: "inv-1", lineItems: [{ description: "x", quantity: 1, unitPrice: 5 }] }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card).toMatchObject({ type: "form", mode: "update", draftId: "inv-1" });
+    expect(out.card.values.lineItems[0].vat).toBeNull();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 });
 
