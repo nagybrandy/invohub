@@ -5,6 +5,13 @@ import { test as authTest, expect as authExpect, gotoApp, hasE2ECredentials } fr
 
 const SKIP_REASON = "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs.";
 
+/** Switching the view saves the preferred view (POST /api/companies): stub it, the DB is production. */
+async function stubViewSave(page: import("@playwright/test").Page) {
+  await page.route("**/api/companies", (route) =>
+    route.request().method() === "GET" ? route.fallback() : route.fulfill({ status: 200, json: {} }),
+  );
+}
+
 async function box(page: import("@playwright/test").Page, id: string) {
   const b = await page.getByTestId(id).first().boundingBox();
   authExpect(b, `${id} is rendered`).not.toBeNull();
@@ -16,7 +23,9 @@ authTest.describe("Composer layout — desktop 1440×900", () => {
   authTest.use({ viewport: { width: 1440, height: 900 } });
 
   authTest("the view switch never grows past the viewport or changes width", async ({ page }) => {
+    await stubViewSave(page);
     await gotoApp(page, "/invoices/new");
+    await page.evaluate(() => document.fonts.ready);
     const first = await box(page, "composer-view-switch");
     authExpect(first.x + first.width).toBeLessThanOrEqual(1440);
     await page.getByTestId("composer-region-addLine").click();
@@ -41,6 +50,7 @@ authTest.describe("Composer layout — desktop 1440×900", () => {
   });
 
   authTest("table view beside the open preview: one row per item, no stacked card", async ({ page }) => {
+    await stubViewSave(page);
     await gotoApp(page, "/invoices/new");
     await page.getByTestId("composer-region-addLine").click();
     await page.getByTestId("composer-view-table").click();
@@ -55,11 +65,15 @@ authTest.describe("Composer layout — phone 375×812", () => {
   authTest.use({ viewport: { width: 375, height: 812 } });
 
   authTest("the view switch fits and the title is one line", async ({ page }) => {
+    await stubViewSave(page);
     await gotoApp(page, "/invoices/new");
     const sw = await box(page, "composer-view-switch");
     authExpect(sw.x + sw.width).toBeLessThanOrEqual(375);
     const heading = await page.getByRole("heading").first().boundingBox();
     authExpect(heading!.height).toBeLessThanOrEqual(32);
+    await page.getByTestId("composer-view-table").click();
+    const tableHeading = await page.getByRole("heading").first().boundingBox();
+    authExpect(tableHeading!.height).toBeLessThanOrEqual(32);
   });
 
   authTest("no tab bar on the composer, one on the list; the bar is slim", async ({ page }) => {
@@ -81,6 +95,7 @@ authTest.describe("Composer layout — phone 375×812", () => {
   });
 
   authTest("table view: a line item is at most 200px high", async ({ page }) => {
+    await stubViewSave(page);
     await gotoApp(page, "/invoices/new");
     await page.getByTestId("composer-view-table").click();
     const card = await box(page, "lineItem-0-stacked");

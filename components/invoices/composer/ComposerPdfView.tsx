@@ -368,6 +368,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
           size="sm"
           onPress={() => setZoom(Math.max(MIN_SCALE, scale - ZOOM_STEP))}
           accessibilityLabel={t("composer.pdf.zoomOut")}
+          className={phone ? "h-11 w-11" : ""}
           testID="composer-zoom-out"
         >
           <Minus size={16} color={icons.foreground} />
@@ -378,6 +379,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
           size="sm"
           onPress={() => setZoom(Math.min(MAX_SCALE, scale + ZOOM_STEP))}
           accessibilityLabel={t("composer.pdf.zoomIn")}
+          className={phone ? "h-11 w-11" : ""}
           testID="composer-zoom-in"
         >
           <Plus size={16} color={icons.foreground} />
@@ -397,7 +399,7 @@ export function ComposerPdfView({ composer, regions, onOpenExactPdf, openRequest
 
   return (
     <Box className={railBeside ? "flex-row items-start gap-6" : "gap-4"} testID="composer-pdf-view">
-      <Box className="min-w-0 flex-1 gap-3" onLayout={stage.onLayout}>
+      <Box className={`min-w-0 flex-1 ${phone ? "gap-2" : "gap-3"}`} onLayout={stage.onLayout}>
         {/* One toolbar above the paper: add links, then the view tools */}
         <Box
           role="toolbar"

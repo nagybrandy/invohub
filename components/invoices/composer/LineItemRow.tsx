@@ -10,7 +10,7 @@
 // No row numbers. Cells are 38px. Autocomplete from the product list, the
 // unit options and the delete confirmation are shared by both layouts.
 import * as React from "react";
-import { Trash2 } from "lucide-react-native";
+import { MessageSquarePlus, Trash2 } from "lucide-react-native";
 import { Box } from "@/components/ui/box";
 import { Input, InputField } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
@@ -127,7 +127,20 @@ export function LineItemRow({
   // --- shared fields (identical behaviour in both layouts) ---------------
 
   // Compact stacked card: the note toggle shares the footer line with the amount.
+  const denseRow = dense && layout === "row";
   const noteInFooter = compact && layout === "stacked";
+  const noteIconToggle = (
+    <Pressable
+      onPress={() => setNoteOpen(true)}
+      accessibilityRole="button"
+      accessibilityLabel={t("composer.itemNoteAdd")}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      testID={`lineItem-${index}-comment-add`}
+      className="absolute right-1 top-1 h-[26px] w-[26px] items-center justify-center rounded-control data-[hover=true]:bg-neutral-wash"
+    >
+      <MessageSquarePlus size={15} color={icons.muted} />
+    </Pressable>
+  );
   const noteToggle = (
     <Pressable
       onPress={() => setNoteOpen(true)}
@@ -151,7 +164,7 @@ export function LineItemRow({
           onChangeText={(value) => onChange({ description: value })}
           onFocus={() => setDescFocused(true)}
           onBlur={() => setTimeout(() => setDescFocused(false), 120)}
-          className="min-w-0"
+          className={denseRow && !item.comment && !noteOpen ? "min-w-0 pr-8" : "min-w-0"}
         />
       </Input>
       {descFocused && matches.length > 0 ? (
@@ -178,7 +191,9 @@ export function LineItemRow({
             className="min-w-0 text-sm"
           />
         </Input>
-      ) : noteInFooter ? null : (
+      ) : noteInFooter ? null : denseRow ? (
+        noteIconToggle
+      ) : (
         <Box className="mt-1 self-start">{noteToggle}</Box>
       )}
     </Box>

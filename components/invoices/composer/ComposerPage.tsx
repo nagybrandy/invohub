@@ -116,7 +116,7 @@ export function ComposerPage({
                 </Pressable>
               ) : null}
               <Heading
-                className={`${phone ? "text-xl font-bold text-ink" : type.pageTitle} min-w-0 flex-1`}
+                className={`${phone ? "truncate text-xl font-bold text-ink" : type.pageTitle} min-w-0 flex-1`}
                 accessibilityRole="header"
                 accessibilityLabel={phone && phoneTitle ? title : undefined}
                 numberOfLines={phone ? 1 : undefined}

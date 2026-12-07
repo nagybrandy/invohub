@@ -102,6 +102,13 @@ describe("ComposerPage — phone chrome", () => {
     expect(heading.length).toBeGreaterThan(0);
   });
 
+  it("phone: the heading carries `truncate` (numberOfLines is dropped on web)", () => {
+    mockUseWindowDimensions.mockReturnValue({ width: 375, height: 800, scale: 1, fontScale: 1 });
+    const tree = renderWith({ phoneTitle: "Új számla" });
+    const heading = tree.root.findAll((n) => n.props?.accessibilityRole === "header" && typeof n.props.className === "string")[0];
+    expect(heading.props.className).toContain("truncate");
+  });
+
   it("desktop: breadcrumb and the full title, no back button", () => {
     mockUseWindowDimensions.mockReturnValue({ width: 1440, height: 900, scale: 1, fontScale: 1 });
     const tree = renderWith({ phoneTitle: "Új számla" });

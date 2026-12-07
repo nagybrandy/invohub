@@ -575,6 +575,9 @@ describe("ComposerPdfView — round 2 polish", () => {
     expect(text).toContain("composer.pdf.hintShort");
     expect(text).toContain("composer.pdf.addLineShort");
     expect(find(phone.tree, "composer-pdf-toolbar-scroll")).toHaveLength(1);
+    // 44px zoom targets on phones only
+    expect(find(phone.tree, "composer-zoom-in")[0].props.className ?? "").toContain("h-11");
+    expect(find(wide.tree, "composer-zoom-in")[0].props.className ?? "").not.toContain("h-11");
   });
 
   it("ALAP is a dotted underline plus a small tag drawn over the paper, never in its flow", () => {

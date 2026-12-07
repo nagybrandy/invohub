@@ -349,6 +349,25 @@ describe("LineItemRow — medium dense row (A6)", () => {
   });
 });
 
+describe("LineItemRow — dense row note toggle (review 3)", () => {
+  it("is an icon button over the description cell, adds no height, and keeps its label", () => {
+    const { tree } = render({ dense: true });
+    const toggle = byTestID(tree.root, "lineItem-0-comment-add").find((n) => typeof n.props.onPress === "function")!;
+    expect(toggle.props.accessibilityLabel).toBe("composer.itemNoteAdd");
+    expect(String(toggle.props.className)).toContain("absolute");
+    expect(toggle.props.hitSlop).toBeDefined();
+    expect(texts(tree)).not.toContain('"composer.itemNoteAdd"</');
+  });
+
+  it("opens the note field under the description and hides the toggle", () => {
+    const { tree } = render({ dense: true });
+    const toggle = byTestID(tree.root, "lineItem-0-comment-add").find((n) => typeof n.props.onPress === "function")!;
+    act(() => toggle.props.onPress());
+    expect(byTestID(tree.root, "lineItem-0-comment").length).toBeGreaterThan(0);
+    expect(byTestID(tree.root, "lineItem-0-comment-add")).toHaveLength(0);
+  });
+});
+
 describe("LineItemRow — compact stacked card (A7)", () => {
   it("keeps ÁFA on the numbers line and puts the note toggle on the footer line with the amount", () => {
     const { tree } = render({ layout: "stacked", compact: true });
