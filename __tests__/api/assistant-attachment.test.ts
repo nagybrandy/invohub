@@ -1,4 +1,9 @@
 // POST /api/assistant/attachment: session -> flag/allow-list (404) -> rate limit -> size cap -> logo validator.
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
@@ -10,6 +15,8 @@ import { POST } from "@/app/api/assistant/attachment+api";
 import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { createAttachment } from "@/lib/assistant/attachments";
+
+import { hasAiConsent } from "@/lib/assistant/consent";
 
 const mockSession = requireSession as jest.Mock;
 const mockCreate = createAttachment as jest.Mock;
@@ -84,6 +91,16 @@ describe("POST /api/assistant/attachment", () => {
     expect(res.status).toBe(415);
     expect((await res.json()).code).toBe("unsafeSvg");
     expect((await post({ base64: "" })).status).toBe(400);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("AI consent gate (App Store 5.1.2(i))", () => {
+  it("403 ai_consent_required before anything is processed", async () => {
+    (hasAiConsent as jest.Mock).mockResolvedValueOnce(false);
+    const res = await post({ base64: PNG.toString("base64") });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ai_consent_required" });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 });

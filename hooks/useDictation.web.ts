@@ -116,7 +116,12 @@ function release(s: Session) {
   }
 }
 
-export function useDictation({ language, onText }: DictationOptions): Dictation {
+/**
+ * The whole recorder / state machine / transcribe request. Owned by the composer's useDictation
+ * when there is no DictationProvider, otherwise by the provider (so a dock toggle, which remounts
+ * the composer, does not stop it).
+ */
+export function useDictationController({ language, onText }: DictationOptions): Dictation {
   const [supported] = React.useState(() => recorderMime() !== null);
   const [state, setState] = React.useState<DictationState>("idle");
   const [error, setError] = React.useState<DictationError | undefined>(undefined);
@@ -132,6 +137,8 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
   onTextRef.current = onText;
   const languageRef = React.useRef(language);
   languageRef.current = language;
+  // Bumped by cancel(): a transcription that was already in flight then drops its result.
+  const epoch = React.useRef(0);
 
   React.useEffect(() => {
     mounted.current = true;
@@ -156,6 +163,7 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
     async (s: Session) => {
       if (s.finished || s.discard || !mounted.current) return;
       s.finished = true;
+      const myEpoch = epoch.current;
       const blob = new Blob(s.chunks, { type: s.mime });
       if (s.durationMs < DICTATION_MIN_MS || blob.size === 0) return fail("tooShort");
       const params = new URLSearchParams();
@@ -167,12 +175,13 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
           body: blob,
           headers: { "Content-Type": s.mime },
         });
-        if (!mounted.current) return;
+        if (!mounted.current || epoch.current !== myEpoch) return;
         const text = typeof res?.text === "string" ? res.text.trim() : "";
         if (!text) return fail("noSpeech");
         setState("idle");
         onTextRef.current(text);
       } catch (err) {
+        if (epoch.current !== myEpoch) return;
         fail(dictationErrorOf(err));
       }
     },
@@ -203,20 +212,22 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
 
     starting.current = true;
     setError(undefined);
+    const startEpoch = epoch.current;
     let stream: MediaStream;
     try {
       stream = await getUserMedia({ audio: true });
     } catch (err) {
-      starting.current = false;
-      if (!mounted.current) return;
+      if (epoch.current === startEpoch) starting.current = false;
+      if (!mounted.current || epoch.current !== startEpoch) return;
       if (DENIED.has((err as { name?: string })?.name ?? "")) {
         setState("denied");
         return;
       }
       return fail("failed");
     }
-    starting.current = false;
-    if (!mounted.current) {
+    if (epoch.current === startEpoch) starting.current = false;
+    // Unmounted, or cancelled (assistant closed / another chat) while the permission prompt was open.
+    if (!mounted.current || epoch.current !== startEpoch) {
       for (const track of stream.getTracks()) track.stop();
       return;
     }
@@ -280,11 +291,40 @@ export function useDictation({ language, onText }: DictationOptions): Dictation 
   }, [supported, fail, finish, end]);
 
   const stop = React.useCallback(() => end(false), [end]);
-  const cancel = React.useCallback(() => end(true), [end]);
+  const cancel = React.useCallback(() => {
+    epoch.current += 1;
+    starting.current = false;
+    if (!session.current && stateRef.current === "transcribing") setState("idle");
+    end(true);
+  }, [end]);
   const dismiss = React.useCallback(() => {
     setError(undefined);
     setState((prev) => (prev === "denied" || prev === "error" ? "idle" : prev));
   }, []);
 
   return { supported, state, error, elapsedMs, level, start, stop, cancel, dismiss };
+}
+
+// ---- Shared session (web): lives above the assistant's dock / dialog switch --------------------
+
+export type SharedDictation = {
+  dictation: Dictation;
+  /** The composer registers where the transcript goes. A transcript that arrives while nobody is registered waits. */
+  subscribe: (onText: (text: string) => void) => () => void;
+};
+
+export const DictationSessionContext = React.createContext<SharedDictation | null>(null);
+
+export function useDictation(options: DictationOptions): Dictation {
+  const shared = React.useContext(DictationSessionContext);
+  // Always called (hooks order); idle and free when a shared session is in use.
+  const local = useDictationController(options);
+  const onTextRef = React.useRef(options.onText);
+  onTextRef.current = options.onText;
+  const subscribe = shared?.subscribe;
+  React.useEffect(() => {
+    if (!subscribe) return;
+    return subscribe((text) => onTextRef.current(text));
+  }, [subscribe]);
+  return shared ? shared.dictation : local;
 }
