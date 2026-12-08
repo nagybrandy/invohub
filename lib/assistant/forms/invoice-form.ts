@@ -83,7 +83,8 @@ export function isFormDate(value: unknown): value is string {
 }
 
 /** Names that read as a company (used to pick the default type of a new buyer / partner). */
-export const COMPANY_NAME = /\b(kft|bt|zrt|nyrt|kkt|kht|egyesület|alapítvány|ev|e\.v\.)\b\.?/i;
+export const COMPANY_NAME =
+  /\b(kft|bt|zrt|nyrt|kkt|kht|egyesület|alapítvány|ev|e\.v\.|gmbh|ltd|llc|srl|s\.r\.l|s\.a|sa|s\.r\.o|sro|ag|inc)\b\.?/i;
 
 const blank = (v: string | undefined) => !v || v.trim() === "";
 
@@ -104,6 +105,8 @@ export function validateNewPartnerFields(p: NewPartnerFields, prefix: string, ou
   const name = p.name?.trim() ?? "";
   if (name.length < 2) out.push({ path: `${prefix}name`, code: "required" });
   else if (name.length > 100) out.push({ path: `${prefix}name`, code: "tooLong" });
+  const country = p.country?.trim() ?? "";
+  if (country && !/^[A-Z]{2}$/.test(country.toUpperCase())) out.push({ path: `${prefix}country`, code: "invalid" });
   if (p.clientType === "company") {
     if ((p.country ?? "HU").toUpperCase() === "HU") {
       if (blank(p.taxNumber)) out.push({ path: `${prefix}taxNumber`, code: "required" });

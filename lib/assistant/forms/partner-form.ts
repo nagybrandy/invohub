@@ -56,6 +56,17 @@ export function buildPartnerForm(input: PartnerFormPrefill): PartnerFormCardData
   return { type: "form", kind: "partner", formId: createId(), values, missing: validatePartnerForm(values).map((e) => e.path) };
 }
 
+/** The confirm card's summary rows of a partner input (shared by create_partner and the rebuilt card). */
+export function partnerSummaryFields(value: PartnerFormPrefill): { field: string; value: string }[] {
+  const fields: { field: string; value: string }[] = [{ field: "name", value: value.name }, { field: "partyType", value: value.partyType ?? "private_person" }];
+  if (value.taxNumber) fields.push({ field: "taxNumber", value: value.taxNumber });
+  if (value.euVatNumber) fields.push({ field: "euVatNumber", value: value.euVatNumber });
+  const address = [value.zipCode, value.city, value.address].filter(Boolean).join(" ");
+  if (address) fields.push({ field: "address", value: address });
+  if (value.email) fields.push({ field: "email", value: value.email });
+  return fields;
+}
+
 // ---------------------------------------------------------------------------
 // Strict shape check for the submit route: unknown keys are refused.
 // ---------------------------------------------------------------------------

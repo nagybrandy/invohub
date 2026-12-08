@@ -1,3 +1,4 @@
+import { COMPANY_NAME } from "@/lib/assistant/forms/invoice-form";
 import { buildPartnerForm, PARTNER_EMAIL_PATTERN, strictParsePartnerFormValues, validatePartnerForm } from "@/lib/assistant/forms/partner-form";
 import type { PartnerFormValues } from "@/lib/assistant/cards";
 
@@ -55,5 +56,28 @@ describe("buildPartnerForm", () => {
     expect(buildPartnerForm({ name: "Valaki", taxNumber: "12345678-1-42" }).values.clientType).toBe("company");
     expect(buildPartnerForm({ name: "Nagy Péter", partyType: "private_person" }).values.clientType).toBe("private");
     expect(buildPartnerForm({ name: "Új Kft." }).missing).toEqual(["taxNumber"]);
+  });
+});
+
+describe("country", () => {
+  it("must be two letters (after trim + uppercase), with the error on the country field", () => {
+    expect(paths({ ...person, country: "H" })).toEqual(["country:invalid"]);
+    expect(paths({ ...person, country: "12" })).toEqual(["country:invalid"]);
+    expect(paths({ ...person, country: "HUN" })).toEqual(["country:invalid"]);
+    expect(paths({ ...person, country: "hu" })).toEqual([]);
+    expect(paths({ ...person, country: " de " })).toEqual([]);
+    expect(paths({ ...person, country: "" })).toEqual([]);
+    expect(paths({ ...person, country: undefined })).toEqual([]);
+    expect(paths({ ...company, country: "1" })).toEqual(["country:invalid", "euVatNumber:required"]);
+  });
+});
+
+describe("COMPANY_NAME", () => {
+  it.each(["Acme GmbH", "Foo Ltd", "Foo Ltd.", "Bar LLC", "Baz SRL", "Foo S.R.L.", "Foo S.A.", "Foo SA", "Foo s.r.o.", "Foo AG", "Foo Inc", "Foo Inc.", "foo gmbh", "Új Kft."])("%s reads as a company", (name) => {
+    expect(COMPANY_NAME.test(name)).toBe(true);
+    expect(buildPartnerForm({ name }).values.clientType).toBe("company");
+  });
+  it.each(["Nagy Péter", "Hagen Gábor", "Salamon Anna", "Agnes Kiss", "Incze Béla"])("%s does not (word boundaries)", (name) => {
+    expect(COMPANY_NAME.test(name)).toBe(false);
   });
 });

@@ -111,6 +111,25 @@ describe("PartnerFormCard", () => {
     expect(has(r, "assistant-form-error-taxNumber")).toBe(false);
   });
 
+  it("a bad country shows its error under the country field, for a company and a private person", () => {
+    const r = render(<PartnerFormCard {...base} card={card({ values: { clientType: "company", name: "Új Kft.", country: "HU" } })} />);
+    type(r, "assistant-partner-form-country", "1");
+    press(r, "assistant-partner-form-submit");
+    expect(has(r, "assistant-form-error-country")).toBe(true);
+    expect(base.onSubmit).not.toHaveBeenCalled();
+    const p = render(<PartnerFormCard {...base} serverErrors={[{ path: "country", code: "invalid" }]} />);
+    expect(has(p, "assistant-partner-form-country")).toBe(true);
+    expect(has(p, "assistant-form-error-country")).toBe(true);
+  });
+
+  it("a 'forbidden' server error shows the no-permission message, not 'try again'", () => {
+    const r = render(<PartnerFormCard {...base} serverErrors={[{ path: "", code: "forbidden" }]} />);
+    expect(text(r)).toContain("assistant.form.errors.forbidden");
+    expect(text(r)).not.toContain("assistant.form.partnerFailed");
+    const other = render(<PartnerFormCard {...base} serverErrors={[{ path: "", code: "rejected" }]} />);
+    expect(text(other)).toContain("assistant.form.partnerFailed");
+  });
+
   it("answered: a read-only summary with the name; superseded and cancelled: a collapsed line", () => {
     const answered = render(<PartnerFormCard {...base} mode="answered" submittedValues={{ clientType: "private", name: "Kiss Anna" } as PartnerFormValues} />);
     expect(has(answered, "assistant-partner-form-summary")).toBe(true);

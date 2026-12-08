@@ -131,7 +131,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
       <CardHeader icon={UserPlus} title={t("assistant.form.partnerTitle")} />
       {errors.length > 0 ? (
         <Notice tone="err" accessibilityRole="alert" testID={`${ID}alert`}>
-          {err("") ? t("assistant.form.partnerFailed") : t("assistant.form.alertTitle")}
+          {err("") ? (err("")?.code === "forbidden" ? t("assistant.form.errors.forbidden") : t("assistant.form.partnerFailed")) : t("assistant.form.alertTitle")}
         </Notice>
       ) : null}
 

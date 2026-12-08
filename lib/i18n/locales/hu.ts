@@ -455,6 +455,7 @@ export default {
         mustBePositive: "Nullánál nagyobb szám kell.",
         negative: "Nem lehet negatív.",
         notAllowed: "Ez az érték nem választható.",
+        forbidden: "Ehhez a fiókhoz nem vehetsz fel partnert.",
         reverseChargeNeedsTaxNumber: "Fordított adózás csak magyar adószámos vevőnek választható.",
         beforeIssue: "A határidő nem lehet a kelte előtt.",
         notFound: "Ez a partner nem található.",

@@ -49,9 +49,10 @@ export function NewBuyerFields({ value, onChange, idPrefix, pathPrefix, disabled
       />
       {field(id("name"), t("assistant.form.partner.name"), value.name, (v) => onChange({ name: v }))}
       {err("name")}
+      {field(id("country"), t("assistant.form.partner.country"), value.country ?? "HU", (v) => onChange({ country: v.toUpperCase().slice(0, 2) }), { autoCapitalize: "characters", maxLength: 2 })}
+      {err("country")}
       {value.clientType === "company" ? (
         <>
-          {field(id("country"), t("assistant.form.partner.country"), value.country ?? "HU", (v) => onChange({ country: v.toUpperCase().slice(0, 2) }), { autoCapitalize: "characters", maxLength: 2 })}
           {(value.country ?? "HU").toUpperCase() === "HU" ? (
             <>
               {field(id("taxNumber"), t("assistant.form.partner.taxNumber"), value.taxNumber ?? "", (v) => onChange({ taxNumber: v }), {

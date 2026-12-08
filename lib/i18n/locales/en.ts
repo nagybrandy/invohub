@@ -455,6 +455,7 @@ export default {
         mustBePositive: "Enter a number above zero.",
         negative: "Cannot be negative.",
         notAllowed: "This value is not allowed.",
+        forbidden: "This account cannot add partners.",
         reverseChargeNeedsTaxNumber: "Reverse charge is only available for a buyer with a Hungarian tax number.",
         beforeIssue: "The due date cannot be before the issue date.",
         notFound: "This partner was not found.",

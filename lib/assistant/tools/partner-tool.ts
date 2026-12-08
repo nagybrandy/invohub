@@ -7,7 +7,7 @@
 // same access rule as POST /api/clients (requireAccountantAccess).
 import type { ConfirmCardData } from "@/lib/assistant/cards";
 import { FORM_SHOWN_HINT } from "@/lib/assistant/forms/build-invoice-form";
-import { buildPartnerForm, PARTNER_EMAIL_PATTERN, partnerFormValues } from "@/lib/assistant/forms/partner-form";
+import { buildPartnerForm, PARTNER_EMAIL_PATTERN, partnerFormValues, partnerSummaryFields } from "@/lib/assistant/forms/partner-form";
 import { preparePending } from "@/lib/assistant/tools/confirm-shared";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool, CommitResult, ToolContext } from "@/lib/assistant/tools/types";
@@ -111,12 +111,7 @@ export const createPartnerTool: AssistantTool<Input> = {
     if (card.missing.length > 0) return { status: "needs_info", form: "shown", hint: FORM_SHOWN_HINT, card };
 
     const registry = value.taxNumber ? await registryCheck(ctx, value.taxNumber, value.name) : undefined;
-    const fields: { field: string; value: string }[] = [{ field: "name", value: value.name }, { field: "partyType", value: value.partyType! }];
-    if (value.taxNumber) fields.push({ field: "taxNumber", value: value.taxNumber });
-    if (value.euVatNumber) fields.push({ field: "euVatNumber", value: value.euVatNumber });
-    const address = [value.zipCode, value.city, value.address].filter(Boolean).join(" ");
-    if (address) fields.push({ field: "address", value: address });
-    if (value.email) fields.push({ field: "email", value: value.email });
+    const fields = partnerSummaryFields(value);
 
     return preparePending({
       ctx,

@@ -14,7 +14,7 @@
 //                 after a crash between "draft saved" and "claim completed" the
 //                 stale claim finds that draft instead of creating a second one, and
 //                 a re-claim reuses the id (a late original then upserts the same row).
-import type { AssistantCard, DraftCardData, FormCardData, InvoiceFormCardData, InvoiceFormValues, PartnerFormCardData, PartnerFormValues } from "@/lib/assistant/cards";
+import type { AssistantCard, ConfirmCardData, DraftCardData, FormCardData, InvoiceFormCardData, InvoiceFormValues, PartnerFormCardData, PartnerFormValues } from "@/lib/assistant/cards";
 import {
   invoiceFormContext,
   strictParseInvoiceFormValues,
@@ -22,7 +22,8 @@ import {
   vatCodeToLine,
   type FormError,
 } from "@/lib/assistant/forms/invoice-form";
-import { strictParsePartnerFormValues, validatePartnerForm } from "@/lib/assistant/forms/partner-form";
+import { partnerSummaryFields, strictParsePartnerFormValues, validatePartnerForm } from "@/lib/assistant/forms/partner-form";
+import { getPendingAction } from "@/lib/assistant/pending";
 import { redactSecrets } from "@/lib/assistant/secret-guard";
 import {
   appendMessages,
@@ -32,6 +33,7 @@ import {
   getConversation,
   logAction,
   releaseFormSubmission,
+  reopenFormSubmission,
 } from "@/lib/assistant/store";
 import { draftCard } from "@/lib/assistant/tools/draft-shared";
 import { createPartnerTool } from "@/lib/assistant/tools/partner-tool";
@@ -317,13 +319,70 @@ async function runInvoiceForm(input: FormSubmitInput, conversation: LoadedConver
 // created when the user clicks it (POST /api/assistant/confirm), never here.
 // ---------------------------------------------------------------------------
 
-/** Result message of this form, if one was written (it is the single source of "done"). */
+/** Marker recorded on the claim (formSubmit.resultRef) when create_partner reported an existing partner. */
+const EXISTS_REF = "exists";
+
+/** Result message of this form, if one was written (the LATEST one: a re-prepared form has two). */
 function earlierPartnerResult(messages: StoredMsg[], formId: string): Extract<FormSubmitResult, { ok: true }> | null {
-  const result = messages.find((m) => m.role === "assistant" && m.ui?.formId === formId);
+  const result = [...messages].reverse().find((m) => m.role === "assistant" && m.ui?.formId === formId);
   const notice = result?.ui?.notice;
   if (!result || (notice !== "formPartnerReady" && notice !== "formPartnerExists")) return null;
   const noticeName = typeof result.ui?.noticeName === "string" ? result.ui.noticeName : undefined;
   return { ok: true, duplicate: true, notice, cards: (result.ui?.cards ?? []) as AssistantCard[], ...(noticeName ? { noticeName } : {}) };
+}
+
+/** The claim message of this form, with what it recorded. */
+function partnerClaim(messages: StoredMsg[], formId: string) {
+  const claim = messages.find((m) => (m.ui?.formSubmit as { formId?: string } | undefined)?.formId === formId);
+  if (!claim) return null;
+  // Claims written before resultRef existed kept the pending id under invoiceId.
+  const fs = claim.ui?.formSubmit as { resultRef?: unknown; invoiceId?: unknown; values?: { name?: unknown } };
+  const ref = fs.resultRef ?? fs.invoiceId;
+  return {
+    since: claim.createdAt,
+    resultRef: typeof ref === "string" ? ref : undefined,
+    name: typeof fs.values?.name === "string" ? fs.values.name.trim() : undefined,
+  };
+}
+
+const cardExpired = (card: AssistantCard | undefined) => card?.type === "confirm" && Date.parse(card.expiresAt) <= Date.now();
+
+/**
+ * A completed claim without a usable result message (the message write failed): rebuild the
+ * answer from what the claim recorded. null = the earlier pending action expired, prepare again.
+ */
+async function rebuildPartnerResult(userId: string, conversationId: string, formId: string, ref: string, name: string | undefined): Promise<Extract<FormSubmitResult, { ok: true }> | null> {
+  let result: Extract<FormSubmitResult, { ok: true }>;
+  let content: string;
+  if (ref === EXISTS_REF) {
+    result = { ok: true, duplicate: true, notice: "formPartnerExists", cards: [], ...(name ? { noticeName: name } : {}) };
+    content = `Partner already exists${name ? `: ${name}` : ""}. Nothing was created.`;
+  } else {
+    const row = await getPendingAction(ref, userId).catch(() => null);
+    // Not found: the earlier outcome is all there is; nothing is created again.
+    if (!row) return { ok: true, duplicate: true, notice: "formPartnerReady", cards: [] };
+    if (row.status === "expired" || (row.status === "pending" && row.expiresAt.getTime() <= Date.now())) return null;
+    const card: ConfirmCardData = {
+      type: "confirm",
+      pendingId: row.id,
+      action: "partner",
+      expiresAt: row.expiresAt.toISOString(),
+      summary: { fields: partnerSummaryFields(row.input as Parameters<typeof partnerSummaryFields>[0]) },
+    };
+    result = { ok: true, duplicate: true, notice: "formPartnerReady", cards: [card] };
+    content = "Partner confirmation card shown, NOT created yet.";
+  }
+  try {
+    await appendMessages(conversationId, [{ role: "assistant", content }], undefined, {
+      formId,
+      cards: result.cards,
+      notice: result.notice,
+      ...(result.notice === "formPartnerExists" && result.noticeName ? { noticeName: result.noticeName } : {}),
+    });
+  } catch (error) {
+    console.error("[assistant form] result message repair failed", error instanceof Error ? error.message : "error");
+  }
+  return result;
 }
 
 /** The create_partner input a validated form means. A private person carries no tax data. */
@@ -351,11 +410,21 @@ function partnerSubmissionLine(input: Record<string, unknown>): string {
 
 async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConversation, form: PartnerFormCardData): Promise<FormSubmitResult> {
   const { userId, actorId, conversationId, formId } = input;
+  const claim = partnerClaim(conversation.messages, formId);
   const done = earlierPartnerResult(conversation.messages, formId);
-  if (done) return done;
-  // A fresh claim without a result is a submit still running; a stale one is re-claimed below.
-  const claim = conversation.messages.find((m) => (m.ui?.formSubmit as { formId?: string } | undefined)?.formId === formId);
-  if (claim && Date.now() - claim.createdAt.getTime() < FORM_CLAIM_STALE_MS) return { ok: false, code: "in_progress" };
+  // The confirm card of an earlier submit may have expired: then the form is prepared again.
+  let reopen: string | undefined;
+  if (done && !cardExpired(done.cards[0])) return done;
+  if (done) reopen = claim?.resultRef;
+  else if (claim?.resultRef) {
+    // Completed, but the result message is missing: rebuild it from the marker, never run execute again.
+    const rebuilt = await rebuildPartnerResult(userId, conversationId, formId, claim.resultRef, claim.name);
+    if (rebuilt) return rebuilt;
+    reopen = claim.resultRef;
+  } else if (claim && Date.now() - claim.since.getTime() < FORM_CLAIM_STALE_MS) {
+    // A fresh claim without an outcome is a submit still running; a stale one is re-claimed below.
+    return { ok: false, code: "in_progress" };
+  }
 
   const parsed = strictParsePartnerFormValues(input.values);
   if (!parsed.ok) return { ok: false, code: "invalid", errors: [{ path: "", code: "invalid" }] };
@@ -367,6 +436,9 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
   const checked = createPartnerTool.parse ? createPartnerTool.parse(toolInput) : { ok: true as const, value: toolInput };
   if (!checked.ok) return { ok: false, code: "invalid", errors: [{ path: "", code: "invalid" }] };
 
+  // Prepare again after an expired card: drop only the completed claim we saw (a parallel re-submit's new claim stays).
+  if (reopen) await reopenFormSubmission(formId, reopen);
+
   // Claim BEFORE preparing anything: a repeat or a parallel submit stops here.
   const claimed = await claimFormSubmission({
     conversationId,
@@ -376,7 +448,8 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
   });
   if (!claimed) {
     const again = await getConversation(conversationId, userId, actorId);
-    return (again && earlierPartnerResult(again.messages, formId)) || { ok: false, code: "in_progress" };
+    const winner = again && earlierPartnerResult(again.messages, formId);
+    return winner && !cardExpired(winner.cards[0]) ? winner : { ok: false, code: "in_progress" };
   }
 
   let outcome: { status?: string; card?: AssistantCard; partner?: { name?: string } };
@@ -403,16 +476,20 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
   } else {
     // not_allowed, a form again (cannot happen after validation), an error: nothing was prepared, free the form.
     await releaseFormSubmission(formId);
-    return { ok: false, code: "invalid", errors: [{ path: "", code: outcome.status === "not_allowed" ? "notAllowed" : "rejected" }] };
+    return { ok: false, code: "invalid", errors: [{ path: "", code: outcome.status === "not_allowed" ? "forbidden" : "rejected" }] };
   }
 
   // Nothing is created either way: bookkeeping failures must not turn the answer into one.
+  // The outcome goes on the claim FIRST, so a failing result message can never lead to a second pending action.
+  try {
+    await completeFormSubmission(formId, cards[0]?.type === "confirm" ? cards[0].pendingId : EXISTS_REF, "resultRef");
+  } catch (error) {
+    console.error("[assistant form] claim completion failed", error instanceof Error ? error.message : "error");
+  }
   try {
     await appendMessages(conversationId, [{ role: "assistant", content }], undefined, { formId, cards, notice, ...(noticeName ? { noticeName } : {}) });
-    const marker = cards[0]?.type === "confirm" ? cards[0].pendingId : notice;
-    await completeFormSubmission(formId, marker);
   } catch (error) {
-    console.error("[assistant form] result bookkeeping failed", error instanceof Error ? error.message : "error");
+    console.error("[assistant form] result message failed", error instanceof Error ? error.message : "error");
   }
   await logAction({
     conversationId,
