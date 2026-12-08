@@ -2399,10 +2399,15 @@ Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
 - [x] Review UI: Számlák → "Banki kivonat" (upload, transactions,
       "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
       Főoldal next-steps card.
-      Shipped in release PR 131 (2026-12-05). Follow-ups 2026-12-08: typo'd
-      invoice number as a review-only reason (PR 183), other-currency hint
-      instead of FX matching (PR 187, owner decision: no cross-currency
-      confirm in v1), mocked-API Playwright flow `e2e/web/bank.spec.ts`.
+      Shipped in release PR 131 (2026-12-05); mocked-API Playwright flow
+      `e2e/web/bank.spec.ts` added 2026-12-08. Open, pending merge as of
+      2026-12-08: PR 183 (typo'd invoice number as a review-only reason),
+      PR 187 (other-currency hint instead of FX matching; owner decision: no
+      cross-currency confirm in v1).
+- [ ] Verified per-bank CSV mappings from real anonymized exports (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB) + fixtures + `detect` headers.
+      Today the seven HU banks share one unverified generic header set
+      (`lib/bank-import/csv/mappings.ts`, `TODO(needs-sample-file)`).
 - [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
       list incl. business/EV accounts, price per connection, consent
       lifetime). Sign the contract + DPA. Get the lawyer's answer on the
