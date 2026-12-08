@@ -3026,7 +3026,7 @@ export default {
       checkoutError: { title: "Nem sikerült megnyitni a fizetési oldalt", body: "Nem terheltünk semmit. Próbáld újra egy perc múlva." },
     },
     detail: { limitNote: "A havi keret betelt, ezért új számla most nem készíthető. Sztornót és helyesbítőt a keret felett is kiállíthatsz." },
-    native: { title: "Az előfizetést a weben kezelheted", body: "A csomagok megvásárlása és módosítása az InvoHub weboldalán történik." },
+    native: { title: "Az előfizetésed", body: "Itt látod a jelenlegi csomagodat és a havi felhasználást." },
     composer: {
       limit: {
         title: "Elérted a havi {{limit}} bizonylatos keretet",
