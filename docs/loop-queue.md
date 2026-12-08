@@ -2387,18 +2387,22 @@ may auto-confirm.
 Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
 Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
 
-- [ ] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+- [x] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
       MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
       Dedupe by bank id or a content hash. Additive tables
       `bank_statement_import` + `bank_transaction` (`source = file | provider`).
-- [ ] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+- [x] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
       paid only on an exact, unambiguous match (amount + currency, invoice
       number in the remittance, a single open invoice). Everything else goes
       to the review queue; partial or over-payments never auto. Additive
       `bank_match` table (decision, who, when).
-- [ ] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+- [x] Review UI: Számlák → "Banki kivonat" (upload, transactions,
       "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
       Főoldal next-steps card.
+      Shipped in release PR 131 (2026-12-05). Follow-ups 2026-12-08: typo'd
+      invoice number as a review-only reason (PR 183), other-currency hint
+      instead of FX matching (PR 187, owner decision: no cross-currency
+      confirm in v1), mocked-API Playwright flow `e2e/web/bank.spec.ts`.
 - [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
       list incl. business/EV accounts, price per connection, consent
       lifetime). Sign the contract + DPA. Get the lawyer's answer on the
