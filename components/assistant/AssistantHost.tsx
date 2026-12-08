@@ -13,7 +13,7 @@ import * as React from "react";
 import { useWindowDimensions } from "react-native";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { isFocusShortcut } from "@/components/assistant/AssistantTopBarField";
-import { KeptStateProvider, type KeptStore } from "@/components/assistant/KeptState";
+import { KeptStateProvider, pruneKept, type KeptStore } from "@/components/assistant/KeptState";
 import { useAssistant, useAssistantAvailable } from "@/hooks/useAssistant";
 import { useAssistantConversations, type ConversationSummary } from "@/hooks/useAssistantConversations";
 import {
@@ -107,6 +107,9 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   // The composer draft and form edits, kept here so docking / undocking (which remounts the
   // dialog in another place of the tree) does not lose them. In memory only.
   const [kept] = React.useState<KeptStore>(() => new Map());
+  // A new composer (seedNonce moved on) never comes back: drop the old drafts, which may hold
+  // secret-looking text from askSecret.
+  React.useEffect(() => pruneKept(kept, "composer:", `composer:${seedNonce}:`), [kept, seedNonce]);
   const docked = dockPref && canDock(width);
 
   // Resume rule. Activity = the user (or an auto-continue) sending in this chat; a chat
