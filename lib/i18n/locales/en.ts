@@ -1687,7 +1687,6 @@ export default {
       sentDate: "Sent",
       dateIssued: "Issued",
       grossAmount: "Gross amount",
-      noInvoices: "No invoices",
       statusPaid: "Paid",
       statusOverdue: "Overdue",
     },
@@ -1790,6 +1789,8 @@ export default {
       emptyTitle: "No invoices yet",
       emptyBody: "You can issue your first invoice in a few minutes.",
       emptyCta: "Issue your first invoice",
+      loadError: "Could not load the invoices.",
+      retry: "Try again",
     },
     quick: {
       title: "Quick actions",

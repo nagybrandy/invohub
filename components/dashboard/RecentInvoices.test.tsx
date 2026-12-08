@@ -53,6 +53,17 @@ describe("RecentInvoices", () => {
     expect(onNewInvoice).toHaveBeenCalled();
   });
 
+  it("a failed load says so with a retry, not 'no invoices yet'", () => {
+    const onRetry = jest.fn();
+    const tree = render({ error: true, onRetry, onNewInvoice: jest.fn() });
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain("home.recent.loadError");
+    expect(json).not.toContain("home.recent.emptyTitle");
+    const retry = tree.root.findAll((n) => n.props.testID === "dashboard-recent-retry" && typeof n.props.onPress === "function")[0];
+    act(() => retry.props.onPress());
+    expect(onRetry).toHaveBeenCalled();
+  });
+
   it("shows a skeleton, not the empty text, while loading", () => {
     const tree = render({ loading: true });
     expect(hosts(tree, "dashboard-recent-loading")).toHaveLength(1);

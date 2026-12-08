@@ -48,7 +48,7 @@ const CURRENCY = "HUF" as const;
 
 export default function DashboardScreen() {
   const { t, i18n } = useTranslation();
-  const { summary, draftCount, outstandingCount, loading, refresh } = useDashboardSummary();
+  const { summary, draftCount, outstandingCount, loading, error, refresh } = useDashboardSummary();
   const { needsReview: bankReviewCount } = useBankSummary();
   const { status: billingStatus } = useBillingStatus();
   const { width: windowWidth } = useWindowDimensions();
@@ -169,6 +169,8 @@ export default function DashboardScreen() {
       onOpenAll={() => router.push(routes.invoices)}
       onDelete={handleDeleteInvoice}
       onNewInvoice={() => router.push(routes.newInvoice)}
+      error={!!error}
+      onRetry={() => void refresh()}
     />
   );
   const usage = <UsageCard status={billingStatus} onOpen={() => router.push(routes.settingsSubscription)} />;

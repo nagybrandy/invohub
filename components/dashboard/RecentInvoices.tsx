@@ -29,9 +29,12 @@ export type RecentInvoicesProps = {
   onDelete: (id: string) => void;
   /** The empty state's button: the first invoice. */
   onNewInvoice?: () => void;
+  /** The summary failed to load: say so (with a retry) instead of "no invoices yet". */
+  error?: boolean;
+  onRetry?: () => void;
 };
 
-export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll, onDelete, onNewInvoice }: RecentInvoicesProps) {
+export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll, onDelete, onNewInvoice, error = false, onRetry }: RecentInvoicesProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const { width, measured, onLayout } = useMeasuredWidth();
@@ -39,9 +42,19 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
   const asTable = measured && width > LAYOUT.listCardsMax;
 
   // A real empty state (owner feedback 2026-12-08): what is missing and the one next step.
-  const empty = (
+  // A failed load is not "no invoices": an existing user must not be told to start over.
+  const empty = error ? (
+    <VStack testID="dashboard-recent-error" accessibilityRole="alert" className="items-center gap-2 px-6 py-8">
+      <Text className="text-center text-sm text-muted-ink">{t("home.recent.loadError")}</Text>
+      {onRetry ? (
+        <Button testID="dashboard-recent-retry" variant="secondary" onPress={onRetry}>
+          <ButtonText>{t("home.recent.retry")}</ButtonText>
+        </Button>
+      ) : null}
+    </VStack>
+  ) : (
     <VStack testID="dashboard-recent-empty" className="items-center gap-2 px-6 py-8">
-      <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
+      <Box accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
         <FileText size={20} color={icons.primary} />
       </Box>
       <Text className="text-center text-base font-semibold text-ink">{t("home.recent.emptyTitle")}</Text>

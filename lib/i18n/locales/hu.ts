@@ -1686,7 +1686,6 @@ export default {
       sentDate: "Kiküldve",
       dateIssued: "Kelt",
       grossAmount: "Bruttó összeg",
-      noInvoices: "Nincsenek számlák",
       statusPaid: "Fizetve",
       statusOverdue: "Lejárt",
     },
@@ -1789,6 +1788,8 @@ export default {
       emptyTitle: "Még nincs számlád",
       emptyBody: "Az első számlát pár perc alatt kiállíthatod.",
       emptyCta: "Első számla kiállítása",
+      loadError: "A számlák betöltése nem sikerült.",
+      retry: "Újrapróbálás",
     },
     quick: {
       title: "Gyors műveletek",
