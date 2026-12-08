@@ -100,3 +100,46 @@ export function remittanceContainsInvoiceNumber(remittance: string, invoiceNumbe
     from = at + 1;
   }
 }
+
+/** Optimal-string-alignment distance: edits incl. one swap of neighbours. */
+function osaDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0))
+  );
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+const stripZeros = (s: string) => s.replace(/^0+/, "");
+
+/**
+ * True when the remittance holds a near-miss of the invoice number: its
+ * numeric tail with one typo (a wrong, missing or extra digit, or two
+ * neighbours swapped), or the tail on its own ("0147", "147"). False when the
+ * exact number is present - that is `remittanceContainsInvoiceNumber`.
+ *
+ * Evidence for the REVIEW queue only: the scorer never makes it "exact" and
+ * the auto-confirm gate never reads it. Tails shorter than 3 significant
+ * digits are ignored, as are remittance digit groups shorter than 3.
+ */
+export function remittanceHasSimilarInvoiceNumber(remittance: string, invoiceNumber: string): boolean {
+  if (!remittance || remittanceContainsInvoiceNumber(remittance, invoiceNumber)) return false;
+  const tail = /(\d+)\D*$/.exec(invoiceNumber)?.[1];
+  if (!tail || stripZeros(tail).length < 3) return false;
+  const groups = stripDiacritics(remittance).match(/\d+/g) ?? [];
+  return groups.some((g) => {
+    if (g.length < 3) return false;
+    const a = stripZeros(g);
+    const b = stripZeros(tail);
+    if (Math.abs(a.length - b.length) > 1 && Math.abs(g.length - tail.length) > 1) return false;
+    return osaDistance(g, tail) <= 1 || osaDistance(a, b) <= 1;
+  });
+}

@@ -38,6 +38,11 @@ describe("decideAutoConfirm", () => {
     expect([...run([tx()], [inv()])]).toEqual([["t1", "i1"]]);
   });
 
+  it("never auto-confirms on a typo'd invoice number, even with the exact amount", () => {
+    expect(run([tx({ remittance: "INV-2026-0041 fizetes" })], [inv()]).size).toBe(0);
+    expect(run([tx({ remittance: "szamla 0014" })], [inv()]).size).toBe(0);
+  });
+
   it.each([
     ["amount off by one minor unit", { tx: tx({ amountMinor: 12700001 }) }],
     ["underpayment", { tx: tx({ amountMinor: 100 }) }],

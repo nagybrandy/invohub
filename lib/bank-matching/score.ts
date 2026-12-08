@@ -3,6 +3,7 @@
 import {
   normalizePartyName,
   remittanceContainsInvoiceNumber,
+  remittanceHasSimilarInvoiceNumber,
 } from "@/lib/bank-matching/normalize";
 import type {
   BankTransaction,
@@ -89,6 +90,10 @@ export function scoreTransactionAgainstInvoice(
   if (remittanceContainsInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
     reasons.push("invoice_number_in_remittance");
     score += 40;
+  } else if (remittanceHasSimilarInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
+    // A typo'd reference is evidence for review, never for "exact" or auto.
+    reasons.push("invoice_number_similar");
+    score += 20;
   }
 
   const txName = normalizePartyName(transaction.counterpartyName);

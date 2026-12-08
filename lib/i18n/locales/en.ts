@@ -1917,6 +1917,7 @@ export default {
       remainsAfter: "Remaining balance: {{amount}}",
       why: {
         noInvoiceNumber: "We're asking because the reference has no invoice number.",
+        invoiceNumberTypo: "We're asking because the invoice number in the reference is not exact (possibly a typo).",
         sameAmount: "Several of your open invoices have the same amount as this transfer.",
         less: "Less arrived than the invoice still owes.",
         more: "More arrived than the invoice still owes.",

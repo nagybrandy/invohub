@@ -63,6 +63,24 @@ describe("scoreTransactionAgainstInvoice", () => {
     expect(hit("1INV-2026-0014")).toBe(false);
   });
 
+  it("flags a typo'd invoice number as similar: more evidence, never exact or auto", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0147" };
+    const typo = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "INV-2026-0174" }, inv);
+    const none = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "havi dij" }, inv);
+    expect(typo?.reasons).toContain("invoice_number_similar");
+    expect(typo?.reasons).not.toContain("invoice_number_in_remittance");
+    expect(typo?.confidence).not.toBe("exact");
+    expect(typo?.autoFinalize).toBe(false);
+    expect(typo!.score).toBeGreaterThan(none!.score);
+  });
+
+  it("does not add the similar reason when the exact number is present", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0147" };
+    const exact = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "INV-2026-0147" }, inv);
+    expect(exact?.reasons).toContain("invoice_number_in_remittance");
+    expect(exact?.reasons).not.toContain("invoice_number_similar");
+  });
+
   it("keeps amount-only matches in review (not auto-finalize)", () => {
     const candidate = scoreTransactionAgainstInvoice(
       {

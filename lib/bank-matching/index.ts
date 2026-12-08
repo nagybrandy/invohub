@@ -12,6 +12,7 @@ export {
   normalizeInvoiceNumber,
   normalizePartyName,
   normalizeRemittance,
+  remittanceHasSimilarInvoiceNumber,
   stripDiacritics,
 } from "@/lib/bank-matching/normalize";
 export {

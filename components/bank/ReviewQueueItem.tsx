@@ -45,6 +45,7 @@ type Panel = { kind: "partial"; invoiceId: string } | { kind: "split" } | { kind
 
 const WHY_KEYS: Record<string, string> = {
   noInvoiceNumber: "bank.review.why.noInvoiceNumber",
+  invoiceNumberTypo: "bank.review.why.invoiceNumberTypo",
   sameAmountSeveralInvoices: "bank.review.why.sameAmount",
   less: "bank.review.why.less",
   more: "bank.review.why.more",

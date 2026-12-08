@@ -469,3 +469,25 @@ describe("paid date", () => {
     expect(paidDateOf({ bookingDate: "", valueDate: "2026-11-04" } as TxRow)).toBe("2026-11-04");
   });
 });
+
+describe("typo'd invoice number in the reference", () => {
+  const inv0147 = () => [makeInvoice({ invoiceNumber: "INV-2026-0147" })];
+  it("exact amount + typo goes to review with the similar reason and a typo why-hint, never auto", async () => {
+    const f = makeFake(inv0147());
+    await importStatement(U, file(row({ remit: "INV-2026-0174 koszi" })), f.deps);
+    expect(f.state.markPaidCalls).toHaveLength(0);
+    expect(f.state.txs[0].status).toBe("needs_review");
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.candidates[0].reasons).toContain("invoice_number_similar");
+    expect(d.whyReview).toContain("invoiceNumberTypo");
+    expect(d.whyReview).not.toContain("noInvoiceNumber");
+  });
+
+  it("a short payment with a typo'd number is still proposed (low), never auto", async () => {
+    const f = makeFake(inv0147());
+    await importStatement(U, file(row({ amount: "50000", remit: "INV-2026-0174" })), f.deps);
+    expect(f.state.txs[0].status).toBe("needs_review");
+    expect(f.state.matches[0]).toMatchObject({ decision: "pending", kind: "partial", confidence: "low" });
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+});
