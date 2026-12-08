@@ -137,6 +137,44 @@ function detail(status: TxRow["status"], candidates: BankCandidate[], over: Part
 }
 
 describe("TransactionDetailPanel", () => {
+  it("other-currency hint: explains, names the invoice and opens it", () => {
+    const onOpenInvoice = jest.fn();
+    const d = {
+      ...detail("unmatched", [], { hint: "referencesOtherCurrency" }),
+      hintInvoices: [{ id: "e1", number: "INV-2026-0050", currency: "EUR", outstanding: "300.00" }],
+    };
+    const { text, press } = render(
+      <TransactionDetailPanel detail={d} canWrite busy={false} onUndo={jest.fn()} onRestore={jest.fn()} onOpenInvoice={onOpenInvoice} />
+    );
+    expect(text()).toContain("bank.hint.otherCurrency");
+    expect(text()).toContain("INV-2026-0050");
+    press("hint-invoice-e1");
+    expect(onOpenInvoice).toHaveBeenCalledWith("e1");
+  });
+
+  it("other-currency hint: viewers still get the open button (navigation only)", () => {
+    const d = {
+      ...detail("unmatched", [], { hint: "referencesOtherCurrency" }),
+      hintInvoices: [{ id: "e1", number: "INV-2026-0050", currency: "EUR", outstanding: "300.00" }],
+    };
+    const { has } = render(
+      <TransactionDetailPanel detail={d} canWrite={false} busy={false} onUndo={jest.fn()} onRestore={jest.fn()} onOpenInvoice={jest.fn()} />
+    );
+    expect(has("hint-invoice-e1")).toBe(true);
+  });
+
+  it("hints are hidden once the transfer is no longer unmatched", () => {
+    const d = {
+      ...detail("confirmed", [matched()], { hint: "referencesOtherCurrency" }),
+      hintInvoices: [{ id: "e1", number: "INV-2026-0050", currency: "EUR", outstanding: "300.00" }],
+    };
+    const { has, text } = render(
+      <TransactionDetailPanel detail={d} canWrite busy={false} onUndo={jest.fn()} onRestore={jest.fn()} onOpenInvoice={jest.fn()} />
+    );
+    expect(has("hint-other-currency")).toBe(false);
+    expect(text()).not.toContain("bank.hint.");
+  });
+
   it("undo: asks for confirmation, then calls onUndo with the match id", () => {
     const onUndo = jest.fn();
     const { press, has } = render(

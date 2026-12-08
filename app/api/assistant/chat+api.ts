@@ -1,7 +1,8 @@
 // app/api/assistant/chat+api.ts
 // AI assistant chat. Slices 1-2: read and draft tools, single JSON response (Expo API
 // routes on Vercel make SSE impractical; streaming can follow in a later slice).
-//   GET  -> { enabled } so the Főoldal knows whether to render the bar.
+//   GET  -> { enabled, consented? } so the Főoldal knows whether to render the bar and
+//           whether to ask for AI consent first (lib/assistant/consent.ts).
 //   POST -> { message, conversationId? } -> { conversationId, reply, toolsUsed, cards, sources, disclaimer?, notice?, title? }
 //   POST -> { conversationId, event: { type: "confirmResult", pendingId } } -> same shape (auto-continue
 //           after a confirm card, spec §2.8). Client text is ignored: the model-visible line is composed
@@ -10,6 +11,7 @@
 // Gates, in order: session -> kill switch/allow-list -> per-account rate limit ->
 // daily token budget -> input validation. The model never receives or supplies
 // a user id: scope is session.user.id (the active billing account).
+import { aiConsentPersonId, aiConsentRequiredResponse, hasAiConsent } from "@/lib/assistant/consent";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import {
@@ -135,7 +137,9 @@ async function continueAfterConfirm(
 export async function GET(request: Request) {
   const session = (await requireSession(request)) as SessionLike | null;
   if (!session) return unauthorizedResponse();
-  return jsonResponse({ enabled: isAssistantEnabledFor(whoOf(session)) });
+  const enabled = isAssistantEnabledFor(whoOf(session));
+  if (!enabled) return jsonResponse({ enabled });
+  return jsonResponse({ enabled, consented: await hasAiConsent(aiConsentPersonId(session)) });
 }
 
 export async function POST(request: Request) {
@@ -144,6 +148,9 @@ export async function POST(request: Request) {
 
   // Off means off: indistinguishable from a route that does not exist.
   if (!isAssistantEnabledFor(whoOf(session))) return jsonResponse({ error: "Not found" }, 404);
+
+  // App Store 5.1.2(i): nothing reaches the AI provider before the person agreed.
+  if (!(await hasAiConsent(aiConsentPersonId(session)))) return aiConsentRequiredResponse();
 
   const userId = session.user.id;
   const actorId = session.scope?.actorId;

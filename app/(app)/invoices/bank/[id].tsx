@@ -1,7 +1,7 @@
 // app/(app)/invoices/bank/[id].tsx
 // One transaction: matched invoices (with undo), restore for an ignored item, history.
 import * as React from "react";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { TransactionDetailPanel } from "@/components/bank/TransactionDetailPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -15,6 +15,7 @@ import { canWrite as roleCanWrite } from "@/lib/workspaces/permissions";
 
 export default function BankTransactionScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { role } = useWorkspaces();
   const canWrite = roleCanWrite(role);
@@ -66,6 +67,7 @@ export default function BankTransactionScreen() {
         busy={actions.pending}
         onUndo={(matchId) => void run(() => actions.undo(matchId), t("bank.undo.done"))}
         onRestore={() => void run(() => actions.restore(detail.transaction.id))}
+        onOpenInvoice={(invoiceId) => router.push(routes.invoiceDetail(invoiceId))}
       />
     </ScreenLayout>
   );

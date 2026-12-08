@@ -168,8 +168,11 @@ export async function runAssistant(input: RunInput, deps: RunDeps = {}): Promise
               const { card, ...rest } = rawOutput as { card?: unknown };
               if (isAssistantCard(card)) {
                 // Result cards (list, summary): one per type per turn, the last one wins.
+                // Invoice cards: one per invoice, so "compare A and B" shows both.
                 if (RESULT_CARD_TYPES.has(card.type)) {
-                  const at = cards.findIndex((c) => c.type === card.type);
+                  const at = cards.findIndex(
+                    (c) => c.type === card.type && (card.type !== "invoice" || (c.type === "invoice" && c.id === card.id)),
+                  );
                   if (at !== -1) cards.splice(at, 1);
                 }
                 cards.push(card);
