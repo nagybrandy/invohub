@@ -14,7 +14,7 @@
 //                 after a crash between "draft saved" and "claim completed" the
 //                 stale claim finds that draft instead of creating a second one, and
 //                 a re-claim reuses the id (a late original then upserts the same row).
-import type { AssistantCard, ConfirmCardData, DraftCardData, FormCardData, InvoiceFormCardData, InvoiceFormValues, PartnerFormCardData, PartnerFormValues } from "@/lib/assistant/cards";
+import type { AssistantCard, ConfirmCardData, DraftCardData, FormCardData, InvoiceFormCardData, InvoiceFormValues, PartnerFormValues, ReceiptFormValues } from "@/lib/assistant/cards";
 import {
   invoiceFormContext,
   strictParseInvoiceFormValues,
@@ -23,6 +23,7 @@ import {
   type FormError,
 } from "@/lib/assistant/forms/invoice-form";
 import { partnerSummaryFields, strictParsePartnerFormValues, validatePartnerForm } from "@/lib/assistant/forms/partner-form";
+import { receiptSummary, strictParseReceiptFormValues, validateReceiptForm } from "@/lib/assistant/forms/receipt-form";
 import { getPendingAction } from "@/lib/assistant/pending";
 import { redactSecrets } from "@/lib/assistant/secret-guard";
 import {
@@ -36,6 +37,7 @@ import {
   reopenFormSubmission,
 } from "@/lib/assistant/store";
 import { draftCard } from "@/lib/assistant/tools/draft-shared";
+import { createReceiptTool } from "@/lib/assistant/tools/confirm-tools";
 import { createPartnerTool } from "@/lib/assistant/tools/partner-tool";
 import { getClientById } from "@/lib/clients/service";
 import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
@@ -56,10 +58,12 @@ export type FormSubmitInput = {
 };
 
 export type PartnerFormNotice = "formPartnerReady" | "formPartnerExists";
+export type ReceiptFormNotice = "formReceiptReady";
+export type ConfirmFormNotice = PartnerFormNotice | ReceiptFormNotice;
 
 export type FormSubmitResult =
   | { ok: true; duplicate: boolean; notice: "formDraftCreated"; cards: AssistantCard[]; invoiceId: string }
-  | { ok: true; duplicate: boolean; notice: PartnerFormNotice; cards: AssistantCard[]; noticeName?: string }
+  | { ok: true; duplicate: boolean; notice: ConfirmFormNotice; cards: AssistantCard[]; noticeName?: string }
   | { ok: false; code: "not_found" | "in_progress" }
   | { ok: false; code: "invalid"; errors: FormError[] };
 
@@ -138,7 +142,9 @@ export async function submitAssistantForm(input: FormSubmitInput): Promise<FormS
   if (!conversation) return { ok: false, code: "not_found" };
   const form = findForm(conversation.messages, input.formId);
   if (!form) return { ok: false, code: "not_found" };
-  return form.kind === "partner" ? runPartnerForm(input, conversation, form) : runInvoiceForm(input, conversation, form);
+  if (form.kind === "partner") return runPartnerForm(input, conversation);
+  if (form.kind === "receipt") return runReceiptForm(input, conversation);
+  return runInvoiceForm(input, conversation, form);
 }
 
 export async function submitInvoiceForm(input: FormSubmitInput): Promise<FormSubmitResult> {
@@ -314,25 +320,47 @@ async function runInvoiceForm(input: FormSubmitInput, conversation: LoadedConver
 }
 
 // ---------------------------------------------------------------------------
-// Partner form: validate, claim, then run create_partner's own execute with the
-// chat's ToolContext. That only PREPARES the usual confirm card; the partner is
-// created when the user clicks it (POST /api/assistant/confirm), never here.
+// Confirm-tool forms (partner, receipt): validate, claim, then run the confirm-level
+// tool's own execute with the chat's ToolContext. That only PREPARES the usual confirm
+// card; the action happens when the user clicks it (POST /api/assistant/confirm),
+// never here. One runner, parameterised by a spec per kind.
 // ---------------------------------------------------------------------------
 
-/** Marker recorded on the claim (formSubmit.resultRef) when create_partner reported an existing partner. */
+/** Marker recorded on the claim (formSubmit.resultRef) when the tool reported that the thing already exists. */
 const EXISTS_REF = "exists";
 
+type ToolOutcome = { status?: string; card?: AssistantCard; partner?: { name?: string } };
+
+type ConfirmFormSpec<V> = {
+  /** The notice of a prepared confirm card, and (partner only) of an "already exists" answer. */
+  readyNotice: ConfirmFormNotice;
+  existsNotice?: ConfirmFormNotice;
+  /** What the model reads on its next turn for each outcome (server-composed). */
+  readyContent: string;
+  logTool: string;
+  tool: { parse?: (raw: unknown) => { ok: true; value: unknown } | { ok: false; error?: string }; execute: (input: never, ctx: never) => Promise<unknown> };
+  strictParse: (raw: unknown) => { ok: true; value: V } | { ok: false };
+  validate: (values: V) => FormError[];
+  /** The tool input a validated form means. */
+  toolInput: (values: V) => Record<string, unknown>;
+  submissionLine: (input: Record<string, unknown>) => string;
+  /** The confirm card of a stored pending action (rebuild after a lost result message). */
+  rebuildCard: (row: { id: string; expiresAt: Date; input: unknown }) => ConfirmCardData;
+  /** The stored name an "already exists" answer talks about. */
+  existingName?: (outcome: ToolOutcome) => string | undefined;
+};
+
 /** Result message of this form, if one was written (the LATEST one: a re-prepared form has two). */
-function earlierPartnerResult(messages: StoredMsg[], formId: string): Extract<FormSubmitResult, { ok: true }> | null {
+function earlierFormResult(messages: StoredMsg[], formId: string, notices: string[]): Extract<FormSubmitResult, { ok: true }> | null {
   const result = [...messages].reverse().find((m) => m.role === "assistant" && m.ui?.formId === formId);
   const notice = result?.ui?.notice;
-  if (!result || (notice !== "formPartnerReady" && notice !== "formPartnerExists")) return null;
+  if (!result || typeof notice !== "string" || !notices.includes(notice)) return null;
   const noticeName = typeof result.ui?.noticeName === "string" ? result.ui.noticeName : undefined;
-  return { ok: true, duplicate: true, notice, cards: (result.ui?.cards ?? []) as AssistantCard[], ...(noticeName ? { noticeName } : {}) };
+  return { ok: true, duplicate: true, notice: notice as ConfirmFormNotice, cards: (result.ui?.cards ?? []) as AssistantCard[], ...(noticeName ? { noticeName } : {}) } as Extract<FormSubmitResult, { ok: true }>;
 }
 
 /** The claim message of this form, with what it recorded. */
-function partnerClaim(messages: StoredMsg[], formId: string) {
+function formClaim(messages: StoredMsg[], formId: string) {
   const claim = messages.find((m) => (m.ui?.formSubmit as { formId?: string } | undefined)?.formId === formId);
   if (!claim) return null;
   // Claims written before resultRef existed kept the pending id under invoiceId.
@@ -351,33 +379,26 @@ const cardExpired = (card: AssistantCard | undefined) => card?.type === "confirm
  * A completed claim without a usable result message (the message write failed): rebuild the
  * answer from what the claim recorded. null = the earlier pending action expired, prepare again.
  */
-async function rebuildPartnerResult(userId: string, conversationId: string, formId: string, ref: string, name: string | undefined): Promise<Extract<FormSubmitResult, { ok: true }> | null> {
+async function rebuildFormResult<V>(spec: ConfirmFormSpec<V>, userId: string, conversationId: string, formId: string, ref: string, name: string | undefined): Promise<Extract<FormSubmitResult, { ok: true }> | null> {
   let result: Extract<FormSubmitResult, { ok: true }>;
   let content: string;
-  if (ref === EXISTS_REF) {
-    result = { ok: true, duplicate: true, notice: "formPartnerExists", cards: [], ...(name ? { noticeName: name } : {}) };
-    content = `Partner already exists${name ? `: ${name}` : ""}. Nothing was created.`;
+  if (ref === EXISTS_REF && spec.existsNotice) {
+    result = { ok: true, duplicate: true, notice: spec.existsNotice, cards: [], ...(name ? { noticeName: name } : {}) } as Extract<FormSubmitResult, { ok: true }>;
+    content = `Already exists${name ? `: ${name}` : ""}. Nothing was created.`;
   } else {
     const row = await getPendingAction(ref, userId).catch(() => null);
     // Not found: the earlier outcome is all there is; nothing is created again.
-    if (!row) return { ok: true, duplicate: true, notice: "formPartnerReady", cards: [] };
+    if (!row) return { ok: true, duplicate: true, notice: spec.readyNotice, cards: [] } as Extract<FormSubmitResult, { ok: true }>;
     if (row.status === "expired" || (row.status === "pending" && row.expiresAt.getTime() <= Date.now())) return null;
-    const card: ConfirmCardData = {
-      type: "confirm",
-      pendingId: row.id,
-      action: "partner",
-      expiresAt: row.expiresAt.toISOString(),
-      summary: { fields: partnerSummaryFields(row.input as Parameters<typeof partnerSummaryFields>[0]) },
-    };
-    result = { ok: true, duplicate: true, notice: "formPartnerReady", cards: [card] };
-    content = "Partner confirmation card shown, NOT created yet.";
+    result = { ok: true, duplicate: true, notice: spec.readyNotice, cards: [spec.rebuildCard(row)] } as Extract<FormSubmitResult, { ok: true }>;
+    content = spec.readyContent;
   }
   try {
     await appendMessages(conversationId, [{ role: "assistant", content }], undefined, {
       formId,
       cards: result.cards,
       notice: result.notice,
-      ...(result.notice === "formPartnerExists" && result.noticeName ? { noticeName: result.noticeName } : {}),
+      ...(spec.existsNotice && result.notice === spec.existsNotice && result.noticeName ? { noticeName: result.noticeName } : {}),
     });
   } catch (error) {
     console.error("[assistant form] result message repair failed", error instanceof Error ? error.message : "error");
@@ -385,40 +406,18 @@ async function rebuildPartnerResult(userId: string, conversationId: string, form
   return result;
 }
 
-/** The create_partner input a validated form means. A private person carries no tax data. */
-function partnerToolInput(v: PartnerFormValues) {
-  const company = v.clientType === "company";
-  const country = (v.country?.trim() || "HU").toUpperCase();
-  const opt = (x: string | undefined) => (x?.trim() ? x.trim() : undefined);
-  const entries = {
-    name: v.name.trim(),
-    partyType: company ? "company" : "private_person",
-    taxNumber: company && country === "HU" ? opt(v.taxNumber) : undefined,
-    euVatNumber: company && country !== "HU" ? opt(v.euVatNumber)?.replace(/\s/g, "").toUpperCase() : undefined,
-    zipCode: opt(v.zipCode),
-    city: opt(v.city),
-    address: opt(v.address),
-    country,
-    email: opt(v.email),
-  };
-  return Object.fromEntries(Object.entries(entries).filter(([, x]) => x !== undefined));
-}
-
-function partnerSubmissionLine(input: Record<string, unknown>): string {
-  return redactSecrets(`[form partner submitted] ${JSON.stringify(input)}`);
-}
-
-async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConversation, form: PartnerFormCardData): Promise<FormSubmitResult> {
+async function runConfirmForm<V>(spec: ConfirmFormSpec<V>, input: FormSubmitInput, conversation: LoadedConversation): Promise<FormSubmitResult> {
   const { userId, actorId, conversationId, formId } = input;
-  const claim = partnerClaim(conversation.messages, formId);
-  const done = earlierPartnerResult(conversation.messages, formId);
+  const notices = [spec.readyNotice, ...(spec.existsNotice ? [spec.existsNotice] : [])];
+  const claim = formClaim(conversation.messages, formId);
+  const done = earlierFormResult(conversation.messages, formId, notices);
   // The confirm card of an earlier submit may have expired: then the form is prepared again.
   let reopen: string | undefined;
   if (done && !cardExpired(done.cards[0])) return done;
   if (done) reopen = claim?.resultRef;
   else if (claim?.resultRef) {
     // Completed, but the result message is missing: rebuild it from the marker, never run execute again.
-    const rebuilt = await rebuildPartnerResult(userId, conversationId, formId, claim.resultRef, claim.name);
+    const rebuilt = await rebuildFormResult(spec, userId, conversationId, formId, claim.resultRef, claim.name);
     if (rebuilt) return rebuilt;
     reopen = claim.resultRef;
   } else if (claim && Date.now() - claim.since.getTime() < FORM_CLAIM_STALE_MS) {
@@ -426,14 +425,14 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
     return { ok: false, code: "in_progress" };
   }
 
-  const parsed = strictParsePartnerFormValues(input.values);
+  const parsed = spec.strictParse(input.values);
   if (!parsed.ok) return { ok: false, code: "invalid", errors: [{ path: "", code: "invalid" }] };
   const values = parsed.value;
-  const errors = validatePartnerForm(values);
+  const errors = spec.validate(values);
   if (errors.length > 0) return { ok: false, code: "invalid", errors };
 
-  const toolInput = partnerToolInput(values);
-  const checked = createPartnerTool.parse ? createPartnerTool.parse(toolInput) : { ok: true as const, value: toolInput };
+  const toolInput = spec.toolInput(values);
+  const checked = spec.tool.parse ? spec.tool.parse(toolInput) : { ok: true as const, value: toolInput };
   if (!checked.ok) return { ok: false, code: "invalid", errors: [{ path: "", code: "invalid" }] };
 
   // Prepare again after an expired card: drop only the completed claim we saw (a parallel re-submit's new claim stays).
@@ -443,38 +442,38 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
   const claimed = await claimFormSubmission({
     conversationId,
     formId,
-    content: partnerSubmissionLine(toolInput),
+    content: spec.submissionLine(toolInput),
     ui: { formSubmit: { formId, values } },
   });
   if (!claimed) {
     const again = await getConversation(conversationId, userId, actorId);
-    const winner = again && earlierPartnerResult(again.messages, formId);
+    const winner = again && earlierFormResult(again.messages, formId, notices);
     return winner && !cardExpired(winner.cards[0]) ? winner : { ok: false, code: "in_progress" };
   }
 
-  let outcome: { status?: string; card?: AssistantCard; partner?: { name?: string } };
+  let outcome: ToolOutcome;
   try {
     // Same context the chat builds (chat+api): the account, the actor, the role.
-    outcome = (await createPartnerTool.execute(checked.value as never, { userId, actorId, role: input.role, conversationId, userTexts: [] })) as typeof outcome;
+    outcome = (await spec.tool.execute(checked.value as never, { userId, actorId, role: input.role, conversationId, userTexts: [] } as never)) as ToolOutcome;
   } catch (error) {
     await releaseFormSubmission(formId);
     throw error;
   }
 
-  let notice: PartnerFormNotice;
+  let notice: ConfirmFormNotice;
   let cards: AssistantCard[] = [];
   let noticeName: string | undefined;
   let content: string;
   if (outcome.status === "awaiting_confirmation" && outcome.card?.type === "confirm") {
-    notice = "formPartnerReady";
+    notice = spec.readyNotice;
     cards = [outcome.card];
-    content = "Partner confirmation card shown, NOT created yet.";
-  } else if (outcome.status === "already_exists") {
-    notice = "formPartnerExists";
-    noticeName = outcome.partner?.name;
-    content = `Partner already exists${noticeName ? `: ${noticeName}` : ""}. Nothing was created.`;
+    content = spec.readyContent;
+  } else if (outcome.status === "already_exists" && spec.existsNotice) {
+    notice = spec.existsNotice;
+    noticeName = spec.existingName?.(outcome);
+    content = `Already exists${noticeName ? `: ${noticeName}` : ""}. Nothing was created.`;
   } else {
-    // not_allowed, a form again (cannot happen after validation), an error: nothing was prepared, free the form.
+    // not_allowed, invalid (the tool's own input check), a form again, an error: nothing was prepared, free the form.
     await releaseFormSubmission(formId);
     return { ok: false, code: "invalid", errors: [{ path: "", code: outcome.status === "not_allowed" ? "forbidden" : "rejected" }] };
   }
@@ -495,11 +494,101 @@ async function runPartnerForm(input: FormSubmitInput, conversation: LoadedConver
     conversationId,
     userId,
     actorId,
-    tool: "form:partner",
+    tool: spec.logTool,
     level: "draft",
     input: { formId },
     outcome: "ok",
     result: { notice },
   });
-  return { ok: true, duplicate: false, notice, cards, ...(noticeName ? { noticeName } : {}) };
+  return { ok: true, duplicate: false, notice, cards, ...(noticeName ? { noticeName } : {}) } as FormSubmitResult;
+}
+
+// --- partner ---------------------------------------------------------------
+
+/** The create_partner input a validated form means. A private person carries no tax data. */
+function partnerToolInput(v: PartnerFormValues) {
+  const company = v.clientType === "company";
+  const country = (v.country?.trim() || "HU").toUpperCase();
+  const opt = (x: string | undefined) => (x?.trim() ? x.trim() : undefined);
+  const entries = {
+    name: v.name.trim(),
+    partyType: company ? "company" : "private_person",
+    taxNumber: company && country === "HU" ? opt(v.taxNumber) : undefined,
+    euVatNumber: company && country !== "HU" ? opt(v.euVatNumber)?.replace(/\s/g, "").toUpperCase() : undefined,
+    zipCode: opt(v.zipCode),
+    city: opt(v.city),
+    address: opt(v.address),
+    country,
+    email: opt(v.email),
+  };
+  return Object.fromEntries(Object.entries(entries).filter(([, x]) => x !== undefined));
+}
+
+const partnerSpec = (): ConfirmFormSpec<PartnerFormValues> => ({
+  readyNotice: "formPartnerReady",
+  existsNotice: "formPartnerExists",
+  readyContent: "Partner confirmation card shown, NOT created yet.",
+  logTool: "form:partner",
+  tool: createPartnerTool as ConfirmFormSpec<PartnerFormValues>["tool"],
+  strictParse: strictParsePartnerFormValues,
+  validate: validatePartnerForm,
+  toolInput: partnerToolInput,
+  submissionLine: (input) => redactSecrets(`[form partner submitted] ${JSON.stringify(input)}`),
+  rebuildCard: (row) => ({
+    type: "confirm",
+    pendingId: row.id,
+    action: "partner",
+    expiresAt: row.expiresAt.toISOString(),
+    summary: { fields: partnerSummaryFields(row.input as Parameters<typeof partnerSummaryFields>[0]) },
+  }),
+  existingName: (outcome) => outcome.partner?.name,
+});
+
+function runPartnerForm(input: FormSubmitInput, conversation: LoadedConversation): Promise<FormSubmitResult> {
+  return runConfirmForm(partnerSpec(), input, conversation);
+}
+
+// --- receipt ---------------------------------------------------------------
+
+/** The create_receipt input a validated form means: rows OR one gross total, never both. */
+function receiptToolInput(v: ReceiptFormValues) {
+  const clientName = v.clientName?.trim();
+  return {
+    currency: v.currency,
+    paymentMethod: v.paymentMethod,
+    ...(clientName ? { clientName } : {}),
+    ...(v.mode === "lines"
+      ? {
+          lineItems: v.lineItems.map((l) => ({
+            description: l.description.trim(),
+            quantity: l.quantity as number,
+            unitPrice: l.unitPrice as number,
+            vatRate: l.vatRate as number,
+            ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
+          })),
+        }
+      : { totalAmount: v.totalAmount as number }),
+  };
+}
+
+const receiptSpec = (): ConfirmFormSpec<ReceiptFormValues> => ({
+  readyNotice: "formReceiptReady",
+  readyContent: "Receipt confirmation card shown, NOT issued yet.",
+  logTool: "form:receipt",
+  tool: createReceiptTool as ConfirmFormSpec<ReceiptFormValues>["tool"],
+  strictParse: strictParseReceiptFormValues,
+  validate: validateReceiptForm,
+  toolInput: receiptToolInput,
+  submissionLine: (input) => redactSecrets(`[form receipt submitted] ${JSON.stringify(input)}`),
+  rebuildCard: (row) => ({
+    type: "confirm",
+    pendingId: row.id,
+    action: "receipt",
+    expiresAt: row.expiresAt.toISOString(),
+    summary: receiptSummary(row.input as Parameters<typeof receiptSummary>[0]),
+  }),
+});
+
+function runReceiptForm(input: FormSubmitInput, conversation: LoadedConversation): Promise<FormSubmitResult> {
+  return runConfirmForm(receiptSpec(), input, conversation);
 }

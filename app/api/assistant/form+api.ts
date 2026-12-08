@@ -1,6 +1,6 @@
 // app/api/assistant/form+api.ts
 // Submit of an assistant form card (spec 2026-12-07 §2.5). Deterministic: no
-// model call, creates a DRAFT only (invoice form) or prepares the confirm card (partner form), idempotent on formId. Same gates as chat:
+// model call, creates a DRAFT only (invoice form) or prepares the confirm card (partner and receipt forms), idempotent on formId. Same gates as chat:
 // session -> kill switch/allow-list (404) -> the chat's per-account limiter ->
 // body validation. All checks that matter (ownership, validation, idempotency)
 // live in lib/assistant/form-submit.ts.

@@ -323,6 +323,37 @@ describe("AssistantPanel: partner form", () => {
   });
 });
 
+describe("AssistantPanel: receipt form", () => {
+  const submitForm = jest.fn();
+  const values: any = { mode: "total", lineItems: [], totalAmount: 6350, paymentMethod: "cash", currency: "HUF" };
+  const form = (formId: string): any => ({ type: "form", kind: "receipt", formId, values, missing: [], options: { currencies: ["HUF", "EUR"] } });
+
+  it("renders the receipt card (not the invoice or partner card) and submits its values", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("rf1")] }] }));
+    expect(byId(r, "assistant-receipt-form-card").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-card")).toHaveLength(0);
+    expect(byId(r, "assistant-partner-form-card")).toHaveLength(0);
+    act(() => byId(r, "assistant-receipt-form-submit")[0].props.onPress());
+    expect(submitForm).toHaveBeenCalledWith(expect.objectContaining({ formId: "rf1", kind: "receipt" }), values);
+  });
+
+  it("an answered receipt form shows its summary, the fixed lines and the confirm card", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("rf1")] },
+      { role: "user", content: "", formSubmit: { formId: "rf1", values } },
+      { role: "assistant", content: "", notice: "formReceiptReady", cards: [{ type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2026-12-08T10:00:00.000Z", summary: { gross: 6350, currency: "HUF", willSubmitToNav: false } }] },
+    ] }));
+    expect(byId(r, "assistant-receipt-form-summary").length).toBeGreaterThan(0);
+    expect(json(r)).toContain("assistant.form.submitted");
+    expect(json(r)).toContain("assistant.form.receiptReady");
+  });
+
+  it("an older unanswered receipt form is collapsed", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("rf1")] }, { role: "assistant", content: "ok" }] }));
+    expect(byId(r, "assistant-receipt-form-superseded").length).toBeGreaterThan(0);
+  });
+});
+
 describe("AssistantPanel: scrolling around forms", () => {
   const values: any = { partner: { mode: "new", clientType: "private_person", name: "Kovács Anna" }, lineItems: [{ description: "x", quantity: 1, unit: "db", unitPrice: 1, vat: null }], issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF" };
   const form: any = { type: "form", kind: "invoiceDraft", formId: "f1", mode: "create", documentType: "invoice", values, missing: [], options: { vat: ["27"], currencies: ["HUF"], units: ["db"] }, dueDateSource: "fallback" };
