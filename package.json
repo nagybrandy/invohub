@@ -98,6 +98,7 @@
     "auth:generate": "npx @better-auth/cli generate",
     "promote-admin": "node scripts/promote-admin.mjs",
     "create-test-user": "node scripts/create-test-user.mjs",
+    "create-review-account": "node scripts/create-review-account.mjs",
     "marketing": "node scripts/serve-marketing.mjs",
     "deploy:prod": "node scripts/deploy-prebuilt.mjs",
     "vercel-build": "node scripts/vercel-build-once.mjs",

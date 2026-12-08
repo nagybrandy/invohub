@@ -233,12 +233,24 @@ describe("SubscriptionSettingsScreen", () => {
     expect(all("subscription-banner-cancelled")).not.toHaveLength(0);
   });
 
-  it("native apps hide purchase and portal buttons and say to manage on the web", () => {
+  it("native apps hide purchase and portal buttons and show a neutral status banner", () => {
     jest.replaceProperty(Platform, "OS", "ios");
     mockHook.status = status({ state: "active", plan: "pro", subscribedPlan: "pro", hasCustomer: true, usage: { documents: { used: 1, limit: null } } });
     const { all, tree } = render();
     expect(tree.root.findAll((n) => /^plan-(cta|action)/.test(String(n.props?.testID)))).toHaveLength(0);
     expect(all("subscription-banner-native")).not.toHaveLength(0);
+  });
+
+  it("native apps show no prices, plan table or payment wording (App Store 3.1.1)", () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    const { all, json } = render();
+    expect(all("subscription-plans-section")).toHaveLength(0);
+    expect(all("payment-note")).toHaveLength(0);
+    expect(all("payment-receipt-note")).toHaveLength(0);
+    expect(all("usage-compare-hint")).toHaveLength(0);
+    expect(json()).not.toMatch(/plan-price-/);
+    // Current plan and usage stay visible.
+    expect(all("usage-documents")).not.toHaveLength(0);
   });
 
   it("disables every checkout CTA while the return from Stripe is still processing", () => {

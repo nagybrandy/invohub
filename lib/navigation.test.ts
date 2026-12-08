@@ -45,6 +45,7 @@ describe("routes", () => {
     expect(routes.settingsNav).toBe("/settings/nav");
     expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
+    expect(routes.settingsAccount).toBe("/settings/account");
   });
 
   it("exposes every required public legal route", () => {

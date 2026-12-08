@@ -5,6 +5,7 @@
 // and actual) -> daily token budget -> transcription. Audio and text are neither stored nor
 // logged: the audit row holds bytes and duration only, and no conversation message is written.
 // The text goes back to the composer, which never sends it by itself.
+import { aiConsentPersonId, aiConsentRequiredResponse, hasAiConsent } from "@/lib/assistant/consent";
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantDailyTokenBudget, assistantSttRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
@@ -56,6 +57,9 @@ export async function POST(request: Request) {
   if (!isAssistantEnabledFor({ accountId: userId, actorId, email: session.user.email ?? undefined })) {
     return jsonResponse({ error: "Not found" }, 404);
   }
+
+  // App Store 5.1.2(i): no audio reaches the AI provider before the person agreed.
+  if (!(await hasAiConsent(aiConsentPersonId(session)))) return aiConsentRequiredResponse();
 
   const limit = await checkRateLimitShared(`assistant-stt:${userId}`, assistantSttRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {
