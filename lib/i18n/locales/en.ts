@@ -2024,6 +2024,7 @@ export default {
     hint: {
       proforma: "The reference points to a pro forma. Issue the invoice and match that.",
       cancelled: "The invoice in the reference was cancelled.",
+      otherCurrency: "The reference points to one of your invoices in another currency. We don't match across currencies: record the payment on the invoice.",
     },
     empty: {
       first: { title: "No statement uploaded yet", description: "Upload a statement and we show which of your invoices were paid." },
