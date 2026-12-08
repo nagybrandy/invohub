@@ -7,7 +7,7 @@
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
-import { useAssistant, useAssistantAvailable } from "@/hooks/useAssistant";
+import { useAssistant, useAssistantAccess } from "@/hooks/useAssistant";
 import { useAssistantConversations, type ConversationSummary } from "@/hooks/useAssistantConversations";
 
 const RAIL_PREF_KEY = "invohub.assistant.chatRail";
@@ -53,7 +53,7 @@ function writeRailPref(open: boolean) {
 }
 
 export function AssistantHostProvider({ children }: { children: React.ReactNode }) {
-  const available = useAssistantAvailable();
+  const { available, consented, agree } = useAssistantAccess();
   const conversations = useAssistantConversations(available);
   const { refresh } = conversations;
   const assistant = useAssistant({ onSaved: () => void refresh() });
@@ -83,7 +83,9 @@ export function AssistantHostProvider({ children }: { children: React.ReactNode 
       recent: conversations.conversations,
       ask: (text) => {
         startNew();
-        void assistant.send(text);
+        // No consent yet: keep the text in the composer for after "Elfogadom"; send nothing.
+        if (!consented) setSeed(text);
+        else void assistant.send(text);
       },
       askSecret: (text) => {
         assistant.reset();
@@ -112,7 +114,7 @@ export function AssistantHostProvider({ children }: { children: React.ReactNode 
       },
       newChat: startNew,
     }),
-    [available, conversations.conversations, assistant, startNew, narrow, setRail],
+    [available, consented, conversations.conversations, assistant, startNew, narrow, setRail],
   );
 
   return (
@@ -141,6 +143,7 @@ export function AssistantHostProvider({ children }: { children: React.ReactNode 
           logoUris={logoUris}
           onLogoUri={(id, uri) => setLogoUris((prev) => ({ ...prev, [id]: uri }))}
           seedText={seed}
+          consent={consented ? undefined : { onAgree: agree }}
         />
       ) : null}
     </AssistantHostContext.Provider>

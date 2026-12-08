@@ -1,5 +1,5 @@
 import TestRenderer, { act } from "react-test-renderer";
-import { useAssistant, useAssistantAvailable } from "@/hooks/useAssistant";
+import { useAssistant, useAssistantAccess, useAssistantAvailable } from "@/hooks/useAssistant";
 
 const mockApiFetch = jest.fn();
 jest.mock("@/lib/api/client", () => ({ apiFetch: (...a: unknown[]) => mockApiFetch(...a) }));
@@ -30,6 +30,29 @@ describe("useAssistantAvailable", () => {
     const off = render(() => useAssistantAvailable());
     await act(async () => {});
     expect(off.current).toBe(false);
+  });
+});
+
+describe("useAssistantAccess", () => {
+  it("reports availability and consent from the server; agree() records consent", async () => {
+    mockApiFetch.mockResolvedValueOnce({ enabled: true, consented: false });
+    const h = render(() => useAssistantAccess());
+    await act(async () => {});
+    expect(h.current).toMatchObject({ available: true, consented: false });
+
+    mockApiFetch.mockResolvedValueOnce({ consented: true });
+    await act(async () => {
+      await h.current.agree();
+    });
+    expect(mockApiFetch).toHaveBeenLastCalledWith("/api/assistant/consent", { method: "POST", body: JSON.stringify({ agree: true }) });
+    expect(h.current.consented).toBe(true);
+  });
+
+  it("treats a missing consented field as not agreed", async () => {
+    mockApiFetch.mockResolvedValueOnce({ enabled: true });
+    const h = render(() => useAssistantAccess());
+    await act(async () => {});
+    expect(h.current.consented).toBe(false);
   });
 });
 

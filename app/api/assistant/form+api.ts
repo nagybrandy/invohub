@@ -4,6 +4,7 @@
 // session -> kill switch/allow-list (404) -> the chat's per-account limiter ->
 // body validation. All checks that matter (ownership, validation, idempotency)
 // live in lib/assistant/form-submit.ts.
+import { aiConsentPersonId, aiConsentRequiredResponse, hasAiConsent } from "@/lib/assistant/consent";
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
   if (!isAssistantEnabledFor({ accountId: userId, actorId, email: session.user.email ?? undefined })) {
     return jsonResponse({ error: "Not found" }, 404);
   }
+
+  // App Store 5.1.2(i): nothing reaches the AI provider before the person agreed.
+  if (!(await hasAiConsent(aiConsentPersonId(session)))) return aiConsentRequiredResponse();
 
   const limit = await checkRateLimitShared(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {

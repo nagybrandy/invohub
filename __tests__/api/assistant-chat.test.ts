@@ -1,6 +1,11 @@
 // __tests__/api/assistant-chat.test.ts
 // The assistant endpoint: session-gated, flag-gated, rate-limited, budgeted.
 // Every collaborator (DB store, OpenAI loop) is mocked; no network, no key.
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
@@ -25,7 +30,10 @@ import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { runAssistant } from "@/lib/assistant/run";
 import * as store from "@/lib/assistant/store";
 
+import { hasAiConsent } from "@/lib/assistant/consent";
+
 const mockSession = requireSession as jest.Mock;
+const mockHasConsent = hasAiConsent as jest.Mock;
 const mockRun = runAssistant as jest.Mock;
 const mockStore = store as jest.Mocked<typeof store>;
 
@@ -83,7 +91,28 @@ describe("GET /api/assistant/chat (availability)", () => {
   });
 
   it("reports enabled:true for an allow-listed account", async () => {
-    expect(await (await GET(new Request("http://localhost/api/assistant/chat"))).json()).toEqual({ enabled: true });
+    expect(await (await GET(new Request("http://localhost/api/assistant/chat"))).json()).toEqual({ enabled: true, consented: true });
+  });
+
+  it("reports consented:false until the person agreed to the AI terms", async () => {
+    mockHasConsent.mockResolvedValueOnce(false);
+    expect(await (await GET(new Request("http://localhost/api/assistant/chat"))).json()).toEqual({ enabled: true, consented: false });
+  });
+});
+
+describe("AI consent gate (App Store 5.1.2(i))", () => {
+  it("403 ai_consent_required and nothing reaches the model without consent", async () => {
+    mockHasConsent.mockResolvedValueOnce(false);
+    const res = await post({ message: "Szia" });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ai_consent_required" });
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("checks the person acting, not the billing account they act in", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1" }, scope: { actorId: "person-7" } });
+    await post({ message: "Szia" });
+    expect(mockHasConsent).toHaveBeenCalledWith("person-7");
   });
 });
 

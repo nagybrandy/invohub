@@ -63,14 +63,25 @@ export type SendOptions = {
   attachment?: AttachmentInfo;
 };
 
-/** True only when the server says the assistant is on for this user (kill switch + allow-list). */
-export function useAssistantAvailable(): boolean {
+export type AssistantAccess = {
+  /** The server says the assistant is on for this user (kill switch + allow-list). */
+  available: boolean;
+  /** The person agreed that data may go to the external AI provider (App Store 5.1.2(i)). */
+  consented: boolean;
+  /** Records the agreement (POST /api/assistant/consent). Throws when the call fails. */
+  agree: () => Promise<void>;
+};
+
+export function useAssistantAccess(): AssistantAccess {
   const [available, setAvailable] = React.useState(false);
+  const [consented, setConsented] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
-    Promise.resolve(apiFetch<{ enabled?: boolean }>("/api/assistant/chat"))
+    Promise.resolve(apiFetch<{ enabled?: boolean; consented?: boolean }>("/api/assistant/chat"))
       .then((res) => {
-        if (!cancelled) setAvailable(res?.enabled === true);
+        if (cancelled) return;
+        setAvailable(res?.enabled === true);
+        setConsented(res?.consented === true);
       })
       .catch(() => {
         if (!cancelled) setAvailable(false);
@@ -79,7 +90,16 @@ export function useAssistantAvailable(): boolean {
       cancelled = true;
     };
   }, []);
-  return available;
+  const agree = React.useCallback(async () => {
+    await apiFetch("/api/assistant/consent", { method: "POST", body: JSON.stringify({ agree: true }) });
+    setConsented(true);
+  }, []);
+  return { available, consented, agree };
+}
+
+/** True only when the server says the assistant is on for this user (kill switch + allow-list). */
+export function useAssistantAvailable(): boolean {
+  return useAssistantAccess().available;
 }
 
 export type ConfirmState = {

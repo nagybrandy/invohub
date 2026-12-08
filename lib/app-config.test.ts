@@ -45,4 +45,8 @@ describe("eas.json production build", () => {
     expect(url).toMatch(/^https:\/\//);
     expect(url).not.toMatch(/localhost|127\.0\.0\.1/);
   });
+
+  it("shows the in-app account deletion request in store builds (App Store 5.1.1(v))", () => {
+    expect(prod.env.EXPO_PUBLIC_ACCOUNT_DELETION_ENABLED).toBe("true");
+  });
 });

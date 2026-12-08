@@ -1,6 +1,11 @@
 /** @jest-environment node */
 // Every assistant route that spends tokens or writes must use the GLOBAL
 // (Postgres-backed) limiter, not the per-instance memory one.
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/rate-limit-shared", () => ({ checkRateLimitShared: jest.fn() }));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(async () => ({ user: { id: "u1", email: "a@b.hu" } })),

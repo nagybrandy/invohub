@@ -6,6 +6,7 @@
 import * as React from "react";
 import { PanelLeft, SquarePen, Sparkles, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { AiConsentCard } from "@/components/assistant/AiConsentCard";
 import { AssistantComposer } from "@/components/assistant/AssistantComposer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { ChatList, type ChatListItem } from "@/components/assistant/ChatList";
@@ -36,6 +37,8 @@ export type AssistantDialogProps = {
   onLogoUri: (id: string, uri: string) => void;
   /** Text from the top-bar field that looked like a secret: shown in the composer, never sent. */
   seedText?: string;
+  /** Set while the person has not agreed to the AI data sharing: the dialog shows only the consent card. */
+  consent?: { onAgree: () => Promise<void> };
 };
 
 export function AssistantDialog({
@@ -52,6 +55,7 @@ export function AssistantDialog({
   logoUris,
   onLogoUri,
   seedText,
+  consent,
 }: AssistantDialogProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
@@ -71,6 +75,7 @@ export function AssistantDialog({
       hideHeader
       bare
       footer={
+        consent ? undefined : (
         <AssistantComposer
           onSend={sendWithAttachment}
           sending={assistant.sending}
@@ -87,6 +92,7 @@ export function AssistantDialog({
             },
           }}
         />
+        )
       }
     >
       <Box className="min-h-0 flex-1">
@@ -136,6 +142,9 @@ export function AssistantDialog({
             <X size={18} color={icons.muted} />
           </Button>
         </Box>
+        {consent ? (
+          <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} />
+        ) : (
         <Box className="min-h-0 flex-1 flex-row">
           {railOpen ? (
             <Box testID="assistant-chat-rail" className="w-[300px] border-r border-line phone:w-full phone:border-r-0">
@@ -153,6 +162,7 @@ export function AssistantDialog({
             <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={onClose} />
           </Box>
         </Box>
+        )}
       </Box>
     </Sheet>
   );
