@@ -85,13 +85,23 @@ describe("legal documents", () => {
     expect(terms).toMatch(/fogyasztó/);
   });
 
-  it("ÁSZF promises no fee during the beta and no charge without an explicit subscription", () => {
+  it("ÁSZF covers paid plans: price list by reference, renewal, cancellation, grace period, price change notice", () => {
     const terms = text("terms", "hu", complete);
-    expect(terms).toMatch(/béta/i);
-    expect(terms).toMatch(/díjmentes/);
+    expect(terms).toMatch(/www\.invohub\.hu\/arak/);
+    expect(terms).toMatch(/automatikusan/);
+    expect(terms).toMatch(/lemondható/);
+    expect(terms).toMatch(/7 napig/);
     expect(terms).toMatch(/30 nappal/);
-    // No price list in the ÁSZF while paid plans cannot be bought.
+    expect(terms).toMatch(/Stripe/);
+    expect(terms).toMatch(/sztornó és a helyesbítő számla a keret elérése után is/);
+    expect(terms).toMatch(/kifejezett előfizetése után/);
+    // Prices live on the price list only, so the ÁSZF cannot drift from PLANS.
     expect(terms).not.toMatch(/\d[\d\s]*Ft/);
+  });
+
+  it("ÁSZF grace period matches the code", () => {
+    const { PAYMENT_GRACE_DAYS } = jest.requireActual("@/lib/billing/entitlements");
+    expect(text("terms", "hu", complete)).toContain(`${PAYMENT_GRACE_DAYS} napig`);
   });
 
   it("ÁSZF does not claim the service replaces an accountant or gives tax advice", () => {
