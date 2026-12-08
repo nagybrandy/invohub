@@ -148,6 +148,20 @@
       "when": 1796584795844,
       "tag": "0020_invoice-pdf-template-default-clean",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796723669902,
+      "tag": "0021_account-deletion-request",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796723887031,
+      "tag": "0022_user-ai-consent",
+      "breakpoints": true
     }
   ]
 }
