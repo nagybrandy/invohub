@@ -95,7 +95,8 @@ describe("deriveBillingView flags", () => {
   });
   it("nothing is purchasable without the webhook secret (a paid plan would never activate)", () => {
     const v = view(acct(), { ...limited, STRIPE_SECRET_KEY: "sk_test_fake", STRIPE_PRICE_PRO_MONTHLY: "price_x" });
-    expect(v.configured).toBe(true);
+    // Reported as not configured, so the screen shows the notConfigured banner, not a Stripe hand-off note.
+    expect(v.configured).toBe(false);
     expect(v.purchasable.pro.monthly).toBe(false);
   });
   it("passes canManage, hasCustomer and the Budapest reset", () => {

@@ -1,6 +1,7 @@
 // lib/navigation.ts
 // Typed route helpers until Expo Router regenerates route definitions.
 import type { Href } from "expo-router";
+import type { BillingInterval } from "@/lib/billing/plans";
 
 export const routes = {
   home: "/" as Href,
@@ -63,7 +64,7 @@ export const routes = {
   /** Settings > Előfizetés (plan, monthly usage, Stripe payment). Not "billing": that is the invoice defaults page. */
   settingsSubscription: "/settings/subscription" as Href,
   /** Előfizetés with the billing interval preselected (from the public pricing page). */
-  settingsSubscriptionPlans: (interval: "monthly" | "yearly") =>
+  settingsSubscriptionPlans: (interval: BillingInterval) =>
     ({ pathname: "/settings/subscription", params: { interval } }) as Href,
   invite: "/invite" as Href,
   settingsTemplates: "/settings/templates" as Href,
