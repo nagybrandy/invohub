@@ -488,7 +488,39 @@ describe("transfer citing an invoice in another currency (no cross-currency matc
     ]);
     await importStatement(U, file(row({ remit: "INV-2026-0014 INV-2026-0050" })), f.deps);
     expect(f.state.txs[0].hint ?? null).toBeNull();
-    expect(f.state.txs[0].status).not.toBe("unmatched");
+    expect(f.state.txs[0].status).toBe("needs_review");
+    expect(f.state.matches.map((m) => m.invoiceId)).toEqual(["i1"]);
+  });
+
+  it("a cancelled invoice hint wins over the other-currency hint", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "c1", invoiceNumber: "INV-2026-0009", status: "cancelled" }),
+      makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" }),
+    ]);
+    await importStatement(U, file(row({ amount: "500", remit: "INV-2026-0009 INV-2026-0050" })), f.deps);
+    expect(f.state.txs[0].hint).toBe("referencesCancelled");
+  });
+
+  it("drops the hint once the cited invoice is no longer open, and after a manual confirm", async () => {
+    const eur = makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" });
+    const f = makeFake([eur, makeInvoice({ id: "h1", invoiceNumber: "INV-2026-0099", totalMinor: 50000000 })]);
+    await importStatement(U, file(row({ amount: "120000", remit: "INV-2026-0050" })), f.deps);
+    const id = f.state.txs[0].id;
+    eur.status = "paid";
+    let d = await getTransactionDetail(U, id, f.deps);
+    expect(d.transaction.hint).toBeNull();
+    expect(d.hintInvoices).toEqual([]);
+    eur.status = "sent";
+    await confirmAllocations(U, id, [{ invoiceId: "h1", amountMinor: 12000000 }], actor, f.deps);
+    d = await getTransactionDetail(U, id, f.deps);
+    expect(d.transaction.hint).toBeNull();
+    expect(d.hintInvoices).toEqual([]);
+  });
+
+  it("a transfer without the hint gets an empty hint list", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row({ remit: "atutalas" })), f.deps);
+    expect((await getTransactionDetail(U, f.state.txs[0].id, f.deps)).hintInvoices).toEqual([]);
   });
 
   it("confirming across currencies is still refused", async () => {

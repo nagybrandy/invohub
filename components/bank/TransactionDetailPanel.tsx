@@ -34,6 +34,8 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
   const [undoing, setUndoing] = React.useState<BankCandidate | null>(null);
   const active = detail.candidates.filter((c) => c.decision === "confirmed" || c.decision === "auto");
   const overpaid = Number(tx.unallocatedAmount ?? 0) > 0;
+  // A hint explains why nothing matched; once the transfer is decided it would mislead.
+  const showHint = tx.status === "unmatched";
 
   return (
     <VStack space="md" testID="bank-detail">
@@ -52,9 +54,9 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
             {t("bank.detail.overpayment", { amount: formatBankAmount(tx.unallocatedAmount ?? "0", tx.currency) })}
           </Text>
         ) : null}
-        {tx.hint === "referencesProforma" ? <Text className={type.meta}>{t("bank.hint.proforma")}</Text> : null}
-        {tx.hint === "referencesCancelled" ? <Text className={type.meta}>{t("bank.hint.cancelled")}</Text> : null}
-        {tx.hint === "referencesOtherCurrency" ? (
+        {showHint && tx.hint === "referencesProforma" ? <Text className={type.meta}>{t("bank.hint.proforma")}</Text> : null}
+        {showHint && tx.hint === "referencesCancelled" ? <Text className={type.meta}>{t("bank.hint.cancelled")}</Text> : null}
+        {showHint && tx.hint === "referencesOtherCurrency" && onOpenInvoice ? (
           <VStack space="xs" testID="hint-other-currency">
             <Text className={type.meta}>{t("bank.hint.otherCurrency")}</Text>
             {(detail.hintInvoices ?? []).map((inv) => (
@@ -63,7 +65,7 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
                 testID={`hint-invoice-${inv.id}`}
                 variant="secondary"
                 size="sm"
-                onPress={() => onOpenInvoice?.(inv.id)}
+                onPress={() => onOpenInvoice(inv.id)}
               >
                 <ButtonText>
                   {inv.number} · {formatBankAmount(inv.outstanding, inv.currency)}
