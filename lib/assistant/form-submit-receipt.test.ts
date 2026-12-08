@@ -192,9 +192,26 @@ describe("submitAssistantForm: receipt", () => {
         { role: "assistant", ui: { formId: "rf-1", cards: [old], notice: "formReceiptReady" } },
       ]),
     );
+    mockGetPending.mockResolvedValue({ id: "old", status: "expired", expiresAt: new Date(Date.now() - 60_000), input: {} });
     const out = await submitAssistantForm({ ...scope, formId: "rf-1", values: totalValues });
     expect(mockReopen).toHaveBeenCalledWith("rf-1", "old");
     expect(out).toMatchObject({ ok: true, duplicate: false, cards: [confirm] });
+  });
+
+  it("an ISSUED receipt (pending action confirmed) is never prepared again, even after its card expired", async () => {
+    const old = { ...confirm, pendingId: "old", expiresAt: new Date(Date.now() - 60_000).toISOString() };
+    mockGetConversation.mockResolvedValue(
+      conv([
+        { role: "assistant", ui: { cards: [receiptCard()] } },
+        { role: "user", ui: { formSubmit: { formId: "rf-1", values: totalValues, resultRef: "old" } } },
+        { role: "assistant", ui: { formId: "rf-1", cards: [old], notice: "formReceiptReady" } },
+      ]),
+    );
+    mockGetPending.mockResolvedValue({ id: "old", status: "confirmed", expiresAt: new Date(Date.now() - 60_000), input: {} });
+    const out = await submitAssistantForm({ ...scope, formId: "rf-1", values: totalValues });
+    expect(mockReopen).not.toHaveBeenCalled();
+    expect(mockExecute).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: true, duplicate: true, cards: [old] });
   });
 
   it("the result message failing after the confirm card exists does not fail the submit", async () => {

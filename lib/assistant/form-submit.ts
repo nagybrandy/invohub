@@ -391,7 +391,7 @@ async function rebuildFormResult<V>(spec: ConfirmFormSpec<V>, userId: string, co
   let content: string;
   if (ref === EXISTS_REF && spec.existsNotice) {
     result = { ok: true, duplicate: true, notice: spec.existsNotice, cards: [], ...(name ? { noticeName: name } : {}) } as Extract<FormSubmitResult, { ok: true }>;
-    content = `Already exists${name ? `: ${name}` : ""}. Nothing was created.`;
+    content = `Partner already exists${name ? `: ${name}` : ""}. Nothing was created.`;
   } else {
     const row = await getPendingAction(ref, userId).catch(() => null);
     // Not found: the earlier outcome is all there is; nothing is created again.
@@ -483,7 +483,7 @@ async function runConfirmForm<V>(spec: ConfirmFormSpec<V>, input: FormSubmitInpu
   } else if (outcome.status === "already_exists" && spec.existsNotice) {
     notice = spec.existsNotice;
     noticeName = spec.existingName?.(outcome);
-    content = `Already exists${noticeName ? `: ${noticeName}` : ""}. Nothing was created.`;
+    content = `Partner already exists${noticeName ? `: ${noticeName}` : ""}. Nothing was created.`;
   } else {
     // not_allowed, invalid (the tool's own input check), a form again, an error: nothing was prepared, free the form.
     await releaseFormSubmission(formId);
