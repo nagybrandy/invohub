@@ -15,7 +15,7 @@ import { DictationProvider } from "@/components/assistant/DictationProvider";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { isFocusShortcut } from "@/components/assistant/AssistantTopBarField";
 import { KeptStateProvider, pruneKept, type KeptStore } from "@/components/assistant/KeptState";
-import { useAssistant, useAssistantAvailable } from "@/hooks/useAssistant";
+import { useAssistant, useAssistantAccess } from "@/hooks/useAssistant";
 import { useAssistantConversations, type ConversationSummary } from "@/hooks/useAssistantConversations";
 import {
   canDock,
@@ -90,7 +90,7 @@ export type AssistantHostProviderProps = {
 };
 
 export function AssistantHostProvider({ children, viewportWidthForTest }: AssistantHostProviderProps) {
-  const available = useAssistantAvailable();
+  const { available, consented, agree } = useAssistantAccess();
   const conversations = useAssistantConversations(available);
   const { refresh } = conversations;
   const assistant = useAssistant({ onSaved: () => void refresh() });
@@ -213,6 +213,13 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       recent: conversations.conversations,
       current,
       ask: (text) => {
+        if (!consented) {
+          // No consent yet: keep the text in the composer for after "Elfogadom"; send nothing.
+          startNew();
+          setSeed(text);
+          setSeedNonce((n) => n + 1);
+          return;
+        }
         const to = resumeTarget();
         if (to.kind === "current") {
           setOpen(true);
@@ -273,7 +280,7 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       newChat: startNew,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [available, conversations.conversations, assistant, startNew, openSaved, setRail, lastActivityAt, current?.title, target.kind],
+    [available, consented, conversations.conversations, assistant, startNew, openSaved, setRail, lastActivityAt, current?.title, target.kind],
   );
 
   const close = React.useCallback(() => setOpen(false), []);
@@ -359,6 +366,7 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       composerKey={seedNonce}
       docked={docked}
       onToggleDock={canDock(width) ? toggleDock : undefined}
+      consent={consented ? undefined : { onAgree: agree }}
     />
   ) : null;
 

@@ -48,6 +48,8 @@ jest.mock("@/lib/theme/icon-colors", () => ({
 }));
 
 let mockAvailable = true;
+let mockConsented = true;
+const mockAgree = jest.fn().mockResolvedValue(undefined);
 const mockReset = jest.fn();
 const mockSend = jest.fn();
 const mockOpen = jest.fn();
@@ -58,6 +60,7 @@ let mockSending = false;
 let mockOnSaved: ((i: { conversationId: string }) => void) | undefined;
 jest.mock("@/hooks/useAssistant", () => ({
   useAssistantAvailable: () => mockAvailable,
+  useAssistantAccess: () => ({ available: mockAvailable, consented: mockConsented, agree: mockAgree }),
   useAssistant: (opts?: { onSaved?: (i: { conversationId: string }) => void }) => {
     mockOnSaved = opts?.onSaved;
     return {
@@ -124,6 +127,7 @@ afterEach(() => act(() => void mounted.splice(0).forEach((m) => m.unmount())));
 beforeEach(() => {
   jest.clearAllMocks();
   mockAvailable = true;
+  mockConsented = true;
   mockError = null;
   mockConversationId = undefined;
   mockMessages = [];
@@ -172,6 +176,25 @@ describe("AssistantHostProvider", () => {
     expect(mockSend).toHaveBeenCalledWith("mennyi az árfolyam?");
     expect(panels(r).length).toBeGreaterThan(0);
     expect(mockOpen).not.toHaveBeenCalled();
+  });
+
+  it("without AI consent, ask(text) opens the consent card instead of sending (App Store 5.1.2(i))", async () => {
+    mockConsented = false;
+    const r = render();
+    act(() => host!.ask("mennyi az árfolyam?"));
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(byId(r, "assistant-consent").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-input")).toHaveLength(0);
+    await act(async () => {
+      byId(r, "assistant-consent-agree")[0].props.onPress();
+    });
+    expect(mockAgree).toHaveBeenCalled();
+  });
+
+  it("with AI consent, no consent card is shown", () => {
+    const r = render();
+    act(() => host!.newChat());
+    expect(byId(r, "assistant-consent")).toHaveLength(0);
   });
 
   it("askSecret(text) opens the dialog with the text in the composer and sends nothing", () => {
