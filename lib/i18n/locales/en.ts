@@ -3080,7 +3080,7 @@ export default {
       checkoutError: { title: "Could not open the payment page", body: "Nothing was charged. Try again in a minute." },
     },
     detail: { limitNote: "The monthly limit is reached, so new invoices cannot be created now. Cancellation and correction invoices can still be issued." },
-    native: { title: "Manage your subscription on the web", body: "Plans are bought and changed on the InvoHub website." },
+    native: { title: "Your subscription", body: "Here you can see your current plan and this month's usage." },
     composer: {
       limit: {
         title: "You reached the monthly limit of {{limit}} documents",

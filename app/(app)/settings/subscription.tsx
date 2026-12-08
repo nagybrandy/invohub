@@ -140,6 +140,9 @@ export default function SubscriptionSettingsScreen() {
             <Text className={type.meta}>{t("subscription.usage.resets")}</Text>
           </SettingsSection>
 
+          {/* Native apps never mention prices or the external payment flow
+              (App Store guideline 3.1.1 / Play payments policy). */}
+          {native ? null : (
           <SettingsSection title={t("subscription.payment.title")}>
             <Text testID="payment-note" className={type.body}>
               {status.hasCustomer && !native ? t("subscription.payment.portal") : t("subscription.payment.none")}
@@ -148,9 +151,11 @@ export default function SubscriptionSettingsScreen() {
               {t("subscription.payment.receipt")}
             </SettingsNote>
           </SettingsSection>
+          )}
         </SettingsSheet>
       ) : null}
 
+      {native ? null : (
       <Box
         ref={plansRef as never}
         nativeID="plans"
@@ -173,6 +178,7 @@ export default function SubscriptionSettingsScreen() {
           </Text>
         ) : null}
       </Box>
+      )}
     </SettingsPage>
   );
 }
