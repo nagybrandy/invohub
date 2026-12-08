@@ -1964,6 +1964,7 @@ export default {
       remainsAfter: "Hátralék marad: {{amount}}",
       why: {
         noInvoiceNumber: "Azért kérdezünk, mert a közleményben nincs számlaszám.",
+        invoiceNumberTypo: "Azért kérdezünk, mert a közleményben a számlaszám nem pontos (elírás lehet).",
         sameAmount: "Több nyitott számlád összege is megegyezik ezzel az utalással.",
         less: "Kevesebb érkezett, mint amennyi a számlán hátra van.",
         more: "Több érkezett, mint amennyi a számlán hátra van.",

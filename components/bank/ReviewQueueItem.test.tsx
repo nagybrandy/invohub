@@ -85,6 +85,16 @@ function setup(props: Partial<Props> = {}) {
 }
 
 describe("ReviewQueueItem", () => {
+  it("explains a typo'd invoice number in the reference", () => {
+    const { text } = setup({
+      detail: detail("1000.00", [{ ...cand("a", "1000.00"), reasons: ["amount_equal", "invoice_number_similar"] }], [
+        "invoiceNumberTypo",
+      ]),
+    });
+    expect(text()).toContain("bank.review.why.invoiceNumberTypo");
+    expect(text()).toContain("bank.reason.invoiceNumberSimilar");
+  });
+
   it("shows candidates with reasons as text, the strength, the why-review line and the position", () => {
     const { text } = setup();
     expect(text()).toContain("bank.reason.amountEqual");
