@@ -246,11 +246,31 @@ describe("submitAssistantForm: partner", () => {
         { role: "assistant", ui: { formId: "pf-1", cards: [old], notice: "formPartnerReady" } },
       ]),
     );
+    mockGetPending.mockResolvedValue({ id: "old", status: "expired", expiresAt: new Date(Date.now() - 60_000), input: {} });
     const out = await submitAssistantForm({ ...scope, formId: "pf-1", values });
     expect(mockReopen).toHaveBeenCalledWith("pf-1", "old");
     expect(mockExecute).toHaveBeenCalledTimes(1);
     expect(out).toMatchObject({ ok: true, duplicate: false, cards: [confirm] });
   });
+
+  it.each(["confirmed", "executing", "cancelled", "continued"])(
+    "an expired-looking card whose pending action is %s is NOT prepared again (no second save)",
+    async (status) => {
+      const old = { ...confirm, pendingId: "old", expiresAt: new Date(Date.now() - 60_000).toISOString() };
+      mockGetConversation.mockResolvedValue(
+        conv([
+          { role: "assistant", ui: { cards: [partnerCard()] } },
+          { role: "user", ui: { formSubmit: { formId: "pf-1", values, resultRef: "old" } } },
+          { role: "assistant", ui: { formId: "pf-1", cards: [old], notice: "formPartnerReady" } },
+        ]),
+      );
+      mockGetPending.mockResolvedValue({ id: "old", status, expiresAt: new Date(Date.now() - 60_000), input: {} });
+      const out = await submitAssistantForm({ ...scope, formId: "pf-1", values });
+      expect(mockReopen).not.toHaveBeenCalled();
+      expect(mockExecute).not.toHaveBeenCalled();
+      expect(out).toMatchObject({ ok: true, duplicate: true, cards: [old] });
+    },
+  );
 
   it("an unexpired result message is still returned as is", async () => {
     const live = { ...confirm, expiresAt: new Date(Date.now() + 60_000).toISOString() };

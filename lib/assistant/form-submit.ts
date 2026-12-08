@@ -373,6 +373,13 @@ function formClaim(messages: StoredMsg[], formId: string) {
   };
 }
 
+/** The stored pending action expired without being confirmed (status expired, or still pending past its time). */
+async function pendingRanOut(ref: string, userId: string): Promise<boolean> {
+  if (ref === EXISTS_REF) return false;
+  const row = await getPendingAction(ref, userId).catch(() => null);
+  return !!row && (row.status === "expired" || (row.status === "pending" && row.expiresAt.getTime() <= Date.now()));
+}
+
 const cardExpired = (card: AssistantCard | undefined) => card?.type === "confirm" && Date.parse(card.expiresAt) <= Date.now();
 
 /**
@@ -414,7 +421,12 @@ async function runConfirmForm<V>(spec: ConfirmFormSpec<V>, input: FormSubmitInpu
   // The confirm card of an earlier submit may have expired: then the form is prepared again.
   let reopen: string | undefined;
   if (done && !cardExpired(done.cards[0])) return done;
-  if (done) reopen = claim?.resultRef;
+  if (done) {
+    // Only a pending action that really ran out may be prepared again: a confirmed (or
+    // cancelled, executing ...) one keeps its result, so an old card never leads to a second save.
+    if (!claim?.resultRef || !(await pendingRanOut(claim.resultRef, userId))) return done;
+    reopen = claim.resultRef;
+  }
   else if (claim?.resultRef) {
     // Completed, but the result message is missing: rebuild it from the marker, never run execute again.
     const rebuilt = await rebuildFormResult(spec, userId, conversationId, formId, claim.resultRef, claim.name);
