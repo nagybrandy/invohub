@@ -603,6 +603,7 @@ export default {
         moreLines_one: "+{{count}} more item",
         moreLines_other: "+{{count}} more items",
         open: "Open invoice",
+        openLabel: "Open {{number}}, {{client}}",
         edit: "Edit draft",
       },
       unpaid: {

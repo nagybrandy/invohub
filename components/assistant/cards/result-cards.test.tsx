@@ -131,6 +131,14 @@ describe("InvoiceCard", () => {
     expect(t).not.toContain("assistant.results.invoice.paid");
     expect(t).not.toContain("moreLines");
   });
+
+  it("an issued invoice without a number is not called a draft; the button names the invoice", () => {
+    const r = render(<InvoiceCard card={{ ...card, number: null }} onOpen={jest.fn()} />);
+    expect(texts(r)).not.toContain("assistant.results.list.noNumber");
+    const open = pressables(render(<InvoiceCard card={card} onOpen={jest.fn()} />), "assistant-invoice-open")[0];
+    expect(open.props.accessibilityLabel).toContain("2026-7");
+    expect(open.props.accessibilityLabel).toContain("Alfa Kft.");
+  });
 });
 
 describe("UnpaidSummaryCard", () => {

@@ -30,7 +30,7 @@ export function InvoiceCard({ card, onOpen }: InvoiceCardProps) {
   const icons = useIconColors();
   const draft = card.status === "draft";
   const currency = card.currency as InvoiceCurrency;
-  const number = card.number ?? t("assistant.results.list.noNumber");
+  const number = card.number ?? (draft ? t("assistant.results.list.noNumber") : "—");
   const status = (Object.prototype.hasOwnProperty.call(STATUS_VISUALS, card.status) ? card.status : "draft") as InvoiceStatus;
   const showPaid = !draft && card.paidAmount > 0 && card.paidAmount < card.gross;
   const more = card.lineCount - card.lines.length;
@@ -69,6 +69,7 @@ export function InvoiceCard({ card, onOpen }: InvoiceCardProps) {
       <Pressable
         testID="assistant-invoice-open"
         accessibilityRole="link"
+        accessibilityLabel={t("assistant.results.invoice.openLabel", { number, client: card.clientName })}
         onPress={() => onOpen(card.id, draft)}
         className="min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-control data-[hover=true]:bg-wash2"
       >

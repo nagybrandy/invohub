@@ -139,7 +139,7 @@ describe("get_invoice result card", () => {
     clientTaxNumber: "12345678-2-41",
     clientCity: "Budapest",
     issueDate: "2026-11-01",
-    dueDate: "2026-11-09",
+    dueDate: "2099-11-09",
     currency: "HUF",
     paidAmount: 500,
     notes: "belső megjegyzés",
@@ -159,7 +159,7 @@ describe("get_invoice result card", () => {
       documentType: "invoice",
       clientName: "Alfa Kft.",
       issueDate: "2026-11-01",
-      dueDate: "2026-11-09",
+      dueDate: "2099-11-09",
       gross: 2540,
       paidAmount: 500,
       currency: "HUF",
@@ -181,6 +181,17 @@ describe("get_invoice result card", () => {
     mock_getInvoiceById.mockResolvedValue(null);
     const none = (await getTool("get_invoice")!.execute({ id: "x" }, ctx)) as any;
     expect(none).toEqual({ status: "not_found" });
+  });
+
+  it("an unpaid invoice past its due date shows as overdue; empty line descriptions are skipped", async () => {
+    mock_getInvoiceById.mockResolvedValue(
+      invoice({ status: "sent", dueDate: "2020-01-01", lineItems: [line(1), { ...line(2), description: "  " }, line(3)] }),
+    );
+    const out = (await getTool("get_invoice")!.execute({ id: "i1" }, ctx)) as any;
+    expect(out.card.status).toBe("overdue");
+    expect(out.invoice.status).toBe("sent");
+    expect(out.card.lines).toEqual(["Tétel 1", "Tétel 3"]);
+    expect(out.card.lineCount).toBe(3);
   });
 });
 

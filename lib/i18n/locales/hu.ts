@@ -603,6 +603,7 @@ export default {
         moreLines_one: "+{{count}} további tétel",
         moreLines_other: "+{{count}} további tétel",
         open: "Számla megnyitása",
+        openLabel: "{{number}}, {{client}} megnyitása",
         edit: "Piszkozat szerkesztése",
       },
       unpaid: {

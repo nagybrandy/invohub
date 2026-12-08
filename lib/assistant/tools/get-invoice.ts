@@ -3,6 +3,7 @@
 // offer "the same items as last time". Free-text notes are not returned.
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import { getInvoiceById } from "@/lib/invoices/service";
+import { isOverdue } from "@/lib/invoices/status-visuals";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool } from "@/lib/assistant/tools/types";
 import type { InvoiceCardData } from "@/lib/assistant/cards";
@@ -39,8 +40,12 @@ export const getInvoiceTool: AssistantTool<Input> = {
       gross,
       paidAmount: Number(inv.paidAmount) || 0,
       currency: inv.currency,
-      status: inv.status,
-      lines: inv.lineItems.slice(0, INVOICE_CARD_LINES).map((l) => l.description),
+      // The stored status lags behind the due date; show what the invoice list shows.
+      status: isOverdue(inv) ? "overdue" : inv.status,
+      lines: inv.lineItems
+        .map((l) => l.description?.trim())
+        .filter((d): d is string => Boolean(d))
+        .slice(0, INVOICE_CARD_LINES),
       lineCount: inv.lineItems.length,
     };
     return {
