@@ -9,6 +9,7 @@
 import * as React from "react";
 import { PanelLeft, PanelRight, PanelRightClose, SquarePen, Sparkles, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { AiConsentCard } from "@/components/assistant/AiConsentCard";
 import { AssistantComposer } from "@/components/assistant/AssistantComposer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { ChatList, type ChatListItem } from "@/components/assistant/ChatList";
@@ -39,12 +40,14 @@ export type AssistantDialogProps = {
   onLogoUri: (id: string, uri: string) => void;
   /** Text from the top-bar field that looked like a secret: shown in the composer, never sent. */
   seedText?: string;
-  /** Changing it remounts the composer, so a prefill (openWith) lands even when the text repeats. */
+  /** Changing it gives a fresh composer, so a prefill (openWith) lands even when the text repeats. */
   composerKey?: number;
   /** Render as the docked side panel instead of the centred dialog. */
   docked?: boolean;
   /** Present only where docking is possible (>= 1280 px): the header's dock / undock button. */
   onToggleDock?: () => void;
+  /** Set while the person has not agreed to the AI data sharing: the dialog shows only the consent card. */
+  consent?: { onAgree: () => Promise<void> };
 };
 
 export function AssistantDialog({
@@ -64,6 +67,7 @@ export function AssistantDialog({
   composerKey,
   docked = false,
   onToggleDock,
+  consent,
 }: AssistantDialogProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
@@ -73,7 +77,7 @@ export function AssistantDialog({
     void assistant.send(text, attachment ? { attachment } : undefined);
   }
 
-  const composer = (
+  const composer = consent ? undefined : (
     <AssistantComposer
       key={composerKey}
       onSend={sendWithAttachment}
@@ -81,6 +85,7 @@ export function AssistantDialog({
       budgetExhausted={budgetExhausted}
       onSecureFormRequest={assistant.showSecureForm}
       seedText={seedText}
+      keepPrefix={`composer:${composerKey ?? 0}`}
       attach={{
         supported: logoPickerSupported,
         pick: pickLogoFile,
@@ -180,8 +185,8 @@ export function AssistantDialog({
       >
         {header}
         <Box className="relative min-h-0 flex-1">
-          {transcript}
-          {railOpen ? (
+          {consent ? <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} /> : transcript}
+          {railOpen && !consent ? (
             // A drawer over the panel: 440 px has no room for the list beside the chat.
             <Box testID="assistant-chat-rail" className="absolute inset-0 z-10 bg-surface">
               {rail}
@@ -206,6 +211,9 @@ export function AssistantDialog({
     >
       <Box className="min-h-0 flex-1">
         {header}
+        {consent ? (
+          <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} />
+        ) : (
         <Box className="min-h-0 flex-1 flex-row">
           {railOpen ? (
             <Box testID="assistant-chat-rail" className="w-[300px] border-r border-line phone:w-full phone:border-r-0">
@@ -214,6 +222,7 @@ export function AssistantDialog({
           ) : null}
           <Box className={`min-h-0 min-w-0 flex-1 ${railOpen ? "phone:hidden" : ""}`}>{transcript}</Box>
         </Box>
+        )}
       </Box>
     </Sheet>
   );

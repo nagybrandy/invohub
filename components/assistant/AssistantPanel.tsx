@@ -16,6 +16,7 @@ import { SourceCard } from "@/components/assistant/SourceCard";
 import { ThinkingRow } from "@/components/assistant/ThinkingRow";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
 import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { InvoiceFormCard } from "@/components/assistant/cards/InvoiceFormCard";
 import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
 import { LinkCard } from "@/components/assistant/cards/LinkCard";
@@ -69,7 +70,9 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
   const icons = useIconColors();
   const { messages, sending, error, send, retry, actions, confirm, cancel, forms = {}, submitForm } = assistant;
   const scrollRef = React.useRef<ScrollView>(null);
-  const [chosen, setChosen] = React.useState<Record<string, string>>({});
+  // Kept across a dock toggle, per chat (card keys are positions, so they repeat between chats).
+  const chat = assistant.conversationId ?? "new";
+  const [chosen, setChosen] = useKeptState<Record<string, string>>(`chat:${chat}:chosen`, {});
 
   const scrollToEnd = React.useCallback(() => scrollRef.current?.scrollToEnd?.({ animated: true }), []);
 
@@ -140,7 +143,9 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
         const state = forms[card.formId];
         return (
           <InvoiceFormCard
-            key={key}
+            // By formId: another chat's form at the same position must not reuse this one's edits.
+            key={`form-${card.formId}`}
+            keepPrefix={`chat:${chat}:form:${card.formId}`}
             card={card}
             mode={answered ? "answered" : isLatest ? "live" : "superseded"}
             submittedValues={submissions.get(card.formId)}
