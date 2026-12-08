@@ -62,15 +62,18 @@ const savedNavigator = g.navigator;
 // The harness mirrors AssistantHost: provider above a slot A (dialog) / slot B (dock).
 let setDocked!: (v: boolean) => void;
 let setOpen!: (v: boolean) => void;
+let setChat!: (v: string) => void;
 function Harness({ store }: { store: KeptStore }) {
   const [docked, d] = React.useState(false);
   const [open, o] = React.useState(true);
   setDocked = d;
   setOpen = o;
+  const [chat, c] = React.useState("a");
+  setChat = c;
   const composer = <AssistantComposer onSend={jest.fn()} sending={false} />;
   return (
     <KeptStateProvider store={store}>
-      <DictationProvider active={open}>
+      <DictationProvider active={open} sessionKey={chat}>
         {open && !docked ? <>{composer}</> : null}
         {open && docked ? <React.Fragment key="dock">{composer}</React.Fragment> : null}
       </DictationProvider>
@@ -183,5 +186,59 @@ describe("closing the assistant", () => {
     act(() => {
       r = TestRenderer.create(<React.Fragment />);
     });
+  });
+});
+
+describe("start races and conversation switches", () => {
+  const gum = () => (g.navigator as { mediaDevices: { getUserMedia: jest.Mock } }).mediaDevices.getUserMedia;
+
+  it("closing while the permission prompt is pending releases the mic and never records", async () => {
+    let grant!: (s: unknown) => void;
+    gum().mockReturnValueOnce(new Promise((res) => (grant = res)));
+    act(() => void byId("assistant-mic")[0].props.onPress());
+    act(() => setOpen(false));
+    await act(async () => {
+      grant({ getTracks: () => [track] });
+    });
+    await flush();
+    expect(track.stop).toHaveBeenCalled();
+    expect(FakeRecorder.instances).toHaveLength(0);
+    act(() => setOpen(true));
+    expect(byId("assistant-dictation-listening")).toHaveLength(0);
+  });
+
+  it("switching conversation ends the recording and delivers nothing to the other draft", async () => {
+    await startRecording();
+    act(() => setChat("b"));
+    await flush();
+    expect(FakeRecorder.instances[0].stopCalls).toBe(1);
+    expect(track.stop).toHaveBeenCalled();
+    expect(mockApiFetch).not.toHaveBeenCalled();
+    expect(byId("assistant-dictation-listening")).toHaveLength(0);
+    expect(byId("assistant-input")[0].props.value).toBe("");
+  });
+
+  it("switching conversation during transcription drops the transcript", async () => {
+    let resolve!: (v: { text: string }) => void;
+    mockApiFetch.mockReturnValueOnce(new Promise((res) => (resolve = res)));
+    await startRecording();
+    act(() => byId("assistant-mic")[0].props.onPress());
+    act(() => setChat("b"));
+    await act(async () => {
+      resolve({ text: "az A beszélgetésé" });
+    });
+    await flush();
+    expect(byId("assistant-input")[0].props.value).toBe("");
+  });
+
+  it("closing clears a denied banner", async () => {
+    gum().mockRejectedValueOnce(Object.assign(new Error("no"), { name: "NotAllowedError" }));
+    await act(async () => {
+      await byId("assistant-mic")[0].props.onPress();
+    });
+    expect(byId("assistant-dictation-notice").length).toBeGreaterThan(0);
+    act(() => setOpen(false));
+    act(() => setOpen(true));
+    expect(byId("assistant-dictation-notice")).toHaveLength(0);
   });
 });

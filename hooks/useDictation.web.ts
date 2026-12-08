@@ -212,20 +212,22 @@ export function useDictationController({ language, onText }: DictationOptions): 
 
     starting.current = true;
     setError(undefined);
+    const startEpoch = epoch.current;
     let stream: MediaStream;
     try {
       stream = await getUserMedia({ audio: true });
     } catch (err) {
-      starting.current = false;
-      if (!mounted.current) return;
+      if (epoch.current === startEpoch) starting.current = false;
+      if (!mounted.current || epoch.current !== startEpoch) return;
       if (DENIED.has((err as { name?: string })?.name ?? "")) {
         setState("denied");
         return;
       }
       return fail("failed");
     }
-    starting.current = false;
-    if (!mounted.current) {
+    if (epoch.current === startEpoch) starting.current = false;
+    // Unmounted, or cancelled (assistant closed / another chat) while the permission prompt was open.
+    if (!mounted.current || epoch.current !== startEpoch) {
       for (const track of stream.getTracks()) track.stop();
       return;
     }
@@ -291,6 +293,7 @@ export function useDictationController({ language, onText }: DictationOptions): 
   const stop = React.useCallback(() => end(false), [end]);
   const cancel = React.useCallback(() => {
     epoch.current += 1;
+    starting.current = false;
     if (!session.current && stateRef.current === "transcribing") setState("idle");
     end(true);
   }, [end]);

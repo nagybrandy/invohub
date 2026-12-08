@@ -5,12 +5,12 @@
 // the transcript goes through its kept draft; nothing is ever sent by itself.
 // Close behaviour: when `active` turns false (the assistant was really closed) the recording is
 // cancelled (recorder and mic tracks stopped) and an in-flight transcription's result is
-// discarded. Unmounting the provider (sign-out) releases the mic the same way.
+// discarded; a changed `sessionKey` (another conversation) ends it the same way. Unmounting the provider (sign-out) releases the mic the same way.
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { DictationSessionContext, useDictationController, type SharedDictation } from "@/hooks/useDictation.web";
 
-export function DictationProvider({ active, children }: { active: boolean; children: React.ReactNode }) {
+export function DictationProvider({ active, sessionKey, children }: { active: boolean; sessionKey?: string; children: React.ReactNode }) {
   const { i18n } = useTranslation();
   const listener = React.useRef<((text: string) => void) | null>(null);
   const pending = React.useRef<string[]>([]);
@@ -31,12 +31,23 @@ export function DictationProvider({ active, children }: { active: boolean; child
 
   const cancelRef = React.useRef(dictation.cancel);
   cancelRef.current = dictation.cancel;
+  const dismissRef = React.useRef(dictation.dismiss);
+  dismissRef.current = dictation.dismiss;
   React.useEffect(() => {
     if (!active) {
       pending.current = [];
       cancelRef.current();
+      dismissRef.current(); // no stale error / denied banner on reopen
     }
   }, [active]);
+  // Another conversation took the composer (new chat / open chat): end the dictation, deliver nothing.
+  const lastKey = React.useRef(sessionKey);
+  React.useEffect(() => {
+    if (lastKey.current === sessionKey) return;
+    lastKey.current = sessionKey;
+    pending.current = [];
+    cancelRef.current();
+  }, [sessionKey]);
 
   // Stable identity unless something the composer renders changed.
   const value = React.useMemo<SharedDictation>(
