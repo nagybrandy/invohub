@@ -3,7 +3,8 @@
 // NOTHING unless the server says the assistant is on for this user
 // (ASSISTANT_ENABLED + ASSISTANT_ALLOWED_ACCOUNTS: no placeholder, no reserved
 // height). It is an entry point only: the dialog itself is owned by AssistantHost
-// (shared with the top-bar field). Suggestion chips open a new chat with that question sent.
+// (shared with the top-bar field). The bar opens it by the resume rule (the running chat if its
+// last message is under 30 minutes old); a suggestion chip sends its question the same way.
 // Kept for now (owner decision 2026-12-05) alongside the top-bar entry.
 import * as React from "react";
 import { ArrowUp, Sparkles } from "lucide-react-native";
@@ -32,7 +33,7 @@ export function AssistantBar() {
         accessibilityRole="button"
         accessibilityLabel={t("assistant.barLabel")}
         testID="assistant-bar"
-        onPress={() => host.newChat()}
+        onPress={() => host.resume()}
         className={`h-[52px] w-full max-w-[720px] flex-row items-center gap-3 rounded-card border border-primary-line bg-surface pl-2.5 pr-2 shadow-card data-[hover=true]:border-primary ${FOCUS_RING}`}
       >
         <Box className="h-8 w-8 items-center justify-center rounded-full bg-primary-wash">

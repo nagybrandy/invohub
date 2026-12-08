@@ -10,7 +10,7 @@ import {
   createInvoiceFromPayload,
   type ExternalInvoiceInput,
 } from "@/lib/invoices/create-from-payload";
-import { BuyerAddressMissingError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { INVOICE_LIST_LIMIT, INVOICE_LIST_MAX_LIMIT } from "@/lib/invoices/constants";
 import { normalizeInvoiceListFilters } from "@/lib/invoices/list-query";
@@ -108,6 +108,9 @@ async function createInvoiceAndSideEffects(
     }
     if (e instanceof BuyerAddressMissingError) {
       return { status: 422, body: { error: e.message, code: e.code } };
+    }
+    if (e instanceof VatChoiceNotAllowedError) {
+      return { status: 422, body: vatChoiceErrorBody(e) };
     }
     if (e instanceof CompanyProfileIncompleteError) {
       return {

@@ -28,6 +28,7 @@ jest.mock("@/db", () => {
 
 import {
   canonicalJson,
+  claimContinue,
   claimPendingAction,
   computeContentHash,
   createPendingAction,
@@ -98,6 +99,14 @@ describe("store helpers", () => {
     expect(mockSet.mock.calls[0][0]).toMatchObject({ status: "executing" });
     mockRows.push([]); // second attempt: nothing left to claim
     expect(await claimPendingAction("p1", "acc-1", new Date())).toBe(false);
+  });
+
+  it("claimContinue moves confirmed -> continued once and returns the row; a second claim gets null", async () => {
+    mockRows.push([{ id: "p1", tool: "issue_invoice" }]);
+    expect(await claimContinue("p1", "acc-1", "c1", new Date())).toMatchObject({ id: "p1" });
+    expect(mockSet.mock.calls[0][0]).toEqual({ status: "continued" });
+    mockRows.push([]);
+    expect(await claimContinue("p1", "acc-1", "c1", new Date())).toBeNull();
   });
 
   it("setPendingStatus records the status and resolution time", async () => {

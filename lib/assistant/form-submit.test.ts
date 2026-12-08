@@ -38,7 +38,7 @@ const values: InvoiceFormValues = {
   partner: { mode: "saved", clientId: "c1", name: "Nagy Bendegúz" },
   lineItems: [
     { description: " Könyvelés ", quantity: 2, unit: "óra", unitPrice: 10000, vat: "27" },
-    { description: "Ügyintézés", quantity: 1, unit: "", unitPrice: 5000, vat: "AAM" },
+    { description: "Ügyintézés", quantity: 1, unit: "", unitPrice: 5000, vat: "TAM", tamActivity: "education" },
   ],
   issueDate: "2026-12-07",
   dueDate: "2026-12-15",
@@ -80,7 +80,14 @@ describe("submitInvoiceForm", () => {
     expect(body).toMatchObject({ status: "draft", documentType: "invoice", clientName: "Nagy Bendegúz", clientZipCode: "2100", clientId: "c1", issueDate: "2026-12-07", dueDate: "2026-12-15", currency: "HUF", paymentMethod: "transfer" });
     expect(body.lineItems).toEqual([
       { description: "Könyvelés", quantity: 2, unitPrice: 10000, vatRate: 27, vatCategory: "normal", unit: "óra" },
-      { description: "Ügyintézés", quantity: 1, unitPrice: 5000, vatRate: 0, vatCategory: "AAM" },
+      {
+        description: "Ügyintézés",
+        quantity: 1,
+        unitPrice: 5000,
+        vatRate: 0,
+        vatCategory: "TAM",
+        vatExemptionReason: "Tárgyi adómentes – Áfa tv. 85. § (1) i) (oktatás, képzés)",
+      },
     ]);
     // Nothing that could number, send or report anything.
     for (const k of ["submitToNav", "sendEmail", "emailTo", "invoiceNumber"]) expect(body).not.toHaveProperty(k);
@@ -97,7 +104,7 @@ describe("submitInvoiceForm", () => {
 
   it("stores the submission and the result, so the model and a reload both see them, and audits it", async () => {
     await submitInvoiceForm({ ...scope, formId: "form-1", values });
-    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "conv-1", formId: "form-1", ui: { formSubmit: { formId: "form-1", values } } }));
+    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "conv-1", formId: "form-1", ui: { formSubmit: { formId: "form-1", values, draftId: expect.any(String) } } }));
     expect(mockComplete).toHaveBeenCalledWith("form-1", "inv-9");
     expect(mockClaim.mock.calls[0][0].content).toMatch(/^\[form invoiceDraft submitted\]/);
     const [conv, messages, , ui] = mockAppend.mock.calls[0];
@@ -131,6 +138,7 @@ describe("submitInvoiceForm", () => {
 
   it("releases the claim when the draft could not be created, so the user can retry", async () => {
     mockCreate.mockRejectedValue(new Error("boom"));
+    mockGetInvoice.mockResolvedValue(null);
     await expect(submitInvoiceForm({ ...scope, formId: "form-1", values })).rejects.toThrow("boom");
     expect(mockRelease).toHaveBeenCalledWith("form-1");
     expect(mockAppend).not.toHaveBeenCalled();
@@ -170,12 +178,30 @@ describe("submitInvoiceForm", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it("refuses reverse charge for a saved partner without a tax number (checked on the server's record)", async () => {
+    const v: InvoiceFormValues = { ...values, lineItems: [{ ...values.lineItems[0], vat: "FAD" }] };
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values: v });
+    expect(out).toMatchObject({ ok: false, code: "invalid", errors: [{ path: "lineItems[0].vat", code: "reverseChargeNeedsTaxNumber" }] });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows reverse charge for a saved partner whose record has a tax number", async () => {
+    mockGetClient.mockResolvedValue({ id: "c1", name: "Minta Kft", taxNumber: "12345678-2-42", zipCode: "2100", city: "Gödöllő", address: "Fő u. 1", country: "HU" });
+    const v: InvoiceFormValues = { ...values, lineItems: [{ ...values.lineItems[0], vat: "FAD" }] };
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values: v });
+    expect(out).toMatchObject({ ok: true });
+    expect(mockCreate.mock.calls[0][1].lineItems[0]).toMatchObject({ vatRate: 0, vatCategory: "FAD" });
+  });
+
   it("locks a VAT-exempt company to AAM on the server, whatever the client sent", async () => {
     mockGetCompany.mockResolvedValue({ vatExempt: true });
     const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
     expect(out).toMatchObject({ ok: false, code: "invalid" });
     if (out.ok || out.code !== "invalid") throw new Error();
-    expect(out.errors).toEqual([{ path: "lineItems[0].vat", code: "notAllowed" }]);
+    expect(out.errors).toEqual([
+      { path: "lineItems[0].vat", code: "notAllowed" },
+      { path: "lineItems[1].vat", code: "notAllowed" },
+    ]);
   });
 
   it("a draft card belonging to ANOTHER form in the chat is never returned for this one", async () => {
@@ -201,6 +227,69 @@ describe("submitInvoiceForm", () => {
     expect(out).toMatchObject({ ok: true, duplicate: false });
     expect(mockClaim).toHaveBeenCalled();
     expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("crash after the draft was saved: a STALE claim whose planned draft exists returns that draft, creates nothing", async () => {
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "inv-9" } } },
+      ]),
+    );
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockGetInvoice).toHaveBeenCalledWith("acc-1", "inv-9");
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(mockComplete).toHaveBeenCalledWith("form-1", "inv-9");
+    expect(mockAppend).toHaveBeenCalledTimes(1);
+  });
+
+  it("crash before the draft was saved: the re-claim keeps the planned id, so a late original upserts the same row", async () => {
+    mockGetInvoice.mockResolvedValue(null);
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "planned-7" } } },
+      ]),
+    );
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: false });
+    expect(mockClaim.mock.calls[0][0].ui.formSubmit.draftId).toBe("planned-7");
+    expect(mockCreate.mock.calls[0][2]).toEqual({ id: "planned-7" });
+  });
+
+  it("a new create plans the draft id on the claim and creates with that id", async () => {
+    await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    const planned = mockClaim.mock.calls[0][0].ui.formSubmit.draftId;
+    expect(typeof planned).toBe("string");
+    expect(mockCreate.mock.calls[0][2]).toEqual({ id: planned });
+  });
+
+  it("a create that loses a race on the planned id returns the winner's draft and keeps the claim", async () => {
+    mockCreate.mockRejectedValue(new Error("duplicate key value violates unique constraint"));
+    mockGetInvoice.mockResolvedValue({ ...saved });
+    const out = await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(out).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockRelease).not.toHaveBeenCalled();
+  });
+
+  it("the stale pre-check survives a failing claim completion", async () => {
+    mockComplete.mockRejectedValue(new Error("db down"));
+    mockGetConversation.mockResolvedValue(
+      conversationWith([
+        { role: "assistant", ui: { cards: [formCard()] } },
+        { role: "user", createdAt: new Date(Date.now() - 3 * 60_000), ui: { formSubmit: { formId: "form-1", values, draftId: "inv-9" } } },
+      ]),
+    );
+    expect(await submitInvoiceForm({ ...scope, formId: "form-1", values })).toMatchObject({ ok: true, duplicate: true, invoiceId: "inv-9" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("update mode plans no draft id", async () => {
+    mockGetConversation.mockResolvedValue(withForm(formCard({ mode: "update", draftId: "inv-9" })));
+    await submitInvoiceForm({ ...scope, formId: "form-1", values });
+    expect(mockClaim.mock.calls[0][0].ui.formSubmit).not.toHaveProperty("draftId");
   });
 
   it("a FRESH unfinished claim stays in progress", async () => {

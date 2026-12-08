@@ -220,6 +220,12 @@ export default {
       failed: "Could not save. Please try again.",
     },
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
+    launcher: {
+      dock: "Dock to the side",
+      undock: "Undock from the side",
+      inProgress: "Conversation in progress",
+      resumeLabel: "Continue the conversation: {{title}}",
+    },
     topbar: {
       placeholder: "Ask or request something…",
       label: "Ask the assistant",
@@ -279,6 +285,25 @@ export default {
         preview_invoice_look: "preview",
         get_billing_defaults: "billing defaults",
         get_company_settings: "company settings",
+      },
+    },
+    dictation: {
+      start: "Dictate",
+      stop: "Stop recording",
+      cancel: "Discard recording",
+      dismiss: "Dismiss notice",
+      listening: "Listening…",
+      transcribing: "Transcribing…",
+      ready: "The dictated text is in the message box. Check it, then send.",
+      privacy: "Your voice is sent to OpenAI for transcription. InvoHub does not store it.",
+      denied: "No microphone access. Allow it in your browser, or type your message.",
+      errors: {
+        failed: "Transcription failed. Try again, or type your message.",
+        tooShort: "The recording was too short. Try again.",
+        noSpeech: "We did not hear any speech. Try again.",
+        rateLimited: "Too many dictations in a short time. Wait a moment, or type your message.",
+        budget: "Today's assistant limit is used up. Type your message, or try again tomorrow.",
+        unavailable: "Dictation is not available right now. Type your message.",
       },
     },
     attach: {
@@ -399,7 +424,9 @@ export default {
         unit: "Unit",
         unitPrice: "Net unit price",
         vat: "VAT",
+        tamActivity: "Exempt activity",
       },
+      tamActivity: { health: "TAM — health care (VAT Act 85. § (1) b))", education: "TAM — education, training (VAT Act 85. § (1) i))", sport: "TAM — sports services (VAT Act 85. § (1) m))", realEstateRental: "TAM — property rental (VAT Act 86. § (1) l))" },
       vat: { "27": "27%", "18": "18%", "5": "5%", "0": "0%", AAM: "AAM (VAT-exempt)", TAM: "TAM (exempt by nature)", FAD: "Reverse charge" },
       vatLocked: "A VAT-exempt company can only use AAM.",
       issueDate: "Issue date",
@@ -435,6 +462,7 @@ export default {
         mustBePositive: "Enter a number above zero.",
         negative: "Cannot be negative.",
         notAllowed: "This value is not allowed.",
+        reverseChargeNeedsTaxNumber: "Reverse charge is only available for a buyer with a Hungarian tax number.",
         beforeIssue: "The due date cannot be before the issue date.",
         notFound: "This partner was not found.",
         notDraft: "This document is no longer a draft.",
@@ -572,6 +600,26 @@ export default {
     secret: {
       blocked: "That looks like a password or a key, so it was not sent. Use the secure form instead.",
       openForm: "Open the secure form",
+    },
+    results: {
+      list: {
+        title: "Invoices",
+        shown: "{{shown}} of {{total}}",
+        noNumber: "Draft",
+        due: "due {{date}}",
+        rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Open",
+        all: "Open all invoices",
+      },
+      unpaid: {
+        title: "Outstanding",
+        outstanding: "Total outstanding",
+        overdue: "Of which overdue",
+        overdueCount_one: "{{count}} overdue invoice",
+        overdueCount_other: "{{count}} overdue invoices",
+        oldest_one: "The oldest is {{count}} day overdue",
+        oldest_other: "The oldest is {{count}} days overdue",
+        noneOverdue: "Nothing is overdue.",
+      },
     },
     draft: {
       type: {
@@ -1070,6 +1118,10 @@ export default {
       saveFailed: "Failed to save.",
       clientRequired: "Client name is required.",
       lineItemRequired: "Add at least one line item.",
+      vatReverseChargeNeedsTaxNumber: "Reverse charge is only available for a buyer with a Hungarian tax number. Enter the buyer's Hungarian tax number or choose another VAT treatment.",
+      vatAamNotExempt: "AAM is only available to a subjectively VAT-exempt company. Choose a VAT rate or another treatment.",
+      vatChoiceNotAllowed: "A line's VAT treatment does not fit the seller or buyer (AAM, reverse charge or exempt activity). Fix the line and try again.",
+      vatTamNeedsActivity: "Choose the exempt activity of a TAM line so the invoice cites its legal reference.",
       clientEmailRequired: "Add the partner email address to send the document.",
       navSubmitFailed: "The invoice was saved, but the NAV submission failed.",
       navSubmitFailedWithReason:
@@ -1204,6 +1256,7 @@ export default {
       reasonPlaceholder: "Leave blank to use the standard NAV wording",
       exemptNotice: "Alanyi adómentes",
       reverseChargeNotice: "Fordított adózás",
+      tamActivity: { health: "TAM — health care (VAT Act 85. § (1) b))", education: "TAM — education, training (VAT Act 85. § (1) i))", sport: "TAM — sports services (VAT Act 85. § (1) m))", realEstateRental: "TAM — property rental (VAT Act 86. § (1) l))" },
     },
     lineItemEditor: {
       unitPriceMode: "Enter unit price as:",

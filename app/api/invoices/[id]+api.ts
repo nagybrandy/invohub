@@ -10,7 +10,7 @@ import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
-import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import {
   CompanyProfileIncompleteError,
@@ -152,6 +152,9 @@ export async function PATCH(
         },
         422
       );
+    }
+    if (error instanceof VatChoiceNotAllowedError) {
+      return jsonResponse(vatChoiceErrorBody(error), 422);
     }
     if (error instanceof FulfillmentDateRequiredError) {
       // A recurring-origin draft needs a teljesítés date the user entered.

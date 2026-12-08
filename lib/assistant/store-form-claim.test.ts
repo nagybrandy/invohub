@@ -51,7 +51,7 @@ describe("claimFormSubmission", () => {
 });
 
 describe("releaseFormSubmission / completeFormSubmission", () => {
-  it("release deletes the claim row", async () => {
+  it("release deletes the claim row (only while unfinished)", async () => {
     await releaseFormSubmission("f1");
     expect(mockCalls).toEqual(["delete"]);
   });

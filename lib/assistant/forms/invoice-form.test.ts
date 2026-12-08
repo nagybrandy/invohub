@@ -48,11 +48,52 @@ describe("vat options and mapping", () => {
     expect(vatCodeToLine("AAM")).toEqual({ vatRate: 0, vatCategory: "AAM" });
     expect(vatCodeToLine("FAD")).toEqual({ vatRate: 0, vatCategory: "FAD" });
   });
+  it("offers AAM only to a VAT-exempt company (owner rule, 2026-12-07)", () => {
+    expect(ctx.vat).toEqual(["27", "18", "5", "0", "TAM", "FAD"]);
+    expect(codes(values({ lineItems: [{ ...row, vat: "AAM" }] }))).toContain("lineItems[0].vat:notAllowed");
+  });
+  it("maps TAM with its activity to the legal-reference reason", () => {
+    expect(vatCodeToLine("TAM", "education")).toEqual({
+      vatRate: 0,
+      vatCategory: "TAM",
+      vatExemptionReason: "Tárgyi adómentes – Áfa tv. 85. § (1) i) (oktatás, képzés)",
+    });
+  });
   it("locks the options to AAM for a VAT-exempt company", () => {
     const locked = invoiceFormContext({ vatExempt: true });
     expect(locked.vat).toEqual(["AAM"]);
     expect(locked.vatLocked).toBe("AAM");
     expect(codes(values({ lineItems: [{ ...row, vat: "27" }] }), locked)).toContain("lineItems[0].vat:notAllowed");
+  });
+});
+
+describe("VAT choices that depend on the buyer and the activity", () => {
+  const company = { mode: "new" as const, clientType: "company" as const, name: "Minta Kft", taxNumber: "12345678-2-42", country: "HU" };
+  const person = { mode: "new" as const, clientType: "private" as const, name: "Kiss Anna", zipCode: "1111", city: "Budapest", address: "Fő u. 1", country: "HU" };
+  it("refuses reverse charge for a new private buyer", () => {
+    expect(codes(values({ partner: person, lineItems: [{ ...row, vat: "FAD" }] }))).toContain(
+      "lineItems[0].vat:reverseChargeNeedsTaxNumber"
+    );
+  });
+  it("refuses reverse charge for a foreign company with only an EU VAT number (not domestic reverse charge)", () => {
+    const eu = { mode: "new" as const, clientType: "company" as const, name: "Muster GmbH", euVatNumber: "DE123456789", country: "DE" };
+    expect(codes(values({ partner: eu, lineItems: [{ ...row, vat: "FAD" }] }))).toContain("lineItems[0].vat:reverseChargeNeedsTaxNumber");
+  });
+  it("accepts reverse charge for a new company buyer with a tax number", () => {
+    expect(codes(values({ partner: company, lineItems: [{ ...row, vat: "FAD" }] }))).toEqual([]);
+  });
+  it("leaves a saved buyer's tax number to the server unless told", () => {
+    expect(codes(values({ lineItems: [{ ...row, vat: "FAD" }] }))).toEqual([]);
+    expect(
+      validateInvoiceForm(values({ lineItems: [{ ...row, vat: "FAD" }] }), ctx, { buyerHasTaxNumber: false }).map((e) => e.code)
+    ).toEqual(["reverseChargeNeedsTaxNumber"]);
+  });
+  it("asks for the activity of a TAM line", () => {
+    expect(codes(values({ lineItems: [{ ...row, vat: "TAM" }] }))).toContain("lineItems[0].tamActivity:required");
+    expect(codes(values({ lineItems: [{ ...row, vat: "TAM", tamActivity: "nope" as never }] }))).toContain(
+      "lineItems[0].tamActivity:required"
+    );
+    expect(codes(values({ lineItems: [{ ...row, vat: "TAM", tamActivity: "sport" }] }))).toEqual([]);
   });
 });
 
@@ -139,6 +180,8 @@ describe("strictParseInvoiceFormValues", () => {
     expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, vatCategory: "AAM" } as never] })).ok).toBe(false);
     expect(strictParseInvoiceFormValues(values({ partner: { mode: "saved", clientId: "c1", name: "x", userId: "v" } as never })).ok).toBe(false);
     expect(strictParseInvoiceFormValues(null).ok).toBe(false);
+    expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, vat: "TAM", tamActivity: "education" }] })).ok).toBe(true);
+    expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, vat: "TAM", tamActivity: 5 as never }] })).ok).toBe(false);
     const long = (n: number) => "x".repeat(n);
     expect(strictParseInvoiceFormValues(values({ lineItems: [{ ...row, description: long(1001) }] })).ok).toBe(false);
     expect(strictParseInvoiceFormValues(values({ partner: { mode: "saved", clientId: long(101), name: "x" } })).ok).toBe(false);

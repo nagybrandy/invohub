@@ -1,8 +1,11 @@
+/** @jest-environment jsdom */
 // The shared assistant: entry points call into the host; the dialog it renders keeps the old
 // structure (560 wide, own header, pinned composer), a chat list rail, and deletes are real.
+// Slice 4: the resume rule, openWith prefill, Cmd/Ctrl+K and the docked side panel.
 import TestRenderer, { act } from "react-test-renderer";
 import * as React from "react";
-import { AssistantHostProvider, useAssistantHost, type AssistantHostApi } from "@/components/assistant/AssistantHost";
+import { AssistantDialog } from "@/components/assistant/AssistantDialog";
+import { AssistantDockSlot, AssistantHostProvider, useAssistantHost, type AssistantHostApi } from "@/components/assistant/AssistantHost";
 
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "hu" } }) }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
@@ -51,6 +54,8 @@ const mockSend = jest.fn();
 const mockOpen = jest.fn();
 let mockError: string | null = null;
 let mockConversationId: string | undefined;
+let mockMessages: { role: string; content: string }[] = [];
+let mockSending = false;
 let mockOnSaved: ((i: { conversationId: string }) => void) | undefined;
 jest.mock("@/hooks/useAssistant", () => ({
   useAssistantAvailable: () => mockAvailable,
@@ -58,8 +63,8 @@ jest.mock("@/hooks/useAssistant", () => ({
   useAssistant: (opts?: { onSaved?: (i: { conversationId: string }) => void }) => {
     mockOnSaved = opts?.onSaved;
     return {
-      messages: [],
-      sending: false,
+      messages: mockMessages,
+      sending: mockSending,
       error: mockError,
       send: mockSend,
       retry: jest.fn(),
@@ -93,17 +98,29 @@ function Probe() {
   return null;
 }
 const mounted: TestRenderer.ReactTestRenderer[] = [];
-function render() {
+function tree(width?: number) {
+  return (
+    <AssistantHostProvider viewportWidthForTest={width}>
+      <AssistantDockSlot />
+      <Probe />
+    </AssistantHostProvider>
+  );
+}
+function render(width?: number) {
   let r!: TestRenderer.ReactTestRenderer;
   act(() => {
-    r = TestRenderer.create(
-      <AssistantHostProvider>
-        <Probe />
-      </AssistantHostProvider>,
-    );
+    r = TestRenderer.create(tree(width));
   });
   mounted.push(r);
   return r;
+}
+function rerender(r: TestRenderer.ReactTestRenderer, width?: number) {
+  act(() => r.update(tree(width)));
+}
+function pressKey(init: KeyboardEventInit) {
+  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  act(() => void window.dispatchEvent(e));
+  return e;
 }
 afterEach(() => act(() => void mounted.splice(0).forEach((m) => m.unmount())));
 beforeEach(() => {
@@ -112,7 +129,12 @@ beforeEach(() => {
   mockConsented = true;
   mockError = null;
   mockConversationId = undefined;
+  mockMessages = [];
+  mockSending = false;
   sheetProps = {};
+  sessionStorage.clear();
+  localStorage.clear();
+  document.body.innerHTML = "";
   mockList = [
     { id: "c1", title: "Egy", updatedAt: new Date() },
     { id: "c2", title: "Kettő", updatedAt: new Date() },
@@ -250,6 +272,318 @@ describe("AssistantHostProvider", () => {
       const r = render();
       act(() => host!.newChat());
       expect(byId(r, "assistant-input")[0].props.editable).toBe(false);
+    });
+  });
+
+  describe("resume rule (slice 4)", () => {
+    it("resume() with nothing running starts an empty new chat", () => {
+      const r = render();
+      act(() => host!.resume());
+      expect(mockReset).toHaveBeenCalled();
+      expect(mockOpen).not.toHaveBeenCalled();
+      expect(panels(r).length).toBeGreaterThan(0);
+    });
+
+    it("resume() reopens the running chat when its last message is recent", () => {
+      mockConversationId = "c9";
+      const r = render();
+      // The user sends: that is activity.
+      mockMessages = [{ role: "user", content: "szia" }];
+      mockSending = true;
+      rerender(r);
+      mockSending = false;
+      mockMessages = [...mockMessages, { role: "assistant", content: "szia!" }];
+      rerender(r);
+      mockReset.mockClear();
+      act(() => host!.resume());
+      expect(mockReset).not.toHaveBeenCalled();
+      expect(mockOpen).not.toHaveBeenCalled();
+      expect(panels(r).length).toBeGreaterThan(0);
+      expect(host!.current).toEqual({ title: undefined });
+    });
+
+    it("resume() starts a new chat when the running chat went quiet 30 minutes ago", () => {
+      jest.useFakeTimers({ now: Date.parse("2026-12-07T12:00:00Z") });
+      try {
+        mockConversationId = "c9";
+        const r = render();
+        mockMessages = [{ role: "user", content: "szia" }];
+        mockSending = true;
+        rerender(r);
+        mockSending = false;
+        rerender(r);
+        expect(host!.current).not.toBeNull();
+        // The pill drops its "in progress" state by itself when the window passes.
+        act(() => void jest.advanceTimersByTime(31 * 60_000));
+        mockReset.mockClear();
+        expect(host!.current).toBeNull();
+        act(() => host!.resume());
+        expect(mockReset).toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("a chat opened from the list counts as running only if it was updated in the last 30 minutes", () => {
+      mockList = [
+        { id: "fresh", title: "Friss", updatedAt: new Date(Date.now() - 5 * 60_000) },
+        { id: "old", title: "Régi", updatedAt: new Date(Date.now() - 3 * 60 * 60_000) },
+      ];
+      mockMessages = [{ role: "user", content: "x" }];
+      mockConversationId = "old";
+      const r = render();
+      expect(host!.current).toBeNull();
+      mockConversationId = "fresh";
+      rerender(r);
+      expect(host!.current).toEqual({ title: "Friss" });
+    });
+
+    it("after a reload (web) resume() reopens the chat remembered in sessionStorage if it is recent", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      render();
+      expect(host!.current).toEqual({ title: "Kettő" });
+      act(() => host!.resume());
+      expect(mockOpen).toHaveBeenCalledWith("c2");
+      expect(mockReset).not.toHaveBeenCalled();
+    });
+
+    it("ignores a remembered chat older than 30 minutes", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 31 * 60_000 }));
+      render();
+      act(() => host!.resume());
+      expect(mockOpen).not.toHaveBeenCalled();
+      expect(mockReset).toHaveBeenCalled();
+    });
+
+    it("remembers the running chat in sessionStorage after activity, and forgets it on a new chat", () => {
+      mockConversationId = "c9";
+      const r = render();
+      mockMessages = [{ role: "user", content: "szia" }];
+      mockSending = true;
+      rerender(r);
+      expect(JSON.parse(sessionStorage.getItem("invohub.assistant.current")!).id).toBe("c9");
+      act(() => host!.newChat());
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+    });
+
+    it("ask(text) sends into the running chat instead of starting a new one", () => {
+      mockConversationId = "c9";
+      const r = render();
+      mockMessages = [{ role: "user", content: "szia" }];
+      mockSending = true;
+      rerender(r);
+      mockSending = false;
+      rerender(r);
+      mockReset.mockClear();
+      act(() => host!.ask("és a múlt hónap?"));
+      expect(mockReset).not.toHaveBeenCalled();
+      expect(mockSend).toHaveBeenCalledWith("és a múlt hónap?");
+    });
+
+    it("ask(text) after a reload opens the remembered chat first, then sends", async () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      mockOpen.mockResolvedValueOnce(undefined);
+      render();
+      await act(async () => host!.ask("folytasd"));
+      expect(mockOpen).toHaveBeenCalledWith("c2");
+      expect(mockSend).toHaveBeenCalledWith("folytasd");
+      expect(mockReset).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("review fixes", () => {
+    function runningChat(r: TestRenderer.ReactTestRenderer) {
+      mockMessages = [{ role: "user", content: "szia" }];
+      mockSending = true;
+      rerender(r);
+    }
+
+    it("ask(text) while an answer is still on its way does not send a second request: the text waits in the composer", () => {
+      mockConversationId = "c9";
+      const r = render();
+      runningChat(r); // still sending
+      act(() => host!.ask("és még?"));
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(byId(r, "assistant-input")[0].props.value).toBe("és még?");
+    });
+
+    it("a remembered chat that is no longer in the saved list is not resumed", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "deleted", at: Date.now() - 60_000 }));
+      render();
+      expect(host!.current).toBeNull();
+      act(() => host!.resume());
+      expect(mockOpen).not.toHaveBeenCalled();
+      expect(mockReset).toHaveBeenCalled();
+    });
+
+    it("deleting the running chat forgets it", async () => {
+      mockConversationId = "c1";
+      const r = render();
+      runningChat(r);
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeTruthy();
+      act(() => host!.resume());
+      const dialog = r.root.findByType(AssistantDialog);
+      await act(async () => dialog.props.onDelete("c1"));
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+    });
+
+    it("a chat that the server says is gone is forgotten", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      const r = render();
+      mockError = "conversation_gone";
+      rerender(r);
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+      expect(host!.current).toBeNull();
+    });
+
+    it("askSecret also forgets the previous running chat", () => {
+      sessionStorage.setItem("invohub.assistant.current", JSON.stringify({ id: "c2", at: Date.now() - 60_000 }));
+      render();
+      act(() => host!.askSecret("jelszavam: hunter2hunter2"));
+      expect(host!.current).toBeNull();
+      expect(sessionStorage.getItem("invohub.assistant.current")).toBeNull();
+    });
+
+    it("openWith with secret-looking text shows the secret warning and sends nothing", () => {
+      const r = render();
+      act(() => host!.openWith({ prompt: "jelszavam: hunter2hunter2" }));
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(byId(r, "assistant-secret-blocked").length).toBeGreaterThan(0);
+    });
+
+    it("Cmd/Ctrl+K does not close the assistant from under another dialog opened on top of it", () => {
+      const r = render();
+      act(() => host!.newChat());
+      for (let i = 0; i < 2; i++) {
+        const el = document.createElement("div");
+        el.setAttribute("aria-modal", "true");
+        document.body.appendChild(el);
+      }
+      pressKey({ key: "k", metaKey: true });
+      expect(panels(r).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("openWith (prefill, never sends)", () => {
+    it("opens an empty new chat with the prompt in the composer and sends nothing", () => {
+      const r = render();
+      act(() => host!.openWith({ prompt: "Hogyan kapcsolom be a NAV-ot?" }));
+      expect(mockReset).toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(byId(r, "assistant-input")[0].props.value).toBe("Hogyan kapcsolom be a NAV-ot?");
+    });
+
+    it("the same prompt twice fills the composer again (after the user cleared it)", () => {
+      const r = render();
+      act(() => host!.openWith({ prompt: "Kérdés" }));
+      act(() => byId(r, "assistant-input")[0].props.onChangeText(""));
+      expect(byId(r, "assistant-input")[0].props.value).toBe("");
+      act(() => host!.openWith({ prompt: "Kérdés" }));
+      expect(byId(r, "assistant-input")[0].props.value).toBe("Kérdés");
+    });
+
+    it("ignores a blank prompt beyond opening the chat", () => {
+      const r = render();
+      act(() => host!.openWith({ prompt: "   " }));
+      expect(byId(r, "assistant-input")[0].props.value).toBe("");
+    });
+  });
+
+  describe("Cmd/Ctrl+K", () => {
+    it("opens the dialog (resume rule) and pressing it again closes it", () => {
+      const r = render();
+      const e = pressKey({ key: "k", metaKey: true });
+      expect(e.defaultPrevented).toBe(true);
+      expect(panels(r).length).toBeGreaterThan(0);
+      pressKey({ key: "k", ctrlKey: true });
+      expect(panels(r)).toHaveLength(0);
+    });
+
+    it("does nothing while another modal dialog is open", () => {
+      const r = render();
+      const other = document.createElement("div");
+      other.setAttribute("aria-modal", "true");
+      document.body.appendChild(other);
+      const e = pressKey({ key: "k", metaKey: true });
+      expect(e.defaultPrevented).toBe(false);
+      expect(panels(r)).toHaveLength(0);
+    });
+
+    it("ignores plain K and other modifiers", () => {
+      const r = render();
+      pressKey({ key: "k" });
+      pressKey({ key: "k", metaKey: true, shiftKey: true });
+      expect(panels(r)).toHaveLength(0);
+    });
+
+    it("does nothing when the assistant is off", () => {
+      mockAvailable = false;
+      const r = render();
+      const e = pressKey({ key: "k", metaKey: true });
+      expect(e.defaultPrevented).toBe(false);
+      expect(panels(r)).toHaveLength(0);
+    });
+  });
+
+  describe("docked side panel", () => {
+    const docks = (r: TestRenderer.ReactTestRenderer) => r.root.findAll((n) => typeof n.type === "string" && n.props.testID === "assistant-dock");
+
+    it("offers no dock button under 1280 px", () => {
+      const r = render(1279);
+      act(() => host!.newChat());
+      expect(byId(r, "assistant-dock-toggle")).toHaveLength(0);
+    });
+
+    it("from 1280 px the dock button turns the dialog into the side panel and remembers it", () => {
+      const r = render(1440);
+      act(() => host!.newChat());
+      expect(docks(r)).toHaveLength(0);
+      sheetProps = {};
+      act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
+      expect(localStorage.getItem("invohub.assistant.dock")).toBe("1");
+      // No centred dialog any more (the Sheet is not rendered at all).
+      expect(sheetProps.open).toBeUndefined();
+      expect(docks(r)).toHaveLength(1);
+      expect(docks(r)[0].props.role).toBe("complementary");
+      expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
+    });
+
+    it("starts docked when the preference says so, and undocking brings the dialog back", () => {
+      localStorage.setItem("invohub.assistant.dock", "1");
+      const r = render(1440);
+      act(() => host!.newChat());
+      expect(docks(r)).toHaveLength(1);
+      act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
+      expect(localStorage.getItem("invohub.assistant.dock")).toBe("0");
+      expect(docks(r)).toHaveLength(0);
+      expect(sheetProps.open).toBe(true);
+    });
+
+    it("falls back to the dialog when the window gets narrower than 1280 px", () => {
+      localStorage.setItem("invohub.assistant.dock", "1");
+      const r = render(1440);
+      act(() => host!.newChat());
+      rerender(r, 1100);
+      expect(docks(r)).toHaveLength(0);
+      expect(sheetProps.open).toBe(true);
+    });
+
+    it("renders nothing in the slot while closed", () => {
+      localStorage.setItem("invohub.assistant.dock", "1");
+      const r = render(1440);
+      expect(docks(r)).toHaveLength(0);
+      act(() => host!.newChat());
+      act(() => byId(r, "assistant-close")[0].props.onPress());
+      expect(docks(r)).toHaveLength(0);
+    });
+
+    it("Cmd/Ctrl+K toggles the docked panel too", () => {
+      localStorage.setItem("invohub.assistant.dock", "1");
+      const r = render(1440);
+      pressKey({ key: "k", metaKey: true });
+      expect(docks(r)).toHaveLength(1);
+      pressKey({ key: "k", metaKey: true });
+      expect(docks(r)).toHaveLength(0);
     });
   });
 });

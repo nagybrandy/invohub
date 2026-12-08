@@ -1,4 +1,4 @@
-import { isAssistantEnabledFor, assistantFlagOn } from "@/lib/assistant/config";
+import { isAssistantEnabledFor, assistantFlagOn, assistantSttRateLimitPerMinute } from "@/lib/assistant/config";
 
 const who = { accountId: "acc-1", actorId: "actor-1", email: "Owner@Example.com" };
 
@@ -34,5 +34,13 @@ describe("assistant kill switch + allow-list", () => {
       isAssistantEnabledFor({ accountId: "z" }, { ASSISTANT_ENABLED: "true", ASSISTANT_ALLOWED_ACCOUNTS: "*" }),
     ).toBe(true);
     expect(isAssistantEnabledFor({ accountId: "z" }, { ASSISTANT_ALLOWED_ACCOUNTS: "*" })).toBe(false);
+  });
+});
+
+describe("dictation rate limit", () => {
+  it("defaults to 6 per minute and can be overridden", () => {
+    expect(assistantSttRateLimitPerMinute({})).toBe(6);
+    expect(assistantSttRateLimitPerMinute({ ASSISTANT_STT_RATE_LIMIT_PER_MINUTE: "3" })).toBe(3);
+    expect(assistantSttRateLimitPerMinute({ ASSISTANT_STT_RATE_LIMIT_PER_MINUTE: "nope" })).toBe(6);
   });
 });
