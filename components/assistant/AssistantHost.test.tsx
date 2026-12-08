@@ -5,6 +5,7 @@
 import TestRenderer, { act } from "react-test-renderer";
 import * as React from "react";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
+import { invoiceFormContext } from "@/lib/assistant/forms/invoice-form";
 import { AssistantDockSlot, AssistantHostProvider, useAssistantHost, type AssistantHostApi } from "@/components/assistant/AssistantHost";
 
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "hu" } }) }));
@@ -52,7 +53,7 @@ const mockSend = jest.fn();
 const mockOpen = jest.fn();
 let mockError: string | null = null;
 let mockConversationId: string | undefined;
-let mockMessages: { role: string; content: string }[] = [];
+let mockMessages: { role: string; content: string; cards?: unknown[] }[] = [];
 let mockSending = false;
 let mockOnSaved: ((i: { conversationId: string }) => void) | undefined;
 jest.mock("@/hooks/useAssistant", () => ({
@@ -552,6 +553,108 @@ describe("AssistantHostProvider", () => {
       act(() => host!.newChat());
       act(() => byId(r, "assistant-close")[0].props.onPress());
       expect(docks(r)).toHaveLength(0);
+    });
+
+    // PR 176 known limitation: the dock toggle moves the dialog to another place in the tree, so
+    // React remounts it. What the user typed must survive that.
+    const toggleDock = (r: TestRenderer.ReactTestRenderer) => act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
+    const typeIn = (r: TestRenderer.ReactTestRenderer, id: string, v: string) => act(() => byId(r, id)[0].props.onChangeText(v));
+    const valueOf = (r: TestRenderer.ReactTestRenderer, id: string) => byId(r, id)[0].props.value;
+
+    it("keeps the half-typed composer draft when docking and undocking", () => {
+      const r = render(1440);
+      act(() => host!.newChat());
+      typeIn(r, "assistant-input", "Számlázz Nagy Bendegúznak");
+      toggleDock(r);
+      expect(docks(r)).toHaveLength(1);
+      expect(valueOf(r, "assistant-input")).toBe("Számlázz Nagy Bendegúznak");
+      typeIn(r, "assistant-input", "Számlázz Nagy Bendegúznak 2 órát");
+      toggleDock(r);
+      expect(docks(r)).toHaveLength(0);
+      expect(valueOf(r, "assistant-input")).toBe("Számlázz Nagy Bendegúznak 2 órát");
+    });
+
+    it("keeps the user's edit of a prefilled prompt instead of refilling the prefill", () => {
+      const r = render(1440);
+      act(() => host!.openWith({ prompt: "Mennyi a kintlévőségem?" }));
+      typeIn(r, "assistant-input", "Mennyi a kintlévőségem decemberben?");
+      toggleDock(r);
+      expect(valueOf(r, "assistant-input")).toBe("Mennyi a kintlévőségem decemberben?");
+    });
+
+    it("a new chat still starts with an empty composer after a dock toggle", () => {
+      const r = render(1440);
+      act(() => host!.openWith({ prompt: "Első" }));
+      toggleDock(r);
+      act(() => host!.openWith({ prompt: "Második" }));
+      expect(valueOf(r, "assistant-input")).toBe("Második");
+    });
+
+    it("keeps what was typed into a live invoice form card when docking", () => {
+      mockConversationId = "c1";
+      mockMessages = [
+        { role: "user", content: "számla" },
+        {
+          role: "assistant",
+          content: "",
+          cards: [
+            {
+              type: "form", kind: "invoiceDraft", formId: "f1", mode: "create", documentType: "invoice",
+              values: {
+                partner: { mode: "saved", clientId: "p1", name: "Nagy Bendegúz", detail: "Gödöllő" },
+                lineItems: [{ description: "Könyvelés", quantity: 2, unit: "óra", unitPrice: 15000, vat: "27" }],
+                issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF",
+              },
+              missing: [], options: invoiceFormContext({}), dueDateSource: "account",
+            },
+          ],
+        },
+      ] as never;
+      const r = render(1440);
+      act(() => host!.openChat("c1"));
+      typeIn(r, "assistant-form-line-0-description", "Bérszámfejtés");
+      act(() => byId(r, "assistant-form-add-line")[0].props.onPress());
+      typeIn(r, "assistant-form-line-1-description", "Tanácsadás");
+      toggleDock(r);
+      expect(docks(r)).toHaveLength(1);
+      expect(valueOf(r, "assistant-form-line-0-description")).toBe("Bérszámfejtés");
+      expect(valueOf(r, "assistant-form-line-1-description")).toBe("Tanácsadás");
+      // A cancelled form stays cancelled.
+      act(() => byId(r, "assistant-form-cancel")[0].props.onPress());
+      toggleDock(r);
+      expect(byId(r, "assistant-form-card")).toHaveLength(0);
+      expect(byId(r, "assistant-form-superseded").length).toBeGreaterThan(0);
+    });
+
+    it("a form at the same place in another chat does not inherit the first chat's edits", () => {
+      const formMessages = (id: string) => [
+        { role: "user", content: "számla" },
+        {
+          role: "assistant",
+          content: "",
+          cards: [
+            {
+              type: "form", kind: "invoiceDraft", formId: id, mode: "create", documentType: "invoice",
+              values: {
+                partner: { mode: "saved", clientId: "p1", name: "Nagy Bendegúz", detail: "Gödöllő" },
+                lineItems: [{ description: "Könyvelés", quantity: 2, unit: "óra", unitPrice: 15000, vat: "27" }],
+                issueDate: "2026-12-07", dueDate: "2026-12-15", paymentMethod: "transfer", currency: "HUF",
+              },
+              missing: [], options: invoiceFormContext({}), dueDateSource: "account",
+            },
+          ],
+        },
+      ] as never;
+      mockConversationId = "c1";
+      mockMessages = formMessages("f1");
+      const r = render(1440);
+      act(() => host!.openChat("c1"));
+      typeIn(r, "assistant-form-line-0-description", "Bérszámfejtés");
+      mockConversationId = "c2";
+      mockMessages = formMessages("f2");
+      act(() => host!.openChat("c2"));
+      rerender(r, 1440); // the mocked hook only reports the new chat on the next render
+      expect(valueOf(r, "assistant-form-line-0-description")).toBe("Könyvelés");
     });
 
     it("Cmd/Ctrl+K toggles the docked panel too", () => {

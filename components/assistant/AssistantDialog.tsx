@@ -39,7 +39,7 @@ export type AssistantDialogProps = {
   onLogoUri: (id: string, uri: string) => void;
   /** Text from the top-bar field that looked like a secret: shown in the composer, never sent. */
   seedText?: string;
-  /** Changing it remounts the composer, so a prefill (openWith) lands even when the text repeats. */
+  /** Changing it gives a fresh composer, so a prefill (openWith) lands even when the text repeats. */
   composerKey?: number;
   /** Render as the docked side panel instead of the centred dialog. */
   docked?: boolean;
@@ -81,6 +81,7 @@ export function AssistantDialog({
       budgetExhausted={budgetExhausted}
       onSecureFormRequest={assistant.showSecureForm}
       seedText={seedText}
+      keepPrefix={`composer:${composerKey ?? 0}`}
       attach={{
         supported: logoPickerSupported,
         pick: pickLogoFile,
