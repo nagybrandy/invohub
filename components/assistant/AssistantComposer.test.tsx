@@ -327,6 +327,8 @@ describe("AssistantComposer", () => {
       const box = byId(r, "assistant-composer-box")[0];
       expect(box.props.className).toContain("border");
       expect(box.props.className).toContain("rounded-card");
+      // The house 2 px focus ring sits on the box (the field inside is borderless).
+      expect(box.props.className).toContain("web:focus-within:outline-2");
       for (const id of ["assistant-attach", "assistant-input", "assistant-mic", "assistant-send"]) {
         expect(box.findAllByProps({ testID: id }).length).toBeGreaterThan(0);
       }

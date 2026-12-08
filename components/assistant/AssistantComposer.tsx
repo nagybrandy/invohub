@@ -84,8 +84,9 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
   // The web Sheet focuses the element marked data-autofocus when it opens. Gluestack's InputField
   // writes its own dataSet (data-focus, ...), which drops a dataSet passed in, so the marker goes
   // straight onto the DOM node. Native refs have no setAttribute: nothing happens there.
-  React.useLayoutEffect(() => markAutofocus(inputRef.current));
   const listening = dictation.state === "listening";
+  // The input remounts when the listening row gives way to it again.
+  React.useLayoutEffect(() => markAutofocus(inputRef.current), [listening]);
   const transcribing = dictation.state === "transcribing";
   const dictationBusy = listening || transcribing;
   // An upload that was still running when the composer remounted reports to the old copy, so
@@ -203,7 +204,7 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
       ) : null}
       <HStack
         testID="assistant-composer-box"
-        className="items-center gap-1 rounded-card border border-line-strong bg-surface p-1 web:focus-within:border-primary"
+        className="focus-ring-host items-center gap-1 rounded-card border border-line-strong bg-surface p-1 web:focus-within:border-primary web:focus-within:outline web:focus-within:outline-2 web:focus-within:outline-primary"
       >
         {attach?.supported ? (
           <Button
