@@ -2,7 +2,7 @@
 // Client for POST/GET /api/assistant/chat. Business data stays server-side:
 // the hook only holds the visible transcript and the conversation id.
 import * as React from "react";
-import type { AssistantCard, FormCardData, InvoiceFormValues, SecureFormKind } from "@/lib/assistant/cards";
+import type { AssistantCard, FormCardData, InvoiceFormValues, PartnerFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { apiFetch } from "@/lib/api/client";
 import { MAX_AUTO_CONTINUES, isEventLine } from "@/lib/assistant/event-line";
@@ -25,11 +25,16 @@ export type AssistantMessage = {
   disclaimer?: "tax";
   /** Fixed server-side notice shown instead of text: no FAQ match, FAQ unavailable, or a form saved a draft. */
   notice?: AssistantNotice;
+  /** The stored partner name a notice talks about ("formPartnerExists"). */
+  noticeName?: string;
   /** On a user message: this is the submission of a form card (the bubble shows a fixed line, not text). */
-  formSubmit?: { formId: string; values: InvoiceFormValues };
+  formSubmit?: { formId: string; values: InvoiceFormValues | PartnerFormValues };
 };
 
-export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated";
+export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated" | "formPartnerReady" | "formPartnerExists";
+
+/** Notices a form submit leaves behind: the stored result message that marks a submission as finished. */
+export const FORM_RESULT_NOTICES: AssistantNotice[] = ["formDraftCreated", "formPartnerReady", "formPartnerExists"];
 
 export type FaqSource = { id: string; question: string; url: string; sectionTitle: string; fetchedAt: string };
 
@@ -44,7 +49,7 @@ type ChatResponse = {
   title?: string;
 };
 
-type StoredUi = Partial<Pick<AssistantMessage, "cards" | "toolsUsed" | "sources" | "disclaimer" | "notice" | "formSubmit">>;
+type StoredUi = Partial<Pick<AssistantMessage, "cards" | "toolsUsed" | "sources" | "disclaimer" | "notice" | "noticeName" | "formSubmit">>;
 
 /** Optional fields only when present, so a plain answer stays { role, content }. */
 function answerExtras(src: StoredUi | ChatResponse | null | undefined) {
@@ -54,6 +59,7 @@ function answerExtras(src: StoredUi | ChatResponse | null | undefined) {
     ...(src?.sources?.length ? { sources: src.sources } : {}),
     ...(src?.disclaimer ? { disclaimer: src.disclaimer } : {}),
     ...(src?.notice ? { notice: src.notice } : {}),
+    ...(src && "noticeName" in src && src.noticeName ? { noticeName: src.noticeName } : {}),
   };
 }
 
@@ -260,7 +266,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
    * "I filled in the form" bubble and the draft card; on a 422 the card stays
    * editable and shows the server's errors.
    */
-  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues) => {
+  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues | PartnerFormValues) => {
     const formId = card.formId;
     if (formsRef.current[formId]?.status === "busy" || formsRef.current[formId]?.status === "done") return;
     formsRef.current = { ...formsRef.current, [formId]: { status: "busy" } };
@@ -270,14 +276,14 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       setForms(formsRef.current);
     };
     try {
-      const res = await apiFetch<{ conversationId: string; notice?: AssistantNotice; cards?: AssistantCard[] }>("/api/assistant/form", {
+      const res = await apiFetch<{ conversationId: string; notice?: AssistantNotice; noticeName?: string; cards?: AssistantCard[] }>("/api/assistant/form", {
         method: "POST",
         body: JSON.stringify({ conversationId: conversationId.current, formId, values }),
       });
       setMessages((prev) => [
         ...prev,
         { role: "user", content: "", formSubmit: { formId, values } },
-        { role: "assistant", content: "", ...(res.notice ? { notice: res.notice } : {}), ...(res.cards?.length ? { cards: res.cards } : {}) },
+        { role: "assistant", content: "", ...(res.notice ? { notice: res.notice } : {}), ...(res.noticeName ? { noticeName: res.noticeName } : {}), ...(res.cards?.length ? { cards: res.cards } : {}) },
       ]);
       settle({ status: "done" });
     } catch (err) {
@@ -330,7 +336,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       setActions(restored);
       // A submission claim with no result after it (the request died) is not shown: the form stays live.
       const stored = res.conversation.messages;
-      const finished = (i: number) => stored.slice(i + 1).some((n) => n.role === "assistant" && n.ui?.notice === "formDraftCreated" && (n.ui as { formId?: string }).formId === stored[i].ui?.formSubmit?.formId);
+      const finished = (i: number) => stored.slice(i + 1).some((n) => n.role === "assistant" && FORM_RESULT_NOTICES.includes(n.ui?.notice as AssistantNotice) && (n.ui as { formId?: string }).formId === stored[i].ui?.formSubmit?.formId);
       setMessages(
         stored
           .filter((m, i) => !(m.role === "user" && m.ui?.formSubmit && !finished(i)))

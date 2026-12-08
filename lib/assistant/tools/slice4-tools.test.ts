@@ -202,13 +202,36 @@ describe("update_reminders", () => {
 
 describe("create_partner", () => {
   it("prepares a card, writes nothing; duplicates by tax number and name are reported", async () => {
-    const ok = (await t("create_partner").execute({ name: "Új Kft." } as never, ctx)) as any;
+    const ok = (await t("create_partner").execute({ name: "Új Kft.", taxNumber: "12345678-1-42" } as never, ctx)) as any;
     expect(ok.status).toBe("awaiting_confirmation");
     expect(mockCreateClient).not.toHaveBeenCalled();
     mockFindByTax.mockResolvedValueOnce({ id: "c1", name: "Régi Kft." });
     expect(((await t("create_partner").execute({ name: "Más", taxNumber: "12345678-1-42" } as never, ctx)) as any).status).toBe("already_exists");
     mockFindByName.mockResolvedValueOnce({ id: "c2", name: "Új Kft." });
     expect(((await t("create_partner").execute({ name: "Új Kft." } as never, ctx)) as any).status).toBe("already_exists");
+  });
+
+  it("missing facts show the partner form instead of a confirm card, and write nothing", async () => {
+    const out = (await t("create_partner").execute({ name: "Nagy Péter", partyType: "private_person" } as never, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.hint).toMatch(/ONE short sentence/);
+    expect(out.card).toMatchObject({ type: "form", kind: "partner", values: { clientType: "private", name: "Nagy Péter" }, missing: ["zipCode", "city", "address"] });
+    expect(mockCreatePending).not.toHaveBeenCalled();
+    expect(mockCreateClient).not.toHaveBeenCalled();
+    const co = (await t("create_partner").execute({ name: "Új Kft." } as never, ctx)) as any;
+    expect(co.card.missing).toEqual(["taxNumber"]);
+  });
+
+  it("an existing partner is reported before any form is shown", async () => {
+    mockFindByName.mockResolvedValueOnce({ id: "c2", name: "Nagy Péter" });
+    const out = (await t("create_partner").execute({ name: "Nagy Péter" } as never, ctx)) as any;
+    expect(out.status).toBe("already_exists");
+    expect(out.card).toBeUndefined();
+  });
+
+  it("a complete private person is prepared as a confirm card", async () => {
+    const out = (await t("create_partner").execute({ name: "Nagy Péter", partyType: "private_person", zipCode: "1011", city: "Budapest", address: "Fő u. 1" } as never, ctx)) as any;
+    expect(out.status).toBe("awaiting_confirmation");
   });
 
   it("a duplicate created after the card makes commit fail", async () => {
