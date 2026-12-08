@@ -1974,6 +1974,7 @@ export default {
     hint: {
       proforma: "A közlemény díjbekérőre hivatkozik. Állíts ki róla számlát, és azt párosítsd.",
       cancelled: "A közleményben szereplő számlát sztornóztad.",
+      otherCurrency: "A közlemény egy másik devizájú számládra hivatkozik. Eltérő devizánál nem párosítunk: a befizetést a számlán rögzítsd.",
     },
     empty: {
       first: { title: "Még nem töltöttél fel kivonatot", description: "Tölts fel egy kivonatot, és megmutatjuk, mely számláidat fizették ki." },

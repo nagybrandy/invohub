@@ -469,3 +469,35 @@ describe("paid date", () => {
     expect(paidDateOf({ bookingDate: "", valueDate: "2026-11-04" } as TxRow)).toBe("2026-11-04");
   });
 });
+
+describe("transfer citing an invoice in another currency (no cross-currency matching in v1)", () => {
+  it("stays unmatched with an other-currency hint, and the detail names the cited invoice", async () => {
+    const f = makeFake([makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR", totalMinor: 30000 })]);
+    await importStatement(U, file(row({ amount: "120000", remit: "INV-2026-0050" })), f.deps);
+    expect(f.state.matches).toHaveLength(0);
+    expect(f.state.markPaidCalls).toHaveLength(0);
+    expect(f.state.txs[0]).toMatchObject({ status: "unmatched", hint: "referencesOtherCurrency" });
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.hintInvoices).toEqual([{ id: "e1", number: "INV-2026-0050", currency: "EUR", outstanding: "300.00" }]);
+  });
+
+  it("a same-currency candidate wins over the hint", async () => {
+    const f = makeFake([
+      makeInvoice(),
+      makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" }),
+    ]);
+    await importStatement(U, file(row({ remit: "INV-2026-0014 INV-2026-0050" })), f.deps);
+    expect(f.state.txs[0].hint ?? null).toBeNull();
+    expect(f.state.txs[0].status).not.toBe("unmatched");
+  });
+
+  it("confirming across currencies is still refused", async () => {
+    const f = makeFake([makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" })]);
+    await importStatement(U, file(row({ remit: "INV-2026-0050" })), f.deps);
+    await expect(
+      confirmAllocations(U, f.state.txs[0].id, [{ invoiceId: "e1", amountMinor: 100 }], actor, f.deps)
+    ).rejects.toMatchObject({ status: 422 });
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+});
+

@@ -24,9 +24,11 @@ export type TransactionDetailPanelProps = {
   busy: boolean;
   onUndo: (matchId: string) => void;
   onRestore: () => void;
+  /** Opens an invoice the hint points at. */
+  onOpenInvoice?: (invoiceId: string) => void;
 };
 
-export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onRestore }: TransactionDetailPanelProps) {
+export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onRestore, onOpenInvoice }: TransactionDetailPanelProps) {
   const { t } = useTranslation();
   const { transaction: tx } = detail;
   const [undoing, setUndoing] = React.useState<BankCandidate | null>(null);
@@ -52,6 +54,24 @@ export function TransactionDetailPanel({ detail, canWrite, busy, onUndo, onResto
         ) : null}
         {tx.hint === "referencesProforma" ? <Text className={type.meta}>{t("bank.hint.proforma")}</Text> : null}
         {tx.hint === "referencesCancelled" ? <Text className={type.meta}>{t("bank.hint.cancelled")}</Text> : null}
+        {tx.hint === "referencesOtherCurrency" ? (
+          <VStack space="xs" testID="hint-other-currency">
+            <Text className={type.meta}>{t("bank.hint.otherCurrency")}</Text>
+            {(detail.hintInvoices ?? []).map((inv) => (
+              <Button
+                key={inv.id}
+                testID={`hint-invoice-${inv.id}`}
+                variant="secondary"
+                size="sm"
+                onPress={() => onOpenInvoice?.(inv.id)}
+              >
+                <ButtonText>
+                  {inv.number} · {formatBankAmount(inv.outstanding, inv.currency)}
+                </ButtonText>
+              </Button>
+            ))}
+          </VStack>
+        ) : null}
         {canWrite && tx.status === "ignored" && tx.ignoreReason === "user" ? (
           <Button testID="restore" variant="secondary" size="sm" disabled={busy} onPress={() => !busy && onRestore()}>
             <ButtonText>{t("bank.restore")}</ButtonText>

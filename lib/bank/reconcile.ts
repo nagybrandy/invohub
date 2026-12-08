@@ -376,6 +376,8 @@ function hintFor(tx: TxRow, invoices: BankInvoice[]): TxRow["hint"] {
   const cited = invoices.filter((i) => remittanceContainsInvoiceNumber(text, i.invoiceNumber));
   if (cited.some((i) => i.documentType === "proforma" || i.status === "proforma")) return "referencesProforma";
   if (cited.some((i) => i.status === "cancelled" || i.documentType === "storno")) return "referencesCancelled";
+  // No cross-currency matching in v1: point the user at the invoice instead.
+  if (cited.some((i) => isOpen(i) && i.currency !== tx.currency)) return "referencesOtherCurrency";
   return null;
 }
 
@@ -774,7 +776,18 @@ export async function getTransactionDetail(userId: string, transactionId: string
     }
     if (candidates.filter((c) => c.reasons.includes("invoice_number_in_remittance")).length > 1) whyReview.push("severalInvoiceNumbers");
   }
-  return { transaction, candidates, whyReview, events };
+  const hintInvoices =
+    transaction.hint === "referencesOtherCurrency"
+      ? invoices
+          .filter(
+            (i) =>
+              isOpen(i) &&
+              i.currency !== transaction.currency &&
+              remittanceContainsInvoiceNumber(remittanceOf(transaction), i.invoiceNumber)
+          )
+          .map((i) => ({ id: i.id, number: i.invoiceNumber, currency: i.currency, outstanding: fromMinor(outstandingMinor(i)) }))
+      : [];
+  return { transaction, candidates, whyReview, events, hintInvoices };
 }
 
 export async function listTransactionsPage(
