@@ -156,6 +156,37 @@ describe("AssistantPanel", () => {
     expect(onNavigate).toHaveBeenCalled();
   });
 
+  it("result cards: an invoice row opens the invoice (a draft in the editor), the footer opens the list", () => {
+    const onNavigate = jest.fn();
+    const rows = [
+      { id: "i1", number: "2026-1", documentType: "invoice", clientName: "A", dueDate: "2026-12-12", gross: 1, currency: "HUF", status: "unpaid" },
+      { id: "d1", number: null, documentType: "invoice", clientName: "B", dueDate: "2026-12-12", gross: 1, currency: "HUF", status: "draft" },
+    ];
+    const r = render(
+      api({
+        messages: [
+          {
+            role: "assistant",
+            content: "Két számla:",
+            cards: [
+              { type: "invoiceList", total: 2, rows },
+              { type: "unpaidSummary", outstanding: 2, overdue: 0, overdueCount: 0, oldestOverdueDays: 0, currency: "HUF" },
+            ],
+          },
+        ],
+      }),
+      { onNavigate },
+    );
+    expect(byId(r, "assistant-unpaid-card").length).toBeGreaterThan(0);
+    const press = (id: string, i: number) =>
+      r.root.findAll((n) => n.props.testID === id && typeof n.props.onPress === "function" && n.parent?.props.testID !== id)[i].props.onPress();
+    act(() => press("assistant-invoice-row", 0));
+    act(() => press("assistant-invoice-row", 1));
+    act(() => press("assistant-invoice-list-all", 0));
+    expect(mockPush.mock.calls.map((c) => c[0])).toEqual(["/invoices/i1", "/invoices/d1/edit", "/invoices"]);
+    expect(onNavigate).toHaveBeenCalledTimes(3);
+  });
+
   describe("choice cards (F8, F15)", () => {
     const options = [{ id: "n1", label: "Nagy A" }, { id: "n2", label: "Nagy B" }];
     const messages = [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }];
