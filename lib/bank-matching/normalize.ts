@@ -121,25 +121,63 @@ function osaDistance(a: string, b: string): number {
 const stripZeros = (s: string) => s.replace(/^0+/, "");
 
 /**
+ * Digit groups of a remittance that could be an invoice number tail. Removes
+ * what commonly looks like one but is not: account numbers / IBANs, amounts
+ * with thousands separators ("147 000", "147.000"), years, all-zero groups
+ * and groups shorter than 3 digits.
+ */
+function candidateDigitGroups(remittance: string): string[] {
+  const cleaned = stripDiacritics(remittance)
+    .replace(/HU\d{2}(?:[ -]?\d{4}){6}/gi, " ")
+    .replace(/\d{8}-\d{8}(?:-\d{8})?/g, " ")
+    .replace(/\d{1,3}(?:[ .]\d{3})+(?![\d])/g, " ");
+  return (cleaned.match(/\d+/g) ?? []).filter(
+    (g) => g.length >= 3 && !/^0+$/.test(g) && !/^(19|20)\d\d$/.test(g)
+  );
+}
+
+function tailSimilar(g: string, tail: string): boolean {
+  // Padded form: only when the group keeps the padding (or the tail has none),
+  // so "1147" is not a typo of "0147".
+  const padded = tail.startsWith("0") ? g.startsWith("0") : true;
+  if (padded && Math.abs(g.length - tail.length) <= 1 && osaDistance(g, tail) <= 1) return true;
+  // Significant digits: the bare tail ("147" for 0147), or a same-length typo.
+  const a = stripZeros(g);
+  const b = stripZeros(tail);
+  if (b.length < 3) return false;
+  return a === b || (a.length === b.length && osaDistance(a, b) <= 1);
+}
+
+/**
  * True when the remittance holds a near-miss of the invoice number: its
  * numeric tail with one typo (a wrong, missing or extra digit, or two
  * neighbours swapped), or the tail on its own ("0147", "147"). False when the
  * exact number is present - that is `remittanceContainsInvoiceNumber`.
  *
  * Evidence for the REVIEW queue only: the scorer never makes it "exact" and
- * the auto-confirm gate never reads it. Tails shorter than 3 significant
- * digits are ignored, as are remittance digit groups shorter than 3.
+ * the auto-confirm gate never reads it. Per pair only - use
+ * `uniqueSimilarInvoiceIds` when there are several open invoices.
  */
 export function remittanceHasSimilarInvoiceNumber(remittance: string, invoiceNumber: string): boolean {
   if (!remittance || remittanceContainsInvoiceNumber(remittance, invoiceNumber)) return false;
   const tail = /(\d+)\D*$/.exec(invoiceNumber)?.[1];
-  if (!tail || stripZeros(tail).length < 3) return false;
-  const groups = stripDiacritics(remittance).match(/\d+/g) ?? [];
-  return groups.some((g) => {
-    if (g.length < 3) return false;
-    const a = stripZeros(g);
-    const b = stripZeros(tail);
-    if (Math.abs(a.length - b.length) > 1 && Math.abs(g.length - tail.length) > 1) return false;
-    return osaDistance(g, tail) <= 1 || osaDistance(a, b) <= 1;
-  });
+  if (!tail) return false;
+  // Short tails ("14") only count with their padding kept ("0041" for 0014).
+  if (stripZeros(tail).length < 3 && tail.length < 4) return false;
+  return candidateDigitGroups(remittance).some((g) => tailSimilar(g, tail));
+}
+
+/**
+ * Set-level: the ids of open invoices whose number is a near miss in the
+ * remittance, but only when that is unambiguous - nothing is cited exactly
+ * and exactly one invoice is similar. Otherwise an empty set.
+ */
+export function uniqueSimilarInvoiceIds(
+  remittance: string,
+  invoices: readonly { id: string; invoiceNumber: string }[]
+): Set<string> {
+  if (!remittance) return new Set();
+  if (invoices.some((i) => remittanceContainsInvoiceNumber(remittance, i.invoiceNumber))) return new Set();
+  const hits = invoices.filter((i) => remittanceHasSimilarInvoiceNumber(remittance, i.invoiceNumber));
+  return hits.length === 1 ? new Set([hits[0].id]) : new Set();
 }

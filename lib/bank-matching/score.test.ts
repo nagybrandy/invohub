@@ -74,6 +74,16 @@ describe("scoreTransactionAgainstInvoice", () => {
     expect(typo!.score).toBeGreaterThan(none!.score);
   });
 
+  it("findMatchCandidates only counts a typo when exactly one open invoice is a near miss", () => {
+    const a = { ...invoice, id: "a", invoiceNumber: "INV-2026-0147" };
+    const b = { ...invoice, id: "b", invoiceNumber: "INV-2026-0149" };
+    const one = findMatchCandidates([{ ...baseTx, remittanceInfo: "INV-2026-0174" }], [a, b]);
+    expect(one.find((c) => c.invoiceId === "a")?.reasons).toContain("invoice_number_similar");
+    expect(one.find((c) => c.invoiceId === "b")?.reasons).not.toContain("invoice_number_similar");
+    const two = findMatchCandidates([{ ...baseTx, remittanceInfo: "INV-2026-0148" }], [a, b]);
+    expect(two.every((c) => !c.reasons.includes("invoice_number_similar"))).toBe(true);
+  });
+
   it("does not add the similar reason when the exact number is present", () => {
     const inv = { ...invoice, invoiceNumber: "INV-2026-0147" };
     const exact = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "INV-2026-0147" }, inv);

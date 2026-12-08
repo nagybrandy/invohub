@@ -14,6 +14,7 @@ export {
   normalizeRemittance,
   remittanceHasSimilarInvoiceNumber,
   stripDiacritics,
+  uniqueSimilarInvoiceIds,
 } from "@/lib/bank-matching/normalize";
 export {
   findMatchCandidates,

@@ -4,6 +4,7 @@ import {
   normalizePartyName,
   remittanceContainsInvoiceNumber,
   remittanceHasSimilarInvoiceNumber,
+  uniqueSimilarInvoiceIds,
 } from "@/lib/bank-matching/normalize";
 import type {
   BankTransaction,
@@ -65,9 +66,18 @@ function confidenceFromScore(
   return "low";
 }
 
+export type ScoreOptions = {
+  /**
+   * Set-level verdict on a typo'd reference (see `uniqueSimilarInvoiceIds`).
+   * Omitted = judge this pair alone, as if it were the only open invoice.
+   */
+  similarInvoiceNumber?: boolean;
+};
+
 export function scoreTransactionAgainstInvoice(
   transaction: BankTransaction,
   invoice: MatchableInvoice,
+  options: ScoreOptions = {},
 ): MatchCandidate | null {
   if (transaction.currency !== invoice.currency) return null;
   if (transaction.amount <= 0) return null;
@@ -90,7 +100,10 @@ export function scoreTransactionAgainstInvoice(
   if (remittanceContainsInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
     reasons.push("invoice_number_in_remittance");
     score += 40;
-  } else if (remittanceHasSimilarInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
+  } else if (
+    options.similarInvoiceNumber ??
+    remittanceHasSimilarInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)
+  ) {
     // A typo'd reference is evidence for review, never for "exact" or auto.
     reasons.push("invoice_number_similar");
     score += 20;
@@ -134,8 +147,11 @@ export function findMatchCandidates(
 
   for (const transaction of transactions) {
     const forTx: MatchCandidate[] = [];
+    const similar = uniqueSimilarInvoiceIds(transaction.remittanceInfo ?? "", invoices);
     for (const invoice of invoices) {
-      const candidate = scoreTransactionAgainstInvoice(transaction, invoice);
+      const candidate = scoreTransactionAgainstInvoice(transaction, invoice, {
+        similarInvoiceNumber: similar.has(invoice.id),
+      });
       if (candidate && candidate.score >= 45) {
         forTx.push(candidate);
       }

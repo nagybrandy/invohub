@@ -6,7 +6,7 @@ import {
   type AutoInvoice,
   type AutoTx,
 } from "@/lib/bank-matching/auto-confirm";
-import { remittanceContainsInvoiceNumber } from "@/lib/bank-matching/normalize";
+import { remittanceContainsInvoiceNumber, remittanceHasSimilarInvoiceNumber } from "@/lib/bank-matching/normalize";
 
 const inv = (over: Partial<AutoInvoice> = {}): AutoInvoice => ({
   id: "i1",
@@ -39,8 +39,12 @@ describe("decideAutoConfirm", () => {
   });
 
   it("never auto-confirms on a typo'd invoice number, even with the exact amount", () => {
-    expect(run([tx({ remittance: "INV-2026-0041 fizetes" })], [inv()]).size).toBe(0);
-    expect(run([tx({ remittance: "szamla 0014" })], [inv()]).size).toBe(0);
+    const i147 = inv({ invoiceNumber: "INV-2026-0147" });
+    // Sanity: these remittances really are "similar" to the invoice number.
+    expect(remittanceHasSimilarInvoiceNumber("INV-2026-0174 fizetes", "INV-2026-0147")).toBe(true);
+    expect(remittanceHasSimilarInvoiceNumber("szamla 0147", "INV-2026-0147")).toBe(true);
+    expect(run([tx({ remittance: "INV-2026-0174 fizetes" })], [i147]).size).toBe(0);
+    expect(run([tx({ remittance: "szamla 0147" })], [i147]).size).toBe(0);
   });
 
   it.each([

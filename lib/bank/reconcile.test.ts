@@ -490,4 +490,31 @@ describe("typo'd invoice number in the reference", () => {
     expect(f.state.matches[0]).toMatchObject({ decision: "pending", kind: "partial", confidence: "low" });
     expect(f.state.markPaidCalls).toHaveLength(0);
   });
+
+  it("a typo that fits two invoices is ambiguous: no similar reason, no typo hint", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "a", invoiceNumber: "INV-2026-0147" }),
+      makeInvoice({ id: "b", invoiceNumber: "INV-2026-0149" }),
+    ]);
+    await importStatement(U, file(row({ remit: "INV-2026-0148" })), f.deps);
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.candidates.every((c) => !c.reasons.includes("invoice_number_similar"))).toBe(true);
+    expect(d.whyReview).not.toContain("invoiceNumberTypo");
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+
+  it("an exactly cited invoice gives its siblings no similar fallback", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "a", invoiceNumber: "INV-2026-0147" }),
+      makeInvoice({ id: "b", invoiceNumber: "INV-2026-0148", totalMinor: 99900000 }),
+    ]);
+    await importStatement(U, file(row({ amount: "50000", remit: "INV-2026-0147" })), f.deps);
+    expect(f.state.matches.map((m) => m.invoiceId)).toEqual(["a"]);
+  });
+
+  it("a transfer whose only digits are a year or an amount stays unmatched", async () => {
+    const f = makeFake([makeInvoice({ invoiceNumber: "INV-2026-0202" })]);
+    await importStatement(U, file(row({ amount: "50000", remit: "2026 november 147 000 Ft" })), f.deps);
+    expect(f.state.txs[0].status).toBe("unmatched");
+  });
 });
