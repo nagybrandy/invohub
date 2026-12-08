@@ -206,6 +206,19 @@ export default {
     barLabel: "Open the assistant",
     title: "Assistant",
     newChat: "New conversation",
+    // NEEDS SIGN-OFF (privacy): AI data-sharing consent, App Store guideline 5.1.2(i).
+    consent: {
+      title: "Before you use the assistant",
+      body: "The assistant works with an external AI service (OpenAI). To answer you, we have to send it data.",
+      what: "We send: your messages, attached files, and the invoice, client and product data it reads from your account to answer your question.",
+      who: "OpenAI processes the data as a data processor and may do so in the United States.",
+      training: "OpenAI does not train its models on the data we send.",
+      withdraw: "You can use every other InvoHub feature without agreeing.",
+      privacyLink: "Privacy policy",
+      agree: "I agree",
+      decline: "Not now",
+      failed: "Could not save. Please try again.",
+    },
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
     launcher: {
       dock: "Dock to the side",
@@ -603,6 +616,15 @@ export default {
         due: "due {{date}}",
         rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Open",
         all: "Open all invoices",
+      },
+      invoice: {
+        dates: "issued {{issue}} · due {{due}}",
+        paid: "Paid so far: {{amount}}",
+        moreLines_one: "+{{count}} more item",
+        moreLines_other: "+{{count}} more items",
+        open: "Open invoice",
+        openLabel: "Open {{number}}, {{client}}",
+        edit: "Edit draft",
       },
       unpaid: {
         title: "Outstanding",
@@ -1811,6 +1833,32 @@ export default {
     runResult: "{{processed}} overdue invoices processed, {{sent}} reminders sent.",
     runFailed: "Running the reminders failed.",
   },
+  accountDeletion: {
+    title: "Request account deletion",
+    lead: "Ask to close your account here. You can withdraw the request at any time during the waiting period.",
+    navHint: "Close your account, what is kept",
+    exportTitle: "Save your data first",
+    exportBody: "Data export lets you download your invoices, receipts, partners and products as CSV. After the account is closed you can no longer reach them.",
+    exportLink: "Open Data export",
+    keptTitle: "What is kept, and why",
+    keptBody: "Issued invoices, receipts and their NAV records, including the seller and buyer details printed on them, must be kept for the period the law requires, so we do not delete them. The exact length of that period is still being confirmed with legal advice. Kept documents are read-only and you cannot sign in to them; we can give you an export on request.",
+    removedTitle: "What is deleted or made anonymous",
+    removedBody: "Your sign-in details, sessions, API keys, e-mail templates, notifications, products, unissued invoice drafts and partners that do not appear on an issued invoice are deleted. Your name and e-mail address are made anonymous.",
+    graceNote: "For {{days}} days after the request you can still use your account and withdraw the request. After that the account is closed and you cannot sign in.",
+    reasonLabel: "Reason (optional)",
+    requestButton: "Request account deletion",
+    confirmTitle: "Do you really want to delete your account?",
+    confirmMessage: "Your account will be closed in {{days}} days. Until then you can withdraw the request. Issued invoices are kept as described above.",
+    confirmLabel: "Yes, delete my account",
+    cancelLabel: "Cancel",
+    pendingTitle: "Deletion request pending",
+    pendingBody: "Your account will be closed after {{date}}. You can still use it until then.",
+    cancelRequest: "Withdraw request",
+    requested: "Your deletion request has been recorded.",
+    cancelled: "You withdrew the deletion request.",
+    failed: "That did not work. Please try again later.",
+    loading: "Loading…",
+  },
   exportData: {
     title: "Data export",
     subtitle: "Download a CSV of a filterable list — opens directly in Excel.",
@@ -1924,6 +1972,7 @@ export default {
       remainsAfter: "Remaining balance: {{amount}}",
       why: {
         noInvoiceNumber: "We're asking because the reference has no invoice number.",
+        invoiceNumberTypo: "We're asking because the invoice number in the reference is not exact (possibly a typo).",
         sameAmount: "Several of your open invoices have the same amount as this transfer.",
         less: "Less arrived than the invoice still owes.",
         more: "More arrived than the invoice still owes.",
@@ -1982,6 +2031,7 @@ export default {
     hint: {
       proforma: "The reference points to a pro forma. Issue the invoice and match that.",
       cancelled: "The invoice in the reference was cancelled.",
+      otherCurrency: "The reference points to one of your invoices in another currency. We don't match across currencies: record the payment on the invoice.",
     },
     empty: {
       first: { title: "No statement uploaded yet", description: "Upload a statement and we show which of your invoices were paid." },
@@ -3087,7 +3137,7 @@ export default {
       checkoutError: { title: "Could not open the payment page", body: "Nothing was charged. Try again in a minute." },
     },
     detail: { limitNote: "The monthly limit is reached, so new invoices cannot be created now. Cancellation and correction invoices can still be issued." },
-    native: { title: "Manage your subscription on the web", body: "Plans are bought and changed on the InvoHub website." },
+    native: { title: "Your subscription", body: "Here you can see your current plan and this month's usage." },
     composer: {
       limit: {
         title: "You reached the monthly limit of {{limit}} documents",

@@ -1,6 +1,11 @@
 // POST /api/assistant/transcribe: session -> flag/allow-list (404) -> stt rate limit ->
 // type allow-list -> size cap -> daily token budget -> transcription. Nothing is stored but
 // the usage ledger and a metadata-only audit row.
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
@@ -28,6 +33,7 @@ import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { AssistantUnavailableError } from "@/lib/assistant/openai-client";
 import { appendMessages, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 import { TRANSCRIBE_MAX_BYTES, transcribeAudio } from "@/lib/assistant/transcribe";
+import { hasAiConsent } from "@/lib/assistant/consent";
 
 const mockSession = requireSession as jest.Mock;
 const mockTranscribe = transcribeAudio as jest.Mock;
@@ -66,6 +72,22 @@ afterEach(() => {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
   }
+});
+
+describe("AI consent gate (App Store 5.1.2(i))", () => {
+  it("403 ai_consent_required and no audio reaches the provider without consent", async () => {
+    (hasAiConsent as jest.Mock).mockResolvedValueOnce(false);
+    const res = await post();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ai_consent_required" });
+    expect(mockTranscribe).not.toHaveBeenCalled();
+  });
+
+  it("checks the person acting, not the billing account they act in", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1" }, scope: { actorId: "person-7" } });
+    await post();
+    expect(hasAiConsent).toHaveBeenCalledWith("person-7");
+  });
 });
 
 describe("POST /api/assistant/transcribe", () => {

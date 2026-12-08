@@ -6,6 +6,7 @@
 import * as React from "react";
 import { UserPlus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { CardHeader } from "@/components/assistant/cards/CardHeader";
 import { NewBuyerFields, type FieldRenderer, type NewBuyerValue } from "@/components/assistant/cards/NewBuyerFields";
 import { Notice } from "@/components/assistant/cards/Notice";
@@ -34,6 +35,8 @@ export type PartnerFormCardProps = {
   onSubmit: (values: PartnerFormValues) => void;
   /** A submit failed validation and no text field could take focus: bring the card's top into view. */
   onInvalid?: () => void;
+  /** Where the live form keeps its edits (KeptState), so a dock toggle does not lose them. */
+  keepPrefix?: string;
 };
 
 const ID = "assistant-partner-form-";
@@ -41,7 +44,8 @@ const ID = "assistant-partner-form-";
 export function PartnerFormCard(props: PartnerFormCardProps) {
   const { card, mode, submittedValues } = props;
   const { t } = useTranslation();
-  const [cancelled, setCancelled] = React.useState(false);
+  const keep = props.keepPrefix ?? `form:${card.formId}`;
+  const [cancelled, setCancelled] = useKeptState(`${keep}:cancelled`, false);
 
   if (mode === "answered") {
     const v = submittedValues ?? card.values;
@@ -61,17 +65,17 @@ export function PartnerFormCard(props: PartnerFormCardProps) {
       </Box>
     );
   }
-  return <LiveForm {...props} onCancel={() => setCancelled(true)} />;
+  return <LiveForm {...props} keepPrefix={keep} onCancel={() => setCancelled(true)} />;
 }
 
 const clean = (s: string | undefined) => (s ?? "").trim();
 
-function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCancel }: PartnerFormCardProps & { onCancel: () => void }) {
+function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCancel, keepPrefix: keep = `form:${card.formId}` }: PartnerFormCardProps & { onCancel: () => void }) {
   const { t } = useTranslation();
-  const [buyer, setBuyer] = React.useState<NewBuyerValue>(() => ({ ...card.values }));
-  const [email, setEmail] = React.useState(card.values.email ?? "");
+  const [buyer, setBuyer] = useKeptState<NewBuyerValue>(`${keep}:buyer`, () => ({ ...card.values }));
+  const [email, setEmail] = useKeptState(`${keep}:email`, card.values.email ?? "");
   // Errors appear on the first submit press, then follow the fields live.
-  const [attempted, setAttempted] = React.useState(false);
+  const [attempted, setAttempted] = useKeptState(`${keep}:attempted`, false);
   const inputs = React.useRef<Record<string, unknown>>({});
 
   const values: PartnerFormValues = React.useMemo(() => {
@@ -85,9 +89,15 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
 
   const localErrors = React.useMemo(() => (attempted ? validatePartnerForm(values) : []), [attempted, values]);
   // Server errors stay until the user edits anything.
-  const [serverShown, setServerShown] = React.useState<FormError[]>(serverErrors ?? []);
+  // A remount (dock toggle) must not bring back server errors the user already edited away.
+  const [serverShown, setServerShown] = useKeptState<FormError[]>(`${keep}:serverShown`, serverErrors ?? []);
   const serverKey = JSON.stringify(serverErrors ?? []);
-  React.useEffect(() => setServerShown(serverErrors ?? []), [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [serverSeen, setServerSeen] = useKeptState(`${keep}:serverSeen`, serverKey);
+  React.useEffect(() => {
+    if (serverKey === serverSeen) return;
+    setServerSeen(serverKey);
+    setServerShown(serverErrors ?? []);
+  }, [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = [...localErrors, ...serverShown.filter((s) => !localErrors.some((l) => l.path === s.path))];
   const touch = () => serverShown.length > 0 && setServerShown([]);
 

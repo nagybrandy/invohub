@@ -1,5 +1,6 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { PartnerFormCard } from "@/components/assistant/cards/PartnerFormCard";
+import { KeptStateProvider, type KeptStore } from "@/components/assistant/KeptState";
 import type { PartnerFormCardData, PartnerFormValues } from "@/lib/assistant/cards";
 
 jest.mock("react-i18next", () => ({
@@ -50,6 +51,24 @@ const base = { card: card(), mode: "live" as const, onSubmit: jest.fn() };
 beforeEach(() => jest.clearAllMocks());
 
 describe("PartnerFormCard", () => {
+  it("keeps typed values, a cancel and shown errors across a remount (dock toggle)", () => {
+    const store: KeptStore = new Map();
+    const wrap = (el: React.ReactElement) => <KeptStateProvider store={store}>{el}</KeptStateProvider>;
+    const r1 = render(wrap(<PartnerFormCard {...base} keepPrefix="chat:c1:form:pf-1" />));
+    type(r1, "assistant-partner-form-city", "Budapest");
+    press(r1, "assistant-partner-form-submit");
+    act(() => r1.unmount());
+    mounted.splice(mounted.indexOf(r1), 1);
+    const r2 = render(wrap(<PartnerFormCard {...base} keepPrefix="chat:c1:form:pf-1" />));
+    expect(byId(r2, "assistant-partner-form-city")[0].props.value).toBe("Budapest");
+    expect(has(r2, "assistant-form-error-zipCode")).toBe(true);
+    press(r2, "assistant-partner-form-cancel");
+    act(() => r2.unmount());
+    mounted.splice(mounted.indexOf(r2), 1);
+    const r3 = render(wrap(<PartnerFormCard {...base} keepPrefix="chat:c1:form:pf-1" />));
+    expect(has(r3, "assistant-partner-form-superseded")).toBe(true);
+  });
+
   it("live: prefilled with the server values; a private person shows the address fields and e-mail", () => {
     const r = render(<PartnerFormCard {...base} />);
     expect(has(r, "assistant-partner-form-card")).toBe(true);
