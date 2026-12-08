@@ -1,6 +1,7 @@
 // components/assistant/AssistantComposer.tsx
-// Pinned under the transcript (Sheet footer): attach button, input, send, foot
-// note. Enter sends. A message that looks like it carries a secret is NOT sent:
+// Pinned under the transcript (Sheet footer): one bordered box holding the attach button, the
+// input, the mic and send (the same shape as the Főoldal "Mit szeretnél csinálni?" card), then the
+// foot note. Enter sends. A message that looks like it carries a secret is NOT sent:
 // it is cleared and the secure form is offered instead (secrets never go
 // through the model; the server redacts the same patterns as a backstop).
 // Dictation (web only, plan 2026-12-07 §5): the mic records, the server transcribes, and the text
@@ -25,6 +26,7 @@ import type { SecureFormKind } from "@/lib/assistant/cards";
 import { guessSecureKind, looksLikeSecret } from "@/lib/assistant/secret-guard";
 import { LOGO_MAX_BYTES } from "@/lib/companies/logo-validation";
 import { useIconColors } from "@/lib/theme/icon-colors";
+import { markAutofocus } from "@/lib/ui/focus-trap";
 
 export type ComposerAttach = {
   /** False where no file picker exists (native today): the paperclip is hidden. */
@@ -53,6 +55,8 @@ export type AssistantComposerProps = {
 };
 
 const MAX_CHARS = 4000;
+/** The 44 px tap target (F18). */
+const ICON_BUTTON = "h-11 w-11";
 const LEVEL_BARS = [0.45, 0.8, 1, 0.7, 0.5];
 // Class buckets instead of an inline style (web DOM rule, AGENTS.md §1).
 const BAR_HEIGHTS = ["h-1", "h-2", "h-3", "h-4", "h-5"];
@@ -77,6 +81,10 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
       inputRef.current?.focus?.();
     },
   });
+  // The web Sheet focuses the element marked data-autofocus when it opens. Gluestack's InputField
+  // writes its own dataSet (data-focus, ...), which drops a dataSet passed in, so the marker goes
+  // straight onto the DOM node. Native refs have no setAttribute: nothing happens there.
+  React.useLayoutEffect(() => markAutofocus(inputRef.current));
   const listening = dictation.state === "listening";
   const transcribing = dictation.state === "transcribing";
   const dictationBusy = listening || transcribing;
@@ -193,12 +201,15 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
           onRemove={() => setStaged(null)}
         />
       ) : null}
-      <HStack className="items-center gap-2">
+      <HStack
+        testID="assistant-composer-box"
+        className="items-center gap-1 rounded-card border border-line-strong bg-surface p-1 web:focus-within:border-primary"
+      >
         {attach?.supported ? (
           <Button
-            variant="secondary"
+            variant="tertiary"
             size="icon"
-            className="h-11 w-11"
+            className={ICON_BUTTON}
             accessibilityLabel={t("assistant.attach.button")}
             testID="assistant-attach"
             isDisabled={sending || budgetExhausted || dictationBusy}
@@ -210,7 +221,7 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
         {listening ? (
           <HStack
             testID="assistant-dictation-listening"
-            className="h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-err bg-err-wash pl-3 pr-1"
+            className="h-11 min-w-0 flex-1 items-center gap-2 rounded-control bg-err-wash pl-3 pr-1"
           >
             <Box className="h-2 w-2 rounded-full bg-err" />
             <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-err">
@@ -227,7 +238,7 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
             <Button
               variant="tertiary"
               size="icon"
-              className="h-11 w-11"
+              className={ICON_BUTTON}
               accessibilityLabel={t("assistant.dictation.cancel")}
               testID="assistant-dictation-cancel"
               onPress={dictation.cancel}
@@ -236,7 +247,10 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
             </Button>
           </HStack>
         ) : (
-          <Input className={`h-11 min-w-0 flex-1 ${budgetExhausted || transcribing ? "bg-neutral-wash" : ""}`}>
+          // The box carries the border and the focus colour: the field itself is borderless.
+          <Input
+            className={`h-11 min-w-0 flex-1 border-0 px-2 data-[focus=true]:web:outline-0 ${budgetExhausted || transcribing ? "bg-neutral-wash" : "bg-transparent"}`}
+          >
             <InputField
               ref={inputRef as never}
               value={draft}
@@ -257,17 +271,15 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
               returnKeyType="send"
               maxLength={MAX_CHARS}
               editable={!budgetExhausted && !transcribing}
-              // Web Sheet focuses the element marked data-autofocus when it opens.
-              {...({ dataSet: { autofocus: "" } } as Record<string, unknown>)}
               autoFocus
             />
           </Input>
         )}
         {dictation.supported ? (
           <Button
-            variant={listening ? "dangerSolid" : "secondary"}
+            variant={listening ? "dangerSolid" : "tertiary"}
             size="icon"
-            className="h-11 w-11"
+            className={ICON_BUTTON}
             accessibilityLabel={t(listening ? "assistant.dictation.stop" : "assistant.dictation.start")}
             testID="assistant-mic"
             isDisabled={transcribing || (!listening && (sending || budgetExhausted || staged?.state === "uploading"))}
@@ -287,7 +299,7 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
         ) : null}
         <Button
           size="icon"
-          className="h-11 w-11"
+          className={ICON_BUTTON}
           onPress={submit}
           isDisabled={!canSend}
           accessibilityLabel={t("assistant.send")}
