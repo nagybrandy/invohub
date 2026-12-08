@@ -245,6 +245,10 @@ before or alongside Phase 1 items that depend on it.
       (needs tax/legal sign-off — the document retention period and what may
       be deleted vs. anonymized must come from the lawyer review, not from a
       guessed number)
+      **Proposal PR open — needs owner + legal sign-off.** Data export already
+      exists (Adatexport, `/export`). Proposal:
+      `docs/decisions/2026-11-08-self-serve-account-deletion.md`; request flow
+      is built but gated OFF (`ACCOUNT_DELETION_ENABLED`), closure not wired.
 - [ ] Ship-loop review worktrees have no way to take authenticated
       Playwright/browser screenshots — the owner's production Neon
       `DATABASE_URL` (`.env`) exists only in the main checkout, and
@@ -2387,18 +2391,27 @@ may auto-confirm.
 Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
 Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
 
-- [ ] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+- [x] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
       MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
       Dedupe by bank id or a content hash. Additive tables
       `bank_statement_import` + `bank_transaction` (`source = file | provider`).
-- [ ] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+- [x] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
       paid only on an exact, unambiguous match (amount + currency, invoice
       number in the remittance, a single open invoice). Everything else goes
       to the review queue; partial or over-payments never auto. Additive
       `bank_match` table (decision, who, when).
-- [ ] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+- [x] Review UI: Számlák → "Banki kivonat" (upload, transactions,
       "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
       Főoldal next-steps card.
+      Shipped in release PR 131 (2026-12-05); mocked-API Playwright flow
+      `e2e/web/bank.spec.ts` added 2026-12-08. Open, pending merge as of
+      2026-12-08: PR 183 (typo'd invoice number as a review-only reason),
+      PR 187 (other-currency hint instead of FX matching; owner decision: no
+      cross-currency confirm in v1).
+- [ ] Verified per-bank CSV mappings from real anonymized exports (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB) + fixtures + `detect` headers.
+      Today the seven HU banks share one unverified generic header set
+      (`lib/bank-import/csv/mappings.ts`, `TODO(needs-sample-file)`).
 - [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
       list incl. business/EV accounts, price per connection, consent
       lifetime). Sign the contract + DPA. Get the lawyer's answer on the

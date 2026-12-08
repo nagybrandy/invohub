@@ -39,7 +39,7 @@ export type TxRow = {
   status: TxStatus;
   ignoreReason: "debit" | "user" | null;
   unallocatedAmount: string | null;
-  hint: "referencesProforma" | "referencesCancelled" | null;
+  hint: "referencesProforma" | "referencesCancelled" | "referencesOtherCurrency" | null;
 };
 
 export type MatchRow = {

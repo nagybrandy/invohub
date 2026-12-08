@@ -277,8 +277,28 @@ export type UnpaidSummaryCardData = {
   currency: string;
 };
 
+/** Result card for get_invoice: one invoice of the account (no free-text notes). */
+export type InvoiceCardData = {
+  type: "invoice";
+  id: string;
+  /** Null for a draft (it gets its number on issue). */
+  number: string | null;
+  documentType: string;
+  clientName: string;
+  issueDate: string;
+  dueDate: string;
+  gross: number;
+  paidAmount: number;
+  currency: string;
+  status: string;
+  /** Up to INVOICE_CARD_LINES line descriptions. */
+  lines: string[];
+  /** All line items, so the card can say "+N more". */
+  lineCount: number;
+};
+
 /** Result cards: at most one of each type per turn (run.ts keeps the last). */
-export const RESULT_CARD_TYPES = new Set(["invoiceList", "unpaidSummary"]);
+export const RESULT_CARD_TYPES = new Set(["invoiceList", "unpaidSummary", "invoice"]);
 
 export type AssistantCard =
   | DraftCardData
@@ -289,9 +309,10 @@ export type AssistantCard =
   | LinkCardData
   | FormCardData
   | InvoiceListCardData
-  | UnpaidSummaryCardData;
+  | UnpaidSummaryCardData
+  | InvoiceCardData;
 
-const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form", "invoiceList", "unpaidSummary"]);
+const CARD_TYPES = new Set(["draft", "choice", "confirm", "lookPreview", "secureForm", "link", "form", "invoiceList", "unpaidSummary", "invoice"]);
 
 /** Narrow check used when lifting `card` out of a tool result. */
 export function isAssistantCard(value: unknown): value is AssistantCard {

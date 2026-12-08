@@ -18,7 +18,7 @@
 //  - No MNB exchange-rate suggestion; cross-currency transfers are review-only
 //    and cannot be confirmed in v1 (422 currency mismatch).
 import { decideAutoConfirm, isOpenInvoice, type AutoInvoice, type AutoTx } from "@/lib/bank-matching/auto-confirm";
-import { remittanceContainsInvoiceNumber } from "@/lib/bank-matching/normalize";
+import { remittanceContainsInvoiceNumber, uniqueSimilarInvoiceIds } from "@/lib/bank-matching/normalize";
 import { scoreTransactionAgainstInvoice } from "@/lib/bank-matching/score";
 import type { MatchableInvoice } from "@/lib/bank-matching/types";
 import { parseCamt053 } from "@/lib/bank-import/camt053";
@@ -339,6 +339,7 @@ function candidateInvoices(tx: TxRow, open: BankInvoice[]): Cand[] {
     remittanceInfo: remittanceOf(tx),
   };
   const out: Cand[] = [];
+  const similar = uniqueSimilarInvoiceIds(remittanceOf(tx), open);
   for (const inv of open) {
     const mi: MatchableInvoice = {
       id: inv.id,
@@ -351,7 +352,7 @@ function candidateInvoices(tx: TxRow, open: BankInvoice[]): Cand[] {
       dueDate: inv.dueDate,
       status: "sent",
     };
-    const scored = scoreTransactionAgainstInvoice(matcherTx, mi);
+    const scored = scoreTransactionAgainstInvoice(matcherTx, mi, { similarInvoiceNumber: similar.has(inv.id) });
     if (scored && scored.score >= 45) {
       out.push({ invoice: inv, score: scored.score, confidence: scored.confidence, reasons: scored.reasons });
     } else if (
@@ -360,6 +361,9 @@ function candidateInvoices(tx: TxRow, open: BankInvoice[]): Cand[] {
     ) {
       // Partial / over-payment that cites the invoice: always review, never auto.
       out.push({ invoice: inv, score: 40, confidence: "medium", reasons: ["invoice_number_in_remittance"] });
+    } else if (tx.currency === inv.currency && similar.has(inv.id)) {
+      // Same, but the number has a typo: weaker evidence, still review only.
+      out.push({ invoice: inv, score: 30, confidence: "low", reasons: ["invoice_number_similar"] });
     }
   }
   return out.sort(
@@ -376,6 +380,8 @@ function hintFor(tx: TxRow, invoices: BankInvoice[]): TxRow["hint"] {
   const cited = invoices.filter((i) => remittanceContainsInvoiceNumber(text, i.invoiceNumber));
   if (cited.some((i) => i.documentType === "proforma" || i.status === "proforma")) return "referencesProforma";
   if (cited.some((i) => i.status === "cancelled" || i.documentType === "storno")) return "referencesCancelled";
+  // No cross-currency matching in v1: point the user at the invoice instead.
+  if (cited.some((i) => isOpen(i) && i.currency !== tx.currency)) return "referencesOtherCurrency";
   return null;
 }
 
@@ -568,7 +574,10 @@ export async function confirmAllocations(
         );
       }
       const unallocated = total - sum;
-      await d.repo.updateTransaction(userId, tx.id, { unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null });
+      await d.repo.updateTransaction(userId, tx.id, {
+        unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null,
+        hint: null,
+      });
       return { transaction: (await d.repo.getTransaction(userId, tx.id))!, matches: done };
     });
   } catch (e) {
@@ -765,7 +774,8 @@ export async function getTransactionDetail(userId: string, transactionId: string
   const whyReview: string[] = [];
   const top = candidates[0];
   if (transaction.status === "needs_review" && top) {
-    if (!top.reasons.includes("invoice_number_in_remittance")) whyReview.push("noInvoiceNumber");
+    if (top.reasons.includes("invoice_number_similar")) whyReview.push("invoiceNumberTypo");
+    else if (!top.reasons.includes("invoice_number_in_remittance")) whyReview.push("noInvoiceNumber");
     const diff = txMinor(transaction) - toMinor(top.invoice.outstanding)!;
     if (diff < 0) whyReview.push("less");
     if (diff > 0) whyReview.push("more");
@@ -774,7 +784,22 @@ export async function getTransactionDetail(userId: string, transactionId: string
     }
     if (candidates.filter((c) => c.reasons.includes("invoice_number_in_remittance")).length > 1) whyReview.push("severalInvoiceNumbers");
   }
-  return { transaction, candidates, whyReview, events };
+  // Hints only describe an UNMATCHED transfer, and the other-currency one only
+  // while the cited invoice is still open - otherwise it would invite a second payment.
+  const hintInvoices =
+    transaction.status === "unmatched" && transaction.hint === "referencesOtherCurrency"
+      ? invoices
+          .filter(
+            (i) =>
+              isOpen(i) &&
+              i.currency !== transaction.currency &&
+              remittanceContainsInvoiceNumber(remittanceOf(transaction), i.invoiceNumber)
+          )
+          .map((i) => ({ id: i.id, number: i.invoiceNumber, currency: i.currency, outstanding: fromMinor(outstandingMinor(i)) }))
+      : [];
+  const staleHint =
+    transaction.status !== "unmatched" || (transaction.hint === "referencesOtherCurrency" && hintInvoices.length === 0);
+  return { transaction: staleHint ? { ...transaction, hint: null } : transaction, candidates, whyReview, events, hintInvoices };
 }
 
 export async function listTransactionsPage(

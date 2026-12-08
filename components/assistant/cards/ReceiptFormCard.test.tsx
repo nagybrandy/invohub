@@ -1,5 +1,6 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { ReceiptFormCard } from "@/components/assistant/cards/ReceiptFormCard";
+import { KeptStateProvider, type KeptStore } from "@/components/assistant/KeptState";
 import type { ReceiptFormCardData, ReceiptFormValues } from "@/lib/assistant/cards";
 
 jest.mock("react-i18next", () => ({
@@ -52,6 +53,27 @@ const base = { card: card(), mode: "live" as const, onSubmit: jest.fn() };
 beforeEach(() => jest.clearAllMocks());
 
 describe("ReceiptFormCard", () => {
+  it("keeps typed values, a cancel and shown errors across a remount (dock toggle)", () => {
+    const store: KeptStore = new Map();
+    const wrap = (el: React.ReactElement) => <KeptStateProvider store={store}>{el}</KeptStateProvider>;
+    const remount = (prev: TestRenderer.ReactTestRenderer) => {
+      act(() => prev.unmount());
+      mounted.splice(mounted.indexOf(prev), 1);
+      return render(wrap(<ReceiptFormCard {...base} keepPrefix="chat:c1:form:rf-1" />));
+    };
+    const r1 = render(wrap(<ReceiptFormCard {...base} keepPrefix="chat:c1:form:rf-1" />));
+    type(r1, `${P}clientName`, "Nagy Péter");
+    press(r1, `${P}method-card`);
+    press(r1, `${P}submit`);
+    const r2 = remount(r1);
+    expect(byId(r2, `${P}clientName`)[0].props.value).toBe("Nagy Péter");
+    expect(byId(r2, `${P}method-card`)[0].props.accessibilityState.selected).toBe(true);
+    expect(has(r2, "assistant-form-error-totalAmount")).toBe(true);
+    press(r2, `${P}cancel`);
+    const r3 = remount(r2);
+    expect(has(r3, `${P}superseded`)).toBe(true);
+  });
+
   it("live: total mode by default with the gross field, payment methods, currencies and the optional buyer", () => {
     const r = render(<ReceiptFormCard {...base} />);
     expect(has(r, `${P}card`)).toBe(true);

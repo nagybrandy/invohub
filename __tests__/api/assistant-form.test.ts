@@ -1,4 +1,9 @@
 // POST /api/assistant/form: HTTP gates only; the submit logic is mocked (it has its own tests).
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
@@ -10,6 +15,8 @@ import { POST } from "@/app/api/assistant/form+api";
 import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { submitAssistantForm } from "@/lib/assistant/form-submit";
+
+import { hasAiConsent } from "@/lib/assistant/consent";
 
 const mockSession = requireSession as jest.Mock;
 const mockSubmit = submitAssistantForm as jest.Mock;
@@ -107,5 +114,15 @@ describe("POST /api/assistant/form", () => {
     const res = await post(ok);
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("secret");
+  });
+});
+
+describe("AI consent gate (App Store 5.1.2(i))", () => {
+  it("403 ai_consent_required before anything is processed", async () => {
+    (hasAiConsent as jest.Mock).mockResolvedValueOnce(false);
+    const res = await post(ok);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ai_consent_required" });
+    expect(mockSubmit).not.toHaveBeenCalled();
   });
 });

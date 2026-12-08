@@ -6,6 +6,7 @@
 import * as React from "react";
 import { Plus, Receipt, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { CardHeader } from "@/components/assistant/cards/CardHeader";
 import { Chips } from "@/components/assistant/cards/FormChips";
 import { Notice } from "@/components/assistant/cards/Notice";
@@ -40,6 +41,8 @@ export type ReceiptFormCardProps = {
   onSubmit: (values: ReceiptFormValues) => void;
   /** A submit failed validation and no text field could take focus: bring the card's top into view. */
   onInvalid?: () => void;
+  /** Where the live form keeps its edits (KeptState), so a dock toggle does not lose them. */
+  keepPrefix?: string;
 };
 
 const ID = "assistant-receipt-form-";
@@ -65,7 +68,8 @@ export function ReceiptFormCard(props: ReceiptFormCardProps) {
   const { card, mode, submittedValues } = props;
   const { t } = useTranslation();
   const icons = useIconColors();
-  const [cancelled, setCancelled] = React.useState(false);
+  const keep = props.keepPrefix ?? `form:${card.formId}`;
+  const [cancelled, setCancelled] = useKeptState(`${keep}:cancelled`, false);
 
   if (mode === "answered") {
     const v = submittedValues ?? card.values;
@@ -87,19 +91,19 @@ export function ReceiptFormCard(props: ReceiptFormCardProps) {
       </Box>
     );
   }
-  return <LiveForm {...props} icons={icons} onCancel={() => setCancelled(true)} />;
+  return <LiveForm {...props} keepPrefix={keep} icons={icons} onCancel={() => setCancelled(true)} />;
 }
 
-function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCancel, icons }: ReceiptFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
+function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCancel, icons, keepPrefix: keep = `form:${card.formId}` }: ReceiptFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
   const { t } = useTranslation();
-  const [formMode, setFormMode] = React.useState<ReceiptFormValues["mode"]>(card.values.mode);
-  const [rows, setRows] = React.useState<Row[]>(() => (card.values.lineItems.length > 0 ? card.values.lineItems : [emptyLine]).map(toRow));
-  const [total, setTotal] = React.useState(numText(card.values.totalAmount));
-  const [method, setMethod] = React.useState(card.values.paymentMethod);
-  const [currency, setCurrency] = React.useState(card.values.currency);
-  const [clientName, setClientName] = React.useState(card.values.clientName ?? "");
+  const [formMode, setFormMode] = useKeptState<ReceiptFormValues["mode"]>(`${keep}:formMode`, card.values.mode);
+  const [rows, setRows] = useKeptState<Row[]>(`${keep}:rows`, () => (card.values.lineItems.length > 0 ? card.values.lineItems : [emptyLine]).map(toRow));
+  const [total, setTotal] = useKeptState(`${keep}:total`, numText(card.values.totalAmount));
+  const [method, setMethod] = useKeptState(`${keep}:method`, card.values.paymentMethod);
+  const [currency, setCurrency] = useKeptState(`${keep}:currency`, card.values.currency);
+  const [clientName, setClientName] = useKeptState(`${keep}:clientName`, card.values.clientName ?? "");
   // Errors appear on the first submit press, then follow the fields live.
-  const [attempted, setAttempted] = React.useState(false);
+  const [attempted, setAttempted] = useKeptState(`${keep}:attempted`, false);
   const inputs = React.useRef<Record<string, unknown>>({});
 
   const values: ReceiptFormValues = React.useMemo(
@@ -116,9 +120,15 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
   );
   const localErrors = React.useMemo(() => (attempted ? validateReceiptForm(values) : []), [attempted, values]);
   // Server errors stay until the user edits anything.
-  const [serverShown, setServerShown] = React.useState<FormError[]>(serverErrors ?? []);
+  // A remount (dock toggle) must not bring back server errors the user already edited away.
+  const [serverShown, setServerShown] = useKeptState<FormError[]>(`${keep}:serverShown`, serverErrors ?? []);
   const serverKey = JSON.stringify(serverErrors ?? []);
-  React.useEffect(() => setServerShown(serverErrors ?? []), [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [serverSeen, setServerSeen] = useKeptState(`${keep}:serverSeen`, serverKey);
+  React.useEffect(() => {
+    if (serverKey === serverSeen) return;
+    setServerSeen(serverKey);
+    setServerShown(serverErrors ?? []);
+  }, [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = [...localErrors, ...serverShown.filter((s) => !localErrors.some((l) => l.path === s.path))];
   const touch = () => serverShown.length > 0 && setServerShown([]);
 

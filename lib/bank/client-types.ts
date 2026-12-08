@@ -29,6 +29,8 @@ export type BankTransactionDetail = {
   candidates: BankCandidate[];
   whyReview: string[];
   events: EventRow[];
+  /** Invoices the hint points at (other-currency hint only). */
+  hintInvoices?: { id: string; number: string; currency: string; outstanding: string }[];
 };
 
 export type BankImportResult = {
