@@ -1,7 +1,8 @@
 import TestRenderer, { act } from "react-test-renderer";
+import { InvoiceCard } from "@/components/assistant/cards/InvoiceCard";
 import { InvoiceListCard } from "@/components/assistant/cards/InvoiceListCard";
 import { UnpaidSummaryCard } from "@/components/assistant/cards/UnpaidSummaryCard";
-import type { InvoiceListCardData, UnpaidSummaryCardData } from "@/lib/assistant/cards";
+import type { InvoiceCardData, InvoiceListCardData, UnpaidSummaryCardData } from "@/lib/assistant/cards";
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -82,6 +83,53 @@ describe("InvoiceListCard", () => {
     // Status and due date are read out too (the label replaces the row's content for screen readers).
     expect(row.props.accessibilityLabel).toContain("status");
     expect(row.props.accessibilityLabel).toContain("assistant.results.list.due");
+  });
+});
+
+describe("InvoiceCard", () => {
+  const card: InvoiceCardData = {
+    type: "invoice",
+    id: "i1",
+    number: "2026-7",
+    documentType: "invoice",
+    clientName: "Alfa Kft.",
+    issueDate: "2026-11-01",
+    dueDate: "2026-11-09",
+    gross: 254000,
+    paidAmount: 100000,
+    currency: "HUF",
+    status: "partially_paid",
+    lines: ["Tétel 1", "Tétel 2", "Tétel 3", "Tétel 4", "Tétel 5"],
+    lineCount: 7,
+  };
+
+  it("shows partner, number, dates, amount, paid part, status and the first lines with the rest counted", () => {
+    const r = render(<InvoiceCard card={card} onOpen={jest.fn()} />);
+    expect(byId(r, "assistant-invoice-card")).toHaveLength(1);
+    expect(byId(r, "invoice-status-chip").length).toBeGreaterThanOrEqual(1);
+    const t = texts(r);
+    expect(t).toContain("Alfa Kft.");
+    expect(t).toContain("2026-7");
+    expect(t).toMatch(/254\D?000/);
+    expect(t).toContain("assistant.results.invoice.paid");
+    expect(t).toContain("Tétel 5");
+    expect(t).toContain('assistant.results.invoice.moreLines:{"count":2}');
+  });
+
+  it("the button opens the invoice; a draft opens in the editor and shows no paid line", () => {
+    const onOpen = jest.fn();
+    const r = render(<InvoiceCard card={card} onOpen={onOpen} />);
+    act(() => pressables(r, "assistant-invoice-open")[0].props.onPress());
+    const d = render(<InvoiceCard card={{ ...card, id: "d1", number: null, status: "draft", paidAmount: 0, lineCount: 5 }} onOpen={onOpen} />);
+    act(() => pressables(d, "assistant-invoice-open")[0].props.onPress());
+    expect(onOpen.mock.calls).toEqual([
+      ["i1", false],
+      ["d1", true],
+    ]);
+    const t = texts(d);
+    expect(t).toContain("assistant.results.list.noNumber");
+    expect(t).not.toContain("assistant.results.invoice.paid");
+    expect(t).not.toContain("moreLines");
   });
 });
 

@@ -5,6 +5,11 @@ import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import { getInvoiceById } from "@/lib/invoices/service";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool } from "@/lib/assistant/tools/types";
+import type { InvoiceCardData } from "@/lib/assistant/cards";
+
+/** Line descriptions on the result card; the model still reads every line. */
+export const INVOICE_CARD_LINES = 5;
+export const INVOICE_CARD_HINT = "A card with this invoice is shown. Summarise in 1-2 sentences; do not repeat its fields.";
 
 type Input = { id: string };
 
@@ -22,7 +27,25 @@ export const getInvoiceTool: AssistantTool<Input> = {
   async execute(input, ctx) {
     const inv = await getInvoiceById(ctx.userId, input.id);
     if (!inv) return { status: "not_found" };
+    const gross = calculateInvoiceTotals(inv.lineItems).totalAmount;
+    const card: InvoiceCardData = {
+      type: "invoice",
+      id: inv.id,
+      number: inv.invoiceNumber?.trim() ? inv.invoiceNumber : null,
+      documentType: inv.documentType,
+      clientName: inv.clientName,
+      issueDate: inv.issueDate,
+      dueDate: inv.dueDate,
+      gross,
+      paidAmount: Number(inv.paidAmount) || 0,
+      currency: inv.currency,
+      status: inv.status,
+      lines: inv.lineItems.slice(0, INVOICE_CARD_LINES).map((l) => l.description),
+      lineCount: inv.lineItems.length,
+    };
     return {
+      hint: INVOICE_CARD_HINT,
+      card,
       invoice: {
         id: inv.id,
         invoiceNumber: inv.invoiceNumber,
@@ -35,7 +58,7 @@ export const getInvoiceTool: AssistantTool<Input> = {
         dueDate: inv.dueDate,
         currency: inv.currency,
         paidAmount: inv.paidAmount,
-        gross: calculateInvoiceTotals(inv.lineItems).totalAmount,
+        gross,
         lineItems: inv.lineItems.map((l) => ({
           description: l.description,
           quantity: l.quantity,
