@@ -610,6 +610,15 @@ export default {
         rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Open",
         all: "Open all invoices",
       },
+      invoice: {
+        dates: "issued {{issue}} · due {{due}}",
+        paid: "Paid so far: {{amount}}",
+        moreLines_one: "+{{count}} more item",
+        moreLines_other: "+{{count}} more items",
+        open: "Open invoice",
+        openLabel: "Open {{number}}, {{client}}",
+        edit: "Edit draft",
+      },
       unpaid: {
         title: "Outstanding",
         outstanding: "Total outstanding",

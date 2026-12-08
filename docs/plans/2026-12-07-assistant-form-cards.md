@@ -234,7 +234,7 @@ line-based parser, rendered by `MessageBubble` with `Text`/`VStack` only.
 
 The tool result the model reads is unchanged plus
 `hint: "A card with these rows is shown. Summarise in 1-2 sentences; do not repeat the rows."`
-`run.ts` keeps one card per type per turn (the last). `get_invoice` stays prose in v1.
+`run.ts` keeps one card per type per turn (the last). `get_invoice` (added 2026-12-08) builds an `invoice` card: number ("Piszkozat" for a draft), partner, issue/due date, gross, paid-so-far when partly paid, status pill, the first 5 line descriptions (+N more) and a button that opens the invoice (a draft opens in the editor). Free-text notes are never on the card; not found -> no card.
 
 ## 4. Open the chat from anywhere
 

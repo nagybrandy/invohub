@@ -610,6 +610,15 @@ export default {
         rowLabel: "{{client}}, {{number}}, {{amount}}, {{status}}, {{due}}. Megnyitás",
         all: "Összes számla megnyitása",
       },
+      invoice: {
+        dates: "kiállítva {{issue}} · határidő {{due}}",
+        paid: "Eddig fizetve: {{amount}}",
+        moreLines_one: "+{{count}} további tétel",
+        moreLines_other: "+{{count}} további tétel",
+        open: "Számla megnyitása",
+        openLabel: "{{number}}, {{client}} megnyitása",
+        edit: "Piszkozat szerkesztése",
+      },
       unpaid: {
         title: "Kintlévőség",
         outstanding: "Összes kintlévőség",
