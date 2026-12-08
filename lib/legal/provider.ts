@@ -30,21 +30,30 @@ export type ProviderDetails = {
   effectiveDate: string | null;
 };
 
+// 2026-12-08: the owner said to use DigitalConto Kft.'s details for now.
+// Sources (public company data, checked 2026-12-08): company name, tax number,
+// company registration number, registered office and managing director from
+// the company-information listings ceginfo.hu, companywall.hu, ceginformacio.hu
+// and opten.hu (all agree on 32556074-2-13 / 13-09-233994); e-mail from
+// DigitalConto's own FAQ (lib/assistant/knowledge/digitalconto-faq.json).
+// Registry court follows from the "13" county code (Pest megye). Must be
+// re-checked against an e-cegjegyzek.hu extract before publication.
 export const PROVIDER: ProviderDetails = {
-  companyName: null,
-  shortName: null,
-  registeredOffice: null,
+  companyName: "DigitalConto Korlátolt Felelősségű Társaság",
+  shortName: "DigitalConto Kft.",
+  registeredOffice: "2330 Dunaharaszti, Kengyel utca 5. 3. ajtó",
   postalAddress: null,
-  companyRegistrationNumber: null,
-  registryCourt: null,
-  taxNumber: null,
+  companyRegistrationNumber: "13-09-233994",
+  registryCourt: "Budapest Környéki Törvényszék Cégbírósága",
+  taxNumber: "32556074-2-13",
   euVatNumber: null,
-  representative: null,
-  email: null,
+  representative: "Sárvári Gyöngyi ügyvezető",
+  email: "info@digitalconto.hu",
   phone: null,
-  privacyEmail: null,
-  complaintResponseDays: null,
-  dpo: null,
+  privacyEmail: "info@digitalconto.hu",
+  complaintResponseDays: 15,
+  dpo: "none",
+  // Set on the day the owner publishes the texts (after legal sign-off).
   effectiveDate: null,
 };
 

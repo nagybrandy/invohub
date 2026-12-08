@@ -58,3 +58,10 @@ describe("legal provider details", () => {
     expect(providerValue("Példa Kft.")).toBe("Példa Kft.");
   });
 });
+
+describe("current provider record", () => {
+  it("is DigitalConto Kft. and only the effective date is still missing", () => {
+    expect(PROVIDER.shortName).toBe("DigitalConto Kft.");
+    expect(missingProviderFields(PROVIDER)).toEqual(["effectiveDate"]);
+  });
+});
