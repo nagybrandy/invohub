@@ -41,7 +41,7 @@ async function main() {
     userId = existing[0].id;
     console.log(`Reusing ${plan.email} (${userId}).`);
   } else {
-    const result = await auth.api.signUpEmail({ body: { name: plan.name, email: plan.email, password: plan.password } });
+    const result = await auth.api.signUpEmail({ body: { name: plan.name, email: plan.email, password: plan.password, termsAcceptedAt: new Date().toISOString() } });
     userId = result.user.id;
     // A reviewer cannot open a verification e-mail.
     await sql`UPDATE "user" SET email_verified = true WHERE id = ${userId}`;

@@ -261,6 +261,9 @@ describe("Login — layout and mode switch", () => {
     await act(async () => {
       byTestId(tree.root, "signup-role-accountant").props.onPress();
     });
+    await act(async () => {
+      byTestId(tree.root, "signup-terms").props.onPress();
+    });
     fillCredentials(tree);
     await act(async () => {
       byTestId(tree.root, "login-submit").props.onPress();
@@ -268,10 +271,56 @@ describe("Login — layout and mode switch", () => {
       await Promise.resolve();
     });
     expect(mockSignUpEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ signupRole: "accountant" }),
+      expect.objectContaining({ signupRole: "accountant", termsAcceptedAt: expect.any(Date) }),
     );
     expect(allText(tree)).toContain("Email taken");
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe("Login — ÁSZF acceptance at sign-up", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  async function openSignup() {
+    const tree = await renderLogin();
+    await act(async () => {
+      byTestId(tree.root, "login-mode-signup").props.onPress();
+    });
+    return tree;
+  }
+
+  it("refuses to sign up without ticking the ÁSZF box, without calling the server", async () => {
+    const tree = await openSignup();
+    const box = byTestId(tree.root, "signup-terms");
+    expect(box.props.accessibilityRole).toBe("checkbox");
+    expect(box.props.accessibilityState).toMatchObject({ checked: false });
+    await submit(tree);
+    expect(mockSignUpEmail).not.toHaveBeenCalled();
+    expect(allText(tree)).toContain("auth.termsRequired");
+  });
+
+  it("links to the ÁSZF and the privacy notice next to the box", async () => {
+    const tree = await openSignup();
+    expect(byTestId(tree.root, "signup-terms-link")).toBeTruthy();
+    expect(byTestId(tree.root, "signup-privacy-link")).toBeTruthy();
+    expect(allText(tree)).toContain("auth.termsAccept");
+  });
+
+  it("shows the terms error when the server refuses with TERMS_NOT_ACCEPTED", async () => {
+    mockSignUpEmail.mockResolvedValue({ error: { code: "TERMS_NOT_ACCEPTED", message: "Accept the terms to register." } });
+    const tree = await openSignup();
+    await act(async () => {
+      byTestId(tree.root, "signup-terms").props.onPress();
+    });
+    await submit(tree);
+    expect(allText(tree)).toContain("auth.termsRequired");
+  });
+
+  it("never asks for the box on sign-in", async () => {
+    const tree = await renderLogin();
+    expect(tree.root.findAll((n) => n.props?.testID === "signup-terms")).toHaveLength(0);
   });
 });
 
