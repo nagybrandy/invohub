@@ -8,7 +8,7 @@ import * as React from "react";
 import { ActivityIndicator, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
+import { Copy, Download, FileCode, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoicePill, ChoicePillGroup } from "@/components/ui/choice-pill";
@@ -39,7 +39,9 @@ import { MakeRecurringSheet } from "@/components/recurring/MakeRecurringSheet";
 import { canMakeRecurring } from "@/lib/lists/invoice-menu";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch, ApiError, invoicePdfUrl } from "@/lib/api/client";
+import { saveDownload } from "@/components/settings/save-download";
 import { formatCurrency } from "@/lib/invoices/calculations";
+import { downloadEInvoice, eInvoiceDownloadMessage } from "@/lib/invoices/e-invoice/download";
 import { isMissingExchangeRate } from "@/lib/invoices/exchange-rate";
 import { SEND_INVOICE_ERROR_I18N_KEY } from "@/lib/invoices/send-error-i18n";
 import { STATUS_I18N_KEY } from "@/lib/invoices/status-i18n";
@@ -317,6 +319,15 @@ export default function InvoiceDetailScreen() {
     await Linking.openURL(url);
   }
 
+  // Structured e-invoice (UBL 2.1 / EN 16931) next to the PDF; a 422 names
+  // what is missing (lib/invoices/e-invoice/download.ts).
+  async function handleDownloadEInvoice() {
+    if (!id) return;
+    setMessage(null);
+    const result = await downloadEInvoice(id, { save: saveDownload });
+    setMessage(eInvoiceDownloadMessage(t, result));
+  }
+
   async function handlePaymentLink(provider: "revolut" | "barion") {
     if (!id) return;
     await runAction(provider, async () => {
@@ -399,6 +410,15 @@ export default function InvoiceDetailScreen() {
       onPress: () => void handleCorrection(),
     },
     { label: t("invoices.list.pdfAction"), icon: Download, onPress: () => void handleDownloadPdf() },
+    ...(invoice.status !== "draft" && !isProforma
+      ? [
+          {
+            label: t("invoices.eInvoice.action"),
+            icon: FileCode,
+            onPress: () => void handleDownloadEInvoice(),
+          } satisfies OverflowMenuItem,
+        ]
+      : []),
     // Revolut/Barion are placeholder adapters (no real provider API call —
     // see lib/payments/availability.ts) until a real integration ships, so
     // they're hidden rather than handing out a link that goes nowhere.
