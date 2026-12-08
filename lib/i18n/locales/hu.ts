@@ -1786,6 +1786,20 @@ export default {
     recent: {
       all: "Összes",
       allA11y: "Az összes számla megnyitása",
+      emptyTitle: "Még nincs számlád",
+      emptyBody: "Az első számlát pár perc alatt kiállíthatod.",
+      emptyCta: "Első számla kiállítása",
+    },
+    quick: {
+      title: "Gyors műveletek",
+      newInvoice: "Új számla",
+      newInvoiceDesc: "Kiállítás és küldés e-mailben",
+      newReceipt: "Nyugta rögzítése",
+      newReceiptDesc: "Költség vagy bevétel",
+      newClient: "Új partner",
+      newClientDesc: "Vevő vagy szállító",
+      bank: "Bankkivonat",
+      bankDesc: "Befizetések párosítása",
     },
   },
   billing: {

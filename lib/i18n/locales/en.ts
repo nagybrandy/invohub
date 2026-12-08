@@ -1787,6 +1787,20 @@ export default {
     recent: {
       all: "All",
       allA11y: "Open all invoices",
+      emptyTitle: "No invoices yet",
+      emptyBody: "You can issue your first invoice in a few minutes.",
+      emptyCta: "Issue your first invoice",
+    },
+    quick: {
+      title: "Quick actions",
+      newInvoice: "New invoice",
+      newInvoiceDesc: "Issue and send by e-mail",
+      newReceipt: "Record a receipt",
+      newReceiptDesc: "Expense or income",
+      newClient: "New partner",
+      newClientDesc: "Customer or supplier",
+      bank: "Bank statement",
+      bankDesc: "Match incoming payments",
     },
   },
   billing: {

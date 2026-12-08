@@ -4,8 +4,10 @@
 // container width, cards below).
 // TODO(lists track): switch to the shared components/lists list once it has
 // landed; until then this reuses InvoiceListTable / InvoiceCard.
+import { FileText } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
+import { Button, ButtonText } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
@@ -13,6 +15,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { InvoiceCard } from "@/components/invoices/InvoiceCard";
 import { InvoiceListTable } from "@/components/invoices/InvoiceListTable";
+import { useIconColors } from "@/lib/theme/icon-colors";
 import { LAYOUT } from "@/lib/theme/layout";
 import type { Invoice } from "@/lib/invoices/types";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
@@ -24,15 +27,32 @@ export type RecentInvoicesProps = {
   onOpenInvoice: (id: string) => void;
   onOpenAll: () => void;
   onDelete: (id: string) => void;
+  /** The empty state's button: the first invoice. */
+  onNewInvoice?: () => void;
 };
 
-export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll, onDelete }: RecentInvoicesProps) {
+export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpenAll, onDelete, onNewInvoice }: RecentInvoicesProps) {
   const { t } = useTranslation();
+  const icons = useIconColors();
   const { width, measured, onLayout } = useMeasuredWidth();
   // Cards until measured: a phone never flashes the wide table.
   const asTable = measured && width > LAYOUT.listCardsMax;
 
-  const empty = <Text className="p-4 text-muted-ink">{t("dashboard.table.noInvoices")}</Text>;
+  // A real empty state (owner feedback 2026-12-08): what is missing and the one next step.
+  const empty = (
+    <VStack testID="dashboard-recent-empty" className="items-center gap-2 px-6 py-8">
+      <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
+        <FileText size={20} color={icons.primary} />
+      </Box>
+      <Text className="text-center text-base font-semibold text-ink">{t("home.recent.emptyTitle")}</Text>
+      <Text className="max-w-[360px] text-center text-sm text-muted-ink">{t("home.recent.emptyBody")}</Text>
+      {onNewInvoice ? (
+        <Button testID="dashboard-recent-empty-cta" className="mt-2" onPress={onNewInvoice}>
+          <ButtonText>{t("home.recent.emptyCta")}</ButtonText>
+        </Button>
+      ) : null}
+    </VStack>
+  );
 
   return (
     <VStack space="sm" testID="dashboard-recent">
