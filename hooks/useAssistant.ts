@@ -2,7 +2,7 @@
 // Client for POST/GET /api/assistant/chat. Business data stays server-side:
 // the hook only holds the visible transcript and the conversation id.
 import * as React from "react";
-import type { AssistantCard, FormCardData, InvoiceFormValues, PartnerFormValues, SecureFormKind } from "@/lib/assistant/cards";
+import type { AssistantCard, FormCardData, InvoiceFormValues, PartnerFormValues, ReceiptFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { apiFetch } from "@/lib/api/client";
 import { MAX_AUTO_CONTINUES, isEventLine } from "@/lib/assistant/event-line";
@@ -28,13 +28,13 @@ export type AssistantMessage = {
   /** The stored partner name a notice talks about ("formPartnerExists"). */
   noticeName?: string;
   /** On a user message: this is the submission of a form card (the bubble shows a fixed line, not text). */
-  formSubmit?: { formId: string; values: InvoiceFormValues | PartnerFormValues };
+  formSubmit?: { formId: string; values: InvoiceFormValues | PartnerFormValues | ReceiptFormValues };
 };
 
-export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated" | "formPartnerReady" | "formPartnerExists";
+export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated" | "formPartnerReady" | "formPartnerExists" | "formReceiptReady";
 
 /** Notices a form submit leaves behind: the stored result message that marks a submission as finished. */
-export const FORM_RESULT_NOTICES: AssistantNotice[] = ["formDraftCreated", "formPartnerReady", "formPartnerExists"];
+export const FORM_RESULT_NOTICES: AssistantNotice[] = ["formDraftCreated", "formPartnerReady", "formPartnerExists", "formReceiptReady"];
 
 export type FaqSource = { id: string; question: string; url: string; sectionTitle: string; fetchedAt: string };
 
@@ -266,7 +266,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
    * "I filled in the form" bubble and the draft card; on a 422 the card stays
    * editable and shows the server's errors.
    */
-  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues | PartnerFormValues) => {
+  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues | PartnerFormValues | ReceiptFormValues) => {
     const formId = card.formId;
     if (formsRef.current[formId]?.status === "busy" || formsRef.current[formId]?.status === "done") return;
     formsRef.current = { ...formsRef.current, [formId]: { status: "busy" } };

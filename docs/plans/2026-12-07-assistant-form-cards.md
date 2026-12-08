@@ -71,6 +71,23 @@ card (notice `formPartnerReady`) or, for an existing partner, notice
 partner exists only after the user clicks the confirm card (`/api/assistant/confirm`).
 The card shares its new-buyer inputs with the invoice form (`NewBuyerFields`).
 
+**Kind `receipt`.** `create_receipt` (confirm level) answers `needs_info` with a `receipt`
+form (`lib/assistant/forms/receipt-form.ts`) when it has neither `totalAmount` nor
+`lineItems`, prefilled with what the model gave (buyer name, currency, payment method).
+Values: `mode` `"total"` (ONE gross total) or `"lines"` (rows: description, quantity, unit,
+NET unit price, VAT rate), payment method, currency, optional buyer name. It adds **no**
+rule: VAT rates are exactly the tool's `VAT_RATES` (0/5/18/27; no AAM/TAM/FAD, no per-account
+locking, which the tool does not do either), the row rules are `validateReceiptInput`'s
+(description required, quantity > 0, price >= 0) plus the tool's caps (30 rows,
+description 200, unit 20, buyer name 100), and the card previews the gross with the
+tool's own `calculateLineItemTotals`. A row never gets a VAT rate by guess. Submitting
+goes through the same confirm-tool runner as the partner form (strict parse, validate,
+claim, `create_receipt`'s own parse + execute, result message after the claim is
+completed, replay and expired re-prepare), answers with the usual confirm card (notice
+`formReceiptReady`) and **issues nothing**; the receipt exists only after the user clicks that
+card. If `execute` still refuses the input (`validateReceiptInput`), the answer is a 422 with a
+general `{path: "", code: "rejected"}` error the card shows.
+
 If nothing is missing the tool creates the draft directly, as today.
 
 If the partner is ambiguous **and** other facts are missing, the candidates go

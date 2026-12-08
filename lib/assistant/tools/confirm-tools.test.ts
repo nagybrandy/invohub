@@ -291,6 +291,21 @@ describe("create_receipt", () => {
     expect(mockCreatePending).not.toHaveBeenCalled();
   });
 
+  it("without a total or items it shows the receipt form, prefilled; the model only learns that a form is shown", async () => {
+    const out = (await t("create_receipt").execute({ clientName: "Nagy Péter", currency: "EUR", paymentMethod: "card" }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown", hint: expect.stringContaining("ONE short sentence") });
+    expect(out.card).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], values: { mode: "total", clientName: "Nagy Péter", currency: "EUR", paymentMethod: "card" } });
+    expect(out.missing).toBeUndefined();
+    expect(mockCreatePending).not.toHaveBeenCalled();
+    expect(mockCreateReceipt).not.toHaveBeenCalled();
+  });
+
+  it("totalAmount together with lineItems is still refused, no form", async () => {
+    const out = (await t("create_receipt").execute({ totalAmount: 5, lineItems: [{ description: "x", quantity: 1, unitPrice: 1, vatRate: 27 }] }, ctx)) as any;
+    expect(out).toMatchObject({ status: "invalid" });
+    expect(out.card).toBeUndefined();
+  });
+
   it("prepares a receipt card with the total and no NAV submission", async () => {
     const out = (await t("create_receipt").execute({ totalAmount: 5000, paymentMethod: "cash" }, ctx)) as any;
     expect(out.card).toMatchObject({ action: "receipt" });
