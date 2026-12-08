@@ -55,6 +55,22 @@ The field set per form kind is a constant in code (`lib/assistant/forms/`);
 v1 has one kind, `invoiceDraft`. A later kind (receipt, partner) adds a
 definition there, never a model-supplied schema.
 
+**Kind `partner` (shipped after v1).** `FormCardData` is a union discriminated by
+`kind`. `create_partner` (confirm level) answers `needs_info` with a `partner` form
+(`lib/assistant/forms/partner-form.ts`) when its input fails `validatePartnerForm`:
+the SAME rules as the invoice form's new-buyer block (`validateNewPartnerFields`:
+company HU -> valid tax number, foreign company -> EU VAT number, private person ->
+zip, city, address) plus an optional e-mail; error paths are unprefixed (`taxNumber`,
+`zipCode`, `email`). The duplicate check runs first, so an existing partner is
+reported as `already_exists` and no form is shown. Submitting the form
+(`POST /api/assistant/form`, dispatched on the STORED card's kind) re-validates,
+claims the formId (same idempotency as §2.5), runs `create_partner`'s execute with
+the chat's own `ToolContext` (account, actor, role) and returns the usual confirm
+card (notice `formPartnerReady`) or, for an existing partner, notice
+`formPartnerExists` with the stored name. **Nothing is created by the form**: the
+partner exists only after the user clicks the confirm card (`/api/assistant/confirm`).
+The card shares its new-buyer inputs with the invoice form (`NewBuyerFields`).
+
 If nothing is missing the tool creates the draft directly, as today.
 
 If the partner is ambiguous **and** other facts are missing, the candidates go

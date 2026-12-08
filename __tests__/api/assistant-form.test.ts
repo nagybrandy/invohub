@@ -4,15 +4,15 @@ jest.mock("@/lib/api/session", () => ({
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
   jsonResponse: (data: unknown, status = 200) => Response.json(data, { status }),
 }));
-jest.mock("@/lib/assistant/form-submit", () => ({ submitInvoiceForm: jest.fn() }));
+jest.mock("@/lib/assistant/form-submit", () => ({ submitAssistantForm: jest.fn() }));
 
 import { POST } from "@/app/api/assistant/form+api";
 import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
-import { submitInvoiceForm } from "@/lib/assistant/form-submit";
+import { submitAssistantForm } from "@/lib/assistant/form-submit";
 
 const mockSession = requireSession as jest.Mock;
-const mockSubmit = submitInvoiceForm as jest.Mock;
+const mockSubmit = submitAssistantForm as jest.Mock;
 const ENV = ["ASSISTANT_ENABLED", "ASSISTANT_ALLOWED_ACCOUNTS", "ASSISTANT_RATE_LIMIT_PER_MINUTE"];
 const saved: Record<string, string | undefined> = {};
 const post = (body: unknown) => POST(new Request("http://localhost/api/assistant/form", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
@@ -72,6 +72,14 @@ describe("POST /api/assistant/form", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ conversationId: "c1", notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }], duplicate: false });
     expect(mockSubmit).toHaveBeenCalledWith({ userId: "acc-1", actorId: "me", conversationId: "c1", formId: "f1", values: { a: 1 } });
+  });
+
+  it("passes the session role on (the partner form runs create_partner under the chat's rule) and the notice name back", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1", email: "a@b.hu", role: "accountant" }, scope: { actorId: "me" } });
+    mockSubmit.mockResolvedValue({ ok: true, duplicate: false, notice: "formPartnerExists", cards: [], noticeName: "Nagy Péter" });
+    const res = await post(ok);
+    expect(mockSubmit).toHaveBeenCalledWith(expect.objectContaining({ role: "accountant" }));
+    expect(await res.json()).toMatchObject({ notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [] });
   });
 
   it("a repeated submit answers 200 with the same draft and the duplicate flag", async () => {

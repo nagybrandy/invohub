@@ -170,7 +170,7 @@ export type InvoiceFormOptions = { vat: VatCode[]; vatLocked?: "AAM"; currencies
  * A form the SERVER builds from a tool's own state (never model-authored). The
  * values are prefill only; nothing counts until the user submits (POST /api/assistant/form).
  */
-export type FormCardData = {
+export type InvoiceFormCardData = {
   type: "form";
   kind: "invoiceDraft";
   /** Server uuid; the submit is idempotent on it. */
@@ -185,6 +185,36 @@ export type FormCardData = {
   /** "fallback" = no account default, 8 days was written in: the card shows the Settings hint. */
   dueDateSource: "user" | "account" | "fallback";
 };
+
+/** The values of the partner form: a NEW partner (same field rules as the invoice form's new buyer). */
+export type PartnerFormValues = {
+  clientType: "private" | "company";
+  name: string;
+  taxNumber?: string;
+  /** Foreign (EU) company: its community VAT number instead of a Hungarian tax number. */
+  euVatNumber?: string;
+  zipCode?: string;
+  city?: string;
+  address?: string;
+  country?: string;
+  email?: string;
+};
+
+/**
+ * The form create_partner shows when facts are missing. Submitting it only
+ * PREPARES the usual confirm card; nothing is created until the user confirms that.
+ */
+export type PartnerFormCardData = {
+  type: "form";
+  kind: "partner";
+  formId: string;
+  values: PartnerFormValues;
+  /** Field paths to mark / focus first. */
+  missing: string[];
+};
+
+/** Server-built form cards, discriminated by `kind`. */
+export type FormCardData = InvoiceFormCardData | PartnerFormCardData;
 
 /** One row of the invoice-list result card (server-built from list_invoices). */
 export type InvoiceListRow = {

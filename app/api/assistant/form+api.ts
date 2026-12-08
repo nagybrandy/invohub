@@ -1,23 +1,24 @@
 // app/api/assistant/form+api.ts
 // Submit of an assistant form card (spec 2026-12-07 §2.5). Deterministic: no
-// model call, creates a DRAFT only, idempotent on formId. Same gates as chat:
+// model call, creates a DRAFT only (invoice form) or prepares the confirm card (partner form), idempotent on formId. Same gates as chat:
 // session -> kill switch/allow-list (404) -> the chat's per-account limiter ->
 // body validation. All checks that matter (ownership, validation, idempotency)
 // live in lib/assistant/form-submit.ts.
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
-import { submitInvoiceForm } from "@/lib/assistant/form-submit";
+import { submitAssistantForm } from "@/lib/assistant/form-submit";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-type SessionLike = { user: { id: string; email?: string | null }; scope?: { actorId?: string } };
+type SessionLike = { user: { id: string; email?: string | null; role?: string | null }; scope?: { actorId?: string } };
 
 export async function POST(request: Request) {
   const session = (await requireSession(request)) as SessionLike | null;
   if (!session) return unauthorizedResponse();
   const userId = session.user.id;
   const actorId = session.scope?.actorId;
+  const role = session.user.role ?? undefined;
   if (!isAssistantEnabledFor({ accountId: userId, actorId, email: session.user.email ?? undefined })) {
     return jsonResponse({ error: "Not found" }, 404);
   }
@@ -49,9 +50,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await submitInvoiceForm({ userId, actorId, conversationId: body.conversationId, formId: body.formId, values: body.values });
+    const result = await submitAssistantForm({ userId, actorId, role, conversationId: body.conversationId, formId: body.formId, values: body.values });
     if (result.ok) {
-      return jsonResponse({ conversationId: body.conversationId, notice: result.notice, cards: result.cards, duplicate: result.duplicate });
+      return jsonResponse({ conversationId: body.conversationId, notice: result.notice, cards: result.cards, duplicate: result.duplicate, ...("noticeName" in result && result.noticeName ? { noticeName: result.noticeName } : {}) });
     }
     if (result.code === "invalid") return jsonResponse({ error: "The form has errors.", code: "invalid", errors: result.errors }, 422);
     if (result.code === "in_progress") return jsonResponse({ error: "This form is already being submitted.", code: "in_progress" }, 409);

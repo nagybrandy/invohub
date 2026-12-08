@@ -82,7 +82,43 @@ export function isFormDate(value: unknown): value is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+/** Names that read as a company (used to pick the default type of a new buyer / partner). */
+export const COMPANY_NAME = /\b(kft|bt|zrt|nyrt|kkt|kht|egyesület|alapítvány|ev|e\.v\.)\b\.?/i;
+
 const blank = (v: string | undefined) => !v || v.trim() === "";
+
+/** The fields of a new buyer / new partner; the invoice form and the partner form share one rule set. */
+export type NewPartnerFields = {
+  clientType: "private" | "company";
+  name: string;
+  taxNumber?: string;
+  euVatNumber?: string;
+  zipCode?: string;
+  city?: string;
+  address?: string;
+  country?: string;
+};
+
+/** Validates a new buyer / partner; error paths are `${prefix}name`, `${prefix}zipCode` ... */
+export function validateNewPartnerFields(p: NewPartnerFields, prefix: string, out: FormError[]) {
+  const name = p.name?.trim() ?? "";
+  if (name.length < 2) out.push({ path: `${prefix}name`, code: "required" });
+  else if (name.length > 100) out.push({ path: `${prefix}name`, code: "tooLong" });
+  if (p.clientType === "company") {
+    if ((p.country ?? "HU").toUpperCase() === "HU") {
+      if (blank(p.taxNumber)) out.push({ path: `${prefix}taxNumber`, code: "required" });
+      else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: `${prefix}taxNumber`, code: "invalid" });
+    } else if (blank(p.euVatNumber)) out.push({ path: `${prefix}euVatNumber`, code: "required" });
+    else if (!isValidFormEuVatNumber(p.euVatNumber!)) out.push({ path: `${prefix}euVatNumber`, code: "invalid" });
+    return;
+  }
+  if (blank(p.zipCode)) out.push({ path: `${prefix}zipCode`, code: "required" });
+  else if (p.zipCode!.trim().length > 20) out.push({ path: `${prefix}zipCode`, code: "tooLong" });
+  if (blank(p.city)) out.push({ path: `${prefix}city`, code: "required" });
+  else if (p.city!.trim().length > 100) out.push({ path: `${prefix}city`, code: "tooLong" });
+  if (blank(p.address)) out.push({ path: `${prefix}address`, code: "required" });
+  else if (p.address!.trim().length > 200) out.push({ path: `${prefix}address`, code: "tooLong" });
+}
 
 function validatePartner(p: FormPartner, out: FormError[]) {
   if (p.mode === "saved") {
@@ -93,23 +129,7 @@ function validatePartner(p: FormPartner, out: FormError[]) {
     out.push({ path: "partner", code: "required" });
     return;
   }
-  const name = p.name?.trim() ?? "";
-  if (name.length < 2) out.push({ path: "partner.name", code: "required" });
-  else if (name.length > 100) out.push({ path: "partner.name", code: "tooLong" });
-  if (p.clientType === "company") {
-    if ((p.country ?? "HU").toUpperCase() === "HU") {
-      if (blank(p.taxNumber)) out.push({ path: "partner.taxNumber", code: "required" });
-      else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: "partner.taxNumber", code: "invalid" });
-    } else if (blank(p.euVatNumber)) out.push({ path: "partner.euVatNumber", code: "required" });
-    else if (!isValidFormEuVatNumber(p.euVatNumber!)) out.push({ path: "partner.euVatNumber", code: "invalid" });
-    return;
-  }
-  if (blank(p.zipCode)) out.push({ path: "partner.zipCode", code: "required" });
-  else if (p.zipCode!.trim().length > 20) out.push({ path: "partner.zipCode", code: "tooLong" });
-  if (blank(p.city)) out.push({ path: "partner.city", code: "required" });
-  else if (p.city!.trim().length > 100) out.push({ path: "partner.city", code: "tooLong" });
-  if (blank(p.address)) out.push({ path: "partner.address", code: "required" });
-  else if (p.address!.trim().length > 200) out.push({ path: "partner.address", code: "tooLong" });
+  validateNewPartnerFields(p, "partner.", out);
 }
 
 /**

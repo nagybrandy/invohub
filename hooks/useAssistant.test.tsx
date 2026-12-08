@@ -254,6 +254,35 @@ describe("useAssistant form cards", () => {
     expect(h.current.messages[2]).toMatchObject({ notice: "formDraftCreated" });
   });
 
+  it("restores a partner submission from a saved chat, with the exists notice and the partner name", async () => {
+    const pvalues = { clientType: "private", name: "Nagy Péter" };
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9", title: null, pending: {},
+        messages: [
+          { role: "assistant", content: "", ui: { cards: [{ type: "form", kind: "partner", formId: "pf1", values: pvalues, missing: [] }] } },
+          { role: "user", content: "[form partner submitted] {}", ui: { formSubmit: { formId: "pf1", values: pvalues } } },
+          { role: "assistant", content: "exists", ui: { formId: "pf1", notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [] } },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.messages[1]).toMatchObject({ role: "user", formSubmit: { formId: "pf1" } });
+    expect(h.current.messages[2]).toMatchObject({ notice: "formPartnerExists", noticeName: "Nagy Péter" });
+  });
+
+  it("submitForm keeps the notice name of a partner result", async () => {
+    const h = await withForm();
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [], duplicate: false });
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(h.current.messages.slice(-1)[0]).toMatchObject({ role: "assistant", notice: "formPartnerExists", noticeName: "Nagy Péter" });
+  });
+
   it("a saved chat with an unfinished submission drops the claim bubble, so the form can be submitted again", async () => {
     mockApiFetch.mockResolvedValueOnce({
       conversation: {
