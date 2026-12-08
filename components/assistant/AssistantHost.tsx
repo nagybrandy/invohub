@@ -6,11 +6,12 @@
 // when its last message is under 30 minutes old (web remembers it across a reload),
 // Cmd/Ctrl+K opens and closes the dialog, and from 1280 px the dialog can be docked as a
 // right-side panel that AppShell places with <AssistantDockSlot />. Docking moves the dialog
-// in the tree (so React remounts it); the draft and form edits survive via KeptState.
+// in the tree (so React remounts it); the draft and form edits survive via KeptState, and a running dictation via DictationProvider.
 // Renders nothing extra, and every entry point disappears, unless the server says the
 // assistant is on for this user (kill switch + allow-list): no placeholder, no "coming soon".
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
+import { DictationProvider } from "@/components/assistant/DictationProvider";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { isFocusShortcut } from "@/components/assistant/AssistantTopBarField";
 import { KeptStateProvider, pruneKept, type KeptStore } from "@/components/assistant/KeptState";
@@ -359,10 +360,12 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   return (
     <AssistantHostContext.Provider value={api}>
       <KeptStateProvider store={kept}>
-        <AssistantDockContext.Provider value={docked && open ? dialog : null}>
-          {children}
-          {docked ? null : dialog}
-        </AssistantDockContext.Provider>
+        <DictationProvider active={open}>
+          <AssistantDockContext.Provider value={docked && open ? dialog : null}>
+            {children}
+            {docked ? null : dialog}
+          </AssistantDockContext.Provider>
+        </DictationProvider>
       </KeptStateProvider>
     </AssistantHostContext.Provider>
   );
