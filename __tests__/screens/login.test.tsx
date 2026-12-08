@@ -296,6 +296,7 @@ describe("Login — ÁSZF acceptance at sign-up", () => {
     const box = byTestId(tree.root, "signup-terms");
     expect(box.props.accessibilityRole).toBe("checkbox");
     expect(box.props.accessibilityState).toMatchObject({ checked: false });
+    expect(box.props["aria-checked"]).toBe(false);
     await submit(tree);
     expect(mockSignUpEmail).not.toHaveBeenCalled();
     expect(allText(tree)).toContain("auth.termsRequired");
@@ -314,6 +315,7 @@ describe("Login — ÁSZF acceptance at sign-up", () => {
     await act(async () => {
       byTestId(tree.root, "signup-terms").props.onPress();
     });
+    expect(byTestId(tree.root, "signup-terms").props["aria-checked"]).toBe(true);
     await submit(tree);
     expect(allText(tree)).toContain("auth.termsRequired");
   });

@@ -220,6 +220,8 @@ export default function Login() {
               <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: termsAccepted }}
+                // RN-web does not map accessibilityState.checked to aria-checked.
+                aria-checked={termsAccepted}
                 accessibilityLabel={t("auth.termsAccept")}
                 onPress={() => {
                   setTermsAccepted((v) => !v);
