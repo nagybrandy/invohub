@@ -62,6 +62,9 @@ export const routes = {
   settingsAccess: "/settings/access" as Href,
   /** Settings > Előfizetés (plan, monthly usage, Stripe payment). Not "billing": that is the invoice defaults page. */
   settingsSubscription: "/settings/subscription" as Href,
+  /** Előfizetés with the billing interval preselected (from the public pricing page). */
+  settingsSubscriptionPlans: (interval: "monthly" | "yearly") =>
+    ({ pathname: "/settings/subscription", params: { interval } }) as Href,
   invite: "/invite" as Href,
   settingsTemplates: "/settings/templates" as Href,
   settingsPdf: "/settings/pdf" as Href,

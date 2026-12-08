@@ -86,12 +86,17 @@ describe("deriveBillingView flags", () => {
   it("configured and purchasable come from env price ids", () => {
     expect(view(acct()).configured).toBe(false);
     expect(view(acct()).purchasable.pro.monthly).toBe(false);
-    const v = view(acct(), { ...limited, STRIPE_SECRET_KEY: "sk_test_fake", STRIPE_PRICE_PRO_MONTHLY: "price_x" });
+    const v = view(acct(), { ...limited, STRIPE_SECRET_KEY: "sk_test_fake", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_PRO_MONTHLY: "price_x" });
     expect(v.configured).toBe(true);
     expect(v.purchasable.pro.monthly).toBe(true);
     expect(v.purchasable.pro.yearly).toBe(false);
     const noKey = view(acct(), { ...limited, STRIPE_PRICE_PRO_MONTHLY: "price_x" });
     expect(noKey.purchasable.pro.monthly).toBe(false);
+  });
+  it("nothing is purchasable without the webhook secret (a paid plan would never activate)", () => {
+    const v = view(acct(), { ...limited, STRIPE_SECRET_KEY: "sk_test_fake", STRIPE_PRICE_PRO_MONTHLY: "price_x" });
+    expect(v.configured).toBe(true);
+    expect(v.purchasable.pro.monthly).toBe(false);
   });
   it("passes canManage, hasCustomer and the Budapest reset", () => {
     const v = view(acct(), limited, { canManage: false, hasCustomer: true });

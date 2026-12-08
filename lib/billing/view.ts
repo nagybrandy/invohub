@@ -18,7 +18,7 @@ import {
   type PaidPlanId,
   type PlanId,
 } from "@/lib/billing/plans";
-import { isBillingConfigured } from "@/lib/billing/stripe-client";
+import { isBillingConfigured, isWebhookConfigured } from "@/lib/billing/stripe-client";
 
 type Env = Record<string, string | undefined>;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,10 +71,12 @@ export function deriveBillingView(account: BillingAccount, options: DeriveOption
   }
 
   const configured = isBillingConfigured(env);
+  // Without the webhook secret a payment would never activate the plan: fail closed.
+  const canSell = isWebhookConfigured(env);
   const purchasable = {} as BillingStatus["purchasable"];
   for (const p of ["alap", "pro", "uzlet"] as const) {
     purchasable[p] = {} as Record<BillingInterval, boolean>;
-    for (const i of BILLING_INTERVALS) purchasable[p][i] = configured && getStripePriceId(p, i, env) !== null;
+    for (const i of BILLING_INTERVALS) purchasable[p][i] = canSell && getStripePriceId(p, i, env) !== null;
   }
 
   const limit = plan.limits.documentsPerMonth;

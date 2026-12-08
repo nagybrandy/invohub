@@ -18,7 +18,7 @@ import { SettingsNote, SettingsPage, SettingsSection, SettingsSheet } from "@/co
 import { useBillingActions } from "@/hooks/useBillingActions";
 import { useBillingStatus } from "@/hooks/useBillingStatus";
 import { pickBanner } from "@/lib/billing/banner";
-import type { BillingInterval } from "@/lib/billing/plans";
+import { isBillingInterval, type BillingInterval } from "@/lib/billing/plans";
 import type { BillingStatus } from "@/lib/billing/view";
 import { settingsItemKeys } from "@/lib/settings-navigation";
 import { type } from "@/lib/ui/type";
@@ -31,7 +31,7 @@ export default function SubscriptionSettingsScreen() {
   const { t } = useTranslation();
   const keys = settingsItemKeys("subscription");
   const native = Platform.OS !== "web";
-  const params = useLocalSearchParams<{ billing?: string }>();
+  const params = useLocalSearchParams<{ billing?: string; interval?: string }>();
   const { status, loading, error, refetch, poll } = useBillingStatus();
   const actions = useBillingActions();
 
@@ -45,7 +45,8 @@ export default function SubscriptionSettingsScreen() {
     }
   }, [params.billing]);
 
-  const [interval, setInterval] = React.useState<BillingInterval>("monthly");
+  // The public pricing page links here with ?interval= so the choice made there carries over.
+  const [interval, setInterval] = React.useState<BillingInterval>(isBillingInterval(params.interval) ? params.interval : "monthly");
   const [dismissed, setDismissed] = React.useState<string | null>(null);
 
   const processing = flag === "success" && (!status || !PAID_STATES.has(status.state));
