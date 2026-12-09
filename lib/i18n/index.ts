@@ -7,6 +7,8 @@ import ar from "@/lib/i18n/locales/ar";
 import fa from "@/lib/i18n/locales/fa";
 import es from "@/lib/i18n/locales/es";
 import ru from "@/lib/i18n/locales/ru";
+import de from "@/lib/i18n/locales/de";
+import fr from "@/lib/i18n/locales/fr";
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -16,6 +18,8 @@ void i18n.use(initReactI18next).init({
     fa: { translation: fa },
     es: { translation: es },
     ru: { translation: ru },
+    de: { translation: de },
+    fr: { translation: fr },
   },
   lng: "hu",
   fallbackLng: "en",

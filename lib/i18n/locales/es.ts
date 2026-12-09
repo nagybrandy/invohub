@@ -1,6 +1,6 @@
 // lib/i18n/locales/es.ts
 // Spanish UI strings. Machine-made: needs a native-speaker review before launch.
-// App UI only; marketing, legal and developer-docs sections fall back to English.
+// App UI and the public landing page; legal, blog and developer-docs sections fall back to English.
 export default {
   nav: {
     dashboard: "Inicio",
@@ -2935,6 +2935,129 @@ export default {
     privatePerson: "Persona física",
     privatePersonHint: "Persona física que no es sujeto pasivo de IVA. A NAV solo se comunica el estado: sin nombre, dirección ni número fiscal.",
     euVatNumber: "NIF-IVA de la UE",
+  },
+  landing: {
+    getStarted: "Empezar",
+    getStartedFree: "Empieza gratis",
+    goToDashboard: "Ir al panel",
+    nav: {
+      home: "Inicio de InvoHub",
+      product: "Producto",
+      capabilities: "Funciones",
+      workflow: "Flujo de trabajo",
+      blog: "Blog",
+      pricing: "Precios",
+      openMenu: "Abrir menú",
+      closeMenu: "Cerrar menú",
+    },
+    hero: {
+      brand: "InvoHub",
+      eyebrow: "Pensado para empresas húngaras",
+      title: "Haz de la facturación un sistema fiable. No otra tarea más.",
+      subtitle: "InvoHub es un espacio de trabajo ordenado que reúne facturas, clientes, productos y documentos en un único sistema con seguimiento.",
+      productTour: "Ver el producto",
+      readBlog: "Leer el blog",
+      reassurance: "Facturación en húngaro e inglés, conforme con NAV, para clientes húngaros e internacionales por igual.",
+    },
+    insights: {
+      eyebrow: "Guías",
+      title: "Guías prácticas sobre la facturación húngara",
+      subtitle: "Artículos breves y precisos sobre cómo funciona hoy la facturación en Hungría.",
+      viewAll: "Todos los artículos",
+    },
+    product: {
+      workspace: "Resumen del negocio",
+      sampleData: "Vista previa del producto · datos de ejemplo",
+      overview: "Resumen",
+      invoices: "Facturas",
+      clients: "Clientes",
+      currentPeriod: "Periodo actual",
+      upToDate: "Estados con seguimiento",
+      recent: "Facturas recientes",
+      allInvoices: "Todas las facturas",
+      paid: "Pagada",
+      sent: "Enviada",
+      draft: "Borrador",
+      deliveryTitle: "Envío de PDF y correo",
+      deliveryDetail: "Vista previa, descarga y envío en un solo flujo",
+    },
+    transition: {
+      eyebrow: "Menos detalles dispersos",
+      title: "Tu negocio no es un proyecto administrativo.",
+      description: "Como autónomo o pequeña empresa, usas una y otra vez la misma información precisa. InvoHub organiza los elementos de la facturación diaria para que veas qué está completo y qué necesita aún tu atención.",
+      statement: "No añadimos más funciones que gestionar. Creamos un flujo más coherente para el trabajo que ya tienes que hacer.",
+    },
+    capabilities: {
+      eyebrow: "Disponible ya",
+      title: "Un solo sistema para todo el trabajo alrededor de cada documento",
+      subtitle: "Las funciones comparten un mismo conjunto de datos y un modelo de interacción coherente.",
+      invoice: {
+        title: "Creación de facturas, clara de principio a fin",
+        description: "Clientes, conceptos, fechas y datos de pago en un flujo editable y revisable.",
+        preview: "Factura · INV-2026-0142",
+      },
+      delivery: {
+        title: "PDF y correo",
+        description: "Previsualiza los documentos terminados, descarga los PDF y envía correos desde un solo lugar.",
+      },
+      records: {
+        title: "Clientes y productos",
+        description: "Registros reutilizables para que ninguna factura empiece con campos vacíos.",
+      },
+      reminder: {
+        title: "Recordatorios de pago",
+        description: "Recordatorios configurables y un flujo de envío con seguimiento para los pendientes.",
+      },
+      receipt: {
+        title: "Un flujo dedicado a los recibos",
+        description: "Crea, consulta y envía recibos en un flujo diseñado para ellos, separado de las facturas.",
+      },
+    },
+    workflow: {
+      eyebrow: "Un camino directo al documento",
+      title: "El siguiente paso siempre está claro",
+      subtitle: "El flujo conserva cada detalle necesario sin que las decisiones importantes se pierdan entre ellos.",
+      step1: {
+        title: "Elige los datos de partida",
+        description: "Clientes, tipo de documento y productos guardados ofrecen un punto de partida ordenado.",
+      },
+      step2: {
+        title: "Revisa el documento",
+        description: "Conceptos, fechas, condiciones de pago y la vista previa se comprueban juntos.",
+      },
+      step3: {
+        title: "Guarda, descarga o envía",
+        description: "Guárdalo como borrador, finaliza el documento, descarga su PDF o envíalo por correo.",
+      },
+    },
+    finalCta: {
+      eyebrow: "Un comienzo ordenado",
+      title: "Lleva tu facturación diaria a un sistema más fiable.",
+      description: "Crea tu cuenta y descubre los flujos de InvoHub disponibles hoy.",
+    },
+    footer: {
+      description: "Un espacio de facturación claro para autónomos y pequeñas empresas húngaras.",
+      product: "InvoHub",
+      legal: "Información legal",
+      resources: "Recursos",
+      blog: "Blog",
+      pricing: "Precios",
+      login: "Entrar en la app",
+      cookiePreferences: "Preferencias de cookies",
+      terms: "Condiciones",
+      privacy: "Privacidad",
+      cookies: "Aviso de cookies",
+      developers: "Desarrolladores",
+      imprint: "Aviso legal",
+      copyright: "© {{year}} InvoHub. Todos los derechos reservados.",
+    },
+  },
+  publicSite: {
+    notFound: {
+      title: "No se ha encontrado esta página.",
+      home: "Volver a la página de inicio",
+      invoices: "Ir a las facturas",
+    },
   },
   pricing: {
     meta: {

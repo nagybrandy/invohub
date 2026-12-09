@@ -28,10 +28,10 @@ describe("language helpers", () => {
     changeLanguage.mockClear();
   });
 
-  it("accepts only hu and en", () => {
+  it("accepts only supported language codes", () => {
     expect(isAppLanguage("hu")).toBe(true);
     expect(isAppLanguage("en")).toBe(true);
-    expect(isAppLanguage("de")).toBe(false);
+    expect(isAppLanguage("it")).toBe(false);
   });
 
   it("defaults to Hungarian when nothing is stored", async () => {
@@ -50,16 +50,18 @@ describe("language helpers", () => {
 });
 
 describe("language registry", () => {
-  it("lists six languages with native names", () => {
+  it("lists eight languages with native names", () => {
     const { APP_LANGUAGES } = require("@/lib/i18n/language");
     expect(APP_LANGUAGES.map((l: { code: string; label: string }) => [l.code, l.label])).toEqual([
       ["hu", "Magyar"],
       ["en", "English"],
+      ["de", "Deutsch"],
+      ["fr", "Français"],
       ["ar", "العربية"],
       ["fa", "فارسی"],
       ["es", "Español"],
       ["ru", "Русский"],
     ]);
-    for (const code of ["ar", "fa", "es", "ru"]) expect(isAppLanguage(code)).toBe(true);
+    for (const code of ["de", "fr", "ar", "fa", "es", "ru"]) expect(isAppLanguage(code)).toBe(true);
   });
 });

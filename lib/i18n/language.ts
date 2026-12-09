@@ -1,5 +1,5 @@
 // lib/i18n/language.ts
-// App language preference: hu/en/ar/fa/es/ru with AsyncStorage persistence.
+// App language preference: hu/en/de/fr/ar/fa/es/ru with AsyncStorage persistence.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const LANGUAGE_STORAGE_KEY = "invohub.language";
@@ -7,6 +7,8 @@ export const LANGUAGE_STORAGE_KEY = "invohub.language";
 export const APP_LANGUAGES = [
   { code: "hu", label: "Magyar", shortLabel: "HU" },
   { code: "en", label: "English", shortLabel: "EN" },
+  { code: "de", label: "Deutsch", shortLabel: "DE" },
+  { code: "fr", label: "Français", shortLabel: "FR" },
   { code: "ar", label: "العربية", shortLabel: "AR" },
   { code: "fa", label: "فارسی", shortLabel: "FA" },
   { code: "es", label: "Español", shortLabel: "ES" },
