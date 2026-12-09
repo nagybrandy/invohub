@@ -2899,14 +2899,14 @@ export default {
   pricing: {
     meta: {
       title: "Pricing – InvoHub",
-      description: "InvoHub plans: Free, Basic, Pro and Business. Every plan is free during the beta.",
+      description: "InvoHub plans: Free, Basic, Pro and Business. Every feature is free during the beta, and paid plans can already be bought.",
     },
     title: "Pricing",
     subtitle: "Pick the plan that fits how many invoices you issue each month.",
-    beta: "During the beta every plan is free until 30 June 2027. We will e-mail you at least 30 days before paid plans start.",
+    beta: "During the beta, until 30 June 2027, every feature is free to use with no limits. We will e-mail you at least 30 days before plan limits are introduced.",
     twoMonthsFree: "2 months free",
     cta: "Sign up",
-    ctaNote: "Paid plans cannot be bought yet: sign up and use InvoHub free of charge during the beta period.",
+    ctaNote: "Paid plans can already be bought on the web: after signing up, go to Settings → Subscription. During the beta buying is voluntary and adds no extra features; it supports development.",
     included: "Included",
     notIncluded: "Not included",
     tableLabel: "Plan comparison",

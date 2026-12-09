@@ -78,6 +78,14 @@ describe("POST /api/billing/checkout", () => {
     expect(await res.json()).toMatchObject({ code: "billingNotConfigured" });
   });
 
+  it("503 billingNotConfigured without the webhook secret, so a payment can never go unrecorded", async () => {
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    const res = await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: "billingNotConfigured" });
+    expect(mockStripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
   it("401 without a session", async () => {
     mockRequireSession.mockResolvedValue(null);
     expect((await checkout(req("/api/billing/checkout", { plan: "pro", interval: "monthly" }))).status).toBe(401);
