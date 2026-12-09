@@ -64,9 +64,16 @@ export const EVENT_CATALOG = {
   subscription_started: { plan: { oneOf: PAID_PLANS }, interval: { oneOf: INTERVALS } },
   subscription_canceled: {},
   payment_failed: {},
-  // Views (slice 5); `screen`/`page` are route patterns from a fixed list.
-  screen_view: { platform: { oneOf: PLATFORMS } },
-  page_view: { page: { oneOf: ["landing", "pricing", "blog", "legal", "docs", "other"] }, utmSource: { oneOf: ["google", "facebook", "linkedin", "newsletter", "partner", "other"] } },
+  // Views (lib/analytics/views.ts): coarse categories, never the URL.
+  screen_view: {
+    screen: {
+      oneOf: ["dashboard", "invoices", "invoice_new", "invoice_detail", "bank", "recurring", "receipts", "clients", "products", "settings", "admin", "onboarding", "import_export", "other"],
+    },
+  },
+  page_view: {
+    page: { oneOf: ["landing", "pricing", "blog", "legal", "docs", "auth", "other"] },
+    utmSource: { oneOf: ["google", "facebook", "linkedin", "newsletter", "partner", "other"] },
+  },
   // Admin oversight: who looked at whose activity.
   admin_viewed_user_activity: {},
 } as const satisfies Record<string, Record<string, PropSpec>>;
