@@ -8,6 +8,7 @@
 import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { runCompanyBulkImport } from "@/lib/company/bulk-import";
 import { bulkImportStore } from "@/lib/company/bulk-import-server";
+import { excludedBases } from "@/lib/company/exclusions";
 import { resolveCompanyDataProvider } from "@/lib/company/providers";
 import { reportError } from "@/lib/monitoring/report-error";
 
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   const since = params.get("full") === "1" ? null : new Date(Date.now() - WINDOW_MS);
   const cursor = params.get("cursor") || undefined;
   try {
-    const result = await runCompanyBulkImport({ provider, store: bulkImportStore, since, cursor });
+    const result = await runCompanyBulkImport({ provider, store: bulkImportStore, since, cursor, isExcluded: excludedBases });
     return Response.json({ provider: provider.id, ...result });
   } catch (e) {
     reportError(e, { source: "cron:company-data-import", provider: provider.id });

@@ -4,7 +4,12 @@
 // address or account id) and writes only to the shared directory tables.
 import { and, eq, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { client, companyDirectory as directoryTable, companyDirectoryBackfillCheck as checkTable } from "@/db/schema";
+import {
+  client,
+  companyDirectory as directoryTable,
+  companyDirectoryBackfillCheck as checkTable,
+  companyDirectoryExclusion as exclusionTable,
+} from "@/db/schema";
 import type { BackfillDeps } from "@/lib/company/backfill";
 import { companyDirectory } from "@/lib/company/directory";
 import { DIRECTORY_TTL_MS } from "@/lib/company/directory-freshness";
@@ -21,6 +26,7 @@ export async function backfillCandidates(limit: number, now: Date = new Date()):
     .from(client)
     .leftJoin(directoryTable, eq(directoryTable.taxNumberBase, base))
     .leftJoin(checkTable, eq(checkTable.taxNumberBase, base))
+    .leftJoin(exclusionTable, eq(exclusionTable.taxNumberBase, base))
     .where(
       and(
         isNotNull(client.taxNumber),
@@ -31,7 +37,9 @@ export async function backfillCandidates(limit: number, now: Date = new Date()):
         // Missing or stale in the directory, and not a known non-organisation.
         or(isNull(directoryTable.taxNumberBase), lt(directoryTable.fetchedAt, staleBefore)),
         or(isNull(directoryTable.incorporation), eq(directoryTable.incorporation, "ORGANIZATION")),
-        or(isNull(checkTable.taxNumberBase), lt(checkTable.checkedAt, staleBefore))
+        or(isNull(checkTable.taxNumberBase), lt(checkTable.checkedAt, staleBefore)),
+        // C3 opt-out: never ask NAV about an excluded törzsszám again.
+        isNull(exclusionTable.taxNumberBase)
       )
     )
     .limit(limit);

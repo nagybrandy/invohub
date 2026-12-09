@@ -3,9 +3,11 @@ jest.mock("@/lib/monitoring/report-error", () => ({ reportError: jest.fn() }));
 jest.mock("@/lib/company/bulk-import-server", () => ({ bulkImportStore: { tag: "store" } }));
 jest.mock("@/lib/company/bulk-import", () => ({ runCompanyBulkImport: jest.fn() }));
 jest.mock("@/lib/company/providers", () => ({ resolveCompanyDataProvider: jest.fn() }));
+jest.mock("@/lib/company/exclusions", () => ({ excludedBases: jest.fn() }));
 
 import { GET } from "@/app/api/cron/company-data-import+api";
 import { runCompanyBulkImport } from "@/lib/company/bulk-import";
+import { excludedBases } from "@/lib/company/exclusions";
 import { resolveCompanyDataProvider } from "@/lib/company/providers";
 import { reportError } from "@/lib/monitoring/report-error";
 
@@ -46,7 +48,7 @@ describe("GET /api/cron/company-data-import", () => {
     expect(since).toBeInstanceOf(Date);
     expect(before - since.getTime()).toBeGreaterThanOrEqual(48 * 3600 * 1000 - 1000);
     expect(before - since.getTime()).toBeLessThanOrEqual(48 * 3600 * 1000 + 1000);
-    expect(mockRun).toHaveBeenCalledWith(expect.objectContaining({ provider: PROVIDER, store: { tag: "store" }, cursor: undefined }));
+    expect(mockRun).toHaveBeenCalledWith(expect.objectContaining({ provider: PROVIDER, store: { tag: "store" }, cursor: undefined, isExcluded: excludedBases }));
     expect(await res.json()).toEqual({ provider: "mock", pages: 1, upserted: 3, removed: 1, skipped: 1 });
   });
 
