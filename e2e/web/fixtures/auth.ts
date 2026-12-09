@@ -28,11 +28,18 @@ const AUTH_DIR = path.join(__dirname, ".auth");
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Only the auth endpoints may be written to (sign-in, session refresh, sign-out). */
+/**
+ * Only the auth endpoints (sign-in, session refresh, sign-out) and the composer's
+ * read-only previews may be POSTed to. The previews render an unsaved payload and
+ * persist nothing (app/api/invoices/preview/*+api.ts); the composer calls
+ * /preview/layout as soon as it opens.
+ */
 export function isAllowedRequest(method: string, url: string): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return true;
   try {
-    return /^\/api\/auth(\/|$)/.test(new URL(url).pathname);
+    const p = new URL(url).pathname;
+    if (/^\/api\/auth(\/|$)/.test(p)) return true;
+    return method.toUpperCase() === "POST" && /^\/api\/invoices\/preview\/(layout|pdf)$/.test(p);
   } catch {
     return false;
   }
