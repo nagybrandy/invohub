@@ -17,3 +17,17 @@ describe("Hungarian subscription copy", () => {
     }
   });
 });
+
+// Owner decision 2026-12-08: the beta stays free for everyone, but paid plans
+// are purchasable on the web now (voluntarily). The copy must not say otherwise.
+describe("paid plans are described as purchasable during the beta", () => {
+  const en = require("@/lib/i18n/locales/en").default;
+  it.each([["hu", hu], ["en", en]])("%s pricing copy no longer says paid plans cannot be bought", (_l, dict) => {
+    const flat = flattenTranslationKeys(dict);
+    const text = ["pricing.ctaNote", "pricing.beta", "pricing.meta.description"].map((k) => String(flat.get(k))).join(" ");
+    expect(text).not.toMatch(/nem vásárolhatók|cannot be bought|before paid plans start|minden csomag ingyenes\.|every plan is free during/i);
+  });
+  it("hu ctaNote says a paid plan can be bought now", () => {
+    expect(String(flattenTranslationKeys(hu).get("pricing.ctaNote"))).toMatch(/megvásárolható/);
+  });
+});
