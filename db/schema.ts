@@ -429,6 +429,12 @@ export const navSubmission = pgTable(
     reportedExchangeRate: numeric("reported_exchange_rate", { precision: 12, scale: 6 }),
     /** Summed per-line HUF VAT as actually reported (…HUF elements). */
     reportedVatHuf: numeric("reported_vat_huf", { precision: 14, scale: 2 }),
+    // queryInvoiceData read-back (lib/nav/readback-run.ts): NULL until a DONE
+    // submission has been read back. "match" | "mismatch" | "not_found".
+    readbackStatus: text("readback_status"),
+    // JSON-stringified NavReadbackDiffEntry[] — only set for "mismatch".
+    readbackDiff: text("readback_diff"),
+    readbackAt: timestamp("readback_at"),
   },
   (table) => [index("nav_submission_invoice_id_idx").on(table.invoiceId)]
 );
