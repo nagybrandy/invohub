@@ -26,14 +26,24 @@ describe("real client queryTaxpayer", () => {
     expect(result).toMatchObject({ valid: true, name: "Duna Kft.", vatCode: "2", countyCode: "41", city: "Budapest", zipCode: "1051" });
   });
 
-  it("exposes taxpayerData.incorporation (undefined when absent)", async () => {
-    const client = createNavRealClient("test");
-    expect(await client.queryTaxpayer(CREDS, "12345678")).toMatchObject({ incorporation: "ORGANIZATION" });
-    const evXml = RESPONSE.replace("ORGANIZATION", "SELF_EMPLOYED");
-    global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => evXml }) as unknown as typeof fetch;
-    expect(await client.queryTaxpayer(CREDS, "12345678")).toMatchObject({ incorporation: "SELF_EMPLOYED" });
-    const none = RESPONSE.replace("<incorporation>ORGANIZATION</incorporation>", "");
-    global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => none }) as unknown as typeof fetch;
-    expect(((await client.queryTaxpayer(CREDS, "12345678")) as { incorporation?: string }).incorporation).toBeUndefined();
+  it("reads the incorporation type (ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON)", async () => {
+    const result = await createNavRealClient("test").queryTaxpayer(CREDS, "12345678");
+    expect(result).toMatchObject({ valid: true, incorporation: "ORGANIZATION" });
+
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 200,
+      text: async () => RESPONSE.replace("ORGANIZATION", "SELF_EMPLOYED"),
+    }) as unknown as typeof fetch;
+    expect(await createNavRealClient("test").queryTaxpayer(CREDS, "12345678")).toMatchObject({ incorporation: "SELF_EMPLOYED" });
+  });
+
+  it("leaves incorporation undefined when NAV omits it or sends an unknown value", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 200,
+      text: async () => RESPONSE.replace("<incorporation>ORGANIZATION</incorporation>", "<incorporation>WHATEVER</incorporation>"),
+    }) as unknown as typeof fetch;
+    const result = await createNavRealClient("test").queryTaxpayer(CREDS, "12345678");
+    expect(result).toMatchObject({ valid: true });
+    expect((result as { incorporation?: string }).incorporation).toBeUndefined();
   });
 });

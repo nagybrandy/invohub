@@ -29,6 +29,8 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as CompanyInput;
+    // The logo is validated and stored only via /api/company/logo.
+    delete body.logoUrl;
     if (!body.name?.trim()) {
       return jsonResponse({ error: "Company name is required." }, 400);
     }

@@ -179,4 +179,21 @@ describe("Sheet (web)", () => {
     await mount();
     expect(document.querySelector('[data-testid="sheet-close"]')?.getAttribute("aria-label")).toBe("ui.close");
   });
+
+  it("bare: caller owns padding and scrolling; the footer carries no extra border or padding", async () => {
+    mockDims.width = 820;
+    await act(async () => {
+      root.render(
+        <Sheet open onClose={() => {}} bare hideHeader maxWidth={560} footer={<button id="foot">f</button>}>
+          <button id="inner">x</button>
+        </Sheet>,
+      );
+    });
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.style.maxWidth).toBe("560px");
+    const body = document.getElementById("inner")!.parentElement as HTMLElement;
+    expect(body.className).not.toContain("px-5");
+    expect(body.className).toContain("overflow-hidden");
+    expect((document.getElementById("foot")!.parentElement as HTMLElement).className).not.toContain("border-t");
+  });
 });

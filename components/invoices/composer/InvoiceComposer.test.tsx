@@ -39,6 +39,20 @@ jest.mock("@/components/invoices/InvoicePdfPreview", () => ({
   InvoicePdfPreview: () => null,
 }));
 
+// The PDF view's paper is the server's display list (usePaperLayout has its own
+// tests): a canned one with a rect for the regions these tests press.
+jest.mock("@/hooks/usePaperLayout", () => {
+  const regions = ["buyer", "issueDate", "dueDate", "currency", "footer"].map((id, i) => ({ id, page: 0, x: 20, y: 20 + i * 60, w: 200, h: 40 }));
+  const list = { v: 1, pageSize: { w: 595.28, h: 841.89 }, pages: [[]], regions, fonts: [] };
+  return { usePaperLayout: () => ({ list, logoUri: null, loading: false, error: null, retry: () => {} }) };
+});
+jest.mock("@/lib/ui/use-paper-fonts", () => ({ usePaperFonts: () => true }));
+jest.mock("react-native-svg", () => {
+  const R = require("react");
+  const host = (name: string) => (props: Record<string, unknown>) => R.createElement(name, props, props.children);
+  return { __esModule: true, default: host("Svg"), Svg: host("Svg"), Rect: host("Rect"), Line: host("Line"), Path: host("Path"), Circle: host("Circle"), G: host("G"), Image: host("SvgImage"), Text: host("SvgText") };
+});
+
 const mockConfirmAsync = jest.fn();
 jest.mock("@/lib/ui/confirm", () => ({
   confirmAsync: (...args: unknown[]) => mockConfirmAsync(...args),
@@ -58,15 +72,19 @@ const COMPLETE_COMPANY = {
   zipCode: "1011",
   city: "Budapest",
   address: "Fő utca 1.",
+  // The pre-redesign suites below exercise the table view (the sections);
+  // the PDF view has its own describe at the end of this file.
+  defaultComposerView: "table",
   createdAt: "",
   updatedAt: "",
 };
+const mockSaveCompany = jest.fn();
 let mockCompany: Record<string, unknown> | null = COMPLETE_COMPANY;
 jest.mock("@/hooks/useCompany", () => ({
   useCompany: () => ({
     company: mockCompany,
     loading: false,
-    save: jest.fn(),
+    save: (...args: unknown[]) => mockSaveCompany(...args),
     lookup: jest.fn(),
   }),
 }));
@@ -84,6 +102,15 @@ let mockInvoices: unknown[] = [];
 jest.mock("@/hooks/useInvoices", () => ({
   useInvoices: () => ({ addOrUpdate: mockAddOrUpdate, invoices: mockInvoices }),
 }));
+
+let mockBillingStatus: unknown = null;
+jest.mock("@/hooks/useBillingStatus", () => ({
+  useBillingStatus: () => ({ status: mockBillingStatus, loading: false, error: null, refetch: jest.fn(), poll: jest.fn() }),
+}));
+jest.mock("@/components/ui/confirm-dialog", () => {
+  const { View } = require("react-native");
+  return { ConfirmDialog: (props: { open: boolean; testID?: string }) => (props.open ? <View testID={props.testID ?? "confirm-dialog"} /> : null) };
+});
 
 const mockUi = require("@/__tests__/mocks/gluestack-ui");
 jest.mock("@/components/ui/box", () => mockUi);
@@ -480,8 +507,9 @@ describe("InvoiceComposer — finalize is one click, sending is the secondary op
     expect(findByTestID(tree, "composer-bottom-error").length).toBeGreaterThan(0);
     // Nothing is saved. A debounced company lookup left over from an earlier
     // test can still land here on a slow runner, so only it is tolerated.
+    // The partner field's read-only suggestions fetch is not a save either.
     const nonSearchCalls = mockApiFetch.mock.calls.filter(
-      ([url]) => !String(url).startsWith("/api/company/search")
+      ([url]) => !String(url).startsWith("/api/partners/search") && !String(url).startsWith("/api/clients/suggestions")
     );
     expect(nonSearchCalls).toHaveLength(0);
   });
@@ -499,6 +527,61 @@ describe("InvoiceComposer — finalize is one click, sending is the secondary op
     const tree = await renderComposer({ mode: "create" });
     const [finalize] = findByTestID(tree, "composer-action-finalize");
     expect(finalize.props.disabled).toBe(true);
+  });
+});
+
+describe("InvoiceComposer — partner suggestions prefill the usual settings", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCompany = COMPLETE_COMPANY;
+    mockInvoices = [];
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/clients/suggestions")) {
+        return {
+          suggestions: [
+            {
+              partner: { clientId: null, name: "Régi Partner Kft.", taxNumber: "11111111-2-13", city: "Győr" },
+              invoiceCount: 4,
+              lastIssueDate: "2026-09-01",
+              latestInvoiceId: "i1",
+              usual: {
+                currency: "HUF",
+                paymentTermDays: 30,
+                lineItems: [
+                  { description: "Havi karbantartás", quantity: 1, unit: "hó", unitPrice: 50000, vatRate: 27, vatCategory: "normal" },
+                ],
+              },
+            },
+          ],
+        };
+      }
+      return {};
+    });
+  });
+
+  it("offers the top partners on focus, fills the partner on pick, and adds items only on 'Előző tételek betöltése'", async () => {
+    const tree = await renderComposer({ mode: "create" });
+    const [search] = findByTestID(tree, "composer-partner-search");
+    await act(async () => {
+      search.props.onFocus?.();
+      await Promise.resolve();
+    });
+    const [row] = findByTestID(tree, "composer-partner-suggestion-0");
+    await act(async () => {
+      row.props.onPress();
+      await Promise.resolve();
+    });
+    expect(JSON.stringify(tree.toJSON())).toContain("Régi Partner Kft.");
+    // not silently added
+    expect(JSON.stringify(tree.toJSON())).not.toContain("Havi karbantartás");
+
+    const [load] = findByTestID(tree, "composer-load-previous-items");
+    await act(async () => {
+      load.props.onPress();
+      await Promise.resolve();
+    });
+    expect(JSON.stringify(tree.toJSON())).toContain("Havi karbantartás");
+    expect(findByTestID(tree, "composer-load-previous-items")).toHaveLength(0);
   });
 });
 
@@ -568,9 +651,213 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     });
     expect(payload.lineItems).toEqual(invoice.lineItems);
     // nothing about sending or NAV is called for a draft
-    // (the partner field's debounced registry search may fire on a slow runner; it is unrelated)
+    // (the partner field's debounced registry search and client suggestions may fire on a
+    // slow runner; they are read-only lookups, unrelated to saving)
     expect(
-      mockApiFetch.mock.calls.filter(([path]) => !String(path).startsWith("/api/company/search")),
+      mockApiFetch.mock.calls.filter(
+        ([path]) => !/^\/api\/(partners\/search|clients\/suggestions)/.test(String(path)),
+      ),
     ).toEqual([]);
+  });
+});
+
+describe("InvoiceComposer — PDF / table view switch", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSaveCompany.mockResolvedValue({});
+    mockCompany = COMPLETE_COMPANY;
+    mockInvoices = [];
+  });
+  afterAll(() => {
+    mockCompany = COMPLETE_COMPANY;
+  });
+
+  const press = async (tree: TestRenderer.ReactTestRenderer, testID: string) =>
+    act(async () => {
+      tree.root.findAll((n) => n.props?.testID === testID && typeof n.props.onPress === "function")[0].props.onPress();
+      await Promise.resolve();
+    });
+
+  it("a new user (no stored view) opens in the PDF view", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-pdf-view").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-section-items")).toHaveLength(0);
+    // the PDF view replaces the side preview and its button
+    expect(findByTestID(tree, "composer-open-preview")).toHaveLength(0);
+  });
+
+  it("opens in the table view when that is the stored default", async () => {
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-pdf-view")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+    // the table view renders its lines as the compact table
+    expect(findByTestID(tree, "composer-view-switch").length).toBeGreaterThan(0);
+  });
+
+  it("the switch changes the body, persists the same field and keeps entered data", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    await press(tree, "composer-view-table");
+    expect(findByTestID(tree, "composer-pdf-view")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+    expect(mockSaveCompany).toHaveBeenCalledWith({ name: "Acme Kft.", defaultComposerView: "table" });
+    await press(tree, "composer-view-pdf");
+    expect(findByTestID(tree, "composer-pdf-view").length).toBeGreaterThan(0);
+    expect(mockSaveCompany).toHaveBeenLastCalledWith({ name: "Acme Kft.", defaultComposerView: "pdf" });
+  });
+
+  it("a failing save keeps the chosen view", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    mockSaveCompany.mockRejectedValue(new Error("offline"));
+    const tree = await renderComposer({ mode: "create" });
+    await press(tree, "composer-view-table");
+    expect(findByTestID(tree, "composer-section-items").length).toBeGreaterThan(0);
+  });
+
+  it("a failed Kiállítás in the PDF view marks the regions and says how many to fix", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-missing-chip").length).toBeGreaterThan(0);
+    await press(tree, "composer-action-finalize");
+    expect(JSON.stringify(tree.toJSON())).toContain('composer.todo.fixCount');
+    const buyer = tree.root.findAll((n) => n.props?.testID === "composer-region-buyer" && n.props.accessibilityLabel)[0];
+    expect(buyer.props.accessibilityLabel).toContain("composer.region.state.error");
+  });
+
+  it("the missing-count chip is a button that jumps to the first missing region", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, defaultComposerView: undefined };
+    const tree = await renderComposer({ mode: "create" });
+    const chip = tree.root.findAll((n) => n.props?.testID === "composer-missing-chip" && typeof n.props.onPress === "function");
+    expect(chip.length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-editor-popover")).toHaveLength(0);
+    await press(tree, "composer-missing-chip");
+    expect(findByTestID(tree, "composer-editor-popover").length).toBeGreaterThan(0);
+  });
+
+  it("an AAM company's bottom bar shows only the total", async () => {
+    mockCompany = { ...COMPLETE_COMPANY, vatExempt: true };
+    const tree = await renderComposer({ mode: "create" });
+    const labels = (findByTestID(tree, "composer-bottom-totals")[0].findAllByType("Text") as TestRenderer.ReactTestInstance[]).map(
+      (n) => n.children.join("")
+    );
+    expect(labels).toContain("invoices.totals.grossTotal");
+    expect(labels).not.toContain("invoices.totals.netTotal");
+  });
+});
+
+describe("InvoiceComposer — monthly plan limit (subscription)", () => {
+  const limitStatus = (used: number, over: Record<string, unknown> = {}) => ({
+    enforcement: true,
+    canManage: true,
+    usage: { documents: { used, limit: 15 } },
+    periodResetsAt: "2027-01-01T00:00:00.000Z",
+    ...over,
+  });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCompany = COMPLETE_COMPANY;
+    mockUseIsDesktop.mockReturnValue(true);
+    mockBillingStatus = null;
+  });
+  afterAll(() => {
+    mockBillingStatus = null;
+  });
+
+  it("shows nothing and keeps finalize enabled when enforcement is off or usage is low", async () => {
+    mockBillingStatus = limitStatus(3);
+    let tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    mockBillingStatus = limitStatus(99, { enforcement: false });
+    tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBeFalsy();
+  });
+
+  it("shows the usage chip near the limit (E1)", async () => {
+    mockBillingStatus = limitStatus(12);
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-usage-chip").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+  });
+
+  it("at the limit: warns, disables issuing, keeps 'Mentés piszkozatként' enabled (E2)", async () => {
+    mockBillingStatus = limitStatus(15);
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-plan-limit-notice").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-compare").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBe(true);
+    expect(findByTestID(tree, "composer-finalize-menu-trigger")[0].props.disabled).toBe(true);
+    expect(findByTestID(tree, "composer-save-draft")[0].props.disabled).toBeFalsy();
+  });
+
+  it("the disabled Kiállítás points at its visible reason for assistive tech", async () => {
+    mockBillingStatus = limitStatus(15);
+    const tree = await renderComposer({ mode: "create" });
+    const finalize = findByTestID(tree, "composer-action-finalize")[0];
+    expect(finalize.props.accessibilityHint).toBe("subscription.composer.issueDisabled");
+    expect(finalize.props["aria-describedby"]).toBe("composer-issue-disabled-reason");
+    expect(findByTestID(tree, "composer-issue-disabled-reason").length).toBeGreaterThan(0);
+  });
+
+  it("for a read-only role the notice has no upgrade button", async () => {
+    mockBillingStatus = limitStatus(15, { canManage: false });
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "composer-plan-limit-notice").length).toBeGreaterThan(0);
+    expect(findByTestID(tree, "composer-plan-limit-compare")).toHaveLength(0);
+  });
+
+  it("never blocks a helyesbítő draft, even over the limit", async () => {
+    mockBillingStatus = limitStatus(40);
+    const invoice = makeInvoice({ id: "mod-1", documentType: "modify", status: "draft", invoiceNumber: "" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-plan-limit-notice")).toHaveLength(0);
+    expect(findByTestID(tree, "composer-action-finalize")[0].props.disabled).toBeFalsy();
+  });
+
+  it("storno and helyesbítő stay available on a finalized invoice over the limit", async () => {
+    mockBillingStatus = limitStatus(40);
+    const invoice = makeInvoice({ id: "inv-1", documentType: "invoice", status: "sent" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-readonly-storno")[0].props.disabled).toBeFalsy();
+    expect(findByTestID(tree, "composer-readonly-correction")[0].props.disabled).toBeFalsy();
+  });
+});
+
+describe("InvoiceComposer - draft created from a recurring invoice", () => {
+  const origin = { periodDate: "2026-11-30", templateId: "t1" };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCompany = COMPLETE_COMPANY;
+    mockUseIsDesktop.mockReturnValue(true);
+  });
+
+  it("shows the period banner and blocks finalizing while the fulfilment date is empty", async () => {
+    const invoice = makeInvoice({ id: "d1", status: "draft", fulfillmentDate: undefined, recurringOrigin: origin });
+    const tree = await renderComposer({ mode: "edit", invoice });
+
+    expect(findByTestID(tree, "composer-recurring-banner").length).toBeGreaterThan(0);
+    const [trigger] = findByTestID(tree, "composer-finalize-menu-trigger");
+    expect(trigger.props.disabled).toBe(true);
+    const [saveDraft] = findByTestID(tree, "composer-save-draft");
+    expect(saveDraft.props.disabled).toBeFalsy();
+  });
+
+  it("unblocks finalizing once the fulfilment date is on the draft", async () => {
+    const invoice = makeInvoice({ id: "d1", status: "draft", fulfillmentDate: "2026-11-30", recurringOrigin: origin });
+    const tree = await renderComposer({ mode: "edit", invoice });
+
+    expect(findByTestID(tree, "composer-recurring-banner").length).toBeGreaterThan(0);
+    const [trigger] = findByTestID(tree, "composer-finalize-menu-trigger");
+    expect(trigger.props.disabled).toBeFalsy();
+  });
+
+  it("shows no banner for an ordinary draft", async () => {
+    const invoice = makeInvoice({ id: "d2", status: "draft" });
+    const tree = await renderComposer({ mode: "edit", invoice });
+    expect(findByTestID(tree, "composer-recurring-banner")).toHaveLength(0);
   });
 });

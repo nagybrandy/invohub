@@ -6,6 +6,7 @@ import * as React from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Input, InputField } from "@/components/ui/input";
+import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { Textarea, TextareaInput } from "@/components/ui/textarea";
 import { FormField } from "@/components/layout/FormField";
@@ -20,6 +21,7 @@ import {
 import { useCompany } from "@/hooks/useCompany";
 import { useSupportedCurrencies } from "@/hooks/useSupportedCurrencies";
 import {
+  COMPOSER_VIEWS,
   DEFAULT_VAT_RATES,
   HIPA_MODES,
   MAX_DEFAULT_NOTE_LENGTH,
@@ -46,6 +48,7 @@ const BILLING_KEYS = [
   "defaultCurrency",
   "defaultVatRate",
   "defaultNote",
+  "defaultComposerView",
 ] as const satisfies ReadonlyArray<keyof BillingSettings>;
 
 type SavedBilling = { form: BillingSettings; prefixText: string; termDays: string };
@@ -68,6 +71,7 @@ export default function BillingSettingsScreen() {
             defaultCurrency: company.defaultCurrency,
             defaultVatRate: company.defaultVatRate,
             defaultNote: company.defaultNote,
+            defaultComposerView: company.defaultComposerView,
           }
         : {},
       prefixText: company?.invoicePrefix ?? "",
@@ -126,6 +130,7 @@ export default function BillingSettingsScreen() {
         defaultLanguage: form.defaultLanguage ?? (null as never),
         defaultVatRate: form.defaultVatRate ?? (null as never),
         defaultNote: form.defaultNote?.trim() ? form.defaultNote.trim() : (null as never),
+        defaultComposerView: form.defaultComposerView ?? (null as never),
       });
       // The server stores the normalised values; show them back.
       setPrefixText(prefix ?? "");
@@ -296,6 +301,32 @@ export default function BillingSettingsScreen() {
               />
             </Textarea>
           </FormField>
+        </SettingsSection>
+
+        <SettingsSection
+          title={t("billing.composerView.title")}
+          hint={t("billing.composerView.hint")}
+          testID="billing-composer-view"
+        >
+          {COMPOSER_VIEWS.map((value) => {
+            const selected = (form.defaultComposerView ?? "pdf") === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={t(`billing.composerView.${value}`)}
+                onPress={() => set("defaultComposerView", value)}
+                testID={`billing-composer-view-${value}`}
+                className={`min-h-14 justify-center rounded-card border px-4 py-3 ${
+                  selected ? "border-2 border-primary bg-primary-wash" : "border-line-strong"
+                }`}
+              >
+                <Text className="text-sm font-semibold text-ink">{t(`billing.composerView.${value}`)}</Text>
+                <Text className="text-[13px] text-muted-ink">{t(`billing.composerView.${value}Hint`)}</Text>
+              </Pressable>
+            );
+          })}
         </SettingsSection>
       </SettingsSheet>
 

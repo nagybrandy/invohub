@@ -7,7 +7,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { LineItemRow } from "@/components/invoices/composer/LineItemRow";
-import { COMPOSER_GRID_COLUMNS } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, denseColumns } from "@/components/invoices/composer/grid-columns";
 import { makeLineItem } from "@/__tests__/fixtures/invoices";
 import { confirmAsync } from "@/lib/ui/confirm";
 import type { Product } from "@/lib/products/service";
@@ -84,6 +84,8 @@ function render(overrides: Partial<React.ComponentProps<typeof LineItemRow>> = {
         onFillFromProduct={onFillFromProduct}
         allowNegativeQuantity={overrides.allowNegativeQuantity}
         priceMode={overrides.priceMode}
+        dense={overrides.dense}
+        aam={overrides.aam}
         t={t}
       />
     );
@@ -271,6 +273,14 @@ describe("LineItemRow — stacked (container < 820)", () => {
     expect(byTestID(tree.root, "lineItem-0-delete").length).toBeGreaterThan(0);
   });
 
+  it("never squeezes Egységár to nothing in a narrow editor: a minimum width, and the numbers wrap", () => {
+    const { tree } = render({ layout: "stacked" });
+    const numbers = byTestID(tree.root, "lineItem-0-numbers")[0]!;
+    expect(numbers.props.className).toContain("flex-wrap");
+    const price = byTestID(tree.root, "lineItem-0-unitPrice-box")[0]!;
+    expect(price.props.className).toContain("min-w-[96px]");
+  });
+
   it("labels the unit price with net or gross entry", () => {
     expect(texts(render({ layout: "stacked", priceMode: "net" }).tree)).toContain("invoices.lineItemEditor.priceNet");
     expect(texts(render({ layout: "stacked", priceMode: "gross" }).tree)).toContain("invoices.lineItemEditor.priceGross");
@@ -299,5 +309,44 @@ describe("LineItemRow — stacked (container < 820)", () => {
     expect(Math.max(...widths)).toBeLessThanOrEqual(128);
     // the numbers line: 56 + 76 + 100 + gaps leaves room for the price at 343px
     expect(56 + 76 + 100 + 3 * 8).toBeLessThan(343 - 80);
+  });
+});
+
+describe("LineItemRow — dense table row", () => {
+  it("renders one cell per dense column, 34px cells, with separate Nettó and Bruttó", () => {
+    lastVat = null;
+    const { tree } = render({ dense: true });
+    const row = byTestID(tree.root, "lineItem-0-row").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(row!.children).toHaveLength(denseColumns(false).length);
+    expect(byTestID(tree.root, "lineItem-0-net")).not.toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-total")).not.toHaveLength(0);
+    expect(lastVat).not.toBeNull();
+    const inputs = tree.root.findAll((n) => n.type === "View" && typeof n.props?.className === "string" && n.props.className.includes("h-[34px]"));
+    expect(inputs.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("AAM has no ÁFA picker and a single Összesen cell", () => {
+    lastVat = null;
+    const { tree } = render({ dense: true, aam: true });
+    const row = byTestID(tree.root, "lineItem-0-row").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(row!.children).toHaveLength(denseColumns(true).length);
+    expect(lastVat).toBeNull();
+    expect(byTestID(tree.root, "lineItem-0-net")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-total")).not.toHaveLength(0);
+  });
+});
+
+describe("LineItemRow — dense amounts never overflow their column", () => {
+  it("truncates a 9-digit forint amount to one line and keeps the full value as its label", () => {
+    const { tree } = render({
+      dense: true,
+      item: makeLineItem({ description: "Nagy", quantity: 1, unitPrice: 987654321, vatRate: 27 }),
+    });
+    for (const id of ["lineItem-0-net", "lineItem-0-total"]) {
+      const cell = byTestID(tree.root, id).find((n) => n.type === "Text")!;
+      expect(cell.props.numberOfLines).toBe(1);
+      expect(cell.props.className).toContain("min-w-0");
+      expect(String(cell.props.accessibilityLabel)).toMatch(/\d{3},\d{3},\d{3}/);
+    }
   });
 });

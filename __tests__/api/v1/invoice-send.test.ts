@@ -70,6 +70,14 @@ describe("POST /api/v1/invoices/[id]/send", () => {
     expect(response.status).toBe(500);
   });
 
+  it("returns 422 with code fulfillment_date_required", async () => {
+    authOk();
+    mockSend.mockResolvedValue({ ok: false, error: "The fulfillment date is required.", code: "fulfillment_date_required" });
+    const response = await POST(req("inv-1"), params("inv-1"));
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("fulfillment_date_required");
+  });
+
   it("returns 422 with code noRecipient when the failure carries that code", async () => {
     authOk();
     mockSend.mockResolvedValue({ ok: false, error: "No invoice email recipient configured.", code: "noRecipient" });

@@ -1,6 +1,7 @@
 // components/invoices/composer/ComposerPage.test.tsx
-// The preview is closed on load and only rendered (so only fetched) once
-// "Előnézet" is pressed: a 420px side column from 1100px, a Sheet below.
+// Owner 2026-12-05: the PDF preview is OPEN by default where it is a side
+// column (from 1100px). Below that it would be a Sheet covering the form, so
+// it stays closed until "Előnézet" is pressed.
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
@@ -41,17 +42,14 @@ const press = (tree: TestRenderer.ReactTestRenderer) =>
   });
 
 describe("ComposerPage — preview", () => {
-  it.each([
-    [1440, 900, "composer-side-preview"],
-  ])("is closed on load and opens as a side column at %ipx", (width, height, id) => {
-    mockUseWindowDimensions.mockReturnValue({ width, height, scale: 1, fontScale: 1 });
+  it("is open on load as a side column at 1440px, and the button closes it", () => {
+    mockUseWindowDimensions.mockReturnValue({ width: 1440, height: 900, scale: 1, fontScale: 1 });
     const { tree, renderPreview } = render();
-    expect(renderPreview).not.toHaveBeenCalled();
-    expect(tree.root.findAll((n) => n.props?.testID === id)).toHaveLength(0);
+    expect(renderPreview).toHaveBeenCalled();
+    expect(tree.root.findAll((n) => n.props?.testID === "composer-side-preview").length).toBeGreaterThan(0);
 
     press(tree);
-    expect(renderPreview).toHaveBeenCalled();
-    expect(tree.root.findAll((n) => n.props?.testID === id).length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => n.props?.testID === "composer-side-preview")).toHaveLength(0);
   });
 
   it("does not render the side column below 1100px (the sheet handles it)", () => {

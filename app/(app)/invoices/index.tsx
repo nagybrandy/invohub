@@ -15,6 +15,7 @@ import {
   ExternalLink,
   FileEdit,
   FileText,
+  Repeat,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react-native";
@@ -23,6 +24,7 @@ import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { MakeRecurringSheet } from "@/components/recurring/MakeRecurringSheet";
 import { ExchangeRateFixBanner } from "@/components/invoices/ExchangeRateFixBanner";
 import { isKnownInvoiceFilter } from "@/components/invoices/InvoiceFilterChips";
 import { InvoiceFilterSheet } from "@/components/lists/InvoiceFilterSheet";
@@ -78,6 +80,7 @@ export default function InvoiceListScreen() {
   const { t, i18n } = useTranslation();
   const icons = useIconColors();
   const statusParam = useRouteParam("status");
+  const [recurringSource, setRecurringSource] = React.useState<Invoice | null>(null);
   // /invoices?search=… — the partner screens' "Számlái" link lands here pre-searched.
   const searchParam = useRouteParam("search");
   const [filter, setFilter] = React.useState<InvoiceStatus | "all">(
@@ -293,6 +296,8 @@ export default function InvoiceListScreen() {
           return { label: t("invoices.list.pdfAction"), icon: Download, onPress: () => void handleDownloadPdf(invoice) };
         case "duplicate":
           return { label: t("invoices.list.duplicateAction"), icon: Copy, onPress: () => void handleDuplicate(invoice) };
+        case "makeRecurring":
+          return { label: t("recurring.makeRecurring"), icon: Repeat, onPress: () => setRecurringSource(invoice) };
         case "markPaid":
           return { label: t("invoices.list.markPaidAction"), icon: CheckCircle2, onPress: () => void handleMarkPaid(invoice) };
         case "convert":
@@ -447,23 +452,27 @@ export default function InvoiceListScreen() {
   const header = (
     <PageHeader
       title={t("invoices.title")}
-      actions={
+      secondaryActions={
         <Box className="flex-row flex-wrap items-center gap-2">
           {INVOICES_SUBNAV.map((entry) => (
             <Button
               key={entry.labelKey}
               variant="secondary"
               testID="invoice-list-webshop-review"
-              className="min-h-[44px]"
               onPress={() => router.push(entry.href)}
             >
               <ButtonText>{t(entry.labelKey)}</ButtonText>
             </Button>
           ))}
-          <Button testID="invoice-list-new" onPress={() => router.push(routes.newInvoice)}>
-            <ButtonText>{t("nav.newInvoice")}</ButtonText>
+          <Button variant="secondary" testID="invoice-list-recurring" onPress={() => router.push(routes.recurringInvoices)}>
+            <ButtonText>{t("recurring.linkLabel")}</ButtonText>
           </Button>
         </Box>
+      }
+      primaryAction={
+        <Button testID="invoice-list-new" onPress={() => router.push(routes.newInvoice)}>
+          <ButtonText>{t("nav.newInvoice")}</ButtonText>
+        </Button>
       }
     />
   );
@@ -595,6 +604,8 @@ export default function InvoiceListScreen() {
         onReset={resetFilters}
         resultCount={total}
       />
+
+      <MakeRecurringSheet invoice={recurringSource} onClose={() => setRecurringSource(null)} />
 
       {toastMessage ? (
         <Box className="absolute left-0 right-0 top-4 z-50 items-center px-4" testID="invoice-list-toast">

@@ -40,6 +40,7 @@ export function Sheet({
   maxWidth = DIALOG_MAX_WIDTH,
   topOffset,
   hideHeader = false,
+  bare = false,
   testID = "sheet",
 }: SheetProps) {
   const { t } = useTranslation();
@@ -69,8 +70,8 @@ export function Sheet({
         <Box
           className={
             isSheet
-              ? "max-h-[88%] rounded-t-sheet bg-surface px-4 pt-2 shadow-sheet"
-              : "max-h-[90%] w-full rounded-dialog bg-surface shadow-dialog"
+              ? `max-h-[88%] ${bare ? "h-[88%]" : "px-4 pt-2"} rounded-t-sheet bg-surface shadow-sheet`
+              : `max-h-[90%] ${bare ? "h-[860px]" : ""} w-full rounded-dialog bg-surface shadow-dialog`
           }
           style={
             isSheet
@@ -102,15 +103,19 @@ export function Sheet({
               </Pressable>
             </Box>
           )}
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            className="flex-shrink"
-            contentContainerClassName={isSheet ? "" : "px-5 pb-3 pt-1"}
-          >
-            {children}
-          </ScrollView>
+          {bare ? (
+            <Box className="min-h-0 flex-1">{children}</Box>
+          ) : (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              className="flex-shrink"
+              contentContainerClassName={isSheet ? "" : "px-5 pb-3 pt-1"}
+            >
+              {children}
+            </ScrollView>
+          )}
           {footer ? (
-            <Box className={isSheet ? "pt-2" : "border-t border-line px-5 pb-[18px] pt-3"}>{footer}</Box>
+            <Box className={bare ? "" : isSheet ? "pt-2" : "border-t border-line px-5 pb-[18px] pt-3"}>{footer}</Box>
           ) : null}
         </Box>
       </Box>

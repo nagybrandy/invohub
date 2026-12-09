@@ -23,11 +23,13 @@ export async function apiFetch<T>(
   init?: RequestInit
 ): Promise<T> {
   const base = getAuthBaseUrl();
+  // A FormData body needs fetch to set its own multipart Content-Type (boundary).
+  const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const response = await fetch(`${base}${path}`, {
     ...init,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
       // Which billing account the person is working in (null = their own).
       // Always explicit ("self" for the own account): the cookie is shared by
       // every tab, so a request without a header could land in the account

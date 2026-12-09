@@ -147,6 +147,14 @@ describe("lookupCompanyByTaxNumber (platform lookup account + directory cache)",
     expect(queryTaxpayer).not.toHaveBeenCalled();
   });
 
+  it("carries NAV's incorporation type through to the result and the directory row", async () => {
+    mockGetNavClient.mockReturnValue({ queryTaxpayer: jest.fn().mockResolvedValue({ ...navAnswer, incorporation: "ORGANIZATION" }) });
+    const directory = makeDirectory();
+    const result = await lookupCompanyByTaxNumber("12345678", demoCompany, { directory, platformCredentials: () => platformCreds });
+    expect(result).toMatchObject({ incorporation: "ORGANIZATION" });
+    expect(directory.save).toHaveBeenCalledWith("12345678", expect.objectContaining({ incorporation: "ORGANIZATION" }));
+  });
+
   it("serves a fresh directory hit without calling NAV", async () => {
     const cached = { name: "Duna Kft.", taxNumber: "12345678-2-41", country: "HU" };
     const directory = makeDirectory({ result: cached, fetchedAt: new Date() });

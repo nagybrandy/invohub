@@ -10,8 +10,14 @@ const {
   resolveMarketingHtmlPath,
 } = require("../lib/marketing/static-site");
 
-const CLIENT_DIR = path.join(__dirname, "../dist/client");
-const SERVER_DIR = path.join(__dirname, "../dist/server");
+// The build output is shipped with this function by vercel.json `includeFiles`
+// ("dist/**"). The folder name comes from the environment on purpose: a
+// literal path lets Vercel's file tracer (nft) follow it and parse all ~100
+// server route bundles, which ran the 8 GB build machine out of memory
+// (2026-12-06). Tracing them adds nothing, includeFiles already ships them.
+const DIST_DIR = path.join(__dirname, "..", process.env.INVOHUB_DIST_DIR || "dist");
+const CLIENT_DIR = path.join(DIST_DIR, "client");
+const SERVER_DIR = path.join(DIST_DIR, "server");
 
 const expoHandler = createRequestHandler({
   build: SERVER_DIR,
