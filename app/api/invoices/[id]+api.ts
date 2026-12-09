@@ -11,6 +11,7 @@ import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
+import { AdvanceDeductionError, advanceDeductionErrorResponse } from "@/lib/invoices/advance-guard";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import {
   CompanyProfileIncompleteError,
@@ -176,6 +177,10 @@ export async function PATCH(
         },
         409
       );
+    }
+    if (error instanceof AdvanceDeductionError) {
+      const { status, body } = advanceDeductionErrorResponse(error);
+      return jsonResponse(body, status);
     }
     console.error("[PATCH /api/invoices/:id]", error);
     return jsonResponse(

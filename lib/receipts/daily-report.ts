@@ -11,6 +11,8 @@ export type DailyReportReceiptInput = {
   receiptNumber: string;
   currency: string;
   lineItems: { vatRate: number; quantity: number; unitPrice: number }[];
+  /** Set on a sztornó (cancelling) receipt — reported as a modifying document. */
+  stornoOfReceiptId?: string | null;
 };
 
 export type BuildDailyReceiptReportsOptions = {
@@ -56,18 +58,30 @@ export function buildDailyReceiptReports(
       continue;
     }
 
-    const categoryTotals = new Map<NavVatCategory, number>();
+    const saleTotals = new Map<NavVatCategory, number>();
+    const modifyingTotals = new Map<NavVatCategory, number>();
+    let numberOfSaleDocument = 0;
+    let numberOfModifyingDocument = 0;
     for (const receipt of group) {
+      const isStorno = Boolean(receipt.stornoOfReceiptId);
+      if (isStorno) numberOfModifyingDocument += 1;
+      else numberOfSaleDocument += 1;
+      const totals = isStorno ? modifyingTotals : saleTotals;
       for (const item of receipt.lineItems) {
         const gross = item.quantity * item.unitPrice * (1 + item.vatRate / 100);
         const category = toNavVatCategory(item.vatRate, { vatExempt: opts.vatExempt });
-        categoryTotals.set(category, round2((categoryTotals.get(category) ?? 0) + gross));
+        totals.set(category, round2((totals.get(category) ?? 0) + gross));
+        // Both columns are always present per category, even when one is 0.
+        if (!saleTotals.has(category)) saleTotals.set(category, 0);
+        if (!modifyingTotals.has(category)) modifyingTotals.set(category, 0);
       }
     }
 
-    const vatCategoryItems: ReceiptVatCategoryItem[] = Array.from(categoryTotals.entries()).map(
-      ([vat, saleDocument]) => ({ vat, saleDocument, modifyingDocument: 0 })
-    );
+    const vatCategoryItems: ReceiptVatCategoryItem[] = Array.from(saleTotals.keys()).map((vat) => ({
+      vat,
+      saleDocument: saleTotals.get(vat) ?? 0,
+      modifyingDocument: modifyingTotals.get(vat) ?? 0,
+    }));
 
     const total = round2(
       vatCategoryItems.reduce((sum, item) => sum + item.saleDocument + item.modifyingDocument, 0)
@@ -85,8 +99,8 @@ export function buildDailyReceiptReports(
       exchangeRate: null,
       vatCategoryItems,
       total,
-      numberOfSaleDocument: group.length,
-      numberOfModifyingDocument: 0,
+      numberOfSaleDocument,
+      numberOfModifyingDocument,
     });
   }
 

@@ -25,6 +25,7 @@ import {
   getNavSubmissionRecord,
   markNavSubmissionFailed,
   markNavSubmissionSent,
+  recordNavReadback,
   releaseNavSubmissionClaim,
 } from "@/lib/nav/submission-store";
 
@@ -51,6 +52,16 @@ describe("submission-store", () => {
     const set = (mockSet.mock.calls as unknown as Array<[{ status: string; errorMessage: string }]>)[0][0];
     expect(set.status).toBe("error");
     expect(set.errorMessage).toHaveLength(2000);
+  });
+
+  it("records a read-back verdict with its diff (null diff when there is none)", async () => {
+    const diffs = [{ field: "grossAmount" as const, expected: "1.00", actual: "2.00" }];
+    await recordNavReadback("s1", { status: "mismatch", diffs });
+    expect(mockSet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ readbackStatus: "mismatch", readbackDiff: JSON.stringify(diffs) })
+    );
+    await recordNavReadback("s1", { status: "match", diffs: [] });
+    expect(mockSet).toHaveBeenLastCalledWith(expect.objectContaining({ readbackStatus: "match", readbackDiff: null }));
   });
 
   it("releases a claim by deleting the row", async () => {

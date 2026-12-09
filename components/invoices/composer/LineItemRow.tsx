@@ -270,6 +270,26 @@ export function LineItemRow({
     </Pressable>
   ) : null;
 
+  // Végszámla: a line that deducts an előlegszámla is fixed (the server
+  // re-derives it from the advance); the user can only remove it.
+  if (item.advanceDeduction) {
+    return (
+      <Box
+        className={`${stackClass} flex-row items-start gap-2 py-2 ${index > 0 ? "border-t border-line" : ""}`}
+        testID={`lineItem-${index}-locked`}
+      >
+        <Box className="min-w-0 flex-1">
+          <Text className="text-sm font-semibold text-ink">
+            {t("invoices.finalInvoice.deduction", { number: item.advanceDeduction.advanceInvoiceNumber })}
+          </Text>
+          <Text className="text-xs text-muted-ink">{t("invoices.finalInvoice.lockedHint")}</Text>
+        </Box>
+        <Box className="items-end justify-center">{amount}</Box>
+        <Box className="h-[38px] justify-center">{deleteButton}</Box>
+      </Box>
+    );
+  }
+
   if (layout === "row" && dense) {
     const columns = denseColumns(aam);
     const cellFor = (key: (typeof columns)[number]["key"]): React.ReactNode => {

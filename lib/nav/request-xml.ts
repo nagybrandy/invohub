@@ -142,6 +142,30 @@ ${buildSoftwareXml(software)}
 </QueryTransactionStatusRequest>`;
 }
 
+/**
+ * queryInvoiceData by invoice number (InvoiceNumberQueryType: invoiceNumber,
+ * invoiceDirection, [batchIndex], [supplierTaxNumber]). Always OUTBOUND —
+ * InvoHub only reads back invoices it issued.
+ */
+export function buildQueryInvoiceDataRequestXml(
+  credentials: NavRealCredentials,
+  requestId: string,
+  timestamp: Date,
+  software: NavSoftwareInfo,
+  invoiceNumber: string
+): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<QueryInvoiceDataRequest xmlns:common="${NAV_NS_COMMON}" xmlns="${NAV_NS_API}">
+${buildHeaderXml(requestId, timestamp)}
+${buildUserXml(credentials, requestId, timestamp)}
+${buildSoftwareXml(software)}
+  <invoiceNumberQuery>
+    <invoiceNumber>${escapeXml(invoiceNumber)}</invoiceNumber>
+    <invoiceDirection>OUTBOUND</invoiceDirection>
+  </invoiceNumberQuery>
+</QueryInvoiceDataRequest>`;
+}
+
 export function buildManageInvoiceRequestXml(
   credentials: NavRealCredentials,
   requestId: string,

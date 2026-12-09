@@ -15,6 +15,7 @@ export function getNavClient(mode: NavEnvironment): NavClient {
 export type {
   NavClient,
   NavInvoiceOperationInput,
+  NavInvoiceDataResult,
   NavInvoiceOperationKind,
   NavManageInvoiceResult,
   NavTaxpayerQueryResult,

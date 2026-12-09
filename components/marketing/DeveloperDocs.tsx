@@ -233,7 +233,7 @@ const ERROR_ROWS = [
 
 export function DeveloperDocsScreen() {
   const { t, i18n } = useTranslation();
-  const lang: Lang = i18n.language?.startsWith("en") ? "en" : "hu";
+  const lang: Lang = i18n.language?.startsWith("hu") ? "hu" : "en";
   const sectionText = (section: string, key: string, vars?: Record<string, string>) =>
     t(`developers.sections.${section}.${key}`, vars);
 
