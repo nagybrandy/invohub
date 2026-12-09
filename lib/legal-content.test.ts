@@ -120,6 +120,29 @@ describe("legal documents", () => {
     expect(privacy).toContain(complete.privacyEmail!);
   });
 
+  it("privacy notice covers product analytics: purpose, legal basis, 12-month retention, objection by e-mail", () => {
+    const privacy = text("privacy", "hu", complete);
+    expect(privacy).toContain("Használati statisztika");
+    expect(privacy).toContain("jogos érdek");
+    expect(privacy).toContain("12 hónap");
+    expect(privacy).toMatch(/tiltakoz/);
+    expect(privacy).toContain("Vercel Speed Insights");
+    expect(privacy).not.toContain("A Szolgáltató analitikai vagy marketingkövetőt nem használ");
+    const en = text("privacy", "en", complete);
+    expect(en).toContain("12 months");
+    expect(en).toMatch(/object/i);
+  });
+
+  it("cookie notice says analytics is first-party and cookieless, and no third-party tracker is used", () => {
+    const hu = text("cookies", "hu", complete);
+    expect(hu).toContain("süti nélkül");
+    expect(hu).toContain("harmadik féltől származó");
+    expect(hu).not.toContain("nem telepít analitikai vagy marketing követőt");
+    const en = text("cookies", "en", complete);
+    expect(en).toContain("without cookies");
+    expect(en).not.toContain("installs no analytics or marketing trackers");
+  });
+
   it("privacy notice states the DPO answer", () => {
     expect(text("privacy", "hu", complete)).toMatch(/nem jelölt ki adatvédelmi tisztviselőt/);
     expect(text("privacy", "hu", { ...complete, dpo: "Dr. Példa, dpo@example.hu" })).toContain("dpo@example.hu");
