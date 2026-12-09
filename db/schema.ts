@@ -1210,6 +1210,24 @@ export const assistantAttachment = pgTable(
   (table) => [index("assistant_attachment_user_expires_idx").on(table.userId, table.expiresAt)],
 );
 
+/**
+ * Admin second factor (lib/admin/step-up.ts): one row per Better Auth session
+ * of a platform admin. Only the SHA-256 of the e-mailed code is stored.
+ */
+export const adminStepUp = pgTable("admin_step_up", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => session.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash"),
+  codeSentAt: timestamp("code_sent_at"),
+  codeExpiresAt: timestamp("code_expires_at"),
+  attempts: integer("attempts").notNull().default(0),
+  verifiedUntil: timestamp("verified_until"),
+});
+
 /** Audit log: every tool call (name, validated input, result summary, who, when). */
 export const assistantAction = pgTable(
   "assistant_action",
