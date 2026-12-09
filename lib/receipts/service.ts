@@ -5,8 +5,7 @@ import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billi
 import { and, between, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { receipt, receiptLineItem } from "@/db/schema";
-import { assertCanIssueDocument, type IssueCheckOptions } from "@/lib/billing/enforce";
-import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { runInTransaction } from "@/db/transaction";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId, createSecureToken } from "@/lib/id";
@@ -15,7 +14,7 @@ import {
   type ReceiptLineItemCalcInput,
   type VatBreakdownEntry,
 } from "@/lib/receipts/calculations";
-import { generateReceiptNumber } from "@/lib/receipts/numbers";
+import { allocateReceiptNumber } from "@/lib/receipts/numbers";
 import { buildReceiptQrUrl } from "@/lib/receipts/qr-payload";
 import type { PublicReceiptView, ReceiptCurrency } from "@/lib/receipts/types";
 
@@ -183,11 +182,10 @@ export async function createReceipt(
     throw new Error(validationError);
   }
 
-  const existing = await listReceipts(userId);
-  const receiptNum =
-    input.receiptNumber?.trim() || generateReceiptNumber(existing);
-
-  if (await receiptNumberInUse(userId, receiptNum)) {
+  // A caller-supplied number is checked up front; a generated one is
+  // allocated from document_sequence inside the insert transaction below.
+  const manualNumber = input.receiptNumber?.trim() || null;
+  if (manualNumber && (await receiptNumberInUse(userId, manualNumber))) {
     throw new Error("Receipt number already exists for this account.");
   }
 
@@ -209,7 +207,7 @@ export async function createReceipt(
   const qrToken = createSecureToken();
 
   const documentType = options.documentType ?? "receipt";
-  const write = async (executor: Pick<typeof db, "insert">) => {
+  const write = async (executor: Pick<typeof db, "insert">, receiptNum: string) => {
   const [row] = await executor
     .insert(receipt)
     .values({
@@ -252,17 +250,20 @@ export async function createReceipt(
   return mapRow(row, items);
   };
 
-  // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED). When enforced, the
-  // count, the check and the insert share one transaction with the account
-  // locked, so concurrent issues cannot overshoot the limit.
-  const check = (tx?: IssueCheckOptions["tx"]) =>
-    assertCanIssueDocument(userId, documentType, { tx, referencedDocumentId: options.referencedDocumentId });
-  const saved = billingEnforcementEnabled()
-    ? await runInTransaction(async (tx) => {
-        await check(tx as never);
-        return write(tx as never);
-      })
-    : await check().then(() => write(db));
+  // One transaction for: plan-limit check (no-op unless
+  // BILLING_ENFORCEMENT_ENABLED; when enforced it locks the account so
+  // concurrent issues cannot overshoot the limit), number allocation (the
+  // document_sequence row lock serializes concurrent issues, so two receipts
+  // can never get the same number) and the insert (a failure rolls the
+  // number back, so the series stays gapless).
+  const saved = await runInTransaction(async (tx) => {
+    await assertCanIssueDocument(userId, documentType, {
+      tx: tx as never,
+      referencedDocumentId: options.referencedDocumentId,
+    });
+    const receiptNum = manualNumber ?? (await allocateReceiptNumber(userId, now, tx));
+    return write(tx as never, receiptNum);
+  });
   await track("receipt_issued", { userId, entityId: saved.id });
   return saved;
 }

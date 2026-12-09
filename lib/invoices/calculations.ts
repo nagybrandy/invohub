@@ -81,9 +81,12 @@ export function formatCurrency(amount: number, currency: Invoice["currency"]): s
   const digits = currencyFractionDigits(currency);
   // A helyesbítő draft nets to zero; never show "-0 Ft" for a float residue.
   const value = Math.abs(amount) < 0.5 / 10 ** digits ? 0 : amount;
+  // numberingSystem "latn": an Arabic/Persian browser locale must not turn
+  // amounts into Eastern Arabic-Indic digits.
   const formatted = value.toLocaleString(undefined, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
+    numberingSystem: "latn",
   });
   const symbol = currencySymbol(currency);
   // Forint after the amount ("1 234 Ft"); € $ £ before it; any other

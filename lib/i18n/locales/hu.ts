@@ -2940,14 +2940,14 @@ export default {
   pricing: {
     meta: {
       title: "Árak – InvoHub",
-      description: "Az InvoHub csomagjai: Ingyenes, Alap, Pro és Üzlet. A béta-időszak alatt minden csomag ingyenes.",
+      description: "Az InvoHub csomagjai: Ingyenes, Alap, Pro és Üzlet. A béta-időszak alatt minden funkció díjmentes, a fizetős csomagok már megvásárolhatók.",
     },
     title: "Árak",
     subtitle: "Válaszd azt a csomagot, amelyik a havi számlamennyiségedhez illik.",
-    beta: "A béta-időszak alatt minden csomag ingyenesen használható 2027. június 30-ig. A fizetős csomagok indulása előtt legalább 30 nappal e-mailben értesítünk.",
+    beta: "A béta-időszak alatt, 2027. június 30-ig minden funkció díjmentesen használható, keretek nélkül. A csomagkeretek bevezetése előtt legalább 30 nappal e-mailben értesítünk.",
     twoMonthsFree: "2 hónap ingyen",
     cta: "Regisztráció",
-    ctaNote: "A fizetős csomagok még nem vásárolhatók meg: regisztrálj, és a béta-időszak alatt díjmentesen használhatod.",
+    ctaNote: "A fizetős csomagok már most megvásárolhatók a weben: regisztráció után a Beállítások → Előfizetés oldalon. A béta-időszak alatt a vásárlás önkéntes, plusz funkciót nem ad, a fejlesztést támogatod vele.",
     included: "Benne van",
     notIncluded: "Nincs benne",
     tableLabel: "Csomagok összehasonlítása",

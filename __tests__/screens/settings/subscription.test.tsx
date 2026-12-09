@@ -13,7 +13,7 @@ const mockOpenPortal = jest.fn();
 const mockSetParams = jest.fn();
 let mockHook: { status: BillingStatus | null; loading: boolean; error: string | null };
 let mockActions: { pending: string | null; error: boolean };
-let mockParams: { billing?: string } = {};
+let mockParams: { billing?: string; interval?: string } = {};
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -149,6 +149,20 @@ describe("SubscriptionSettingsScreen", () => {
     press(all("plan-cta-alap")[0]);
     expect(mockStartCheckout).toHaveBeenLastCalledWith("alap", "yearly");
     expect(all("handoff-note")).not.toHaveLength(0);
+  });
+
+  it("preselects the interval chosen on the pricing page (?interval=yearly)", () => {
+    mockParams = { interval: "yearly" };
+    const { all } = render();
+    press(all("plan-cta-pro")[0]);
+    expect(mockStartCheckout).toHaveBeenCalledWith("pro", "yearly");
+  });
+
+  it("ignores an unknown ?interval value", () => {
+    mockParams = { interval: "weekly" };
+    const { all } = render();
+    press(all("plan-cta-pro")[0]);
+    expect(mockStartCheckout).toHaveBeenCalledWith("pro", "monthly");
   });
 
   it("free account shows the usage meter as a progressbar with used / limit", () => {
