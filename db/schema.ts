@@ -1066,6 +1066,19 @@ export const companyDirectory = pgTable(
   (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
 );
 /**
+ * C1 backfill memory (lib/company/backfill.ts): a partner törzsszám the daily
+ * NAV sweep already asked about that is NOT a cacheable organisation (sole
+ * proprietor, private taxable person, or unknown to NAV). Holds no name or
+ * address, only the public 8-digit törzsszám and the outcome, so the sweep
+ * does not spend its daily cap asking again within the directory TTL.
+ */
+export const companyDirectoryBackfillCheck = pgTable("company_directory_backfill_check", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** "not_organisation" | "invalid" */
+  outcome: text("outcome").notNull(),
+  checkedAt: timestamp("checked_at").notNull().defaultNow(),
+});
+/**
  * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
  * limit of record for the per-account rate limit: the in-memory limiter is
  * per serverless instance, this count is not. No IP / user agent stored.
