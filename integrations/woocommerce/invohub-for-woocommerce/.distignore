@@ -1,0 +1,21 @@
+# Files that never ship in the installable ZIP.
+.distignore
+.git
+.gitignore
+.wp-env.json
+tests
+docs
+vendor
+node_modules
+bin
+composer.json
+composer.lock
+package.json
+package-lock.json
+phpunit.xml.dist
+phpcs.xml.dist
+.env*
+*.log
+*.sh
+*.zip
+.DS_Store

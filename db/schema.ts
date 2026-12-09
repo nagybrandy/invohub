@@ -2,6 +2,7 @@
 // Drizzle schema: Better Auth tables + InvoHub business domain.
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -51,6 +52,12 @@ export const user = pgTable("user", {
   aiConsentAt: timestamp("ai_consent_at"),
   /** When the person accepted the ÁSZF at signup (server time). Null for accounts created before the checkbox. */
   termsAcceptedAt: timestamp("terms_accepted_at"),
+  /**
+   * Set by an admin when the person objected (GDPR 21) to product analytics,
+   * by e-mail. lib/analytics/track.ts then stores their events without any
+   * id. Nullable/additive. Plan docs/plans/2026-12-09-analytics-and-admin-activity.md.
+   */
+  analyticsOptOutAt: timestamp("analytics_opt_out_at"),
   /**
    * "person" = someone who signs in; "workspace" = a billing account created
    * under a person (own company, numbering, partners, invoices — every table
@@ -357,11 +364,30 @@ export const invoiceLineItem = pgTable(
     vatExemptionReason: text("vat_exemption_reason"),
     /** Per-line remark ("megjegyzés") shown under the description on the PDF; not sent to NAV. */
     comment: text("comment"),
+    /**
+     * Végszámla deduction link — all four nullable/additive. Set on a line of
+     * a final invoice that deducts an előlegszámla: the deducted advance, and
+     * a snapshot of its number / payment date / own HUF rate (NAV
+     * advanceOriginalInvoice / advancePaymentDate / advanceExchangeRate), so
+     * the issued document never depends on a later read of the advance. The
+     * advance invoice row itself is never touched. "set null" so removing an
+     * (unissued) advance can never be blocked by, or cascade into, a final
+     * invoice.
+     */
+    advanceInvoiceId: text("advance_invoice_id").references(() => invoice.id, {
+      onDelete: "set null",
+    }),
+    advanceInvoiceNumber: text("advance_invoice_number"),
+    advancePaymentDate: text("advance_payment_date"),
+    advanceExchangeRate: numeric("advance_exchange_rate", { precision: 12, scale: 6 }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("invoice_line_item_invoice_id_idx").on(table.invoiceId)]
+  (table) => [
+    index("invoice_line_item_invoice_id_idx").on(table.invoiceId),
+    index("invoice_line_item_advance_invoice_id_idx").on(table.advanceInvoiceId),
+  ]
 );
 
 export const documentSequence = pgTable(
@@ -410,6 +436,12 @@ export const navSubmission = pgTable(
     reportedExchangeRate: numeric("reported_exchange_rate", { precision: 12, scale: 6 }),
     /** Summed per-line HUF VAT as actually reported (…HUF elements). */
     reportedVatHuf: numeric("reported_vat_huf", { precision: 14, scale: 2 }),
+    // queryInvoiceData read-back (lib/nav/readback-run.ts): NULL until a DONE
+    // submission has been read back. "match" | "mismatch" | "not_found".
+    readbackStatus: text("readback_status"),
+    // JSON-stringified NavReadbackDiffEntry[] — only set for "mismatch".
+    readbackDiff: text("readback_diff"),
+    readbackAt: timestamp("readback_at"),
   },
   (table) => [index("nav_submission_invoice_id_idx").on(table.invoiceId)]
 );
@@ -655,6 +687,8 @@ export const apiKey = pgTable(
     publicKey: text("public_key").notNull().unique(),
     secretHash: text("secret_hash").notNull(),
     enabled: boolean("enabled").notNull().default(true),
+    // NULL = legacy full-access key; non-null = restricted (lib/api-keys/scopes.ts).
+    scopes: text("scopes").array(),
     lastUsedAt: timestamp("last_used_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -662,6 +696,92 @@ export const apiKey = pgTable(
   (table) => [
     index("api_key_user_id_idx").on(table.userId),
     index("api_key_public_key_idx").on(table.publicKey),
+  ]
+);
+
+/** A connected webshop (W1). One API key <-> one connection; resolved from the key, never the payload. */
+export const webshopConnection = pgTable(
+  "webshop_connection",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    platform: text("platform").notNull(),
+    name: text("name").notNull(),
+    shopUrl: text("shop_url").notNull(),
+    apiKeyId: text("api_key_id").references(() => apiKey.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("pending"), // pending | active | disabled
+    settings: jsonb("settings").notNull().default({}),
+    pluginVersion: text("plugin_version"),
+    lastSeenAt: timestamp("last_seen_at"),
+    lastSeenMode: text("last_seen_mode"),
+    lastOrderAt: timestamp("last_order_at"),
+    lastAuthFailureAt: timestamp("last_auth_failure_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("webshop_connection_user_id_idx").on(t.userId),
+    uniqueIndex("webshop_connection_api_key_id_uq").on(t.apiKeyId),
+  ]
+);
+
+/** One row per received webshop order; the unique index is the permanent idempotency key. */
+export const webshopOrderLink = pgTable(
+  "webshop_order_link",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    externalOrderNumber: text("external_order_number"),
+    invoiceId: text("invoice_id").references(() => invoice.id, { onDelete: "set null" }),
+    state: text("state").notNull(), // processing | finalized | draft | discarded
+    reasons: jsonb("reasons").notNull().default([]),
+    // Buyer PII. TODO(owner/privacy): null this 90 days after finalized/discarded.
+    orderSnapshot: jsonb("order_snapshot"),
+    orderTotal: numeric("order_total"),
+    currency: text("currency"),
+    paidAt: timestamp("paid_at"),
+    refundState: text("refund_state").notNull().default("none"),
+    refundPayload: jsonb("refund_payload"),
+    // Last post-draft failure (finalize/markPaid/...); set so a retry resumes from invoice_id.
+    lastError: text("last_error"),
+    claimedAt: timestamp("claimed_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_order_link_connection_order_uq").on(t.connectionId, t.externalOrderId),
+    index("webshop_order_link_user_state_idx").on(t.userId, t.state),
+    index("webshop_order_link_invoice_id_idx").on(t.invoiceId),
+  ]
+);
+
+/**
+ * A shop refund/cancel notice that arrived before the order itself reached
+ * InvoHub. Applied (as `orderRefunded`, forcing a draft) when the order's draft
+ * is created, then deleted. Additive table; one row per (connection, order, refund id).
+ */
+export const webshopPendingRefund = pgTable(
+  "webshop_pending_refund",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    refundId: text("refund_id").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_pending_refund_uq").on(t.connectionId, t.externalOrderId, t.refundId),
   ]
 );
 
@@ -1240,6 +1360,46 @@ export const assistantAttachment = pgTable(
     consumedAt: timestamp("consumed_at"),
   },
   (table) => [index("assistant_attachment_user_expires_idx").on(table.userId, table.expiresAt)],
+);
+
+/**
+ * Product-analytics events (lib/analytics/track.ts, plan 2026-12-09). Props
+ * are whitelisted enums/booleans/counts only (lib/analytics/events.ts): no
+ * invoice content or personal data. Raw rows are kept 12 months
+ * (lib/analytics/retention.ts). Deliberately no foreign keys: anonymous page
+ * views have no user, and account closure nulls user_id instead of deleting.
+ */
+export const appEvent = pgTable(
+  "app_event",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    userId: text("user_id"),
+    accountId: text("account_id"),
+    actorId: text("actor_id"),
+    entityId: text("entity_id"),
+    /** web | ios | android | server | cron | api */
+    platform: text("platform"),
+    props: jsonb("props"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("app_event_name_created_idx").on(table.name, table.createdAt),
+    index("app_event_user_created_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+/** Daily counts per event name + platform; no user ids, kept indefinitely. */
+export const appEventDaily = pgTable(
+  "app_event_daily",
+  {
+    day: date("day").notNull(),
+    name: text("name").notNull(),
+    /** '' when the event had no platform. */
+    platform: text("platform").notNull().default(""),
+    count: integer("count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.name, table.platform] })],
 );
 
 /** Audit log: every tool call (name, validated input, result summary, who, when). */

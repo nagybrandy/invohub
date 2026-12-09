@@ -114,3 +114,20 @@ describe("role helpers", () => {
     expect(canWrite("accountant")).toBe(true);
   });
 });
+
+describe("webshop routes", () => {
+  it("an accountant may issue/discard review drafts but never manage connections (keys)", () => {
+    expect(canPerform("accountant", "POST", "/api/webshop/review/l1/issue")).toBe(true);
+    expect(canPerform("accountant", "POST", "/api/webshop/review/l1/discard")).toBe(true);
+    expect(canPerform("accountant", "POST", "/api/webshop/connections")).toBe(false);
+    expect(canPerform("accountant", "DELETE", "/api/webshop/connections/c1")).toBe(false);
+    expect(canPerform("accountant", "POST", "/api/webshop/connections/c1/rotate-key")).toBe(false);
+    expect(canPerform("accountant", "GET", "/api/webshop/connections")).toBe(true);
+  });
+
+  it("a viewer can only read", () => {
+    expect(canPerform("viewer", "GET", "/api/webshop/review")).toBe(true);
+    expect(canPerform("viewer", "POST", "/api/webshop/review/l1/issue")).toBe(false);
+    expect(canPerform("viewer", "POST", "/api/webshop/connections")).toBe(false);
+  });
+});

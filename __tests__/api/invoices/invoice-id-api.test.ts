@@ -47,6 +47,7 @@ import {
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
 import { getRecurringOrigin } from "@/lib/recurring/origin";
+import { AdvanceDeductionError } from "@/lib/invoices/advance-guard";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockSession = requireSession as jest.MockedFunction<typeof requireSession>;
@@ -307,6 +308,35 @@ describe("DELETE /api/invoices/[id]", () => {
     mockDeleteDraft.mockResolvedValue("deleted");
     const response = await DELETE(deleteRequest("inv-1"), { params: { id: "inv-1" } });
     expect(response.status).toBe(204);
+  });
+});
+
+describe("PATCH /api/invoices/[id] — advance deductions", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSession.mockResolvedValue({ user: { id: "user-1" } } as never);
+    mockGet.mockResolvedValue(makeInvoice({ id: "inv-1", status: "draft", invoiceNumber: "" }));
+  });
+
+  function patch() {
+    return PATCH(
+      new Request("http://localhost/api/invoices/inv-1", { method: "PATCH", body: JSON.stringify({ clientName: "X" }) }),
+      { params: { id: "inv-1" } }
+    );
+  }
+
+  it("returns 409 advanceAlreadyDeducted when the advance is already deducted", async () => {
+    mockUpsert.mockRejectedValue(new AdvanceDeductionError("advanceAlreadyDeducted", "adv-1"));
+    const response = await patch();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "advanceAlreadyDeducted", advanceInvoiceId: "adv-1" });
+  });
+
+  it("returns 422 when the advance is not deductible", async () => {
+    mockUpsert.mockRejectedValue(new AdvanceDeductionError("advanceNotDeductible", "adv-1"));
+    const response = await patch();
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("advanceNotDeductible");
   });
 });
 

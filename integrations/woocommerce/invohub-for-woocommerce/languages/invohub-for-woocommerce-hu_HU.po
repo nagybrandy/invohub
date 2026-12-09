@@ -1,0 +1,154 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: InvoHub for WooCommerce 0.1.0\n"
+"Language: hu_HU\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: invohub-for-woocommerce\n"
+# TODO(owner): align wording with the Claude Design boards WooAdminSettings; the .mo is compiled by build-zip.sh.
+
+msgid "InvoHub invoicing"
+msgstr "InvoHub számlázás"
+
+msgid "Settings"
+msgstr "Beállítások"
+
+msgid "Log"
+msgstr "Napló"
+
+msgid "API key"
+msgstr "API-kulcs"
+
+msgid "Test connection"
+msgstr "Kapcsolat tesztelése"
+
+msgid "Connection works."
+msgstr "A kapcsolat működik."
+
+msgid "Invalid API key or disabled connection."
+msgstr "Érvénytelen API-kulcs vagy letiltott kapcsolat."
+
+msgid "Could not reach InvoHub. Try again later."
+msgstr "Az InvoHub nem érhető el. Próbálja újra később."
+
+msgid "Test mode"
+msgstr "Teszt mód"
+
+msgid "Test mode is on: orders are only checked (dry run), no invoice is created and no invoice number is used."
+msgstr "A teszt mód be van kapcsolva: a rendeléseket csak ellenőrizzük, nem készül számla és nem fogy számlaszám."
+
+msgid "Create the invoice when the order is"
+msgstr "Számla készüljön, amikor a rendelés"
+
+msgid "Processing"
+msgstr "Feldolgozás alatt"
+
+msgid "Completed"
+msgstr "Teljesítve"
+
+msgid "Automatic"
+msgstr "Automatikus"
+
+msgid "Manual (button on the order)"
+msgstr "Kézi (gomb a rendelésen)"
+
+msgid "InvoHub invoice"
+msgstr "InvoHub számla"
+
+msgid "Create invoice"
+msgstr "Számla készítése"
+
+msgid "Resend to InvoHub"
+msgstr "Számla újraküldése"
+
+msgid "Invoice issued"
+msgstr "Számla kiállítva"
+
+msgid "Draft, waiting for review"
+msgstr "Piszkozat, ellenőrzésre vár"
+
+msgid "Failed"
+msgstr "Sikertelen"
+
+msgid "InvoHub: invoice issued - %s"
+msgstr "InvoHub: számla kiállítva – %s"
+
+msgid "InvoHub: draft created, waiting for review"
+msgstr "InvoHub: piszkozat, ellenőrzésre vár"
+
+msgid "InvoHub: invalid API key or disabled connection. Orders are not being sent."
+msgstr "InvoHub: érvénytelen API-kulcs vagy letiltott kapcsolat. A rendelések nem kerülnek elküldésre."
+
+msgid "InvoHub for WooCommerce requires WooCommerce to be installed and active."
+msgstr "Az InvoHub for WooCommerce működéséhez telepített és aktív WooCommerce szükséges."
+
+msgid "I am buying as a company"
+msgstr "Cégként vásárolok"
+
+msgid "Tax number"
+msgstr "Adószám"
+
+msgid "Company name"
+msgstr "Cégnév"
+
+msgid "Tax number (companies)"
+msgstr "Adószám (cégeknek)"
+
+msgid "The tax number is not valid. Check the digits (format 12345678-1-23)."
+msgstr "Az adószám érvénytelen. Ellenőrizd a számjegyeket (formátum: 12345678-1-23)."
+
+msgid "Checking the tax number..."
+msgstr "Adószám ellenőrzése..."
+
+msgid "Tax number found. You can edit the details."
+msgstr "Az adószám megtalálva. Az adatok szerkeszthetők."
+
+msgid "Tax number is valid. Please fill in the company details."
+msgstr "Az adószám érvényes. Kérjük, add meg a cég adatait."
+
+msgid "The tax number is not valid. Check the digits."
+msgstr "Az adószám érvénytelen. Ellenőrizd a számjegyeket."
+
+msgid "We could not find this tax number. You can still place the order."
+msgstr "Ez az adószám nem található. A rendelést ettől még leadhatod."
+
+msgid "The tax register is not available now. You can still place the order."
+msgstr "Az adónyilvántartás most nem érhető el. A rendelést ettől még leadhatod."
+
+msgid "Foreign company: please fill in the details."
+msgstr "Külföldi cég: kérjük, add meg az adatokat."
+
+msgid "Download invoice (PDF)"
+msgstr "Számla letöltése (PDF)"
+
+msgid "Invoice"
+msgstr "Számla"
+
+msgid "Download"
+msgstr "Letöltés"
+
+msgid "The shop will issue it soon"
+msgstr "A bolt hamarosan kiállítja"
+
+msgid "The invoice is not available."
+msgstr "A számla nem érhető el."
+
+msgid "InvoHub: refund reported - the storno must be done in InvoHub."
+msgstr "InvoHub: visszatérítés jelezve – a sztornót az InvoHubban kell elvégezni."
+
+msgid "InvoHub: the draft was discarded"
+msgstr "InvoHub: a piszkozatot elvetették"
+
+msgid "InvoHub (test mode): refund check only, nothing was recorded."
+msgstr "InvoHub (teszt mód): csak ellenőrzés, a visszatérítés nem lett rögzítve."
+
+msgid "InvoHub: not sent because the order was cancelled or fully refunded."
+msgstr "InvoHub: nem lett elküldve, mert a rendelést lemondták vagy teljesen visszatérítették."
+
+msgid "Not sent (cancelled or fully refunded)"
+msgstr "Nem küldve (lemondva vagy teljesen visszatérítve)"
+
+msgid "Please enter the full tax number (12345678-1-23) so we can look the company up."
+msgstr "Add meg a teljes adószámot (12345678-1-23), hogy megkereshessük a céget."

@@ -28,6 +28,7 @@ import { useCompany } from "@/hooks/useCompany";
 import { useInvoices } from "@/hooks/useInvoices";
 import { useProducts } from "@/hooks/useProducts";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import type { OpenAdvanceOffer } from "@/lib/invoices/advance-offer";
 import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
 import { isPlanLimitError } from "@/lib/billing/composer-limit";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
@@ -550,6 +551,50 @@ export function useInvoiceComposer({
     markDirty();
   }
 
+  // Végszámla: the partner's open (issued, not yet deducted) előlegszámlák,
+  // offered as "Előleg levonása". Only for a plain invoice; a failed lookup
+  // just means no offer. The server re-verifies every deduction on save.
+  const [advanceOffers, setAdvanceOffers] = React.useState<OpenAdvanceOffer[]>([]);
+  React.useEffect(() => {
+    const partnerKnown = Boolean(clientId) || clientName.trim().length > 0;
+    // A finalized invoice is read-only: nothing to deduct on it any more.
+    const editable = !invoice || invoice.status === "draft";
+    if (documentType !== "invoice" || !partnerKnown || !editable) {
+      setAdvanceOffers([]);
+      return;
+    }
+    let cancelled = false;
+    const query = new URLSearchParams({ clientName: clientName.trim(), currency });
+    if (clientId) query.set("clientId", clientId);
+    if (clientTaxNumber.trim()) query.set("clientTaxNumber", clientTaxNumber.trim());
+    if (invoice?.id) query.set("invoiceId", invoice.id);
+    Promise.resolve(apiFetch<{ advances?: OpenAdvanceOffer[] }>(`/api/invoices/open-advances?${query.toString()}`))
+      .then((data) => {
+        if (!cancelled) setAdvanceOffers(Array.isArray(data?.advances) ? data.advances : []);
+      })
+      .catch(() => {
+        if (!cancelled) setAdvanceOffers([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [documentType, clientId, clientName, clientTaxNumber, currency, invoice?.id, invoice?.status]);
+
+  const openAdvances = React.useMemo(() => {
+    const deducted = new Set(lineItems.map((l) => l.advanceDeduction?.advanceInvoiceId).filter(Boolean));
+    return advanceOffers.filter((offer) => !deducted.has(offer.id));
+  }, [advanceOffers, lineItems]);
+
+  function addAdvanceDeductions(advanceIds: string[]) {
+    const chosen = openAdvances.filter((offer) => advanceIds.includes(offer.id));
+    if (chosen.length === 0) return;
+    setLineItems((items) => [
+      ...items,
+      ...chosen.flatMap((offer) => offer.deductionLines.map((line) => ({ ...line, id: createId() }))),
+    ]);
+    markDirty();
+  }
+
   // Only the lines that will be issued (a line without a description is dropped),
   // so the bottom bar equals the paper and the saved document.
   const totals = React.useMemo(() => calculateInvoiceTotals(lineItems.filter((item) => item.description.trim())), [lineItems]);
@@ -970,6 +1015,8 @@ export function useInvoiceComposer({
     addLineItemFromProduct,
     fillLineItemFromProduct,
     removeLineItem,
+    openAdvances,
+    addAdvanceDeductions,
     totals,
     products,
 

@@ -97,6 +97,8 @@ function render(overrides: Partial<React.ComponentProps<typeof StepLineItems>> =
         error={overrides.error}
         focusField={overrides.focusField}
         onFocusHandled={overrides.onFocusHandled}
+        openAdvances={overrides.openAdvances}
+        onAddAdvances={overrides.onAddAdvances}
         dense={overrides.dense}
         aam={overrides.aam}
         t={t}
@@ -256,6 +258,53 @@ describe("StepLineItems — messages and requests", () => {
     expect(byTestID(tree.root, "row-b")[0].props.accessibilityHint).toContain("focus:false");
   });
 });
+
+describe("StepLineItems — végszámla (advance deduction)", () => {
+  const advanceOffer = (id: string, number: string) => ({
+    id,
+    invoiceNumber: number,
+    issueDate: "2026-03-01",
+    currency: "HUF",
+    gross: 127000,
+    deductionLines: [],
+  });
+
+  it("offers 'Előleg levonása (N db nyitott előlegszámla)' and adds the chosen advance", () => {
+    const onAddAdvances = jest.fn();
+    const { tree } = render({ openAdvances: [advanceOffer("adv-1", "ELO-1"), advanceOffer("adv-2", "ELO-2")], onAddAdvances });
+    expect(json(tree)).toContain("invoices.finalInvoice.offerTitle:{\\\"count\\\":2}");
+    act(() => {
+      byTestID(tree.root, "composer-advance-add-adv-2")[0].props.onPress();
+    });
+    expect(onAddAdvances).toHaveBeenCalledWith(["adv-2"]);
+    act(() => {
+      byTestID(tree.root, "composer-advance-add-all")[0].props.onPress();
+    });
+    expect(onAddAdvances).toHaveBeenLastCalledWith(["adv-1", "adv-2"]);
+  });
+
+  it("shows no offer without open advances", () => {
+    const { tree } = render({ openAdvances: [], onAddAdvances: jest.fn() });
+    expect(byTestID(tree.root, "composer-advance-offer")).toHaveLength(0);
+  });
+
+  it("totals show the full amount, each deduction and the payable remainder", () => {
+    const deduction = makeLineItem({
+      id: "ded",
+      quantity: 1,
+      unitPrice: -100000,
+      advanceDeduction: { advanceInvoiceId: "adv-1", advanceInvoiceNumber: "ELO-1", advancePaymentDate: "2026-03-05", advanceExchangeRate: 1 },
+    });
+    const { tree } = render({
+      lineItems: [makeLineItem({ id: "l1", quantity: 1, unitPrice: 1000000 }), deduction],
+    });
+    const out = json(tree);
+    expect(out).toContain("invoices.finalInvoice.fullAmount");
+    expect(out).toContain("invoices.finalInvoice.deduction");
+    expect(out).toContain("invoices.finalInvoice.payable");
+    expect(out).toContain("1,143,000");
+    });
+  });
 
 describe("StepLineItems — dense table view", () => {
   it("renders the lines as a compact table: one header cell per dense column, rows told to be dense", () => {

@@ -8,6 +8,7 @@ import {
   getMobileMoreNav,
   getSettingsBreadcrumbLabelKey,
   getPageTitleLabelKey,
+  INVOICES_SUBNAV,
   getSidebarSecondaryNav,
   isNavActive,
   MOBILE_MORE_NAV,
@@ -214,6 +215,29 @@ describe("settings subpages", () => {
     expect(getSettingsBreadcrumbLabelKey("/settings/appearance")).toBe("nav.settingsAppearance");
     expect(getSettingsBreadcrumbLabelKey("/settings/nav")).toBe("nav.settingsNav");
     expect(getSettingsBreadcrumbLabelKey("/settings")).toBeUndefined();
+  });
+});
+
+describe("webshop navigation", () => {
+  it("adds the review list as a sub-entry of Számlák", () => {
+    expect(INVOICES_SUBNAV.map((i) => i.href)).toEqual([routes.invoicesWebshopReview]);
+    expect(INVOICES_SUBNAV[0].labelKey).toBe("webshop.review.navLabel");
+  });
+
+  it("the review list keeps Számlák lit in the sidebar", () => {
+    expect(isNavActive("/invoices/webshop", routes.invoices as string)).toBe(true);
+  });
+
+  it("settings webshop page hangs under Beállítások", () => {
+    expect(getSettingsBreadcrumbLabelKey("/settings/webshop")).toBe("webshop.settings.title");
+    const trail = getBreadcrumb("/settings/webshop", (k) => k)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.settings", "webshop.settings.title"]);
+  });
+
+  it("the review list is not mistaken for an invoice detail page", () => {
+    const trail = getBreadcrumb("/invoices/webshop", (k) => k)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.invoices", "webshop.review.title"]);
+    expect(trail[0].href).toBe(routes.invoices);
   });
 });
 

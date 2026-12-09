@@ -53,6 +53,11 @@ describe("routes", () => {
     expect(routes.settingsAccount).toBe("/settings/account");
   });
 
+  it("exposes the webshop routes (settings + invoices review list)", () => {
+    expect(routes.settingsWebshop).toBe("/settings/webshop");
+    expect(routes.invoicesWebshopReview).toBe("/invoices/webshop");
+  });
+
   it("exposes every required public legal route", () => {
     expect(routes.pricing).toBe("/arak");
     expect(routes.register).toEqual({ pathname: "/login", params: { mode: "signup" } });

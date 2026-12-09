@@ -655,7 +655,7 @@ describe("InvoiceComposer — saving a draft sends the same request body as befo
     // slow runner; they are read-only lookups, unrelated to saving)
     expect(
       mockApiFetch.mock.calls.filter(
-        ([path]) => !/^\/api\/(partners\/search|clients\/suggestions)/.test(String(path)),
+        ([path]) => !/^\/api\/(partners\/search|clients\/suggestions|invoices\/open-advances\?)/.test(String(path)),
       ),
     ).toEqual([]);
   });

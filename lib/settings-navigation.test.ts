@@ -23,6 +23,7 @@ describe("SETTINGS_NAV_ITEMS", () => {
       "access",
       "subscription",
       "appearance",
+      "webshop",
       "data",
       "apiKeys",
     ]);
