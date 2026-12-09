@@ -183,6 +183,11 @@ describe("Főoldal header", () => {
     expect(header.findAll((n) => typeof n.props.onPress === "function")).toHaveLength(0);
   });
 
+  it("greets the signed-in user by name instead of the plain 'Főoldal' title", () => {
+    const json = JSON.stringify(render().toJSON());
+    expect(json).toContain('home.greeting:{\\"name\\":\\"Test\\"}');
+  });
+
   it("shows the real to-do summary: cards present and how many are urgent", () => {
     setCounts({ navFailed: 2, overdue: 5, drafts: 3 });
     const json = JSON.stringify(render().toJSON());

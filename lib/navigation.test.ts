@@ -2,6 +2,10 @@
 import { routes } from "@/lib/navigation";
 
 describe("routes", () => {
+  it("has the AI-beszélgetések full page", () => {
+    expect(routes.assistant).toBe("/assistant");
+  });
+
   it("builds invoice detail path", () => {
     expect(routes.invoiceDetail("abc")).toBe("/invoices/abc");
   });

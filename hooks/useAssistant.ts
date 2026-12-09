@@ -77,11 +77,14 @@ export type AssistantAccess = {
   consented: boolean;
   /** Records the agreement (POST /api/assistant/consent). Throws when the call fails. */
   agree: () => Promise<void>;
+  /** The server has answered (until then `available` is false). Optional so test mocks may leave it out. */
+  ready?: boolean;
 };
 
 export function useAssistantAccess(): AssistantAccess {
   const [available, setAvailable] = React.useState(false);
   const [consented, setConsented] = React.useState(false);
+  const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
     Promise.resolve(apiFetch<{ enabled?: boolean; consented?: boolean }>("/api/assistant/chat"))
@@ -89,9 +92,12 @@ export function useAssistantAccess(): AssistantAccess {
         if (cancelled) return;
         setAvailable(res?.enabled === true);
         setConsented(res?.consented === true);
+        setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setAvailable(false);
+        if (cancelled) return;
+        setAvailable(false);
+        setReady(true);
       });
     return () => {
       cancelled = true;
@@ -101,7 +107,7 @@ export function useAssistantAccess(): AssistantAccess {
     await apiFetch("/api/assistant/consent", { method: "POST", body: JSON.stringify({ agree: true }) });
     setConsented(true);
   }, []);
-  return { available, consented, agree };
+  return { available, consented, agree, ready };
 }
 
 /** True only when the server says the assistant is on for this user (kill switch + allow-list). */

@@ -1,7 +1,7 @@
 // lib/assistant/launcher.ts
 // Rules shared by every assistant launcher (plan §4.2): when a launcher resumes the running
 // chat instead of starting a new one, the web "current chat" memory that survives a reload,
-// the docked-panel preference, and the ?ask= prefill parameter. Pure helpers; storage access
+// and the ?ask= prefill parameter. Pure helpers; storage access
 // is best effort (a UI preference, never business data).
 
 /** A chat is resumed when its last message is younger than this. */
@@ -13,7 +13,6 @@ export const DOCK_WIDTH = 440;
 export const ASK_PARAM_MAX = 500;
 
 const CURRENT_KEY = "invohub.assistant.current";
-const DOCK_KEY = "invohub.assistant.dock";
 
 export type CurrentChat = { id: string; at: number };
 
@@ -60,22 +59,6 @@ export function clearCurrentChat(): void {
   }
 }
 
-export function readDockPref(): boolean {
-  try {
-    return storage("localStorage")?.getItem(DOCK_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeDockPref(docked: boolean): void {
-  try {
-    storage("localStorage")?.setItem(DOCK_KEY, docked ? "1" : "0");
-  } catch {
-    // A UI preference only.
-  }
-}
-
 export function canDock(width: number): boolean {
   return width >= DOCK_MIN_WIDTH;
 }
@@ -90,4 +73,9 @@ export function readAskParam(raw: string | string[] | undefined | null): string 
   const text = value.trim();
   if (text === "" || text.length > ASK_PARAM_MAX) return null;
   return text;
+}
+
+/** Cmd/Ctrl+K: opens and closes the assistant (the host listens on the window). */
+export function isFocusShortcut(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }): boolean {
+  return e.key.toLowerCase() === "k" && !!(e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
 }

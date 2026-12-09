@@ -17,6 +17,7 @@ import {
   Upload,
   Users,
   MailOpen,
+  MessagesSquare,
 } from "lucide-react-native";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { isAdmin } from "@/lib/user-roles";
@@ -37,6 +38,18 @@ export const ADMIN_NAV: AppNavItem = {
   icon: Shield,
   descriptionKey: "admin.subtitle",
   adminOnly: true,
+};
+
+/**
+ * "AI-beszélgetések": the assistant as a full page with the chat list (owner request
+ * 2026-12-09). Shown only when the assistant is on for this user, at the bottom of the sidebar
+ * menu (owner, same day) and first in the phone "Továbbiak" sheet; screens draw the AI mark
+ * instead of `icon`.
+ */
+export const ASSISTANT_NAV: AppNavItem = {
+  href: routes.assistant,
+  labelKey: "nav.assistantChats",
+  icon: MessagesSquare,
 };
 
 /**
@@ -83,9 +96,12 @@ function withFeatures(items: AppNavItem[], features: NavFeatures): AppNavItem[] 
 export function getSidebarSecondaryNav(
   role: string | undefined,
   features: NavFeatures = defaultFeatures(),
+  assistantOn = false,
 ): AppNavItem[] {
   const base = withFeatures(SIDEBAR_SECONDARY_NAV, features);
-  return isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  const withAdmin = isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  // "AI-beszélgetések" is the last menu row when the assistant is on.
+  return assistantOn ? [...withAdmin, ASSISTANT_NAV] : withAdmin;
 }
 
 /**

@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
-// Launcher rules (plan §4.2): resume window, the web "current chat" memory, the dock
-// preference and the ?ask= prefill parameter.
+// Launcher rules (plan §4.2): resume window, the web "current chat" memory, the dock width,
+// Cmd/Ctrl+K and the ?ask= prefill parameter.
 import {
+  isFocusShortcut,
   ASK_PARAM_MAX,
   DOCK_MIN_WIDTH,
   RESUME_WINDOW_MS,
@@ -9,10 +10,8 @@ import {
   clearCurrentChat,
   isResumable,
   readCurrentChat,
-  readDockPref,
   readAskParam,
   writeCurrentChat,
-  writeDockPref,
 } from "@/lib/assistant/launcher";
 
 const NOW = Date.parse("2026-12-07T12:00:00Z");
@@ -62,22 +61,6 @@ describe("current chat memory (sessionStorage)", () => {
   });
 });
 
-describe("dock preference (localStorage)", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("defaults to the centred dialog", () => {
-    expect(readDockPref()).toBe(false);
-  });
-
-  it("remembers docked and undocked", () => {
-    writeDockPref(true);
-    expect(localStorage.getItem("invohub.assistant.dock")).toBe("1");
-    expect(readDockPref()).toBe(true);
-    writeDockPref(false);
-    expect(readDockPref()).toBe(false);
-  });
-});
-
 describe("canDock", () => {
   it("only from 1280 px", () => {
     expect(DOCK_MIN_WIDTH).toBe(1280);
@@ -102,5 +85,15 @@ describe("readAskParam", () => {
     expect(ASK_PARAM_MAX).toBe(500);
     expect(readAskParam("a".repeat(500))).toBe("a".repeat(500));
     expect(readAskParam("a".repeat(501))).toBeNull();
+  });
+});
+
+describe("isFocusShortcut", () => {
+  it("is Cmd+K or Ctrl+K only", () => {
+    expect(isFocusShortcut({ key: "k", metaKey: true })).toBe(true);
+    expect(isFocusShortcut({ key: "K", ctrlKey: true })).toBe(true);
+    expect(isFocusShortcut({ key: "k" })).toBe(false);
+    expect(isFocusShortcut({ key: "j", metaKey: true })).toBe(false);
+    expect(isFocusShortcut({ key: "k", metaKey: true, altKey: true })).toBe(false);
   });
 });

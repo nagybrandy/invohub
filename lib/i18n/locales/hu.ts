@@ -2,6 +2,7 @@
 export default {
   nav: {
     dashboard: "Főoldal",
+    assistantChats: "AI-beszélgetések",
     invoices: "Számlák",
     newInvoice: "Új számla",
     newReceipt: "Új nyugta",
@@ -221,8 +222,9 @@ export default {
     },
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
     launcher: {
-      dock: "Rögzítés oldalra",
-      undock: "Leválasztás az oldalról",
+      expand: "Teljes oldal a beszélgetésekkel",
+      collapse: "Vissza az oldalsó panelre",
+      button: "AI asszisztens",
       inProgress: "Folyamatban lévő beszélgetés",
       resumeLabel: "Beszélgetés folytatása: {{title}}",
     },
@@ -1845,6 +1847,7 @@ export default {
     },
   },
   home: {
+    greeting: "Üdvözlünk, {{name}}",
     summary: {
       todoLead_one: "{{count}} teendő",
       todoLead_other: "{{count}} teendő",

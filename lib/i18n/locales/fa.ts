@@ -4,6 +4,7 @@
 export default {
   nav: {
     dashboard: "خانه",
+    assistantChats: "گفتگوهای هوش مصنوعی",
     invoices: "فاکتورها",
     newInvoice: "فاکتور جدید",
     newReceipt: "رسید جدید",
@@ -221,8 +222,9 @@ export default {
       failed: "ذخیره نشد. دوباره تلاش کنید.",
     },
     launcher: {
-      dock: "چسباندن به کنار",
-      undock: "جدا کردن از کنار",
+      expand: "صفحهٔ کامل با گفتگوها",
+      collapse: "بازگشت به پنل کناری",
+      button: "دستیار هوش مصنوعی",
       inProgress: "گفتگو در حال انجام",
       resumeLabel: "ادامه گفتگو: {{title}}",
     },
@@ -1852,6 +1854,7 @@ export default {
     },
   },
   home: {
+    greeting: "خوش آمدید، {{name}}",
     summary: {
       todoLead_one: "{{count}} کار",
       todoLead_other: "{{count}} کار",

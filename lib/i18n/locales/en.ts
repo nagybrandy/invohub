@@ -2,6 +2,7 @@
 export default {
   nav: {
     dashboard: "Home",
+    assistantChats: "AI chats",
     invoices: "Invoices",
     newInvoice: "New invoice",
     newReceipt: "New receipt",
@@ -221,8 +222,9 @@ export default {
     },
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
     launcher: {
-      dock: "Dock to the side",
-      undock: "Undock from the side",
+      expand: "Full page with chats",
+      collapse: "Back to the side panel",
+      button: "AI assistant",
       inProgress: "Conversation in progress",
       resumeLabel: "Continue the conversation: {{title}}",
     },
@@ -1846,6 +1848,7 @@ export default {
     },
   },
   home: {
+    greeting: "Welcome, {{name}}",
     summary: {
       todoLead_one: "{{count}} to-do",
       todoLead_other: "{{count}} to-dos",

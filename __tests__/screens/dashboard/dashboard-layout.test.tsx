@@ -1,7 +1,8 @@
 // __tests__/screens/dashboard/dashboard-layout.test.tsx
 // Főoldal layout (owner feedback 2026-12-08: "lots of empty space, unclear what to do"):
 // from a 1100px CONTAINER one KPI row (Kintlévőség | received | VAT), then recent invoices
-// beside a side column with next steps; quick-action tiles under the assistant card.
+// beside a side column with next steps; quick-action tiles under the KPI cards (2026-12-09),
+// and no assistant card on the page (the AI button beside the bell replaced it).
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
@@ -189,6 +190,17 @@ describe("Főoldal layout (redesign 2026-12-08)", () => {
     expect(tile).toBeTruthy();
     act(() => tile.props.onPress());
     expect(mockPush).toHaveBeenCalledWith("/invoices/new");
+  });
+
+  it("puts the quick actions under the KPI cards, above recent invoices, and has no assistant card", () => {
+    const renderer = render();
+    measure(renderer, 1110);
+    const order = renderer.root
+      .findAll((n) => typeof n.type === "string" && ["dashboard-top-row", "dashboard-quick-newInvoice", "dashboard-lower"].includes(n.props.testID))
+      .map((n) => n.props.testID);
+    expect(order.indexOf("dashboard-top-row")).toBeLessThan(order.indexOf("dashboard-quick-newInvoice"));
+    expect(order.indexOf("dashboard-quick-newInvoice")).toBeLessThan(order.indexOf("dashboard-lower"));
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("assistant-bar");
   });
 
   it("not yet measured: renders the narrow layout", () => {

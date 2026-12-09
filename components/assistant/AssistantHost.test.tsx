@@ -6,10 +6,21 @@ import TestRenderer, { act } from "react-test-renderer";
 import * as React from "react";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { invoiceFormContext } from "@/lib/assistant/forms/invoice-form";
-import { AssistantDockSlot, AssistantHostProvider, useAssistantHost, type AssistantHostApi } from "@/components/assistant/AssistantHost";
+import {
+  AssistantDockSlot,
+  AssistantHostProvider,
+  AssistantPageSlot,
+  useAssistantHost,
+  type AssistantHostApi,
+} from "@/components/assistant/AssistantHost";
 
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: "hu" } }) }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock("expo-router", () => ({
+  get router() {
+    return mockRouter;
+  },
+}));
 jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   return new Proxy({}, { get: () => View });
@@ -99,24 +110,26 @@ function Probe() {
   return null;
 }
 const mounted: TestRenderer.ReactTestRenderer[] = [];
-function tree(width?: number) {
+function tree(width?: number, page = false) {
   return (
     <AssistantHostProvider viewportWidthForTest={width}>
+      {/* The /assistant route, when it is the current page. */}
+      {page ? <AssistantPageSlot /> : null}
       <AssistantDockSlot />
       <Probe />
     </AssistantHostProvider>
   );
 }
-function render(width?: number) {
+function render(width?: number, page = false) {
   let r!: TestRenderer.ReactTestRenderer;
   act(() => {
-    r = TestRenderer.create(tree(width));
+    r = TestRenderer.create(tree(width, page));
   });
   mounted.push(r);
   return r;
 }
-function rerender(r: TestRenderer.ReactTestRenderer, width?: number) {
-  act(() => r.update(tree(width)));
+function rerender(r: TestRenderer.ReactTestRenderer, width?: number, page = false) {
+  act(() => r.update(tree(width, page)));
 }
 function pressKey(init: KeyboardEventInit) {
   const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -234,14 +247,17 @@ describe("AssistantHostProvider", () => {
   });
 
   describe("dialog", () => {
-    it("is 560 wide, has its own header and the composer pinned in the footer (F1, F12)", () => {
+    it("is 560 wide, has its own header and the composer right under the latest message (F1, 2026-12-09)", () => {
       const r = render();
       act(() => host!.newChat());
       expect(sheetProps.maxWidth).toBe(560);
       expect(sheetProps.hideHeader).toBe(true);
       expect(sheetProps.bare).toBe(true);
-      expect(sheetProps.footer).toBeTruthy();
+      expect(sheetProps.footer).toBeUndefined();
       expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
+      // Inside the scrolling transcript, after the messages, not pinned to the bottom.
+      const transcript = byId(r, "assistant-transcript")[0];
+      expect(transcript.findAll((n) => n.props.testID === "assistant-input").length).toBeGreaterThan(0);
       expect(byId(r, "assistant-scroll").length).toBeGreaterThan(0);
     });
 
@@ -529,39 +545,27 @@ describe("AssistantHostProvider", () => {
   describe("docked side panel", () => {
     const docks = (r: TestRenderer.ReactTestRenderer) => r.root.findAll((n) => typeof n.type === "string" && n.props.testID === "assistant-dock");
 
-    it("offers no dock button under 1280 px", () => {
+    const pages = (r: TestRenderer.ReactTestRenderer) => r.root.findAll((n) => typeof n.type === "string" && n.props.testID === "assistant-page");
+
+    it("under 1280 px it is the centred dialog, with the expand button", () => {
       const r = render(1279);
       act(() => host!.newChat());
-      expect(byId(r, "assistant-dock-toggle")).toHaveLength(0);
+      expect(docks(r)).toHaveLength(0);
+      expect(sheetProps.open).toBe(true);
+      expect(byId(r, "assistant-expand").length).toBeGreaterThan(0);
     });
 
-    it("from 1280 px the dock button turns the dialog into the side panel and remembers it", () => {
+    it("from 1280 px it opens as the right-side panel (no dock preference needed)", () => {
       const r = render(1440);
       act(() => host!.newChat());
-      expect(docks(r)).toHaveLength(0);
-      sheetProps = {};
-      act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
-      expect(localStorage.getItem("invohub.assistant.dock")).toBe("1");
-      // No centred dialog any more (the Sheet is not rendered at all).
+      // No centred dialog (the Sheet is not rendered at all).
       expect(sheetProps.open).toBeUndefined();
       expect(docks(r)).toHaveLength(1);
       expect(docks(r)[0].props.role).toBe("complementary");
       expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
     });
 
-    it("starts docked when the preference says so, and undocking brings the dialog back", () => {
-      localStorage.setItem("invohub.assistant.dock", "1");
-      const r = render(1440);
-      act(() => host!.newChat());
-      expect(docks(r)).toHaveLength(1);
-      act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
-      expect(localStorage.getItem("invohub.assistant.dock")).toBe("0");
-      expect(docks(r)).toHaveLength(0);
-      expect(sheetProps.open).toBe(true);
-    });
-
     it("falls back to the dialog when the window gets narrower than 1280 px", () => {
-      localStorage.setItem("invohub.assistant.dock", "1");
       const r = render(1440);
       act(() => host!.newChat());
       rerender(r, 1100);
@@ -570,7 +574,6 @@ describe("AssistantHostProvider", () => {
     });
 
     it("renders nothing in the slot while closed", () => {
-      localStorage.setItem("invohub.assistant.dock", "1");
       const r = render(1440);
       expect(docks(r)).toHaveLength(0);
       act(() => host!.newChat());
@@ -578,22 +581,76 @@ describe("AssistantHostProvider", () => {
       expect(docks(r)).toHaveLength(0);
     });
 
-    // PR 176 known limitation: the dock toggle moves the dialog to another place in the tree, so
-    // React remounts it. What the user typed must survive that.
-    const toggleDock = (r: TestRenderer.ReactTestRenderer) => act(() => byId(r, "assistant-dock-toggle")[0].props.onPress());
+    it("the AI button toggles: opens by the resume rule, closes when open", () => {
+      const r = render(1440);
+      expect(host!.isOpen).toBe(false);
+      act(() => host!.toggle());
+      expect(host!.isOpen).toBe(true);
+      expect(docks(r)).toHaveLength(1);
+      act(() => host!.toggle());
+      expect(host!.isOpen).toBe(false);
+      expect(docks(r)).toHaveLength(0);
+    });
+
+    it("expand goes to the full page; there the dialog fills the page with the chat list", () => {
+      const r = render(1440);
+      act(() => host!.newChat());
+      act(() => byId(r, "assistant-expand")[0].props.onPress());
+      expect(mockRouter.push).toHaveBeenCalledWith("/assistant");
+      rerender(r, 1440, true); // the route renders the page slot
+      expect(docks(r)).toHaveLength(0);
+      expect(pages(r)).toHaveLength(1);
+      expect(byId(r, "assistant-chat-rail").length).toBeGreaterThan(0);
+      expect(byId(r, "assistant-expand")).toHaveLength(0);
+    });
+
+    it("collapse leaves the page and keeps the panel open; close leaves and closes", () => {
+      const r = render(1440, true);
+      expect(pages(r)).toHaveLength(1);
+      act(() => byId(r, "assistant-collapse")[0].props.onPress());
+      expect(mockRouter.back).toHaveBeenCalled();
+      rerender(r, 1440, false);
+      expect(docks(r)).toHaveLength(1);
+
+      rerender(r, 1440, true);
+      mockRouter.canGoBack.mockReturnValueOnce(false);
+      act(() => byId(r, "assistant-close")[0].props.onPress());
+      expect(mockRouter.replace).toHaveBeenCalledWith("/dashboard");
+      rerender(r, 1440, false);
+      expect(docks(r)).toHaveLength(0);
+      expect(host!.isOpen).toBe(false);
+    });
+
+    it("opening the page directly (menu) shows it open even when the panel was closed, consent gate included", () => {
+      mockConsented = false;
+      const r = render(1440, true);
+      expect(pages(r)).toHaveLength(1);
+      expect(byId(r, "assistant-input")).toHaveLength(0);
+    });
+
+    // PR 176 known limitation: moving the dialog (panel <-> full page) puts it in another place
+    // of the tree, so React remounts it. What the user typed must survive that.
+    let onPage = false;
+    const toggleDock = (r: TestRenderer.ReactTestRenderer) => {
+      onPage = !onPage;
+      rerender(r, 1440, onPage);
+    };
+    beforeEach(() => {
+      onPage = false;
+    });
     const typeIn = (r: TestRenderer.ReactTestRenderer, id: string, v: string) => act(() => byId(r, id)[0].props.onChangeText(v));
     const valueOf = (r: TestRenderer.ReactTestRenderer, id: string) => byId(r, id)[0].props.value;
 
-    it("keeps the half-typed composer draft when docking and undocking", () => {
+    it("keeps the half-typed composer draft when going to the full page and back", () => {
       const r = render(1440);
       act(() => host!.newChat());
       typeIn(r, "assistant-input", "Számlázz Nagy Bendegúznak");
       toggleDock(r);
-      expect(docks(r)).toHaveLength(1);
+      expect(pages(r)).toHaveLength(1);
       expect(valueOf(r, "assistant-input")).toBe("Számlázz Nagy Bendegúznak");
       typeIn(r, "assistant-input", "Számlázz Nagy Bendegúznak 2 órát");
       toggleDock(r);
-      expect(docks(r)).toHaveLength(0);
+      expect(docks(r)).toHaveLength(1);
       expect(valueOf(r, "assistant-input")).toBe("Számlázz Nagy Bendegúznak 2 órát");
     });
 
@@ -639,7 +696,7 @@ describe("AssistantHostProvider", () => {
       act(() => byId(r, "assistant-form-add-line")[0].props.onPress());
       typeIn(r, "assistant-form-line-1-description", "Tanácsadás");
       toggleDock(r);
-      expect(docks(r)).toHaveLength(1);
+      expect(pages(r)).toHaveLength(1);
       expect(valueOf(r, "assistant-form-line-0-description")).toBe("Bérszámfejtés");
       expect(valueOf(r, "assistant-form-line-1-description")).toBe("Tanácsadás");
       // A cancelled form stays cancelled.
@@ -681,7 +738,6 @@ describe("AssistantHostProvider", () => {
     });
 
     it("Cmd/Ctrl+K toggles the docked panel too", () => {
-      localStorage.setItem("invohub.assistant.dock", "1");
       const r = render(1440);
       pressKey({ key: "k", metaKey: true });
       expect(docks(r)).toHaveLength(1);
