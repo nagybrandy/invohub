@@ -1,11 +1,12 @@
 // components/assistant/AssistantPanel.tsx
 // The transcript: bubbles, tool trail, cards, thinking row, errors. It scrolls
 // to the newest content; the composer lives in the Sheet footer (see
-// AssistantBar) so it never scrolls away. Only assistant output is a live
+// the top-bar AI button) so it never scrolls away. Only assistant output is a live
 // region; errors are role="alert".
 import * as React from "react";
 import { router } from "expo-router";
-import { AlertTriangle, Check, Sparkles } from "lucide-react-native";
+import { AlertTriangle, Check } from "lucide-react-native";
+import { AiMark } from "@/components/brand/AiMark";
 import { useTranslation } from "react-i18next";
 import { ScrollView } from "react-native";
 import { MessageBubble } from "@/components/assistant/MessageBubble";
@@ -262,12 +263,10 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
       <VStack className="gap-3" testID="assistant-transcript" onLayout={(e) => { transcriptY.current = e.nativeEvent.layout.y; }}>
         {empty ? (
           <VStack className="items-center gap-3 py-6" testID="assistant-panel-body">
-            <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
-              <Sparkles size={20} color={icons.primary} />
-            </Box>
+            <AiMark size={32} testID="assistant-empty-mark" />
             <Heading className="text-center font-heading text-lg font-bold text-ink">{t("assistant.empty.title")}</Heading>
             <Text className="max-w-[420px] text-center text-[13px] leading-[1.5] text-muted-ink">{t("assistant.readOnlyNote")}</Text>
-            {/* The same pill chips as under the Főoldal card. */}
+            {/* Suggestion chips: each sends its question. */}
             <HStack className="mt-1 flex-wrap justify-center gap-2">
               {ASSISTANT_SUGGESTION_KEYS.map((key) => (
                 <Pressable

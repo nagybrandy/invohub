@@ -16,6 +16,7 @@ import {
   Upload,
   Users,
   MailOpen,
+  MessagesSquare,
 } from "lucide-react-native";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { isAdmin } from "@/lib/user-roles";
@@ -37,6 +38,22 @@ export const ADMIN_NAV: AppNavItem = {
   descriptionKey: "admin.subtitle",
   adminOnly: true,
 };
+
+/**
+ * "AI-beszélgetések": the assistant as a full page with the chat list (owner request
+ * 2026-12-09). Shown only when the assistant is on for this user, right under Főoldal in the
+ * sidebar and first in the phone "Továbbiak" sheet; screens draw the AI mark instead of `icon`.
+ */
+export const ASSISTANT_NAV: AppNavItem = {
+  href: routes.assistant,
+  labelKey: "nav.assistantChats",
+  icon: MessagesSquare,
+};
+
+/** The primary sidebar list, with "AI-beszélgetések" after Főoldal when the assistant is on. */
+export function getSidebarPrimaryNav(assistantOn: boolean): AppNavItem[] {
+  return assistantOn ? [SIDEBAR_PRIMARY_NAV[0], ASSISTANT_NAV, ...SIDEBAR_PRIMARY_NAV.slice(1)] : SIDEBAR_PRIMARY_NAV;
+}
 
 /**
  * Desktop sidebar — primary sections above the divider, in the owner's

@@ -3,16 +3,19 @@
 // sheet on phones, with its own header, the optional saved-chat rail, a scrolling transcript
 // and the composer pinned in the footer. Rendered once, by AssistantHost; the top-bar field,
 // the phone header pill and the Főoldal card all open this same dialog.
-// Docked (plan §4.2, from 1280 px, opt-in): the same header, transcript and composer as a
-// 440 px right-side panel under the top strip, no scrim, role="complementary", so the page
-// stays usable. The chat list then opens as a drawer over the panel.
+// Docked (plan §4.2, from 1280 px; the default there since 2026-12-09): the same header,
+// transcript and composer as a 440 px right-side panel under the top strip, no scrim,
+// role="complementary", so the page stays usable. The chat list then opens as a drawer over
+// the panel. Its expand button opens the full-page view ("page": the /assistant route), which
+// shows the chat list beside the chat and has collapse (back to the panel) and close buttons.
 import * as React from "react";
-import { PanelLeft, PanelRight, PanelRightClose, SquarePen, Sparkles, X } from "lucide-react-native";
+import { Maximize2, Minimize2, PanelLeft, SquarePen, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AiConsentCard } from "@/components/assistant/AiConsentCard";
 import { AssistantComposer } from "@/components/assistant/AssistantComposer";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { ChatList, type ChatListItem } from "@/components/assistant/ChatList";
+import { AiMark } from "@/components/brand/AiMark";
 import { Box } from "@/components/ui/box";
 import { Button } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
@@ -42,10 +45,12 @@ export type AssistantDialogProps = {
   seedText?: string;
   /** Changing it gives a fresh composer, so a prefill (openWith) lands even when the text repeats. */
   composerKey?: number;
-  /** Render as the docked side panel instead of the centred dialog. */
-  docked?: boolean;
-  /** Present only where docking is possible (>= 1280 px): the header's dock / undock button. */
-  onToggleDock?: () => void;
+  /** sheet: centred dialog / phone bottom sheet. dock: right-side panel. page: the full-page view. */
+  variant?: "sheet" | "dock" | "page";
+  /** The header's expand button (panel / dialog to the full-page view). */
+  onExpand?: () => void;
+  /** The full page's collapse button (back to the panel). */
+  onCollapse?: () => void;
   /** Set while the person has not agreed to the AI data sharing: the dialog shows only the consent card. */
   consent?: { onAgree: () => Promise<void> };
 };
@@ -65,13 +70,16 @@ export function AssistantDialog({
   onLogoUri,
   seedText,
   composerKey,
-  docked = false,
-  onToggleDock,
+  variant = "sheet",
+  onExpand,
+  onCollapse,
   consent,
 }: AssistantDialogProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const budgetExhausted = assistant.error === "token_budget";
+  const docked = variant === "dock";
+  const page = variant === "page";
 
   function sendWithAttachment(text: string, attachment?: AttachmentInfo) {
     void assistant.send(text, attachment ? { attachment } : undefined);
@@ -111,9 +119,7 @@ export function AssistantDialog({
       >
         <PanelLeft size={16} color={railOpen ? icons.primary : icons.muted} />
       </Button>
-      <Box className="h-7 w-7 items-center justify-center rounded-full bg-primary-wash">
-        <Sparkles size={14} color={icons.primary} />
-      </Box>
+      <AiMark size={18} testID="assistant-header-mark" />
       <Box className="min-w-0 flex-1">
         <Heading accessibilityRole="header" numberOfLines={1} className="font-heading text-base font-bold text-ink">
           {assistant.title ?? t("assistant.title")}
@@ -134,16 +140,28 @@ export function AssistantDialog({
       >
         <SquarePen size={16} color={icons.muted} />
       </Button>
-      {onToggleDock ? (
+      {onExpand ? (
         <Button
           variant="tertiary"
           size="icon"
-          accessibilityLabel={t(docked ? "assistant.launcher.undock" : "assistant.launcher.dock")}
-          accessibilityState={{ selected: docked }}
-          testID="assistant-dock-toggle"
-          onPress={onToggleDock}
+          className="phone:h-11 phone:w-11"
+          accessibilityLabel={t("assistant.launcher.expand")}
+          testID="assistant-expand"
+          onPress={onExpand}
         >
-          {docked ? <PanelRightClose size={16} color={icons.primary} /> : <PanelRight size={16} color={icons.muted} />}
+          <Maximize2 size={16} color={icons.muted} />
+        </Button>
+      ) : null}
+      {onCollapse ? (
+        <Button
+          variant="tertiary"
+          size="icon"
+          className="phone:h-11 phone:w-11"
+          accessibilityLabel={t("assistant.launcher.collapse")}
+          testID="assistant-collapse"
+          onPress={onCollapse}
+        >
+          <Minimize2 size={16} color={icons.muted} />
         </Button>
       ) : null}
       <Button
@@ -171,7 +189,31 @@ export function AssistantDialog({
   );
 
   // Docked, the page stays usable beside the chat: following a card link keeps the panel open.
-  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={docked ? undefined : onClose} />;
+  // On the full page a card link leaves the page (the route changes), which is what the person asked for.
+  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={docked || page ? undefined : onClose} />;
+
+  const body = consent ? (
+    <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} />
+  ) : (
+    <Box className="min-h-0 flex-1 flex-row">
+      {railOpen ? (
+        <Box testID="assistant-chat-rail" className="w-[300px] border-r border-line phone:w-full phone:border-r-0">
+          {rail}
+        </Box>
+      ) : null}
+      <Box className={`min-h-0 min-w-0 flex-1 ${railOpen ? "phone:hidden" : ""}`}>{transcript}</Box>
+    </Box>
+  );
+
+  if (page) {
+    return (
+      <Box testID="assistant-page" accessibilityLabel={t("assistant.title")} className="min-h-0 flex-1 bg-surface">
+        {header}
+        {body}
+        {composer}
+      </Box>
+    );
+  }
 
   if (docked) {
     if (!open) return null;
@@ -211,18 +253,7 @@ export function AssistantDialog({
     >
       <Box className="min-h-0 flex-1">
         {header}
-        {consent ? (
-          <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} />
-        ) : (
-        <Box className="min-h-0 flex-1 flex-row">
-          {railOpen ? (
-            <Box testID="assistant-chat-rail" className="w-[300px] border-r border-line phone:w-full phone:border-r-0">
-              {rail}
-            </Box>
-          ) : null}
-          <Box className={`min-h-0 min-w-0 flex-1 ${railOpen ? "phone:hidden" : ""}`}>{transcript}</Box>
-        </Box>
-        )}
+        {body}
       </Box>
     </Sheet>
   );

@@ -4,6 +4,7 @@
 export default {
   nav: {
     dashboard: "Inicio",
+    assistantChats: "Chats de IA",
     invoices: "Facturas",
     newInvoice: "Nueva factura",
     newReceipt: "Nuevo recibo",
@@ -221,8 +222,9 @@ export default {
       failed: "No se pudo guardar. Inténtalo de nuevo.",
     },
     launcher: {
-      dock: "Anclar al lateral",
-      undock: "Desanclar del lateral",
+      expand: "Página completa con los chats",
+      collapse: "Volver al panel lateral",
+      button: "Asistente de IA",
       inProgress: "Conversación en curso",
       resumeLabel: "Continuar la conversación: {{title}}",
     },
@@ -1769,6 +1771,7 @@ export default {
     },
   },
   home: {
+    greeting: "Te damos la bienvenida, {{name}}",
     summary: {
       todoLead_one: "{{count}} tarea pendiente",
       todoLead_many: "{{count}} tareas pendientes",

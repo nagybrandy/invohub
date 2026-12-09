@@ -4,6 +4,7 @@
 export default {
   nav: {
     dashboard: "الرئيسية",
+    assistantChats: "محادثات الذكاء الاصطناعي",
     invoices: "الفواتير",
     newInvoice: "فاتورة جديدة",
     newReceipt: "إيصال جديد",
@@ -221,8 +222,9 @@ export default {
       failed: "تعذّر الحفظ. حاول مرة أخرى.",
     },
     launcher: {
-      dock: "تثبيت على الجانب",
-      undock: "إلغاء التثبيت من الجانب",
+      expand: "صفحة كاملة مع المحادثات",
+      collapse: "العودة إلى اللوحة الجانبية",
+      button: "مساعد الذكاء الاصطناعي",
       inProgress: "محادثة جارية",
       resumeLabel: "متابعة المحادثة: {{title}}",
     },
@@ -1814,6 +1816,7 @@ export default {
     },
   },
   home: {
+    greeting: "مرحبًا، {{name}}",
     summary: {
       todoLead_zero: "{{count}} مهمة",
       todoLead_one: "مهمة واحدة",

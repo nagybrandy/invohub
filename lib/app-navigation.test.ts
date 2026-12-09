@@ -1,6 +1,8 @@
 // lib/app-navigation.test.ts
 import {
   ADMIN_NAV,
+  ASSISTANT_NAV,
+  getSidebarPrimaryNav,
   DASHBOARD_FEATURE_NAV,
   getBreadcrumb,
   getDashboardFeatures,
@@ -281,5 +283,14 @@ describe("getBreadcrumb", () => {
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();
+  });
+});
+
+describe("getSidebarPrimaryNav", () => {
+  it("puts AI-beszélgetések right after Főoldal only when the assistant is on", () => {
+    expect(getSidebarPrimaryNav(false)).toEqual(SIDEBAR_PRIMARY_NAV);
+    const on = getSidebarPrimaryNav(true);
+    expect(on.map((i) => i.href)).toEqual([routes.dashboard, routes.assistant, ...SIDEBAR_PRIMARY_NAV.slice(1).map((i) => i.href)]);
+    expect(ASSISTANT_NAV.labelKey).toBe("nav.assistantChats");
   });
 });

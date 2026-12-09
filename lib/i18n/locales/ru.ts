@@ -4,6 +4,7 @@
 export default {
   nav: {
     dashboard: "Главная",
+    assistantChats: "ИИ-чаты",
     invoices: "Счета",
     newInvoice: "Новый счёт",
     newReceipt: "Новая квитанция",
@@ -221,8 +222,9 @@ export default {
       failed: "Не удалось сохранить. Попробуйте ещё раз.",
     },
     launcher: {
-      dock: "Закрепить сбоку",
-      undock: "Открепить от края",
+      expand: "Во весь экран с чатами",
+      collapse: "Вернуться к боковой панели",
+      button: "ИИ-ассистент",
       inProgress: "Разговор продолжается",
       resumeLabel: "Продолжить разговор: {{title}}",
     },
@@ -1784,6 +1786,7 @@ export default {
     },
   },
   home: {
+    greeting: "Добро пожаловать, {{name}}",
     summary: {
       todoLead_one: "{{count}} задача",
       todoLead_few: "{{count}} задачи",
