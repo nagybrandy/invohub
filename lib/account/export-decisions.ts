@@ -110,7 +110,7 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   invoice_line_item: ["id", "invoiceId", "description", "quantity", "unitPrice", "unit", "vatRate", "vatCategory", "vatExemptionReason", "comment", "advanceInvoiceId", "advanceInvoiceNumber", "advancePaymentDate", "advanceExchangeRate", "sortOrder", "createdAt", "updatedAt"],
   invoice_pdf_template: ["id", "userId", "titleText", "accentColor", "showCompanyBlock", "showBankDetails", "showClientTaxNumber", "footerText", "notesLabel", "fontScale", "layout", "fontStyle", "logoMode", "logoSize", "logoPosition", "createdAt", "updatedAt"],
   nav_receipt_submission: ["id", "userId", "companyId", "reportDate", "status", "attemptCount", "transactionId", "receiptCount", "cancelledCount", "startReceiptNumber", "endReceiptNumber", "vatBreakdown", "errorMessage", "submittedAt", "createdAt", "updatedAt"],
-  nav_submission: ["id", "invoiceId", "status", "mode", "transactionId", "errorMessage", "messages", "checkedAt", "submittedAt", "createdAt", "updatedAt", "reportedCurrency", "reportedExchangeRate", "reportedVatHuf"],
+  nav_submission: ["id", "invoiceId", "status", "mode", "transactionId", "errorMessage", "messages", "checkedAt", "submittedAt", "createdAt", "updatedAt", "reportedCurrency", "reportedExchangeRate", "reportedVatHuf", "readbackStatus", "readbackDiff", "readbackAt"],
   notification: ["id", "userId", "type", "title", "body", "href", "referenceKey", "read", "createdAt", "updatedAt"],
   partner_search_audit: ["id", "viewerUserId", "action", "query", "source", "targetTaxBase", "resultCounts", "createdAt"],
   payment_reminder_schedule: ["id", "userId", "invoiceId", "intervalDays", "maxReminders", "remindersSent", "lastSentAt", "enabled", "createdAt", "updatedAt"],
