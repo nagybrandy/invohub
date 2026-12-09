@@ -261,6 +261,32 @@ describe("orderToInvoice", () => {
       expect(codes(r)).not.toContain("invalidTaxNumber");
     });
 
+    it("HU buyer with only a HU EU VAT number goes to review: a domestic invoice needs the adószám", () => {
+      const r = orderToInvoice(company(null, { euVatNumber: `HU${withCheck("1357924")}` }), ctx());
+      expect(r.isB2B).toBe(true);
+      expect(r.invoice.clientEuVatNumber).toBe(`HU${withCheck("1357924")}`);
+      expect(r.invoice.clientTaxNumber).toBeUndefined();
+      expect(r.reasons).toContainEqual({ code: "domesticTaxNumberMissing", blocking: false });
+    });
+
+    it("a HU adószám next to an EU VAT number is still checked and kept on the invoice", () => {
+      const r = orderToInvoice(
+        company(COMPANY_TAX, { euVatNumber: `HU${withCheck("1357924")}` }),
+        ctx({ taxpayer: { status: "valid", incorporation: "ORGANIZATION", ...NAV_DATA } })
+      );
+      expect(r.invoice.clientTaxNumber).toBe(COMPANY_TAX);
+      expect(r.invoice.clientEuVatNumber).toBe(`HU${withCheck("1357924")}`);
+      expect(r.invoice.clientName).toBe("NAV NEVE");
+      expect(r.reasons).toEqual([]);
+    });
+
+    it("a foreign EU buyer with an EU VAT number does not need a HU adószám", () => {
+      const o = company(null, { euVatNumber: "ATU12345678" });
+      const r = orderToInvoice({ ...o, buyer: { ...o.buyer, billing: { ...o.buyer.billing, country: "AT" } } }, ctx());
+      expect(codes(r)).not.toContain("domesticTaxNumberMissing");
+      expect(codes(r)).not.toContain("invalidTaxNumber");
+    });
+
     it("private persons are never looked up (taxpayer data ignored for B2C)", () => {
       const r = orderToInvoice(baseOrder(), ctx({ taxpayer: { status: "valid", name: "X", city: "Y" } }));
       expect(r.invoice.clientName).toBe("Kovács Márta");

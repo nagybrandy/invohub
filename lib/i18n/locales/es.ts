@@ -3240,6 +3240,10 @@ export default {
         chip: "Adószám sin verificar",
         body: "Ahora mismo no pudimos verificar el adószám con NAV.",
       },
+      domesticTaxNumberMissing: {
+        chip: "Falta el NIF húngaro (adószám)",
+        body: "El comprador solo indicó un NIF-IVA de la UE (HU…). Una factura nacional necesita el número fiscal húngaro (12345678-1-23): añádelo antes de emitirla.",
+      },
       unknownVat: {
         chip: "IVA desconocido",
         body: "No se pudo determinar el tipo de IVA (ÁFA) de una línea. Indícalo en el borrador.",

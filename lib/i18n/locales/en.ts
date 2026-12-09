@@ -3259,6 +3259,7 @@ export default {
       missingAddress: { chip: "Missing address", body: "The buyer's name or address is incomplete. Complete the draft." },
       invalidTaxNumber: { chip: "Invalid tax number", body: "The tax number is wrong or not found. Fix it, or issue without a tax number." },
       taxNumberUnverified: { chip: "Tax number unverified", body: "We could not verify the tax number with NAV right now." },
+      domesticTaxNumberMissing: { chip: "Hungarian tax number missing", body: "The buyer only gave an EU VAT number (HU…). A domestic invoice needs the Hungarian tax number (12345678-1-23): add it before you issue." },
       unknownVat: { chip: "Unknown VAT", body: "The VAT rate of a line could not be determined. Set it on the draft." },
       vatMismatch: { chip: "VAT mismatch", body: "The shop's VAT data does not match your company's VAT status." },
       totalMismatch: { chip: "Total mismatch", body: "The invoice total differs from the shop order total." },
