@@ -21,7 +21,7 @@ jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ primary: "
 const recent = Array.from({ length: 7 }, (_, i) => ({ id: `c${i}`, title: i === 6 ? null : `Chat ${i}`, updatedAt: new Date(2026, 11, 5, 10, i) }));
 
 function setup(over: Partial<React.ComponentProps<typeof AssistantTopBarField>> = {}) {
-  const props = { recent, onAsk: jest.fn(), onSecret: jest.fn(), onOpenChat: jest.fn(), onNewChat: jest.fn(), onAllChats: jest.fn(), onOpenList: jest.fn(), ...over };
+  const props = { recent, onAsk: jest.fn(), onSecret: jest.fn(), onOpenChat: jest.fn(), onNewChat: jest.fn(), onAllChats: jest.fn(), ...over };
   let r!: TestRenderer.ReactTestRenderer;
   act(() => {
     r = TestRenderer.create(<AssistantTopBarField {...props} />);
@@ -136,12 +136,17 @@ describe("AssistantTopBarField", () => {
     });
   });
 
-  it("the conversations button opens the list", () => {
-    const { r, props } = setup();
-    const button = first(r, "assistant-topbar-chats");
-    expect(button.props.accessibilityLabel).toBe("assistant.chats.title");
-    act(() => button.props.onPress());
-    expect(props.onOpenList).toHaveBeenCalled();
+  it("has no separate conversations button: the dropdown's 'all chats' row covers it", () => {
+    const { r } = setup();
+    expect(r.root.findAllByProps({ testID: "assistant-topbar-chats" })).toHaveLength(0);
+  });
+
+  it("looks like an AI prompt, not like the search field: a tinted pill without a strong border", () => {
+    const { r } = setup();
+    const box = first(r, "assistant-topbar-box");
+    expect(box.props.className).toContain("bg-primary-wash");
+    expect(box.props.className).toContain("rounded-full");
+    expect(box.props.className).not.toContain("border-line-strong");
   });
 });
 

@@ -5,7 +5,7 @@
 // region; errors are role="alert".
 import * as React from "react";
 import { router } from "expo-router";
-import { AlertTriangle, Check, ChevronRight, Sparkles } from "lucide-react-native";
+import { AlertTriangle, Check, Sparkles } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ScrollView } from "react-native";
 import { MessageBubble } from "@/components/assistant/MessageBubble";
@@ -256,30 +256,31 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
       className="min-h-0 flex-1"
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={onContentSizeChange}
-      contentContainerClassName="gap-3 px-[18px] py-4 phone:px-3.5 phone:py-3"
+      // Empty, the welcome block sits in the middle of the dialog instead of leaving a void above the composer.
+      contentContainerClassName={`gap-3 px-[18px] py-4 phone:px-3.5 phone:py-3 ${empty ? "flex-grow justify-center" : ""}`}
     >
       <VStack className="gap-3" testID="assistant-transcript" onLayout={(e) => { transcriptY.current = e.nativeEvent.layout.y; }}>
         {empty ? (
-          <VStack className="gap-3" testID="assistant-panel-body">
+          <VStack className="items-center gap-3 py-6" testID="assistant-panel-body">
             <Box className="h-11 w-11 items-center justify-center rounded-full bg-primary-wash">
               <Sparkles size={20} color={icons.primary} />
             </Box>
-            <Heading className="font-heading text-lg font-bold text-ink">{t("assistant.empty.title")}</Heading>
-            <Text className="text-[13px] leading-[1.5] text-muted-ink">{t("assistant.readOnlyNote")}</Text>
-            <VStack className="gap-2">
+            <Heading className="text-center font-heading text-lg font-bold text-ink">{t("assistant.empty.title")}</Heading>
+            <Text className="max-w-[420px] text-center text-[13px] leading-[1.5] text-muted-ink">{t("assistant.readOnlyNote")}</Text>
+            {/* The same pill chips as under the Főoldal card. */}
+            <HStack className="mt-1 flex-wrap justify-center gap-2">
               {ASSISTANT_SUGGESTION_KEYS.map((key) => (
                 <Pressable
                   key={key}
                   accessibilityRole="button"
                   testID={`assistant-suggestion-${key}`}
                   onPress={() => void send(t(`assistant.suggestions.${key}`))}
-                  className="min-h-[44px] flex-row items-center gap-2.5 rounded-control border border-line bg-surface px-3"
+                  className="min-h-[44px] justify-center rounded-full border border-line-strong bg-surface px-4 data-[hover=true]:border-primary data-[hover=true]:bg-primary-wash web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-primary"
                 >
-                  <Text className="min-w-0 flex-1 text-sm text-ink">{t(`assistant.suggestions.${key}`)}</Text>
-                  <ChevronRight size={16} color={icons.muted} />
+                  <Text className="text-[13px] font-medium text-ink">{t(`assistant.suggestions.${key}`)}</Text>
                 </Pressable>
               ))}
-            </VStack>
+            </HStack>
           </VStack>
         ) : null}
 

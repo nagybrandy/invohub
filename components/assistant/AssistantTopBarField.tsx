@@ -1,6 +1,7 @@
 // components/assistant/AssistantTopBarField.tsx
-// Left side of the desktop top bar (spec §2.1): the assistant prompt field and the
-// "Beszélgetések" button. Enter sends the text to the assistant: into the running chat when
+// Left side of the desktop top bar (spec §2.1): the assistant prompt field. It is a tinted pill
+// with a keycap hint so it never reads as a second search box; the separate "Beszélgetések"
+// button was dropped 2026-12-08 (the focus dropdown's "Összes beszélgetés" row covers it). Enter sends the text to the assistant: into the running chat when
 // its last message is under 30 minutes old (the host's resume rule), else a NEW conversation
 // (continuing an older one is a click on a recent row). Cmd/Ctrl+K belongs to the host: it
 // opens the dialog itself with the composer focused; this field only shows the hint.
@@ -36,8 +37,6 @@ export type AssistantTopBarFieldProps = {
   onOpenChat: (id: string) => void;
   onNewChat: () => void;
   onAllChats: () => void;
-  /** The "Beszélgetések" button: panel on the most recent chat with the list open. */
-  onOpenList: () => void;
 };
 
 export function isFocusShortcut(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }): boolean {
@@ -49,7 +48,7 @@ function shortcutLabel(): string {
   return /mac|iphone|ipad/i.test(navigator.platform ?? "") ? "⌘K" : "Ctrl K";
 }
 
-export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNewChat, onAllChats, onOpenList }: AssistantTopBarFieldProps) {
+export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNewChat, onAllChats }: AssistantTopBarFieldProps) {
   const { t, i18n } = useTranslation();
   const icons = useIconColors();
   const inputRef = React.useRef<{ focus?: () => void; blur?: () => void } | null>(null);
@@ -103,10 +102,13 @@ export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNe
     `min-h-[40px] flex-row items-center gap-2 rounded-control px-2.5 ${selected ? "bg-primary-wash" : "data-[hover=true]:bg-neutral-wash"} ${FOCUS_RING}`;
 
   return (
-    <HStack testID="assistant-topbar" className="min-w-0 flex-1 items-center gap-2">
-      <Box className="relative min-w-[220px] max-w-[520px] flex-1">
-        <Input className="h-9 rounded-control border-primary-line bg-surface">
-          <Box className="pl-2.5">
+    <HStack testID="assistant-topbar" className="min-w-0 flex-1 items-center">
+      <Box className="relative min-w-[220px] max-w-[560px] flex-1">
+        <Input
+          testID="assistant-topbar-box"
+          className="h-9 gap-2 rounded-full border-transparent bg-primary-wash px-0 data-[hover=true]:border-primary-line data-[focus=true]:bg-surface"
+        >
+          <Box className="pl-3.5">
             <Sparkles size={16} color={icons.primary} />
           </Box>
           <InputField
@@ -131,9 +133,11 @@ export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNe
             {...({ role: "combobox", "aria-expanded": open, "aria-controls": LIST_ID, "aria-autocomplete": "list" } as Record<string, unknown>)}
           />
           {hint && text === "" ? (
-            <Text accessibilityElementsHidden importantForAccessibility="no" className="pr-2.5 text-xs text-muted-ink">
-              {hint}
-            </Text>
+            <Box className="mr-1.5 rounded-md border border-primary-line bg-surface px-1.5 py-0.5">
+              <Text accessibilityElementsHidden importantForAccessibility="no" className="text-[11px] font-medium text-primary">
+                {hint}
+              </Text>
+            </Box>
           ) : null}
         </Input>
         {open ? (
@@ -186,17 +190,6 @@ export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNe
           </VStack>
         ) : null}
       </Box>
-      <Pressable
-        testID="assistant-topbar-chats"
-        accessibilityRole="button"
-        accessibilityLabel={t("assistant.chats.title")}
-        onPress={onOpenList}
-        className={`h-9 flex-row items-center gap-1.5 rounded-control px-2.5 data-[hover=true]:bg-neutral-wash ${FOCUS_RING}`}
-      >
-        <MessageSquare size={16} color={icons.muted} />
-        {/* The label hides below 1100 px (icon only, the accessibility label stays). */}
-        <Text className="hidden text-sm font-medium text-ink min-[1100px]:flex">{t("assistant.chats.title")}</Text>
-      </Pressable>
     </HStack>
   );
 }
