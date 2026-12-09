@@ -176,6 +176,13 @@
       "when": 1796802099926,
       "tag": "0024_company-directory-backfill-check",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796807628947,
+      "tag": "0025_company-directory-exclusion",
+      "breakpoints": true
     }
   ]
 }
