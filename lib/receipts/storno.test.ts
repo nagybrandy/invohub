@@ -14,6 +14,17 @@ jest.mock("drizzle-orm", () => ({
 
 jest.mock("@/lib/companies/service", () => ({ getCompanyByUserId: jest.fn() }));
 
+// The sztornó takes its number from the same strict document_sequence as every
+// receipt, inside one transaction with the inserts (here: the mocked db).
+jest.mock("@/db/transaction", () => ({
+  runInTransaction: jest.fn((fn: (tx: unknown) => unknown) => fn(jest.requireMock("@/db").db)),
+}));
+const mockAllocate = jest.fn();
+jest.mock("@/lib/receipts/numbers", () => ({
+  ...jest.requireActual("@/lib/receipts/numbers"),
+  allocateReceiptNumber: (...args: unknown[]) => mockAllocate(...args),
+}));
+
 let mockIdCounter = 0;
 jest.mock("@/lib/id", () => ({
   createId: jest.fn(() => `id-${++mockIdCounter}`),
@@ -76,13 +87,11 @@ const lineRow = {
   sortOrder: 0,
 };
 
-/** Queues the selects stornoReceipt performs: original, its lines, list, list lines. */
-function queueSelects(original: unknown | null, all: unknown[] = original ? [original] : []) {
+/** Queues the selects stornoReceipt performs: the original and its lines. */
+function queueSelects(original: unknown | null) {
   mockDb.select.mockReset();
   mockDb.select.mockReturnValueOnce(selectChain(original ? [original] : []));
   if (original) mockDb.select.mockReturnValueOnce(selectChain([lineRow]));
-  mockDb.select.mockReturnValueOnce(selectChain(all));
-  if (all.length > 0) mockDb.select.mockReturnValue(selectChain([lineRow]));
 }
 
 let insertValues: jest.Mock;
@@ -91,6 +100,7 @@ let updateSet: jest.Mock;
 beforeEach(() => {
   jest.clearAllMocks();
   mockIdCounter = 0;
+  mockAllocate.mockResolvedValue(`NYG-${year}-003`);
   insertValues = jest.fn((vals: unknown) => ({
     returning: jest.fn().mockResolvedValue(Array.isArray(vals) ? vals : [vals]),
   }));
@@ -101,7 +111,7 @@ beforeEach(() => {
 
 describe("stornoReceipt", () => {
   it("creates a numbered sztornó receipt that references the original", async () => {
-    queueSelects(row(), [row(), row({ id: "r2", receiptNumber: `NYG-${year}-002` })]);
+    queueSelects(row());
 
     const result = await stornoReceipt("u1", "r1");
 
@@ -118,11 +128,14 @@ describe("stornoReceipt", () => {
     expect(header.currency).toBe("HUF");
   });
 
-  it("continues the sequence after the highest existing number", async () => {
-    const a = row({ receiptNumber: `NYG-${year}-004` });
-    queueSelects(a, [a, row({ id: "r9", receiptNumber: `NYG-${year}-007` })]);
+  it("takes its number from the strict receipt sequence, inside the transaction", async () => {
+    queueSelects(row());
+    mockAllocate.mockResolvedValueOnce(`NYG-${year}-008`);
     const result = await stornoReceipt("u1", "r1");
     expect(result.ok && result.receipt.receiptNumber).toBe(`NYG-${year}-008`);
+    expect(mockAllocate).toHaveBeenCalledTimes(1);
+    expect(mockAllocate.mock.calls[0][0]).toBe("u1");
+    expect(mockAllocate.mock.calls[0][2]).toBe(mockDb);
   });
 
   it("copies the lines negated so the sztornó nets the original to zero", async () => {

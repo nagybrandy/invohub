@@ -4,7 +4,7 @@
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { getStripePriceId, isBillingInterval, isPaidPlanId } from "@/lib/billing/plans";
 import { appBaseUrl, canChangeBilling, forbiddenResponse } from "@/lib/billing/route-helpers";
-import { stripeOrResponse, isBillingConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
+import { stripeOrResponse, isWebhookConfigured, notConfiguredResponse } from "@/lib/billing/stripe-client";
 import { getSubscriptionByUser, saveSubscription } from "@/lib/billing/store";
 
 // A subscription that still exists at Stripe (incl. dunning): changes go through the portal.
@@ -21,7 +21,8 @@ const alreadySubscribed = () =>
   );
 
 export async function POST(request: Request) {
-  if (!isBillingConfigured()) return notConfiguredResponse();
+  // No webhook secret = the paid plan would never be recorded after payment: fail closed.
+  if (!isWebhookConfigured()) return notConfiguredResponse();
 
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();

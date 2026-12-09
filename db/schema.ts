@@ -1074,6 +1074,30 @@ export const companyDirectory = pgTable(
   (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
 );
 /**
+ * C3 opt-out list for the shared company_directory: a törzsszám here is never
+ * cached, imported or offered by name search (lib/company/exclusions.ts).
+ * Added by an admin on the company's request (adatkezelés contact).
+ */
+export const companyDirectoryExclusion = pgTable("company_directory_exclusion", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** The admin user id that recorded the request; no fk, the record outlives the admin account. */
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+/**
+ * C1 backfill memory (lib/company/backfill.ts): a partner törzsszám the daily
+ * NAV sweep already asked about that is NOT a cacheable organisation (sole
+ * proprietor, private taxable person, or unknown to NAV). Holds no name or
+ * address, only the public 8-digit törzsszám and the outcome, so the sweep
+ * does not spend its daily cap asking again within the directory TTL.
+ */
+export const companyDirectoryBackfillCheck = pgTable("company_directory_backfill_check", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** "not_organisation" | "invalid" */
+  outcome: text("outcome").notNull(),
+  checkedAt: timestamp("checked_at").notNull().defaultNow(),
+});
+/**
  * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
  * limit of record for the per-account rate limit: the in-memory limiter is
  * per serverless instance, this count is not. No IP / user agent stored.

@@ -1,5 +1,5 @@
 {
-  "id": "a726f4a1-ddee-4035-87ba-5c4e06142974",
+  "id": "349c7cc6-9556-4557-8e1f-699761fb2db1",
   "prevId": "35ca6e9b-f301-4fe6-b492-2c9a24e16037",
   "version": "7",
   "dialect": "postgresql",
@@ -2216,6 +2216,38 @@
           "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.company_directory_backfill_check": {
+      "name": "company_directory_backfill_check",
+      "schema": "",
+      "columns": {
+        "tax_number_base": {
+          "name": "tax_number_base",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -4479,24 +4511,6 @@
           "notNull": true,
           "default": false
         },
-        "storno_of_receipt_id": {
-          "name": "storno_of_receipt_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_by_receipt_id": {
-          "name": "cancelled_by_receipt_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "issued_at": {
           "name": "issued_at",
           "type": "timestamp",
@@ -4546,21 +4560,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "receipt_storno_of_receipt_id_uidx": {
-          "name": "receipt_storno_of_receipt_id_uidx",
-          "columns": [
-            {
-              "expression": "storno_of_receipt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
