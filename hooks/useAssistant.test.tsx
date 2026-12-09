@@ -277,6 +277,66 @@ describe("useAssistant form cards", () => {
     expect(h.current.messages[2]).toMatchObject({ notice: "formDraftCreated" });
   });
 
+  it("restores a partner submission from a saved chat, with the exists notice and the partner name", async () => {
+    const pvalues = { clientType: "private", name: "Nagy Péter" };
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9", title: null, pending: {},
+        messages: [
+          { role: "assistant", content: "", ui: { cards: [{ type: "form", kind: "partner", formId: "pf1", values: pvalues, missing: [] }] } },
+          { role: "user", content: "[form partner submitted] {}", ui: { formSubmit: { formId: "pf1", values: pvalues } } },
+          { role: "assistant", content: "exists", ui: { formId: "pf1", notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [] } },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.messages[1]).toMatchObject({ role: "user", formSubmit: { formId: "pf1" } });
+    expect(h.current.messages[2]).toMatchObject({ notice: "formPartnerExists", noticeName: "Nagy Péter" });
+  });
+
+  it("submitForm keeps the notice name of a partner result", async () => {
+    const h = await withForm();
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [], duplicate: false });
+    await act(async () => {
+      await h.current.submitForm(form, values);
+    });
+    expect(h.current.messages.slice(-1)[0]).toMatchObject({ role: "assistant", notice: "formPartnerExists", noticeName: "Nagy Péter" });
+  });
+
+  it("restores a receipt submission from a saved chat with its ready notice and confirm card", async () => {
+    const rvalues = { mode: "total", lineItems: [], totalAmount: 6350, paymentMethod: "cash", currency: "HUF" };
+    const confirmCard = { type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2099-12-08T10:00:00.000Z", summary: { gross: 6350, currency: "HUF", willSubmitToNav: false } };
+    mockApiFetch.mockResolvedValueOnce({
+      conversation: {
+        id: "c9", title: null, pending: {},
+        messages: [
+          { role: "assistant", content: "", ui: { cards: [{ type: "form", kind: "receipt", formId: "rf1", values: rvalues, missing: [], options: { currencies: ["HUF"] } }] } },
+          { role: "user", content: "[form receipt submitted] {}", ui: { formSubmit: { formId: "rf1", values: rvalues } } },
+          { role: "assistant", content: "shown", ui: { formId: "rf1", notice: "formReceiptReady", cards: [confirmCard] } },
+        ],
+      },
+    });
+    const h = render(() => useAssistant());
+    await act(async () => {
+      await h.current.open("c9");
+    });
+    expect(h.current.messages[1]).toMatchObject({ role: "user", formSubmit: { formId: "rf1" } });
+    expect(h.current.messages[2]).toMatchObject({ notice: "formReceiptReady", cards: [confirmCard] });
+  });
+
+  it("submitForm puts a receipt result's notice and confirm card in the transcript", async () => {
+    const h = await withForm();
+    const confirmCard = { type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2099-12-08T10:00:00.000Z", summary: { gross: 6350 } };
+    mockApiFetch.mockResolvedValueOnce({ conversationId: "c1", notice: "formReceiptReady", cards: [confirmCard], duplicate: false });
+    await act(async () => {
+      await h.current.submitForm(form, { mode: "total", lineItems: [], totalAmount: 6350, paymentMethod: "cash", currency: "HUF" });
+    });
+    expect(h.current.messages.slice(-1)[0]).toMatchObject({ role: "assistant", notice: "formReceiptReady", cards: [confirmCard] });
+  });
+
   it("a saved chat with an unfinished submission drops the claim bubble, so the form can be submitted again", async () => {
     mockApiFetch.mockResolvedValueOnce({
       conversation: {

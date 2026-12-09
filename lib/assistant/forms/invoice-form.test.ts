@@ -1,3 +1,4 @@
+import { validateNewPartnerFields } from "@/lib/assistant/forms/invoice-form";
 import {
   FORM_VAT_OPTIONS,
   invoiceFormContext,
@@ -192,5 +193,13 @@ describe("strictParseInvoiceFormValues", () => {
     expect(strictParseInvoiceFormValues(values({ partner: { mode: "new", clientType: "private", name: "x", country: "DE" } })).ok).toBe(true);
     expect(strictParseInvoiceFormValues(values({ currency: long(11) })).ok).toBe(false);
     expect(strictParseInvoiceFormValues({ ...values(), lineItems: "x" }).ok).toBe(false);
+  });
+});
+
+describe("validateNewPartnerFields: country", () => {
+  it("a 1-char or non-letter country is an error on `${prefix}country`", () => {
+    const out: { path: string; code: string }[] = [];
+    validateNewPartnerFields({ clientType: "private", name: "Nagy Péter", zipCode: "1011", city: "Budapest", address: "Fő u. 1", country: "1" }, "partner.", out);
+    expect(out).toEqual([{ path: "partner.country", code: "invalid" }]);
   });
 });

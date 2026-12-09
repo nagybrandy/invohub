@@ -380,6 +380,8 @@ function hintFor(tx: TxRow, invoices: BankInvoice[]): TxRow["hint"] {
   const cited = invoices.filter((i) => remittanceContainsInvoiceNumber(text, i.invoiceNumber));
   if (cited.some((i) => i.documentType === "proforma" || i.status === "proforma")) return "referencesProforma";
   if (cited.some((i) => i.status === "cancelled" || i.documentType === "storno")) return "referencesCancelled";
+  // No cross-currency matching in v1: point the user at the invoice instead.
+  if (cited.some((i) => isOpen(i) && i.currency !== tx.currency)) return "referencesOtherCurrency";
   return null;
 }
 
@@ -572,7 +574,10 @@ export async function confirmAllocations(
         );
       }
       const unallocated = total - sum;
-      await d.repo.updateTransaction(userId, tx.id, { unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null });
+      await d.repo.updateTransaction(userId, tx.id, {
+        unallocatedAmount: unallocated > 0 ? fromMinor(unallocated) : null,
+        hint: null,
+      });
       return { transaction: (await d.repo.getTransaction(userId, tx.id))!, matches: done };
     });
   } catch (e) {
@@ -779,7 +784,22 @@ export async function getTransactionDetail(userId: string, transactionId: string
     }
     if (candidates.filter((c) => c.reasons.includes("invoice_number_in_remittance")).length > 1) whyReview.push("severalInvoiceNumbers");
   }
-  return { transaction, candidates, whyReview, events };
+  // Hints only describe an UNMATCHED transfer, and the other-currency one only
+  // while the cited invoice is still open - otherwise it would invite a second payment.
+  const hintInvoices =
+    transaction.status === "unmatched" && transaction.hint === "referencesOtherCurrency"
+      ? invoices
+          .filter(
+            (i) =>
+              isOpen(i) &&
+              i.currency !== transaction.currency &&
+              remittanceContainsInvoiceNumber(remittanceOf(transaction), i.invoiceNumber)
+          )
+          .map((i) => ({ id: i.id, number: i.invoiceNumber, currency: i.currency, outstanding: fromMinor(outstandingMinor(i)) }))
+      : [];
+  const staleHint =
+    transaction.status !== "unmatched" || (transaction.hint === "referencesOtherCurrency" && hintInvoices.length === 0);
+  return { transaction: staleHint ? { ...transaction, hint: null } : transaction, candidates, whyReview, events, hintInvoices };
 }
 
 export async function listTransactionsPage(
