@@ -4,7 +4,8 @@
 // 179. §, Számv. tv. 169. § (2); GDPR Art. 17(3)(b)). See
 // lib/account/closure.ts and
 // docs/decisions/2026-09-22-invoice-retention-on-account-deletion.md.
-import { forbiddenResponse, requireAdminAccess } from "@/lib/api/permissions";
+import { requireAdminWithStepUp } from "@/lib/admin/step-up";
+import { forbiddenResponse } from "@/lib/api/permissions";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { closeAccount } from "@/lib/account/closure";
@@ -18,7 +19,7 @@ export async function POST(
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
 
-  const denied = requireAdminAccess(session);
+  const denied = await requireAdminWithStepUp(session);
   if (denied) return denied;
 
   const id = await resolveIdParam(request, params);

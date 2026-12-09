@@ -3,7 +3,7 @@
 // submissions, receipts, seller company data) of a user — typically a closed
 // account — on request during the 8-year retention window. JSON attachment;
 // never contains NAV credentials or auth secrets (lib/account/export.ts).
-import { requireAdminAccess } from "@/lib/api/permissions";
+import { requireAdminWithStepUp } from "@/lib/admin/step-up";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { exportRetainedRecords } from "@/lib/account/export";
@@ -17,7 +17,7 @@ export async function GET(
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
 
-  const denied = requireAdminAccess(session);
+  const denied = await requireAdminWithStepUp(session);
   if (denied) return denied;
 
   const id = await resolveIdParam(request, params);

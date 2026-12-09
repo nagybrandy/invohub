@@ -63,6 +63,7 @@ export const ACCOUNT_DATA_CLASSIFICATION: Record<string, TableClassification> = 
   subscription: { action: "retain", legalConfirm: true, note: "InvoHub's own billing record (Stripe); our accounting duty, not the user's." },
   subscription_invoice_job: { action: "retain", legalConfirm: true, note: "Pending invoices InvoHub issues to the user; our accounting duty." },
   stripe_event: { action: "not-account-data", legalConfirm: false, note: "Webhook replay log keyed by Stripe event id." },
+  admin_step_up: { action: "delete", legalConfirm: false, note: "Admin 2FA state; cascades with the session row." },
   app_event: { action: "anonymise", legalConfirm: false, note: "Product analytics; closure nulls user_id, raw rows purged after 12 months." },
   app_event_daily: { action: "not-account-data", legalConfirm: false, note: "Daily counts, no user id." },
   partner_search_audit: { action: "retain", legalConfirm: true, note: "Security audit of partner lookups; retention period to be confirmed." },

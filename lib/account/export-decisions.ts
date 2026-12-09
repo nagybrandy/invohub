@@ -60,6 +60,7 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   workspace_invite: { decision: "include", exportKey: "workspaceInvites", omit: ["tokenHash"] },
   company_directory: { decision: "exclude", reason: "Shared public NAV registry cache, not user data." },
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
+  admin_step_up: { decision: "exclude", reason: "Admin second-factor state per session (code hash); security data, deleted with the session." },
   app_event: { decision: "include", exportKey: "analyticsEvents", note: "own product-analytics events (whitelisted props only)" },
   app_event_daily: { decision: "exclude", reason: "Platform-wide daily counts with no user id." },
   assistant_conversation: { decision: "include", exportKey: "assistantConversations" },

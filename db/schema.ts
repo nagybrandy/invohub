@@ -1218,6 +1218,24 @@ export const assistantAttachment = pgTable(
 );
 
 /**
+ * Admin second factor (lib/admin/step-up.ts): one row per Better Auth session
+ * of a platform admin. Only the SHA-256 of the e-mailed code is stored.
+ */
+export const adminStepUp = pgTable("admin_step_up", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => session.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash"),
+  codeSentAt: timestamp("code_sent_at"),
+  codeExpiresAt: timestamp("code_expires_at"),
+  attempts: integer("attempts").notNull().default(0),
+  verifiedUntil: timestamp("verified_until"),
+});
+
+/**
  * Product-analytics events (lib/analytics/track.ts, plan 2026-12-09). Props
  * are whitelisted enums/booleans/counts only (lib/analytics/events.ts): no
  * invoice content or personal data. Raw rows are kept 12 months
