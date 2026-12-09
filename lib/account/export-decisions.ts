@@ -59,6 +59,8 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   workspace_access: { decision: "include", exportKey: "workspaceAccess", note: "grants on this account and grants held by the person" },
   workspace_invite: { decision: "include", exportKey: "workspaceInvites", omit: ["tokenHash"] },
   company_directory: { decision: "exclude", reason: "Shared public NAV registry cache, not user data." },
+  company_directory_exclusion: { decision: "exclude", reason: "C3 opt-out list of the shared directory, not account data." },
+  company_directory_backfill_check: { decision: "exclude", reason: "C1 sweep memory: public törzsszám + outcome only, no account link." },
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
   admin_step_up: { decision: "exclude", reason: "Admin second-factor state per session (code hash); security data, deleted with the session." },
   app_event: { decision: "include", exportKey: "analyticsEvents", note: "own product-analytics events (whitelisted props only)" },
