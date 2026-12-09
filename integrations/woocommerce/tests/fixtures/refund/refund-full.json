@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "mode": "live",
+    "type": "refund",
+    "refundId": "r_88",
+    "full": true,
+    "amount": 23900,
+    "currency": "HUF",
+    "reason": "A vevő elállt",
+    "occurredAt": "2026-12-02T13:05:00+00:00"
+}

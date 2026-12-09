@@ -112,10 +112,10 @@ export function validateExternalInvoiceInput(
     if (!item.description?.trim()) {
       return `lineItems[${index}].description is required.`;
     }
-    if (typeof item.quantity !== "number" || Number.isNaN(item.quantity)) {
+    if (typeof item.quantity !== "number" || !Number.isFinite(item.quantity)) {
       return `lineItems[${index}].quantity must be a number.`;
     }
-    if (typeof item.unitPrice !== "number" || Number.isNaN(item.unitPrice)) {
+    if (typeof item.unitPrice !== "number" || !Number.isFinite(item.unitPrice)) {
       return `lineItems[${index}].unitPrice must be a number.`;
     }
     if (item.vatRate !== undefined && !VAT_RATES.includes(item.vatRate)) {
