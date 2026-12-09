@@ -119,7 +119,7 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt"],
   recurring_invoice_template: ["id", "userId", "companyId", "clientId", "clientName", "sourceInvoiceId", "documentType", "currency", "language", "paymentMethod", "paymentTermDays", "notes", "lineItems", "netTotal", "grossTotal", "frequency", "startDate", "endDate", "maxOccurrences", "occurrencesCreated", "nextRunDate", "status", "pausedReason", "lastRunAt", "createdAt", "updatedAt"],
   recurring_invoice_run: ["id", "templateId", "userId", "periodDate", "status", "invoiceId", "createdAt"],
-  user: ["id", "name", "email", "emailVerified", "image", "role", "signupRole", "closedAt", "retentionUntil", "aiConsentAt", "kind", "createdAt", "updatedAt"],
+  user: ["id", "name", "email", "emailVerified", "image", "role", "signupRole", "closedAt", "retentionUntil", "aiConsentAt", "termsAcceptedAt", "kind", "createdAt", "updatedAt"],
   workspace_access: ["id", "accountUserId", "granteeUserId", "role", "invitedByUserId", "createdAt"],
   workspace_invite: ["id", "accountUserId", "email", "role", "tokenHash", "invitedByUserId", "expiresAt", "acceptedAt", "revokedAt", "createdAt"],
 };

@@ -469,3 +469,116 @@ describe("paid date", () => {
     expect(paidDateOf({ bookingDate: "", valueDate: "2026-11-04" } as TxRow)).toBe("2026-11-04");
   });
 });
+
+describe("transfer citing an invoice in another currency (no cross-currency matching in v1)", () => {
+  it("stays unmatched with an other-currency hint, and the detail names the cited invoice", async () => {
+    const f = makeFake([makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR", totalMinor: 30000 })]);
+    await importStatement(U, file(row({ amount: "120000", remit: "INV-2026-0050" })), f.deps);
+    expect(f.state.matches).toHaveLength(0);
+    expect(f.state.markPaidCalls).toHaveLength(0);
+    expect(f.state.txs[0]).toMatchObject({ status: "unmatched", hint: "referencesOtherCurrency" });
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.hintInvoices).toEqual([{ id: "e1", number: "INV-2026-0050", currency: "EUR", outstanding: "300.00" }]);
+  });
+
+  it("a same-currency candidate wins over the hint", async () => {
+    const f = makeFake([
+      makeInvoice(),
+      makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" }),
+    ]);
+    await importStatement(U, file(row({ remit: "INV-2026-0014 INV-2026-0050" })), f.deps);
+    expect(f.state.txs[0].hint ?? null).toBeNull();
+    expect(f.state.txs[0].status).toBe("needs_review");
+    expect(f.state.matches.map((m) => m.invoiceId)).toEqual(["i1"]);
+  });
+
+  it("a cancelled invoice hint wins over the other-currency hint", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "c1", invoiceNumber: "INV-2026-0009", status: "cancelled" }),
+      makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" }),
+    ]);
+    await importStatement(U, file(row({ amount: "500", remit: "INV-2026-0009 INV-2026-0050" })), f.deps);
+    expect(f.state.txs[0].hint).toBe("referencesCancelled");
+  });
+
+  it("drops the hint once the cited invoice is no longer open, and after a manual confirm", async () => {
+    const eur = makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" });
+    const f = makeFake([eur, makeInvoice({ id: "h1", invoiceNumber: "INV-2026-0099", totalMinor: 50000000 })]);
+    await importStatement(U, file(row({ amount: "120000", remit: "INV-2026-0050" })), f.deps);
+    const id = f.state.txs[0].id;
+    eur.status = "paid";
+    let d = await getTransactionDetail(U, id, f.deps);
+    expect(d.transaction.hint).toBeNull();
+    expect(d.hintInvoices).toEqual([]);
+    eur.status = "sent";
+    await confirmAllocations(U, id, [{ invoiceId: "h1", amountMinor: 12000000 }], actor, f.deps);
+    d = await getTransactionDetail(U, id, f.deps);
+    expect(d.transaction.hint).toBeNull();
+    expect(d.hintInvoices).toEqual([]);
+  });
+
+  it("a transfer without the hint gets an empty hint list", async () => {
+    const f = makeFake();
+    await importStatement(U, file(row({ remit: "atutalas" })), f.deps);
+    expect((await getTransactionDetail(U, f.state.txs[0].id, f.deps)).hintInvoices).toEqual([]);
+  });
+
+  it("confirming across currencies is still refused", async () => {
+    const f = makeFake([makeInvoice({ id: "e1", invoiceNumber: "INV-2026-0050", currency: "EUR" })]);
+    await importStatement(U, file(row({ remit: "INV-2026-0050" })), f.deps);
+    await expect(
+      confirmAllocations(U, f.state.txs[0].id, [{ invoiceId: "e1", amountMinor: 100 }], actor, f.deps)
+    ).rejects.toMatchObject({ status: 422 });
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+});
+
+
+describe("typo'd invoice number in the reference", () => {
+  const inv0147 = () => [makeInvoice({ invoiceNumber: "INV-2026-0147" })];
+  it("exact amount + typo goes to review with the similar reason and a typo why-hint, never auto", async () => {
+    const f = makeFake(inv0147());
+    await importStatement(U, file(row({ remit: "INV-2026-0174 koszi" })), f.deps);
+    expect(f.state.markPaidCalls).toHaveLength(0);
+    expect(f.state.txs[0].status).toBe("needs_review");
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.candidates[0].reasons).toContain("invoice_number_similar");
+    expect(d.whyReview).toContain("invoiceNumberTypo");
+    expect(d.whyReview).not.toContain("noInvoiceNumber");
+  });
+
+  it("a short payment with a typo'd number is still proposed (low), never auto", async () => {
+    const f = makeFake(inv0147());
+    await importStatement(U, file(row({ amount: "50000", remit: "INV-2026-0174" })), f.deps);
+    expect(f.state.txs[0].status).toBe("needs_review");
+    expect(f.state.matches[0]).toMatchObject({ decision: "pending", kind: "partial", confidence: "low" });
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+
+  it("a typo that fits two invoices is ambiguous: no similar reason, no typo hint", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "a", invoiceNumber: "INV-2026-0147" }),
+      makeInvoice({ id: "b", invoiceNumber: "INV-2026-0149" }),
+    ]);
+    await importStatement(U, file(row({ remit: "INV-2026-0148" })), f.deps);
+    const d = await getTransactionDetail(U, f.state.txs[0].id, f.deps);
+    expect(d.candidates.every((c) => !c.reasons.includes("invoice_number_similar"))).toBe(true);
+    expect(d.whyReview).not.toContain("invoiceNumberTypo");
+    expect(f.state.markPaidCalls).toHaveLength(0);
+  });
+
+  it("an exactly cited invoice gives its siblings no similar fallback", async () => {
+    const f = makeFake([
+      makeInvoice({ id: "a", invoiceNumber: "INV-2026-0147" }),
+      makeInvoice({ id: "b", invoiceNumber: "INV-2026-0148", totalMinor: 99900000 }),
+    ]);
+    await importStatement(U, file(row({ amount: "50000", remit: "INV-2026-0147" })), f.deps);
+    expect(f.state.matches.map((m) => m.invoiceId)).toEqual(["a"]);
+  });
+
+  it("a transfer whose only digits are a year or an amount stays unmatched", async () => {
+    const f = makeFake([makeInvoice({ invoiceNumber: "INV-2026-0202" })]);
+    await importStatement(U, file(row({ amount: "50000", remit: "2026 november 147 000 Ft" })), f.deps);
+    expect(f.state.txs[0].status).toBe("unmatched");
+  });
+});

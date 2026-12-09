@@ -128,7 +128,7 @@ export async function claimFormSubmission(args: {
       and(
         eq(assistantMessage.id, id),
         lt(assistantMessage.createdAt, new Date(now.getTime() - FORM_CLAIM_STALE_MS)),
-        sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`,
+        sql`coalesce(${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId', ${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef') is null`,
       ),
     );
   const rows = await db
@@ -146,15 +146,32 @@ export async function claimFormSubmission(args: {
 export async function releaseFormSubmission(formId: string): Promise<void> {
   await db
     .delete(assistantMessage)
-    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`));
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`coalesce(${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId', ${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef') is null`));
 }
 
-/** Records the created draft on the claim: a finished submit stays recognisable even if the result message failed. */
-export async function completeFormSubmission(formId: string, invoiceId: string): Promise<void> {
+/**
+ * Records the outcome on the claim: a finished submit stays recognisable even if the result message failed.
+ * `invoiceId` for the invoice form (the draft id), `resultRef` for the partner form (a pending action id or "exists").
+ */
+export async function completeFormSubmission(formId: string, ref: string, key: "invoiceId" | "resultRef" = "invoiceId"): Promise<void> {
+  const set =
+    key === "resultRef"
+      ? sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,resultRef}', to_jsonb(${ref}::text))`
+      : sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,invoiceId}', to_jsonb(${ref}::text))`;
   await db
     .update(assistantMessage)
-    .set({ ui: sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,invoiceId}', to_jsonb(${invoiceId}::text))` })
+    .set({ ui: set })
     .where(eq(assistantMessage.id, `formsub-${formId}`));
+}
+
+/**
+ * Deletes a COMPLETED claim so the form can be prepared again (its confirm card expired). Only the claim
+ * that still carries `resultRef` goes: a newer claim of a parallel re-submit (another ref, or none) stays.
+ */
+export async function reopenFormSubmission(formId: string, resultRef: string): Promise<void> {
+  await db
+    .delete(assistantMessage)
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef' = ${resultRef}`));
 }
 
 export async function logAction(entry: ActionLogEntry): Promise<void> {

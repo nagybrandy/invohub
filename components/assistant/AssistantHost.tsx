@@ -5,13 +5,16 @@
 // useAssistantHost()). Launcher rules (plan §4.2): every launcher resumes the running chat
 // when its last message is under 30 minutes old (web remembers it across a reload),
 // Cmd/Ctrl+K opens and closes the dialog, and from 1280 px the dialog can be docked as a
-// right-side panel that AppShell places with <AssistantDockSlot />.
+// right-side panel that AppShell places with <AssistantDockSlot />. Docking moves the dialog
+// in the tree (so React remounts it); the draft and form edits survive via KeptState, and a running dictation via DictationProvider.
 // Renders nothing extra, and every entry point disappears, unless the server says the
 // assistant is on for this user (kill switch + allow-list): no placeholder, no "coming soon".
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
+import { DictationProvider } from "@/components/assistant/DictationProvider";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
 import { isFocusShortcut } from "@/components/assistant/AssistantTopBarField";
+import { KeptStateProvider, pruneKept, type KeptStore } from "@/components/assistant/KeptState";
 import { useAssistant, useAssistantAccess } from "@/hooks/useAssistant";
 import { useAssistantConversations, type ConversationSummary } from "@/hooks/useAssistantConversations";
 import {
@@ -101,7 +104,15 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   const [seed, setSeed] = React.useState<string | undefined>(undefined);
   // Bumped by openWith so the same prompt twice still refills the composer (it is remounted).
   const [seedNonce, setSeedNonce] = React.useState(0);
+  // Moves on whenever another conversation takes the composer (new chat / open chat): ends a running dictation.
+  const [chatNonce, setChatNonce] = React.useState(0);
   const [dockPref, setDockPref] = React.useState(readDockPref);
+  // The composer draft and form edits, kept here so docking / undocking (which remounts the
+  // dialog in another place of the tree) does not lose them. In memory only.
+  const [kept] = React.useState<KeptStore>(() => new Map());
+  // A new composer (seedNonce moved on) never comes back: drop the old drafts, which may hold
+  // secret-looking text from askSecret.
+  React.useEffect(() => pruneKept(kept, "composer:", `composer:${seedNonce}:`), [kept, seedNonce]);
   const docked = dockPref && canDock(width);
 
   // Resume rule. Activity = the user (or an auto-continue) sending in this chat; a chat
@@ -172,6 +183,7 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   }, [assistant.error, forget]);
 
   const startNew = React.useCallback(() => {
+    setChatNonce((n) => n + 1);
     assistant.reset();
     setSeed(undefined);
     forget();
@@ -181,6 +193,7 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
 
   const openSaved = React.useCallback(
     (id: string) => {
+      setChatNonce((n) => n + 1);
       setSeed(undefined);
       setLocalActivity(null);
       remembered.current = null;
@@ -341,6 +354,7 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
         // Deleting the open chat: open the next one, or the empty state.
         if (assistant.conversationId === id) {
           setLocalActivity(null);
+          setChatNonce((n) => n + 1);
           const next = conversations.conversations.find((c) => c.id !== id);
           if (next) void assistant.open(next.id);
           else assistant.reset();
@@ -358,10 +372,14 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
 
   return (
     <AssistantHostContext.Provider value={api}>
-      <AssistantDockContext.Provider value={docked && open ? dialog : null}>
-        {children}
-        {docked ? null : dialog}
-      </AssistantDockContext.Provider>
+      <KeptStateProvider store={kept}>
+        <DictationProvider active={open} sessionKey={`${seedNonce}:${chatNonce}`}>
+          <AssistantDockContext.Provider value={docked && open ? dialog : null}>
+            {children}
+            {docked ? null : dialog}
+          </AssistantDockContext.Provider>
+        </DictationProvider>
+      </KeptStateProvider>
     </AssistantHostContext.Provider>
   );
 }

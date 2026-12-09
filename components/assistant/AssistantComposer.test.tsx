@@ -1,4 +1,5 @@
 import TestRenderer, { act } from "react-test-renderer";
+import { KeptStateProvider, type KeptStore } from "@/components/assistant/KeptState";
 import { AssistantComposer } from "@/components/assistant/AssistantComposer";
 
 jest.mock("react-i18next", () => ({
@@ -154,6 +155,48 @@ describe("AssistantComposer", () => {
       act(() => byId(r, "assistant-send")[0].props.onPress());
       expect(onSend).toHaveBeenCalledWith("assistant.attach.defaultMessage", { id: "att1", mime: "image/png", size: 86016 });
       expect(byId(r, "assistant-attachment-chip")).toHaveLength(0);
+    });
+
+    describe("across a remount (dock toggle)", () => {
+      const tree = (store: KeptStore, k: string, props: ReturnType<typeof base>) => (
+        <KeptStateProvider store={store}>
+          <AssistantComposer key={k} onSend={jest.fn()} sending={false} keepPrefix="composer:0" {...props} />
+        </KeptStateProvider>
+      );
+
+      it("keeps a ready attachment and the typed text", async () => {
+        const store: KeptStore = new Map();
+        const props = base();
+        let r!: TestRenderer.ReactTestRenderer;
+        act(() => {
+          r = TestRenderer.create(tree(store, "a", props));
+        });
+        mounted.push(r);
+        await act(async () => {
+          await byId(r, "assistant-attach")[0].props.onPress();
+        });
+        type(r, "ez a logóm");
+        act(() => r.update(tree(store, "b", props)));
+        expect(byId(r, "assistant-input")[0].props.value).toBe("ez a logóm");
+        expect(byId(r, "assistant-attachment-chip").length).toBeGreaterThan(0);
+      });
+
+      it("drops an upload that was still running in the old copy instead of spinning forever", async () => {
+        const store: KeptStore = new Map();
+        const props = base({ upload: jest.fn(() => new Promise(() => {})) });
+        let r!: TestRenderer.ReactTestRenderer;
+        act(() => {
+          r = TestRenderer.create(tree(store, "a", props));
+        });
+        mounted.push(r);
+        await act(async () => {
+          void byId(r, "assistant-attach")[0].props.onPress();
+        });
+        expect(byId(r, "assistant-attachment-chip").length).toBeGreaterThan(0);
+        act(() => r.update(tree(store, "b", props)));
+        expect(byId(r, "assistant-attachment-chip")).toHaveLength(0);
+        expect(byId(r, "assistant-attach")[0].props.isDisabled ?? false).toBe(false);
+      });
     });
 
     it("shows the translated error and keeps text sending possible; remove clears it", async () => {

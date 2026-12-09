@@ -9,6 +9,7 @@ import * as React from "react";
 import { ArrowUp, Lock, Mic, Paperclip, Square, X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { AttachmentChip } from "@/components/assistant/AttachmentChip";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { Notice } from "@/components/assistant/cards/Notice";
 import { Box } from "@/components/ui/box";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,11 @@ export type AssistantComposerProps = {
    * the input with the usual warning and secure-form offer.
    */
   seedText?: string;
+  /**
+   * Where the draft is kept across a remount (docking moves the dialog in the tree). Changing it
+   * gives an empty composer, like a new key did before.
+   */
+  keepPrefix?: string;
 };
 
 const MAX_CHARS = 4000;
@@ -57,11 +63,11 @@ type Staged =
   | { state: "ready"; info: AttachmentInfo; previewUri?: string }
   | { state: "error"; code: string };
 
-export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText }: AssistantComposerProps) {
+export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText, keepPrefix = "composer" }: AssistantComposerProps) {
   const { t, i18n } = useTranslation();
   const icons = useIconColors();
-  const [draft, setDraft] = React.useState("");
-  const [dictated, setDictated] = React.useState(false);
+  const [draft, setDraft] = useKeptState(`${keepPrefix}:draft`, "");
+  const [dictated, setDictated] = useKeptState(`${keepPrefix}:dictated`, false);
   const inputRef = React.useRef<{ focus?: () => void } | null>(null);
   const dictation = useDictation({
     language: i18n?.language,
@@ -74,14 +80,23 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
   const listening = dictation.state === "listening";
   const transcribing = dictation.state === "transcribing";
   const dictationBusy = listening || transcribing;
-  const [staged, setStaged] = React.useState<Staged | null>(null);
-  const [blocked, setBlocked] = React.useState<SecureFormKind | null>(null);
-
+  // An upload that was still running when the composer remounted reports to the old copy, so
+  // "uploading" is not restored (the chip would spin forever); the user attaches again.
+  const [staged, setStaged] = useKeptState<Staged | null>(`${keepPrefix}:staged`, null);
   React.useEffect(() => {
-    if (!seedText) return;
+    // On mount nothing in THIS copy is uploading yet, so an "uploading" here is stale.
+    setStaged((prev) => (prev?.state === "uploading" ? null : prev));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [blocked, setBlocked] = useKeptState<SecureFormKind | null>(`${keepPrefix}:blocked`, null);
+
+  // A seed fills the draft once; a remount with the same seed keeps what the user made of it.
+  const [seedApplied, setSeedApplied] = useKeptState<string | undefined>(`${keepPrefix}:seed`, undefined);
+  React.useEffect(() => {
+    if (!seedText || seedText === seedApplied) return;
+    setSeedApplied(seedText);
     setDraft(seedText);
     if (looksLikeSecret(seedText)) setBlocked(guessSecureKind(seedText));
-  }, [seedText]);
+  }, [seedText]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ready = staged?.state === "ready" ? staged.info : undefined;
   const canSend =

@@ -49,6 +49,8 @@ export const user = pgTable("user", {
    * ai_consent_required. Nullable/additive. lib/assistant/consent.ts.
    */
   aiConsentAt: timestamp("ai_consent_at"),
+  /** When the person accepted the ÁSZF at signup (server time). Null for accounts created before the checkbox. */
+  termsAcceptedAt: timestamp("terms_accepted_at"),
   /**
    * "person" = someone who signs in; "workspace" = a billing account created
    * under a person (own company, numbering, partners, invoices — every table

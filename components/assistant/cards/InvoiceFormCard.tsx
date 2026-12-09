@@ -7,7 +7,10 @@
 import * as React from "react";
 import { FileText, Plus, Trash2 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { CardHeader } from "@/components/assistant/cards/CardHeader";
+import { Chips } from "@/components/assistant/cards/FormChips";
+import { NewBuyerFields, type FieldRenderer } from "@/components/assistant/cards/NewBuyerFields";
 import { Notice } from "@/components/assistant/cards/Notice";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
@@ -17,7 +20,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { TAM_ACTIVITIES, type TamActivityId } from "@/lib/invoices/vat-choices";
-import type { FormCardData, FormPartner, InvoiceFormLine, InvoiceFormValues, VatCode } from "@/lib/assistant/cards";
+import type { FormPartner, InvoiceFormCardData, InvoiceFormLine, InvoiceFormValues, VatCode } from "@/lib/assistant/cards";
 import {
   INVOICE_FORM_MAX_LINES,
   parseFormNumber,
@@ -33,7 +36,7 @@ import { useIconColors } from "@/lib/theme/icon-colors";
 export type InvoiceFormCardMode = "live" | "answered" | "superseded";
 
 export type InvoiceFormCardProps = {
-  card: FormCardData;
+  card: InvoiceFormCardData;
   mode: InvoiceFormCardMode;
   /** What was submitted (answered state). */
   submittedValues?: InvoiceFormValues;
@@ -45,6 +48,8 @@ export type InvoiceFormCardProps = {
   onOpenSettings?: () => void;
   /** A submit failed validation and no text field could take focus (e.g. only the VAT chips are wrong): bring the card's top into view. */
   onInvalid?: () => void;
+  /** Where the edits are kept across a remount (docking moves the dialog in the tree). Default: per formId. */
+  keepPrefix?: string;
 };
 
 type Row = { key: number; description: string; quantity: string; unit: string; unitPrice: string; vat: VatCode | null; tamActivity?: TamActivityId };
@@ -64,42 +69,12 @@ function fieldId(path: string): string {
 let rowKey = 0;
 const toRow = (l: InvoiceFormLine): Row => ({ key: rowKey++, description: l.description, quantity: numText(l.quantity), unit: l.unit, unitPrice: numText(l.unitPrice), vat: l.vat, ...(l.tamActivity ? { tamActivity: l.tamActivity } : {}) });
 
-function Chips<T extends string>({ options, value, onChange, label, testPrefix, disabled }: {
-  options: { value: T; label: string }[];
-  value: T | null;
-  onChange: (v: T) => void;
-  label: string;
-  testPrefix: string;
-  disabled: boolean;
-}) {
-  return (
-    <HStack className="flex-wrap gap-1.5" accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="radio"
-            accessibilityLabel={o.label}
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled}
-            testID={`${testPrefix}-${o.value}`}
-            onPress={() => onChange(o.value)}
-            className={`min-h-[40px] phone:min-h-[44px] justify-center rounded-control border px-3 ${selected ? "border-primary bg-primary-wash" : "border-line bg-surface"}`}
-          >
-            <Text className={`text-[13px] ${selected ? "font-semibold text-primary-ink" : "text-ink"}`}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </HStack>
-  );
-}
-
 export function InvoiceFormCard(props: InvoiceFormCardProps) {
   const { card, mode, submittedValues } = props;
   const { t } = useTranslation();
   const icons = useIconColors();
-  const [cancelled, setCancelled] = React.useState(false);
+  const keep = props.keepPrefix ?? `form:${card.formId}`;
+  const [cancelled, setCancelled] = useKeptState(`${keep}:cancelled`, false);
 
   if (mode === "answered") {
     const v = submittedValues ?? card.values;
@@ -123,19 +98,19 @@ export function InvoiceFormCard(props: InvoiceFormCardProps) {
       </Box>
     );
   }
-  return <LiveForm {...props} icons={icons} onCancel={() => setCancelled(true)} />;
+  return <LiveForm {...props} keepPrefix={keep} icons={icons} onCancel={() => setCancelled(true)} />;
 }
 
-function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, onInvalid, onCancel, icons }: InvoiceFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
+function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, onInvalid, onCancel, icons, keepPrefix: keep = `form:${card.formId}` }: InvoiceFormCardProps & { onCancel: () => void; icons: ReturnType<typeof useIconColors> }) {
   const { t } = useTranslation();
-  const [partner, setPartner] = React.useState<FormPartner>(card.values.partner);
-  const [rows, setRows] = React.useState<Row[]>(() => card.values.lineItems.map(toRow));
-  const [issueDate, setIssueDate] = React.useState(card.values.issueDate);
-  const [dueDate, setDueDate] = React.useState(card.values.dueDate);
-  const [method, setMethod] = React.useState(card.values.paymentMethod);
-  const [currency, setCurrency] = React.useState(card.values.currency);
+  const [partner, setPartner] = useKeptState<FormPartner>(`${keep}:partner`, card.values.partner);
+  const [rows, setRows] = useKeptState<Row[]>(`${keep}:rows`, () => card.values.lineItems.map(toRow));
+  const [issueDate, setIssueDate] = useKeptState(`${keep}:issueDate`, card.values.issueDate);
+  const [dueDate, setDueDate] = useKeptState(`${keep}:dueDate`, card.values.dueDate);
+  const [method, setMethod] = useKeptState(`${keep}:method`, card.values.paymentMethod);
+  const [currency, setCurrency] = useKeptState(`${keep}:currency`, card.values.currency);
   // Errors appear on the first submit press, then follow the fields live.
-  const [attempted, setAttempted] = React.useState(false);
+  const [attempted, setAttempted] = useKeptState(`${keep}:attempted`, false);
   const inputs = React.useRef<Record<string, unknown>>({});
 
   const values: InvoiceFormValues = React.useMemo(
@@ -151,9 +126,15 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
   );
   const localErrors = React.useMemo(() => (attempted ? validateInvoiceForm(values, card.options) : []), [attempted, values, card.options]);
   // Server errors stay until the user edits anything.
-  const [serverShown, setServerShown] = React.useState<FormError[]>(serverErrors ?? []);
+  // A remount (dock toggle) must not bring back server errors the user already edited away.
+  const [serverShown, setServerShown] = useKeptState<FormError[]>(`${keep}:serverShown`, serverErrors ?? []);
   const serverKey = JSON.stringify(serverErrors ?? []);
-  React.useEffect(() => setServerShown(serverErrors ?? []), [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [serverSeen, setServerSeen] = useKeptState(`${keep}:serverSeen`, serverKey);
+  React.useEffect(() => {
+    if (serverKey === serverSeen) return;
+    setServerSeen(serverKey);
+    setServerShown(serverErrors ?? []);
+  }, [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = [...localErrors, ...serverShown.filter((s) => !localErrors.some((l) => l.path === s.path))];
   const touch = () => serverShown.length > 0 && setServerShown([]);
 
@@ -172,7 +153,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
     touch();
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   };
-  const patchPartner = (patch: Record<string, string>) => {
+  const patchPartner = (patch: Partial<Omit<Extract<FormPartner, { mode: "new" }>, "mode">>) => {
     touch();
     setPartner((p) => (p.mode === "new" ? { ...p, ...patch } : p));
   };
@@ -191,7 +172,7 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
     onSubmit({ ...values, lineItems: values.lineItems.map((l) => ({ ...l, description: l.description.trim() })) });
   }
 
-  const field = (id: string, label: string, value: string, onChange: (v: string) => void, extra: Record<string, unknown> = {}) => (
+  const field: FieldRenderer = (id, label, value, onChange, extra = {}) => (
     <VStack className="gap-1" key={id}>
       <Text className="text-[13px] text-muted-ink">{label}</Text>
       <Input className="h-11" isInvalid={errors.some((e) => fieldId(e.path) === id)}>
@@ -266,52 +247,15 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onOpenSettings, 
           </VStack>
         ) : null}
         {partner.mode === "new" ? (
-          <VStack className="gap-2">
-            <Chips
-              options={[
-                { value: "private" as const, label: t("assistant.form.partner.private") },
-                { value: "company" as const, label: t("assistant.form.partner.company") },
-              ]}
-              value={partner.clientType}
-              onChange={(v) => {
-                touch();
-                setPartner((p) => (p.mode === "new" ? { ...p, clientType: v } : p));
-              }}
-              label={t("assistant.form.partner.newTitle")}
-              testPrefix="assistant-form-partner-type"
-              disabled={lock}
-            />
-            {field("assistant-form-partner-name", t("assistant.form.partner.name"), partner.name, (v) => patchPartner({ name: v }))}
-            <ErrorLine path="partner.name" />
-            {partner.clientType === "company" ? (
-              <>
-                {field("assistant-form-partner-country", t("assistant.form.partner.country"), partner.country ?? "HU", (v) => patchPartner({ country: v.toUpperCase().slice(0, 2) }), { autoCapitalize: "characters", maxLength: 2 })}
-                {(partner.country ?? "HU").toUpperCase() === "HU" ? (
-                  <>
-                    {field("assistant-form-partner-taxNumber", t("assistant.form.partner.taxNumber"), partner.taxNumber ?? "", (v) => patchPartner({ taxNumber: v }), {
-                      placeholder: t("assistant.form.partner.taxNumberHint"),
-                      keyboardType: "numbers-and-punctuation",
-                    })}
-                    <ErrorLine path="partner.taxNumber" />
-                  </>
-                ) : (
-                  <>
-                    {field("assistant-form-partner-euVatNumber", t("assistant.form.partner.euVatNumber"), partner.euVatNumber ?? "", (v) => patchPartner({ euVatNumber: v.toUpperCase() }), { autoCapitalize: "characters" })}
-                    <ErrorLine path="partner.euVatNumber" />
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                {field("assistant-form-partner-zipCode", t("assistant.form.partner.zipCode"), partner.zipCode ?? "", (v) => patchPartner({ zipCode: v }), { keyboardType: "numbers-and-punctuation" })}
-                <ErrorLine path="partner.zipCode" />
-                {field("assistant-form-partner-city", t("assistant.form.partner.city"), partner.city ?? "", (v) => patchPartner({ city: v }))}
-                <ErrorLine path="partner.city" />
-                {field("assistant-form-partner-address", t("assistant.form.partner.address"), partner.address ?? "", (v) => patchPartner({ address: v }))}
-                <ErrorLine path="partner.address" />
-              </>
-            )}
-          </VStack>
+          <NewBuyerFields
+            value={partner}
+            onChange={patchPartner}
+            idPrefix="assistant-form-partner-"
+            pathPrefix="partner."
+            disabled={lock}
+            field={field}
+            errorLine={(path) => <ErrorLine path={path} />}
+          />
         ) : null}
         <ErrorLine path="partner" />
       </VStack>
