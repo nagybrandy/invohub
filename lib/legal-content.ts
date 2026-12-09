@@ -30,6 +30,7 @@ type LegalLocale = "hu" | "en";
 /** Same constants the code uses, so the notice cannot drift from behaviour. */
 const PARTNER_SEARCH_LOG_DAYS = 90; // lib/partners/audit.ts AUDIT_RETENTION_DAYS
 const INVOICE_RETENTION_YEARS = 8; // lib/account/retention.ts
+const ANALYTICS_RETENTION_MONTHS = 12; // lib/analytics/retention.ts EVENT_RETENTION_DAYS = 365
 const APP_URL = "www.invohub.hu";
 
 const lines = (...items: string[]) => items.join("\n");
@@ -261,7 +262,18 @@ function build(locale: LegalLocale, p: ProviderDetails): Record<LegalDocumentId,
             body: lines(
               "Bejelentkezéskor a munkamenethez a Szolgáltató az IP-címet és a böngésző azonosítóját tárolja a munkamenet lejártáig, a fiók védelme érdekében (jogos érdek). A tárhelyszolgáltató a működéshez szükséges technikai naplókat a saját szabályai szerinti rövid ideig őrzi.",
               "Az e-mail-értesítéseket (például számlaküldés, jelszó-visszaállítás) a Szolgáltató e-mail-kézbesítő szolgáltatón keresztül küldi.",
-              "A sütikről a Cookie tájékoztató (www.invohub.hu/cookie-tajekoztato) szól. A Szolgáltató analitikai vagy marketingkövetőt nem használ.",
+              "A sütikről a Cookie tájékoztató (www.invohub.hu/cookie-tajekoztato) szól. A Szolgáltató harmadik féltől származó analitikai vagy marketingkövetőt nem használ.",
+            ),
+          },
+          {
+            heading: "7/A. Használati statisztika és tevékenységnapló",
+            body: lines(
+              "A Szolgáltatás működtetése, biztonsága, hibáinak felderítése, ügyfélszolgálata és fejlesztése érdekében a Szolgáltató saját adatbázisában rögzíti, hogy a Felhasználó mikor és milyen funkciót használt (például regisztráció, bejelentkezés, bizonylat kiállítása, NAV-beküldés eredménye, bankkivonat importálása, AI-asszisztens művelete, előfizetés változása), a Felhasználó belső azonosítójához kötve.",
+              "Az eseményekben a bizonylatok tartalma (összeg, sorszám, vevő, tételek), név, e-mail-cím, adószám, IP-cím és szabad szöveg nem szerepel, csak a művelet típusa, időpontja, a platform és kódolt jellemzők (például bizonylattípus, áfakezelés típusa, tételek száma).",
+              "A nyilvános weboldal látogatottságát a Szolgáltató süti és eszközazonosító nélkül, összesítve méri. Az oldal betöltési sebességét a Vercel Speed Insights méri, süti nélkül, személyes azonosító nélkül.",
+              "Az eseménynaplóhoz kizárólag a Szolgáltató kétlépcsős azonosítással védett adminisztrátorai férnek hozzá; a hozzáférés naplózott.",
+              `Jogalap: jogos érdek (GDPR 6. cikk (1) f)), a Szolgáltatás működtetése és fejlesztése. Megőrzés: ${ANALYTICS_RETENTION_MONTHS} hónap, ezt követően csak a felhasználóhoz nem köthető napi összesítések maradnak meg. A fiók megszüntetésekor az események és a Felhasználó közötti kapcsolatot töröljük.`,
+              `A Felhasználó ez ellen bármikor tiltakozhat e-mailben (${privacyEmail}); ezt követően eseményei a fiókjához nem köthető módon, csak összesítve kerülnek rögzítésre.`,
             ),
           },
           {
@@ -299,7 +311,7 @@ function build(locale: LegalLocale, p: ProviderDetails): Record<LegalDocumentId,
           },
           {
             heading: "2. Jelenlegi használat",
-            body: "Az InvoHub nem telepít analitikai vagy marketing követőt. A választást az eszközön tároljuk, hogy a hozzájárulási panel ne jelenjen meg minden látogatáskor.",
+            body: "Az InvoHub harmadik féltől származó analitikai vagy marketing követőt nem telepít. A látogatottságot saját rendszerünk süti nélkül, összesítve méri, a betöltési sebességet a Vercel Speed Insights süti nélkül méri; ezek nem tárolnak és nem olvasnak ki adatot az eszközről. A cookie-választást az eszközön tároljuk, hogy a hozzájárulási panel ne jelenjen meg minden látogatáskor.",
           },
           {
             heading: "3. Beállítás módosítása",
@@ -388,7 +400,7 @@ function build(locale: LegalLocale, p: ProviderDetails): Record<LegalDocumentId,
         { heading: "1. Controller", body: lines(providerBlockEn, `Privacy contact: ${privacyEmail}`) },
         {
           heading: "2. What we process",
-          body: `Account data, company and invoice data, partners (processed on the user's behalf as processor), NAV submissions, a public taxpayer directory from NAV, a partner-search log kept for ${PARTNER_SEARCH_LOG_DAYS} days, AI assistant conversations (only with consent), and session security data. Issued invoices are kept for ${INVOICE_RETENTION_YEARS} years.`,
+          body: `Account data, company and invoice data, partners (processed on the user's behalf as processor), NAV submissions, a public taxpayer directory from NAV, a partner-search log kept for ${PARTNER_SEARCH_LOG_DAYS} days, AI assistant conversations (only with consent), session security data, and a product-usage event log (which feature was used when, linked to the account id, never invoice content, names, e-mails or IPs; legitimate interest; kept 12 months, then only anonymous daily counts; you can object by e-mail). Website visits are counted without cookies; page speed is measured by Vercel Speed Insights without cookies. Issued invoices are kept for ${INVOICE_RETENTION_YEARS} years.`,
         },
         {
           heading: "3. Processors",
@@ -407,7 +419,7 @@ function build(locale: LegalLocale, p: ProviderDetails): Record<LegalDocumentId,
       sections: withNotice([
         {
           heading: "Current categories",
-          body: "Essential storage supports sessions, security, language and consent settings. Analytics and marketing default to denied. InvoHub installs no analytics or marketing trackers; preferences can be reopened at any time.",
+          body: "Essential storage supports sessions, security, language and consent settings. Analytics and marketing default to denied. InvoHub installs no third-party analytics or marketing trackers; visits are counted first-party and page speed is measured by Vercel Speed Insights, both without cookies or device storage. Preferences can be reopened at any time.",
         },
       ]),
     },
