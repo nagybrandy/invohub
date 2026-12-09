@@ -1,6 +1,7 @@
 // app/api/reminders/run+api.ts
 // Manual (POST, authenticated user) and cron (GET, Vercel cron convention) trigger for
 // payment reminder processing.
+import { runAnalyticsRetention } from "@/lib/analytics/retention";
 import { isCronAuthorized } from "@/lib/api/cron-auth";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { alertCronFailures } from "@/lib/monitoring/cron-alert";
@@ -16,6 +17,13 @@ async function purgePartnerAuditSafely(): Promise<void> {
   } catch (e) {
     console.error(`[partner-audit] purge failed: ${e instanceof Error ? e.message : "unknown error"}`);
   }
+}
+
+/** Analytics retention (12 months raw + daily rollup). runAnalyticsRetention never throws. */
+async function runAnalyticsRetentionSafely(): Promise<void> {
+  const result = await runAnalyticsRetention();
+  if ("error" in result) console.error(`[analytics] retention failed: ${result.error}`);
+  else console.log(`[analytics] purged ${result.purged} events older than 12 months`);
 }
 
 /** Never fails the run: reportError and alertCronFailures both swallow their own errors. */
@@ -45,6 +53,7 @@ async function runReminders(userId?: string): Promise<Response> {
       : await processPaymentReminders(userId);
     // Whole-instance (cron) runs also apply the partner-search audit retention.
     if (userId === undefined) await purgePartnerAuditSafely();
+    if (userId === undefined) await runAnalyticsRetentionSafely();
     const { failures, usersTotal, ...publicResult } = result;
     // Whole-instance (cron) runs also send the owner failure summary.
     if (userId === undefined) await alertOwnerSafely(failures ?? [], usersTotal ?? 0);
