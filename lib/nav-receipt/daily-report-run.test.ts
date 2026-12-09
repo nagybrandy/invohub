@@ -422,6 +422,30 @@ describe("runDailyReceiptReports", () => {
     });
   });
 
+  it("counts sztornó receipts as modifying documents and stores them as cancelledCount", async () => {
+    db.select
+      .mockReturnValueOnce(companiesSelect([makeCompany()]))
+      .mockReturnValueOnce(submissionsSelect([]));
+    mockRange.mockResolvedValue([
+      dayReceipt("NYG-001"),
+      {
+        ...(dayReceipt("NYG-002") as object),
+        stornoOfReceiptId: "id-NYG-000",
+        lineItems: [{ vatRate: 27, quantity: -1, unitPrice: 500 }],
+      } as never,
+    ]);
+
+    await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+    expect(mockSubmit.mock.calls[0][0]).toMatchObject({
+      numberOfSaleDocument: 1,
+      numberOfModifyingDocument: 1,
+      total: 0,
+    });
+    const inserted = (db.insert as jest.Mock).mock.results[0].value.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({ receiptCount: 1, cancelledCount: 1 });
+  });
+
   it("a day with HUF and EUR receipts: the HUF report goes out, the EUR group is recorded as blocked", async () => {
     mockRange.mockResolvedValueOnce([dayReceipt("NYG-001"), dayReceipt("NYG-002", "EUR")]);
     db.select

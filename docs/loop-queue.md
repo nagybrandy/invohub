@@ -2294,6 +2294,13 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       ux)
       Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
 
+- [~] needs sign-off (PR #126): receipt cancellation (nyugta sztornó) —
+      `POST /api/receipts/[id]/storno`, strictly numbered cancelling receipt
+      with negated lines, original flagged cancelled (additive migration
+      `drizzle/0026_receipt-storno.sql`), NAV daily report sends sztornó
+      receipts as `modifyingDocument` / `numberOfModifyingDocument`
+      (`cancelledCount` column now filled), UI badge + confirm, e-mail title.
+      NAV/tax-gated — needs owner sign-off before merge.
 ### Owner requests 2026-12-05
 
 **Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a

@@ -537,6 +537,12 @@ export const receipt = pgTable(
     language: text("language"),
     qrToken: text("qr_token").notNull().unique(),
     navSubmitted: boolean("nav_submitted").notNull().default(false),
+    /** Set on a sztornó receipt: id of the receipt it cancels. */
+    stornoOfReceiptId: text("storno_of_receipt_id"),
+    /** Set on a cancelled receipt: when it was cancelled. */
+    cancelledAt: timestamp("cancelled_at"),
+    /** Set on a cancelled receipt: id of the sztornó receipt that cancels it. */
+    cancelledByReceiptId: text("cancelled_by_receipt_id"),
     issuedAt: timestamp("issued_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -544,6 +550,8 @@ export const receipt = pgTable(
   (table) => [
     index("receipt_user_id_idx").on(table.userId),
     index("receipt_issued_at_idx").on(table.issuedAt),
+    // A receipt can be cancelled only once: at most one sztornó per original.
+    uniqueIndex("receipt_storno_of_receipt_id_uidx").on(table.stornoOfReceiptId),
   ]
 );
 
