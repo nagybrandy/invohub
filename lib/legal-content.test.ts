@@ -143,6 +143,20 @@ describe("legal documents", () => {
     expect(en).not.toContain("installs no analytics or marketing trackers");
   });
 
+  it("privacy notice covers the shared company directory: source, companies only, and how to ask for exclusion", () => {
+    const privacy = text("privacy", "hu", complete);
+    expect(privacy).toContain("közös cégadatbázis");
+    expect(privacy).toMatch(/naponta/);
+    expect(privacy).toMatch(/csak cégek/);
+    expect(privacy).toMatch(/kizárás/);
+    expect(privacy).toContain(complete.privacyEmail!);
+    // No licensed provider is wired yet (C4): the notice must not claim one.
+    expect(privacy).not.toMatch(/Opten|CompanyWall|Céginformáció|Bisnode/);
+    const en = text("privacy", "en", complete);
+    expect(en).toMatch(/companies only/);
+    expect(en).toMatch(/exclu/i);
+  });
+
   it("privacy notice states the DPO answer", () => {
     expect(text("privacy", "hu", complete)).toMatch(/nem jelölt ki adatvédelmi tisztviselőt/);
     expect(text("privacy", "hu", { ...complete, dpo: "Dr. Példa, dpo@example.hu" })).toContain("dpo@example.hu");
