@@ -8,6 +8,8 @@ import { makeInvoice } from "@/__tests__/fixtures/invoices";
 import { ApiError } from "@/lib/api/client";
 
 const mockPush = jest.fn();
+// Toast/reanimated are covered in components/invoices/PostIssuePartnerNotice.test.tsx.
+jest.mock("@/components/invoices/PostIssuePartnerNotice", () => ({ PostIssuePartnerNotice: () => null }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn() },
 }));
@@ -20,6 +22,11 @@ jest.mock("react-i18next", () => ({
 
 jest.mock("@/lib/routing/route-param", () => ({
   useRouteParam: () => "inv-1",
+}));
+
+let mockBillingStatus: unknown = null;
+jest.mock("@/hooks/useBillingStatus", () => ({
+  useBillingStatus: () => ({ status: mockBillingStatus, loading: false, error: null, refetch: jest.fn(), poll: jest.fn() }),
 }));
 
 const mockApiFetch = jest.fn();
@@ -117,6 +124,38 @@ function findPressableWithText(root: TestRenderer.ReactTestInstance, text: strin
 describe("InvoiceDetailScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBillingStatus = null;
+  });
+
+  describe("at the monthly plan limit (E5)", () => {
+    const atLimit = { enforcement: true, canManage: true, usage: { documents: { used: 15, limit: 15 } }, periodResetsAt: "2027-01-01T00:00:00.000Z" };
+    const sentInvoice = () =>
+      mockApiFetch.mockImplementation(async (path: string) => {
+        if (path.includes("/links")) return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [] };
+        if (path.includes("/api/nav/status")) return { submissions: [] };
+        return { invoice: makeInvoice({ id: "inv-1", status: "sent" }) };
+      });
+
+    it("disables 'Másolat új számlaként', keeps Helyesbítő enabled, and explains in one line", async () => {
+      mockBillingStatus = atLimit;
+      sentInvoice();
+      const tree = await renderScreen();
+      await act(async () => {
+        tree.root.findByProps({ testID: "overflow-menu-trigger" }).props.onPress?.({});
+      });
+      const dup = findPressableWithText(tree.root, "invoices.list.duplicateAction");
+      const correction = findPressableWithText(tree.root, "invoices.correction.action");
+      expect(dup?.props.disabled || dup?.props.accessibilityState?.disabled).toBeTruthy();
+      expect(correction?.props.disabled || correction?.props.accessibilityState?.disabled).toBeFalsy();
+      expect(tree.root.findAllByProps({ testID: "invoice-detail-limit-note" }).length).toBeGreaterThan(0);
+    });
+
+    it("shows no note and keeps duplicate enabled when below the limit or enforcement is off", async () => {
+      mockBillingStatus = { ...atLimit, enforcement: false };
+      sentInvoice();
+      const tree = await renderScreen();
+      expect(tree.root.findAllByProps({ testID: "invoice-detail-limit-note" })).toHaveLength(0);
+    });
   });
 
   // Generous timeout (jest.config.js's 10s default plus, for just this
@@ -662,6 +701,61 @@ describe("InvoiceDetailScreen", () => {
     const messages = textUnder(tree.root);
     expect(messages).toContain("invoices.errors.emailSendFailed");
     expect(messages).not.toContain("535 Authentication failed");
+  });
+
+  describe("e-invoice (XML) menu item", () => {
+    function mockInvoice(invoice: ReturnType<typeof makeInvoice>) {
+      mockApiFetch.mockImplementation(async (path: string) => {
+        if (path.includes("/links")) {
+          return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [] };
+        }
+        if (path.includes("/api/nav/status")) return { submissions: [] };
+        return { invoice };
+      });
+    }
+
+    async function openMenu(tree: TestRenderer.ReactTestRenderer) {
+      await act(async () => {
+        tree.root.findByProps({ testID: "overflow-menu-trigger" }).props.onPress?.({});
+      });
+    }
+
+    afterEach(() => {
+      (global as { fetch?: unknown }).fetch = undefined;
+    });
+
+    it("on an issued invoice, fetches the e-invoice endpoint and shows the missing data from a 422", async () => {
+      mockInvoice(makeInvoice({ id: "inv-1", status: "sent" }));
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: "eInvoiceIncomplete", problems: [{ field: "seller.taxNumber", code: "missing" }] }), {
+          status: 422,
+        })
+      );
+      (global as { fetch?: unknown }).fetch = fetchMock;
+
+      const tree = await renderScreen();
+      await openMenu(tree);
+      const item = findPressableWithText(tree.root, "invoices.eInvoice.action");
+      expect(item).toBeTruthy();
+      await act(async () => {
+        item?.props.onPress?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/invoices/inv-1/e-invoice"), { credentials: "include" });
+      expect(textUnder(tree.root)).toContain("invoices.eInvoice.incomplete");
+      expect(textUnder(tree.root)).toContain("invoices.eInvoice.problems.sellerTaxNumber");
+    });
+
+    it.each([
+      ["a draft", { status: "draft" as const, invoiceNumber: "" }],
+      ["a díjbekérő", { documentType: "proforma" as const, status: "proforma" as const }],
+    ])("is not offered on %s", async (_label, overrides) => {
+      mockInvoice(makeInvoice({ id: "inv-1", ...overrides }));
+      const tree = await renderScreen();
+      await openMenu(tree);
+      expect(findPressableWithText(tree.root, "invoices.eInvoice.action")).toBeFalsy();
+    });
   });
 
   it("on a finalized díjbekérő, the Helyesbítő entry is disabled and there is no danger zone at all (not stornoable, not deletable)", async () => {

@@ -1,5 +1,6 @@
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import type { NavListStatus } from "@/lib/nav/nav-indicator";
+import type { PartnerAutoSaveResult } from "@/lib/clients/auto-save";
 // lib/invoices/types.ts
 // Domain types for invoices (served from Neon via lib/invoices/service.ts).
 
@@ -135,6 +136,18 @@ export interface Invoice {
   convertedFromInvoiceId?: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Transient (never persisted): what the issue-time partner auto-save did.
+   * Set only on the object upsertInvoice returns; session routes pass it
+   * through for the composer toast, the public v1 API strips it.
+   */
+  partnerAutoSave?: PartnerAutoSaveResult;
+  /**
+   * Transient (never persisted): set only by GET /api/invoices/[id] on a draft
+   * that a recurring schedule generated (lib/recurring/origin.ts). The composer
+   * switches the issue-date fallback off and shows the banner for these drafts.
+   */
+  recurringOrigin?: { periodDate: string; templateId: string | null };
 }
 
 export interface InvoiceTotals {

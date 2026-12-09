@@ -81,6 +81,10 @@ function mockWhereResult() {
   };
 }
 
+// Recurring-origin lookup (lib/recurring/origin.ts) is covered in the recurring
+// tests; these suites model ordinary drafts only unless a test says otherwise.
+jest.mock("@/lib/recurring/origin", () => ({ getRecurringOrigin: jest.fn().mockResolvedValue(null) }));
+
 jest.mock("@/db", () => ({
   db: {
     select: jest.fn(() => ({
@@ -152,8 +156,14 @@ const mockFindDeducted = jest.fn();
 jest.mock("@/lib/invoices/advance-store", () => ({
   findDeductedAdvanceIds: (...args: unknown[]) => mockFindDeducted(...args),
 }));
+// Partner auto-save is covered in lib/clients/auto-save.test.ts; here only the
+// post-commit hook wiring in upsertInvoice is asserted.
+jest.mock("@/lib/clients/auto-save", () => ({
+  autoSavePartnerForInvoice: jest.fn(),
+}));
 
 import { db } from "@/db";
+import { autoSavePartnerForInvoice } from "@/lib/clients/auto-save";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
   buildInvoiceListWhere,
@@ -174,6 +184,7 @@ import {
   upsertInvoice,
 } from "@/lib/invoices/service";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
+import { getRecurringOrigin } from "@/lib/recurring/origin";
 
 const mockDb = db as unknown as {
   select: jest.Mock;
@@ -599,6 +610,69 @@ describe("markInvoicePaid", () => {
   });
 });
 
+describe("issuing a recurring-origin draft (owner-gated issue rules)", () => {
+  const mockOrigin = getRecurringOrigin as jest.Mock;
+  const queueDraft = (over: Record<string, unknown> = {}) => {
+    const row = dbInvoiceRow({ id: "inv-r", status: "draft", invoiceNumber: "", documentType: "invoice", fulfillmentDate: null, ...over });
+    mockSelectQueue = [
+      [row], [dbLineItemRow({ invoiceId: "inv-r" })], // finalizeInvoice
+      [row], [dbLineItemRow({ invoiceId: "inv-r" })], // upsertInvoice existing
+      [dbInvoiceRow({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001" })],
+      [dbLineItemRow({ invoiceId: "inv-r" })],
+    ];
+  };
+  afterEach(() => mockOrigin.mockResolvedValue(null));
+
+  it("refuses without a teljesítés date: no number allocated, nothing written", async () => {
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: "t1" });
+    queueDraft();
+    const result = await finalizeInvoice("user-1", "inv-r");
+    expect(result).toEqual({ ok: false, reason: "fulfillment_date_required" });
+    expect(mockOrigin).toHaveBeenCalledWith("user-1", "inv-r");
+    expect(mockDb.insert).not.toHaveBeenCalled();
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("with a date it issues, resetting the stale issue date to today and moving the due date by the same days", async () => {
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: null });
+    mockSequenceQueue = [1];
+    queueDraft({ fulfillmentDate: "2026-06-03", issueDate: "2026-06-01", dueDate: "2026-06-09" });
+    const result = await finalizeInvoice("user-1", "inv-r");
+    expect(result.ok).toBe(true);
+    const set = mockDb.update.mock.results[0].value.set.mock.calls[0][0] as Record<string, string>;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Budapest" }).format(new Date());
+    expect(set.issueDate).toBe(today);
+    expect(set.fulfillmentDate).toBe("2026-06-03");
+    const shift = Math.round((Date.parse(today) - Date.parse("2026-06-01")) / 86_400_000);
+    expect(set.dueDate).toBe(new Date(Date.parse("2026-06-09") + shift * 86_400_000).toISOString().slice(0, 10));
+  });
+
+  it("an ordinary draft keeps the old behaviour: no origin, no fulfilment requirement", async () => {
+    mockOrigin.mockResolvedValue(null);
+    mockSequenceQueue = [1];
+    queueDraft();
+    expect((await finalizeInvoice("user-1", "inv-r")).ok).toBe(true);
+  });
+
+  it("saving an already-issued invoice that has a run row skips the rules (issued to issued)", async () => {
+    mockOrigin.mockClear();
+    mockOrigin.mockResolvedValue({ periodDate: "2026-06-01", templateId: "t1" });
+    const issuedRow = dbInvoiceRow({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001", fulfillmentDate: null });
+    mockSelectQueue = [[issuedRow], [dbLineItemRow({ invoiceId: "inv-r" })], [issuedRow], [dbLineItemRow({ invoiceId: "inv-r" })]];
+    await expect(
+      upsertInvoice("user-1", makeInvoice({ id: "inv-r", status: "unpaid", invoiceNumber: "INV-2026-00001", fulfillmentDate: undefined }))
+    ).resolves.not.toThrow();
+    expect(mockOrigin).not.toHaveBeenCalled();
+  });
+
+  it("only looks the origin up when a draft actually leaves draft", async () => {
+    mockOrigin.mockClear();
+    mockSelectQueue = [[dbInvoiceRow({ id: "inv-r", status: "draft", invoiceNumber: "" })], [dbLineItemRow({ invoiceId: "inv-r" })], [dbInvoiceRow({ id: "inv-r", status: "draft" })], [dbLineItemRow({ invoiceId: "inv-r" })]];
+    await upsertInvoice("user-1", makeInvoice({ id: "inv-r", status: "draft", invoiceNumber: "" }));
+    expect(mockOrigin).not.toHaveBeenCalled();
+  });
+});
+
 describe("finalizeInvoice", () => {
   it("returns not_found for a missing/foreign invoice", async () => {
     mockSelectQueue = [[]];
@@ -723,6 +797,35 @@ describe("finalizeInvoice", () => {
     });
     expect(mockDb.insert).not.toHaveBeenCalled();
     expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to finalize reverse charge for a buyer without a Hungarian tax number (never allocates a number)", async () => {
+    mockSelectQueue = [
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice", clientTaxNumber: null })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "FAD", vatRate: 0 })],
+      [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice", clientTaxNumber: null })],
+      [dbLineItemRow({ invoiceId: "inv-1", vatCategory: "FAD", vatRate: 0 })],
+    ];
+    const result = await finalizeInvoice("user-1", "inv-1");
+    expect(result).toEqual({ ok: false, reason: "vat_choice_not_allowed", problem: "reverseChargeNeedsTaxNumber", lineIndex: 0 });
+    expect(mockDb.insert).not.toHaveBeenCalled();
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to finalize AAM from a VAT-registered seller and TAM without a legal reference", async () => {
+    for (const [line, problem] of [
+      [{ vatCategory: "AAM", vatRate: 0 }, "aamNotExempt"],
+      [{ vatCategory: "TAM", vatRate: 0, vatExemptionReason: null }, "tamNeedsActivity"],
+    ] as const) {
+      mockSelectQueue = [
+        [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice" })],
+        [dbLineItemRow({ invoiceId: "inv-1", ...line })],
+        [dbInvoiceRow({ id: "inv-1", status: "draft", invoiceNumber: "", documentType: "invoice" })],
+        [dbLineItemRow({ invoiceId: "inv-1", ...line })],
+      ];
+      const result = await finalizeInvoice("user-1", "inv-1");
+      expect(result).toMatchObject({ ok: false, reason: "vat_choice_not_allowed", problem });
+    }
   });
 
   it("finalizes a proforma with no buyer address at all — a díjbekérő isn't an accounting document", async () => {
@@ -1100,5 +1203,56 @@ describe("upsertInvoice — végszámla advance deductions", () => {
     const copy = duplicateInvoice(finalDraft());
     expect(copy.lineItems).toHaveLength(1);
     expect(copy.lineItems.some((l) => l.advanceDeduction)).toBe(false);
+    });
+  });
+
+describe("upsertInvoice — partner auto-save hook", () => {
+  const mockAutoSave = autoSavePartnerForInvoice as jest.MockedFunction<typeof autoSavePartnerForInvoice>;
+
+  function queueFinalize() {
+    mockSequenceQueue = [3];
+    mockSelectQueue = [
+      [], // getInvoiceById before: not found
+      [
+        dbInvoiceRow({ id: "inv-9", status: "unpaid", invoiceNumber: "INV-2026-00003", documentType: "invoice", clientId: null }),
+      ],
+      [dbLineItemRow({ invoiceId: "inv-9" })],
+    ];
+  }
+
+  beforeEach(() => {
+    mockAutoSave.mockReset();
+  });
+
+  it("runs after issuance, attaches the transient result and the linked clientId", async () => {
+    queueFinalize();
+    mockAutoSave.mockResolvedValue({ action: "created", clientId: "c-77", changed: [] });
+    const saved = await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "unpaid", invoiceNumber: "" }));
+    expect(mockAutoSave).toHaveBeenCalledTimes(1);
+    expect(mockAutoSave.mock.calls[0][0]).toBe("user-1");
+    expect(saved.invoiceNumber).toBe("INV-2026-00003");
+    expect(saved.partnerAutoSave).toEqual({ action: "created", clientId: "c-77", changed: [] });
+    expect(saved.clientId).toBe("c-77");
+  });
+
+  it("never fails the invoice when auto-save throws; error is logged", async () => {
+    queueFinalize();
+    mockAutoSave.mockRejectedValue(new Error("db down"));
+    const spy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const saved = await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "unpaid", invoiceNumber: "" }));
+    expect(saved.invoiceNumber).toBe("INV-2026-00003");
+    expect(saved.partnerAutoSave).toBeUndefined();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it("does not run for a draft save", async () => {
+    mockSelectQueue = [
+      [],
+      [dbInvoiceRow({ id: "inv-9", status: "draft", invoiceNumber: "" })],
+      [dbLineItemRow({ invoiceId: "inv-9" })],
+    ];
+    await upsertInvoice("user-1", makeInvoice({ id: "inv-9", status: "draft", invoiceNumber: "" }));
+    expect(mockAutoSave).not.toHaveBeenCalled();
   });
 });

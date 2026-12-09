@@ -12,6 +12,8 @@ describe("sitemap and robots", () => {
       expect.arrayContaining([
         "/",
         "/blog",
+        "/developers",
+        "/arak",
         "/aszf",
         "/adatkezeles",
         "/cookie-tajekoztato",

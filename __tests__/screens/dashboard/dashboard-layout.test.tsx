@@ -1,7 +1,7 @@
 // __tests__/screens/dashboard/dashboard-layout.test.tsx
-// Főoldal top row (owner feedback 2026-11-06): from a 1100px CONTAINER the
-// row is Kintlévőség | received + VAT | Következő lépések; narrower it stays
-// as before (hero, stat cards, then the next-steps section on its own row).
+// Főoldal layout (owner feedback 2026-12-08: "lots of empty space, unclear what to do"):
+// from a 1100px CONTAINER one KPI row (Kintlévőség | received | VAT), then recent invoices
+// beside a side column with next steps; quick-action tiles under the assistant card.
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 
@@ -90,9 +90,9 @@ jest.mock("@/hooks/useDashboardSummary", () => ({
 
 jest.mock("@/components/dashboard/M2mDemoCard", () => ({ M2mDemoCard: () => null }));
 jest.mock("@/components/dashboard/NextActionsCard", () => ({
-  NextActionsCard: () => {
+  NextActionsCard: (props: { showTitle?: boolean }) => {
     const { View } = require("react-native");
-    return <View testID="dashboard-next-steps" />;
+    return <View testID="dashboard-next-steps" showTitle={props.showTitle ?? true} />;
   },
 }));
 jest.mock("@/components/dashboard/RecentInvoices", () => ({ RecentInvoices: () => null }));
@@ -151,38 +151,48 @@ function ids(renderer: TestRenderer.ReactTestRenderer, within: string) {
   return root ? root.findAll((n) => typeof n.props.testID === "string").map((n) => n.props.testID as string) : [];
 }
 
-describe("Főoldal top row layout", () => {
-  it("container >= 1100: next steps is the third column of the top row", () => {
-    const renderer = render();
-    measure(renderer, 1110);
-    const grid = ids(renderer, "dashboard-grid");
-    expect(grid).toContain("dashboard-col-outstanding");
-    expect(grid).toContain("dashboard-stat-received");
-    expect(grid).toContain("dashboard-stat-vat");
-    expect(grid).toContain("dashboard-col-next-steps");
-    expect(grid).toContain("dashboard-next-steps");
-  });
-
-  it("container >= 1100: columns are top-aligned, not stretched to the tallest", () => {
+describe("Főoldal layout (redesign 2026-12-08)", () => {
+  it("container >= 1100: one KPI row (Kintlévőség, received, VAT) stretched to the same height", () => {
     const renderer = render();
     measure(renderer, 1110);
     const grid = renderer.root.findAll((n) => n.props.testID === "dashboard-grid")[0];
-    expect(grid.props.className).toContain("items-start");
-    expect(grid.props.className).not.toContain("items-stretch");
+    expect(grid.props.className).toContain("items-stretch");
+    const kids = ids(renderer, "dashboard-grid");
+    expect(kids).toContain("dashboard-col-outstanding");
+    expect(kids).toContain("dashboard-stat-received");
+    expect(kids).toContain("dashboard-stat-vat");
+    expect(kids).not.toContain("dashboard-next-steps");
   });
 
-  it("container < 1100: next steps stays outside the top grid, as before", () => {
+  it("container >= 1100: recent invoices and next steps sit side by side below, next steps with its title", () => {
+    const renderer = render();
+    measure(renderer, 1110);
+    const lower = ids(renderer, "dashboard-lower");
+    expect(lower).toContain("dashboard-col-recent");
+    expect(lower).toContain("dashboard-col-side");
+    expect(lower).toContain("dashboard-next-steps");
+    const section = renderer.root.findAll((n) => n.props.testID === "dashboard-next-steps")[0];
+    expect(section.props.showTitle).toBe(true);
+  });
+
+  it("container < 1100: hero, stats, then next steps and recent stacked (no side column)", () => {
     const renderer = render();
     measure(renderer, 1099);
-    const grid = ids(renderer, "dashboard-grid");
-    expect(grid).toContain("dashboard-stat-received");
-    expect(grid).not.toContain("dashboard-col-next-steps");
-    expect(grid).not.toContain("dashboard-next-steps");
+    expect(ids(renderer, "dashboard-grid")).not.toContain("dashboard-next-steps");
+    expect(renderer.root.findAll((n) => n.props.testID === "dashboard-col-side")).toHaveLength(0);
     expect(renderer.root.findAll((n) => n.props.testID === "dashboard-next-steps")).not.toHaveLength(0);
+  });
+
+  it("shows the quick actions and opens their route", () => {
+    const renderer = render();
+    const tile = renderer.root.findAll((n) => n.props.testID === "dashboard-quick-newInvoice" && typeof n.props.onPress === "function")[0];
+    expect(tile).toBeTruthy();
+    act(() => tile.props.onPress());
+    expect(mockPush).toHaveBeenCalledWith("/invoices/new");
   });
 
   it("not yet measured: renders the narrow layout", () => {
     const renderer = render();
-    expect(ids(renderer, "dashboard-grid")).not.toContain("dashboard-col-next-steps");
+    expect(renderer.root.findAll((n) => n.props.testID === "dashboard-col-side")).toHaveLength(0);
   });
 });

@@ -10,6 +10,7 @@ import {
 import { lineItemEffectiveVatRate } from "@/lib/invoices/calculations";
 import { parseExchangeRateInput, requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import type { InvoiceCurrency, InvoiceLineItem, InvoiceStatus } from "@/lib/invoices/types";
+import { vatChoiceProblem, type VatChoiceContext, type VatChoiceProblem } from "@/lib/invoices/vat-choices";
 
 export type ComposerStepId = "partner" | "items" | "review";
 
@@ -151,6 +152,29 @@ export function validateLineItemsStep(lineItems: InvoiceLineItem[]): StepValidat
     errorKey: "invoices.errors.lineItemRequired",
     focusField: "lineItem-0-description",
   };
+}
+
+const VAT_PROBLEM_KEYS: Record<VatChoiceProblem, string> = {
+  aamNotExempt: "invoices.errors.vatAamNotExempt",
+  reverseChargeNeedsTaxNumber: "invoices.errors.vatReverseChargeNeedsTaxNumber",
+  tamNeedsActivity: "invoices.errors.vatTamNeedsActivity",
+};
+
+/**
+ * [NEEDS SIGN-OFF: tax] Finalize-time check that each line's VAT treatment fits
+ * the seller and the buyer (lib/invoices/vat-choices.ts): no AAM from a
+ * VAT-registered seller, no fordított adózás to a buyer without a tax number,
+ * no TAM without its legal reference. Lines without a description are not
+ * saved, so they are skipped. A draft is never blocked by this.
+ */
+export function validateLineItemsVat(lineItems: InvoiceLineItem[], ctx: VatChoiceContext): StepValidationResult {
+  for (let i = 0; i < lineItems.length; i++) {
+    const item = lineItems[i];
+    if (!item.description.trim()) continue;
+    const problem = vatChoiceProblem(item, ctx);
+    if (problem) return { valid: false, errorKey: VAT_PROBLEM_KEYS[problem], focusField: `lineItem-${i}-vat` };
+  }
+  return { valid: true };
 }
 
 /**

@@ -7,6 +7,7 @@
 // The result is always rendered as an unnumbered draft: the number prints
 // as the "Piszkozat" placeholder and the status chip as PISZKOZAT, so a
 // preview can never pass for a finalized document.
+import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import type {
   AdvanceDeduction,
@@ -56,6 +57,12 @@ function dateText(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw : new Date().toISOString().slice(0, 10);
 }
 
+/** An optional ISO date: invalid input is dropped, never replaced by today. */
+function optionalDate(value: unknown): string | undefined {
+  const raw = text(value, 40);
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw : undefined;
+}
+
 function parseLineItem(value: unknown, index: number): InvoiceLineItem {
   const item = isRecord(value) ? value : {};
   const vatCategory = oneOf(item.vatCategory, VAT_CATEGORIES, "normal");
@@ -69,6 +76,7 @@ function parseLineItem(value: unknown, index: number): InvoiceLineItem {
     vatExemptionReason: optionalText(item.vatExemptionReason, 500),
     unit: optionalText(item.unit, 32),
     advanceDeduction: parseAdvanceDeduction(item.advanceDeduction),
+    comment: optionalText(item.comment, 500),
   };
 }
 
@@ -117,6 +125,7 @@ export function parseDraftPreviewInvoice(body: unknown): Parsed {
       clientCountry: optionalText(raw.clientCountry, 80),
       clientEuVatNumber: optionalText(raw.clientEuVatNumber, 32),
       issueDate: dateText(raw.issueDate),
+      fulfillmentDate: optionalDate(raw.fulfillmentDate),
       dueDate: dateText(raw.dueDate),
       status: "draft",
       currency,
@@ -124,6 +133,11 @@ export function parseDraftPreviewInvoice(body: unknown): Parsed {
       lineItems: raw.lineItems.map(parseLineItem),
       notes: optionalText(raw.notes, 10_000),
       paymentMethod,
+      language: isDocumentLanguage(raw.language) ? raw.language : undefined,
+      // The reference line of a storno / helyesbítő (Áfa tv. 170. §) is looked up
+      // from these by buildInvoicePdfContext, under the session user only.
+      modifiesInvoiceId: optionalText(raw.modifiesInvoiceId, 64),
+      originalInvoiceId: optionalText(raw.originalInvoiceId, 64),
       createdAt: now,
       updatedAt: now,
     },

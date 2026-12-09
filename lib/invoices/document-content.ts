@@ -37,9 +37,16 @@ import { hasInvoiceNumber, type PaymentMethod } from "@/lib/invoices/types";
 import { resolveVatExemptionReason } from "@/lib/invoices/vat";
 import { formatDateOnly, formatInvoiceDueDate } from "@/lib/dates/format";
 
-export type LabelledValue = { label: string; value: string };
+export type LabelledValue = {
+  label: string;
+  value: string;
+  /** Stable identity of a meta / payment cell (a composer region id), so nothing matches by printed label. */
+  key?: string;
+};
 
 export type DocumentContentRow = {
+  /** The invoice line item this row prints (composer region `line:<id>`). */
+  id: string;
   description: string;
   /** Per-line remark, printed small under the description. */
   note?: string;
@@ -146,21 +153,27 @@ export function buildDocumentContent(
   // date is never printed under that label), due date, payment method (when
   // set), currency, and the exchange rate on a non-HUF document.
   const metaCells: LabelledValue[] = [
-    { label: labels.issueDate, value: formatDateOnly(invoice.issueDate, intlLocale) },
+    { key: "issueDate", label: labels.issueDate, value: formatDateOnly(invoice.issueDate, intlLocale) },
   ];
   if (invoice.fulfillmentDate) {
-    metaCells.push({ label: labels.fulfillmentDate, value: formatDateOnly(invoice.fulfillmentDate, intlLocale) });
+    metaCells.push({
+      key: "fulfillmentDate",
+      label: labels.fulfillmentDate,
+      value: formatDateOnly(invoice.fulfillmentDate, intlLocale),
+    });
   }
-  metaCells.push({ label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) });
+  metaCells.push({ key: "dueDate", label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) });
   if (invoice.paymentMethod) {
     metaCells.push({
+      key: "paymentMethod",
       label: labels.paymentMethod,
       value: labels.paymentMethods[invoice.paymentMethod as PaymentMethod],
     });
   }
-  metaCells.push({ label: labels.currency, value: invoice.currency });
+  metaCells.push({ key: "currency", label: labels.currency, value: invoice.currency });
   if (rateResolution?.ok) {
     metaCells.push({
+      key: "exchangeRate",
       label: labels.exchangeRate,
       value: labels.exchangeRateValue
         .replace("{{currency}}", invoice.currency)
@@ -194,6 +207,7 @@ export function buildDocumentContent(
       : null;
 
   const rows: DocumentContentRow[] = invoice.lineItems.map((item) => ({
+    id: item.id,
     // A deducting line prints the localized "Előleg levonása – ELO-…" whatever
     // description text was stored with it.
     description: item.advanceDeduction
@@ -260,14 +274,14 @@ export function buildDocumentContent(
   const transferLike = invoice.paymentMethod === undefined || invoice.paymentMethod === "transfer";
   let payment: DocumentContent["payment"] = null;
   if (!isRefund && transferLike) {
-    const dueCell = { label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) };
+    const dueCell = { key: "dueDate", label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) };
     payment = {
       caption: labels.paymentDetails,
       cells:
         template.showBankDetails && company?.bankAccount
           ? [
-              { label: labels.bankAccount, value: company.bankAccount },
-              ...(numbered ? [{ label: labels.paymentReference, value: invoice.invoiceNumber }] : []),
+              { key: "bankAccount", label: labels.bankAccount, value: company.bankAccount },
+              ...(numbered ? [{ key: "paymentReference", label: labels.paymentReference, value: invoice.invoiceNumber }] : []),
               dueCell,
             ]
           : [dueCell],

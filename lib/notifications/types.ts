@@ -6,6 +6,7 @@ export const NOTIFICATION_TYPES = [
   "nav_pending",
   "nav_incoming",
   "payment_reminder",
+  "recurring_draft",
   "system",
 ] as const;
 

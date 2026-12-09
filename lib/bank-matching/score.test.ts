@@ -41,13 +41,54 @@ describe("scoreTransactionAgainstInvoice", () => {
     );
   });
 
-  it("marks amount + exact name + date as exact without remittance", () => {
+  it("never returns exact without an invoice number: amount + name + date is high", () => {
     const candidate = scoreTransactionAgainstInvoice(
       { ...baseTx, remittanceInfo: undefined },
       invoice,
     );
-    expect(candidate?.confidence).toBe("exact");
-    expect(candidate?.autoFinalize).toBe(true);
+    expect(candidate?.confidence).toBe("high");
+    expect(candidate?.autoFinalize).toBe(false);
+  });
+
+  it("matches the invoice number on boundaries, not as a raw substring", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0014" };
+    const hit = (remittance: string) =>
+      scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: remittance }, inv)?.reasons.includes(
+        "invoice_number_in_remittance",
+      );
+    expect(hit("INV-2026-00147")).toBe(false);
+    expect(hit("inv 2026/0014 fizetes")).toBe(true);
+    expect(hit("Szamla INV-2026-0014")).toBe(true);
+    expect(hit("INV-2026-0014-1")).toBe(false);
+    expect(hit("1INV-2026-0014")).toBe(false);
+  });
+
+  it("flags a typo'd invoice number as similar: more evidence, never exact or auto", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0147" };
+    const typo = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "INV-2026-0174" }, inv);
+    const none = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "havi dij" }, inv);
+    expect(typo?.reasons).toContain("invoice_number_similar");
+    expect(typo?.reasons).not.toContain("invoice_number_in_remittance");
+    expect(typo?.confidence).not.toBe("exact");
+    expect(typo?.autoFinalize).toBe(false);
+    expect(typo!.score).toBeGreaterThan(none!.score);
+  });
+
+  it("findMatchCandidates only counts a typo when exactly one open invoice is a near miss", () => {
+    const a = { ...invoice, id: "a", invoiceNumber: "INV-2026-0147" };
+    const b = { ...invoice, id: "b", invoiceNumber: "INV-2026-0149" };
+    const one = findMatchCandidates([{ ...baseTx, remittanceInfo: "INV-2026-0174" }], [a, b]);
+    expect(one.find((c) => c.invoiceId === "a")?.reasons).toContain("invoice_number_similar");
+    expect(one.find((c) => c.invoiceId === "b")?.reasons).not.toContain("invoice_number_similar");
+    const two = findMatchCandidates([{ ...baseTx, remittanceInfo: "INV-2026-0148" }], [a, b]);
+    expect(two.every((c) => !c.reasons.includes("invoice_number_similar"))).toBe(true);
+  });
+
+  it("does not add the similar reason when the exact number is present", () => {
+    const inv = { ...invoice, invoiceNumber: "INV-2026-0147" };
+    const exact = scoreTransactionAgainstInvoice({ ...baseTx, remittanceInfo: "INV-2026-0147" }, inv);
+    expect(exact?.reasons).toContain("invoice_number_in_remittance");
+    expect(exact?.reasons).not.toContain("invoice_number_similar");
   });
 
   it("keeps amount-only matches in review (not auto-finalize)", () => {
