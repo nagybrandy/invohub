@@ -1,9 +1,10 @@
 // lib/nav/lookup-credentials.ts
 // The platform's own NAV technical user (DigitalConto Kft.), used ONLY for the
 // read-only queryTaxpayer call behind partner lookup when the signed-in
-// company has no usable NAV credentials of its own. Configured once by the
+// company has no usable NAV credentials of its own, and by the daily C1
+// company-directory sweep (lib/company/backfill.ts), also queryTaxpayer only. Configured once by the
 // owner in the server environment — never stored in the database, never
-// committed. Only the lookup path (lib/company/lookup.ts) ever asks for it, so
+// committed. Only those two read-only paths ask for it, so
 // it is never used to report or modify invoices.
 import type { NavRealCredentials } from "@/lib/nav/resolve-credentials";
 

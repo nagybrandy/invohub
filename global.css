@@ -394,7 +394,7 @@
 
   /* tokens.md §3: base 14px/1.45 Stack Sans Text, antialiased. */
   body {
-    font-family: "Stack Sans Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: "Stack Sans Text", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
     font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
