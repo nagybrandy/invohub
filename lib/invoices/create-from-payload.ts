@@ -1,5 +1,6 @@
 // lib/invoices/create-from-payload.ts
 // Validates and builds an Invoice from API / external payloads.
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { validateEmailRecipientsInput } from "@/lib/email/recipients";
@@ -9,7 +10,7 @@ import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { isPaymentMethod, PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { VAT_CATEGORIES, VAT_RATES } from "@/lib/invoices/vat";
-import { BuyerAddressMissingError, InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { BuyerAddressMissingError, FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
 import { hasBuyerAddress, requiresCompleteBuyerAddress } from "@/lib/invoices/types";
 import type {
   Invoice,
@@ -69,6 +70,12 @@ export type ExternalInvoiceInput = {
   clientAddress?: string;
   clientCountry?: string;
   clientEuVatNumber?: string;
+  /**
+   * The saved partner this buyer snapshot comes from (the editor links it the same
+   * way; NAV reads the party type through it). On update: undefined keeps the
+   * existing link, null clears it.
+   */
+  clientId?: string | null;
   issueDate?: string;
   dueDate?: string;
   /** Teljesítés dátuma — ISO YYYY-MM-DD; a parseable ISO datetime is sliced to its date part. */
@@ -181,7 +188,9 @@ export function mapLineItems(
 
 export async function createInvoiceFromPayload(
   userId: string,
-  body: ExternalInvoiceInput
+  body: ExternalInvoiceInput,
+  /** A caller-planned id (assistant form idempotency): a retry with the same id upserts the same row. */
+  options: { id?: string } = {}
 ): Promise<Invoice> {
   const validationError = validateExternalInvoiceInput(body);
   if (validationError) {
@@ -201,7 +210,7 @@ export async function createInvoiceFromPayload(
     ? await autofillMissingExchangeRate({ currency, exchangeRate: body.exchangeRate, issueDate, fulfillmentDate })
     : undefined;
   const invoice: Invoice = {
-    id: createId(),
+    id: options.id ?? createId(),
     // Left blank on drafts — lib/invoices/service.ts assigns a number atomically at finalize time.
     invoiceNumber: body.invoiceNumber?.trim() ?? "",
     documentType: body.documentType ?? "invoice",
@@ -212,6 +221,7 @@ export async function createInvoiceFromPayload(
     clientAddress: body.clientAddress?.trim(),
     clientCountry: body.clientCountry?.trim(),
     clientEuVatNumber: body.clientEuVatNumber?.trim(),
+    clientId: body.clientId ?? undefined,
     issueDate,
     dueDate: body.dueDate ?? body.issueDate ?? now.slice(0, 10),
     fulfillmentDate,
@@ -241,7 +251,10 @@ export type UpdateDraftInvoiceResult =
   | { ok: false; reason: "not_draft" }
   | { ok: false; reason: "validation"; message: string }
   | { ok: false; reason: "buyer_address_missing" }
-  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] };
+  | { ok: false; reason: "fulfillment_date_required" }
+  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number }
+  | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
+  | { ok: false; reason: "plan_limit_reached"; limit: number };
 
 /**
  * PATCH /api/v1/invoices/:id — a DRAFT-only, full-body update. Reuses
@@ -276,6 +289,7 @@ export async function updateDraftInvoiceFromPayload(
     clientAddress: body.clientAddress?.trim() ?? existing.clientAddress,
     clientCountry: body.clientCountry?.trim() ?? existing.clientCountry,
     clientEuVatNumber: body.clientEuVatNumber?.trim() ?? existing.clientEuVatNumber,
+    clientId: body.clientId === undefined ? existing.clientId : (body.clientId ?? undefined),
     issueDate: body.issueDate ?? existing.issueDate,
     dueDate: body.dueDate ?? body.issueDate ?? existing.dueDate,
     status: body.status ?? existing.status,
@@ -299,12 +313,21 @@ export async function updateDraftInvoiceFromPayload(
     const saved = await upsertInvoice(userId, updated);
     return { ok: true, invoice: saved };
   } catch (error) {
+    if (error instanceof PlanLimitReachedError) {
+      return { ok: false, reason: "plan_limit_reached", limit: error.limit };
+    }
     if (error instanceof CompanyProfileIncompleteError) {
       return {
         ok: false,
         reason: "company_profile_incomplete",
         missingFields: error.missingFields,
       };
+    }
+    if (error instanceof FulfillmentDateRequiredError) {
+      return { ok: false, reason: "fulfillment_date_required" };
+    }
+    if (error instanceof VatChoiceNotAllowedError) {
+      return { ok: false, reason: "vat_choice_not_allowed", problem: error.problem, lineIndex: error.lineIndex };
     }
     // A concurrent request finalized this draft first — the numbering
     // transaction rolled back without taking a number.

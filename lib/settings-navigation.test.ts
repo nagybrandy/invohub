@@ -12,7 +12,7 @@ const t = (key: string) =>
   key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], hu) as string;
 
 describe("SETTINGS_NAV_ITEMS", () => {
-  it("lists the ten pages in design order with API kulcsok last, after the divider", () => {
+  it("lists the eleven pages in design order with API kulcsok last, after the divider", () => {
     expect(SETTINGS_NAV_ITEMS.map((item) => item.key)).toEqual([
       "company",
       "billing",
@@ -21,8 +21,10 @@ describe("SETTINGS_NAV_ITEMS", () => {
       "reminders",
       "nav",
       "access",
+      "subscription",
       "appearance",
       "webshop",
+      "data",
       "apiKeys",
     ]);
     expect(SETTINGS_NAV_ITEMS.filter((item) => item.group === "after").map((item) => item.key)).toEqual(["apiKeys"]);
@@ -49,6 +51,7 @@ describe("settingsNavKeyForPath", () => {
   it("maps pages to their nav row", () => {
     expect(settingsNavKeyForPath("/settings/company")).toBe("company");
     expect(settingsNavKeyForPath("/settings/api-keys")).toBe("apiKeys");
+    expect(settingsNavKeyForPath("/settings/data")).toBe("data");
     expect(settingsNavKeyForPath("/settings/nav/")).toBe("nav");
   });
 

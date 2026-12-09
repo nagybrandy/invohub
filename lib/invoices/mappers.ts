@@ -44,6 +44,16 @@ export function mapLineItemFromDb(row: LineItemRow): InvoiceLineItem {
     vatExemptionReason: row.vatExemptionReason ?? undefined,
     unit: row.unit ?? undefined,
     comment: row.comment ?? undefined,
+    ...(row.advanceInvoiceId
+      ? {
+          advanceDeduction: {
+            advanceInvoiceId: row.advanceInvoiceId,
+            advanceInvoiceNumber: row.advanceInvoiceNumber ?? "",
+            advancePaymentDate: row.advancePaymentDate ?? "",
+            advanceExchangeRate: toOptionalNumber(row.advanceExchangeRate) ?? 1,
+          },
+        }
+      : {}),
   };
 }
 
@@ -102,6 +112,11 @@ export function mapLineItemToDb(
     vatExemptionReason: item.vatExemptionReason ?? null,
     unit: item.unit ?? null,
     comment: item.comment?.trim() || null,
+    advanceInvoiceId: item.advanceDeduction?.advanceInvoiceId ?? null,
+    advanceInvoiceNumber: item.advanceDeduction?.advanceInvoiceNumber ?? null,
+    advancePaymentDate: item.advanceDeduction?.advancePaymentDate ?? null,
+    advanceExchangeRate:
+      item.advanceDeduction != null ? String(item.advanceDeduction.advanceExchangeRate) : null,
     sortOrder,
   };
 }

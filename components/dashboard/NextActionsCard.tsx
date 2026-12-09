@@ -9,7 +9,7 @@
 // NO reminder button here: both would be new send entry points (SPEC §11).
 // Count badge next to the title = number of cards.
 import * as React from "react";
-import { AlertTriangle, Check, Clock, FileText } from "lucide-react-native";
+import { AlertTriangle, Check, Clock, FileText, Landmark } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
@@ -46,11 +46,21 @@ export type NextActionsCardProps = {
   overdueCount: number;
   overdueTotal: number;
   draftCount: number;
+  /** Bank transfers waiting for approval; the card is hidden at 0. */
+  bankReviewCount?: number;
   loading?: boolean;
   /** Opens the filtered invoice list. */
   onSelect: (target: NextActionTarget) => void;
   /** Opens one invoice. */
   onOpenInvoice: (id: string) => void;
+  /** Opens the bank review queue. */
+  onOpenBank?: () => void;
+  /**
+   * Show the "Következő lépések" title row (default). The Főoldal's
+   * three-column top row turns it off so this card starts level with the
+   * Kintlévőség and stat cards; the page header already states the to-do count.
+   */
+  showTitle?: boolean;
 };
 
 export function NextActionsCard({
@@ -58,13 +68,16 @@ export function NextActionsCard({
   overdueCount,
   overdueTotal,
   draftCount,
+  bankReviewCount = 0,
   loading = false,
   onSelect,
   onOpenInvoice,
+  onOpenBank,
+  showTitle = true,
 }: NextActionsCardProps) {
   const { t } = useTranslation();
   const { width, onLayout } = useMeasuredWidth();
-  const summary = computeTodoSummary({ navFailedCount, overdueCount, draftCount });
+  const summary = computeTodoSummary({ navFailedCount, overdueCount, draftCount, bankReviewCount });
   const columns = cardColumns(width);
   const cardWidth = width > 0 ? Math.floor((width - CARD_GAP * (columns - 1)) / columns) : undefined;
 
@@ -74,6 +87,9 @@ export function NextActionsCard({
       cards.push(
         <NavFailedCard key="nav" count={navFailedCount} onSelect={onSelect} onOpenInvoice={onOpenInvoice} />,
       );
+    }
+    if (bankReviewCount > 0) {
+      cards.push(<BankCard key="bank" count={bankReviewCount} onOpen={() => onOpenBank?.()} />);
     }
     if (overdueCount > 0) {
       cards.push(
@@ -92,8 +108,13 @@ export function NextActionsCard({
   }
 
   return (
-    <VStack space="md" testID="dashboard-next-steps">
-      <HStack className="items-center gap-2">
+    <VStack
+      space="md"
+      testID="dashboard-next-steps"
+      accessibilityLabel={showTitle ? undefined : t("dashboard.nextActions.title")}
+    >
+      {showTitle ? (
+      <HStack className="items-center gap-2" testID="dashboard-next-steps-title">
         <Heading className={type.sectionTitle}>{t("dashboard.nextActions.title")}</Heading>
         {!loading && summary.total > 0 ? (
           <Box
@@ -105,6 +126,7 @@ export function NextActionsCard({
           </Box>
         ) : null}
       </HStack>
+      ) : null}
 
       <Box onLayout={onLayout} className="w-full">
         {loading ? (
@@ -285,6 +307,28 @@ function NavFailedCard({
         ))
       )}
     </CardFrame>
+  );
+}
+
+// ---- Bank review ---------------------------------------------------------
+
+function BankCard({ count, onOpen }: { count: number; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const icons = useIconColors();
+  return (
+    <CardFrame
+      testID="next-step-bank"
+      icon={Landmark}
+      circleClass="bg-warn-wash"
+      iconColor={icons.warn}
+      label={t("home.nextSteps.bank.label")}
+      title={t("home.nextSteps.bank.title", { count })}
+      actions={
+        <Button testID="next-step-bank-open" variant="secondary" className="flex-1" onPress={onOpen}>
+          <ButtonText>{t("home.nextSteps.bank.open")}</ButtonText>
+        </Button>
+      }
+    />
   );
 }
 

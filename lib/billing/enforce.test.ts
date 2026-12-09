@@ -1,0 +1,79 @@
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/billing/store", () => ({ getBillingAccount: jest.fn(), referencedDocumentIssued: jest.fn() }));
+
+import { assertCanIssueDocument, PlanLimitReachedError } from "@/lib/billing/enforce";
+import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
+
+const getAcct = getBillingAccount as jest.Mock;
+const referenced = referencedDocumentIssued as jest.Mock;
+const ORIGINAL = { ...process.env };
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  process.env = { ...ORIGINAL };
+  delete process.env.BILLING_ENFORCEMENT_ENABLED;
+  delete process.env.BILLING_GRANDFATHER_UNTIL;
+});
+afterAll(() => {
+  process.env = ORIGINAL;
+});
+
+const freeAcct = (documentsThisMonth: number) => ({ createdAt: new Date("2026-12-05"), subscription: null, documentsThisMonth });
+const tx = { select: jest.fn() } as never;
+
+describe("assertCanIssueDocument", () => {
+  it("does nothing, and never touches the database, while enforcement is off", async () => {
+    await expect(assertCanIssueDocument("u1", "invoice")).resolves.toBeUndefined();
+    await expect(assertCanIssueDocument("u1", "storno")).resolves.toBeUndefined();
+    expect(getAcct).not.toHaveBeenCalled();
+    expect(referenced).not.toHaveBeenCalled();
+  });
+
+  describe("enforcement on", () => {
+    beforeEach(() => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      process.env.BILLING_GRANDFATHER_UNTIL = "2026-12-01";
+    });
+
+    it("throws PlanLimitReachedError (402, planLimitReached) over the free limit", async () => {
+      getAcct.mockResolvedValue(freeAcct(15));
+      const err = await assertCanIssueDocument("u1", "invoice").catch((e) => e);
+      expect(err).toBeInstanceOf(PlanLimitReachedError);
+      expect(err).toMatchObject({ code: "planLimitReached", status: 402, limit: 15 });
+    });
+
+    it("counts and checks on the caller's transaction handle", async () => {
+      getAcct.mockResolvedValue(freeAcct(3));
+      await assertCanIssueDocument("u1", "receipt", { tx });
+      expect(getAcct).toHaveBeenCalledWith("u1", undefined, tx);
+    });
+
+    it("allows a storno that references an issued document, even over the limit, without counting", async () => {
+      referenced.mockResolvedValue(true);
+      getAcct.mockResolvedValue(freeAcct(500));
+      await expect(assertCanIssueDocument("u1", "storno", { tx, referencedDocumentId: "orig-1" })).resolves.toBeUndefined();
+      await expect(assertCanIssueDocument("u1", "modify", { tx, referencedDocumentId: "orig-1" })).resolves.toBeUndefined();
+      expect(referenced).toHaveBeenCalledWith("u1", "orig-1", tx);
+      expect(getAcct).not.toHaveBeenCalled();
+    });
+
+    it("treats a storno/helyesbítő WITHOUT a valid issued reference as a normal document (blocked over the limit)", async () => {
+      getAcct.mockResolvedValue(freeAcct(15));
+      // no reference at all
+      await expect(assertCanIssueDocument("u1", "storno")).rejects.toBeInstanceOf(PlanLimitReachedError);
+      // reference to a draft / foreign / missing document
+      referenced.mockResolvedValue(false);
+      await expect(assertCanIssueDocument("u1", "modify", { referencedDocumentId: "someone-elses" })).rejects.toBeInstanceOf(PlanLimitReachedError);
+    });
+
+    it("an unreferenced storno under the limit is allowed (it is simply counted)", async () => {
+      getAcct.mockResolvedValue(freeAcct(2));
+      await expect(assertCanIssueDocument("u1", "storno")).resolves.toBeUndefined();
+    });
+
+    it("fails open when the account row is missing", async () => {
+      getAcct.mockResolvedValue(null);
+      await expect(assertCanIssueDocument("u1", "invoice")).resolves.toBeUndefined();
+    });
+  });
+});

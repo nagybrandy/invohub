@@ -27,6 +27,11 @@ export const NAV_RESULT_I18N_KEY: Record<string, string> = {
   noSubmission: "invoices.nav.noSubmission",
   statusQueryFailed: "invoices.nav.refreshFailed",
 
+  // read-back (app/api/nav/readback)
+  readbackNotDone: "invoices.nav.readbackNotDone",
+  readbackUnsupported: "invoices.nav.readbackUnsupported",
+  readbackFailed: "invoices.nav.readbackFailed",
+
   // M2M + receipts
   productionNotEnabled: "company.navTestSection.productionNotEnabled",
   m2mDemoAvailable: "company.navTestSection.m2mDemoAvailable",

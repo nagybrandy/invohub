@@ -6,6 +6,7 @@ import {
   Layers,
   FileText,
   House,
+  Landmark,
   MoreHorizontal,
   Package,
   Plus,
@@ -54,6 +55,7 @@ export const SIDEBAR_PRIMARY_NAV: AppNavItem[] = [
 
 /** Desktop sidebar — secondary items below the divider (Importálás, Admin). */
 export const SIDEBAR_SECONDARY_NAV: AppNavItem[] = [
+  { href: routes.bankStatement, labelKey: "nav.bank", icon: Landmark },
   { href: routes.emailEditor, labelKey: "nav.emailEditor", icon: MailOpen },
   { href: routes.dataExport, labelKey: "nav.dataExport", icon: Download },
   { href: routes.bulkUpload, labelKey: "nav.bulkUpload", icon: Layers },
@@ -112,6 +114,7 @@ export const MOBILE_TAB_NAV: MobileTabItem[] = [
 export const MOBILE_MORE_NAV: AppNavItem[] = [
   { href: routes.receipts, labelKey: "nav.receipts", icon: Receipt },
   { href: routes.products, labelKey: "nav.products", icon: Package },
+  { href: routes.bankStatement, labelKey: "nav.bank", icon: Landmark },
   { href: routes.emailEditor, labelKey: "nav.emailEditor", icon: MailOpen },
   { href: routes.dataExport, labelKey: "nav.dataExport", icon: Download },
   { href: routes.bulkUpload, labelKey: "nav.bulkUpload", icon: Layers },
@@ -173,6 +176,7 @@ const SETTINGS_SUBPAGES: { path: AppRoute; labelKey: string }[] = [
   { path: routes.settingsWebshop, labelKey: "webshop.settings.title" },
   { path: routes.settingsAppearance, labelKey: "nav.settingsAppearance" },
   { path: routes.settingsNav, labelKey: "nav.settingsNav" },
+  { path: routes.settingsData, labelKey: "nav.settingsData" },
 ];
 
 export function getSettingsBreadcrumbLabelKey(pathname: string): string | undefined {
@@ -257,6 +261,15 @@ export function getBreadcrumb(
   // The webshop review list lives under /invoices/ but is not an invoice record.
   if (path === (routes.invoicesWebshopReview as string)) {
     return [...home, { label: t("nav.invoices"), href: routes.invoices }, { label: options.currentLabel ?? t("webshop.review.title") }];
+  }
+
+  // Számlák › Ismétlődő számlák (a static screen next to /invoices/:id).
+  if (path === "/invoices/recurring") {
+    return [
+      ...home,
+      { label: t("nav.invoices"), href: routes.invoices },
+      { label: options.currentLabel ?? t("nav.breadcrumb.recurring") },
+    ];
   }
 
   for (const section of BREADCRUMB_SECTIONS) {

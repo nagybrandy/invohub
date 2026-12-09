@@ -7,6 +7,7 @@ import { decryptExchangeToken, isValidSoftwareId } from "@/lib/nav/crypto";
 import { NAV_API_BASE_URL, type NavEnvironment } from "@/lib/nav/environment";
 import {
   buildManageInvoiceRequestXml,
+  buildQueryInvoiceDataRequestXml,
   buildQueryTaxpayerRequestXml,
   buildQueryTransactionStatusRequestXml,
   buildTokenExchangeRequestXml,
@@ -16,6 +17,7 @@ import {
 import type { NavRealCredentials } from "@/lib/nav/resolve-credentials";
 import type {
   NavClient,
+  NavInvoiceDataResult,
   NavInvoiceOperationInput,
   NavTaxpayerQueryResult,
   NavTransactionStatusResult,
@@ -62,6 +64,11 @@ function mapInvoiceStatus(raw: string | null): NavTransactionStatusValue {
     default:
       return "PROCESSING";
   }
+}
+
+function parseIncorporation(raw: string | null | undefined): "ORGANIZATION" | "SELF_EMPLOYED" | "TAXABLE_PERSON" | undefined {
+  const value = raw?.trim();
+  return value === "ORGANIZATION" || value === "SELF_EMPLOYED" || value === "TAXABLE_PERSON" ? value : undefined;
 }
 
 export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">): NavClient {
@@ -137,6 +144,25 @@ export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">
       };
     },
 
+    async queryInvoiceData(rawCredentials, invoiceNumber): Promise<NavInvoiceDataResult> {
+      assertSoftwareConfigured();
+      const credentials = requireCredentials(rawCredentials);
+      const requestId = generateNavRequestId();
+      const timestamp = new Date();
+      const xml = buildQueryInvoiceDataRequestXml(credentials, requestId, timestamp, software, invoiceNumber);
+      const { status, text } = await postXml(`${baseUrl}/queryInvoiceData`, xml);
+      if (status >= 400 && !text.includes("INVOICE_NUMBER_NOT_FOUND")) {
+        throw new Error(`NAV queryInvoiceData HTTP ${status}: ${text.slice(0, 300)}`);
+      }
+      if (extractTag(text, "errorCode") === "INVOICE_NUMBER_NOT_FOUND") return { found: false };
+      assertNoResultError(text, "queryInvoiceData");
+      const encoded = extractTag(text, "invoiceData");
+      if (!encoded) {
+        throw new Error("A NAV queryInvoiceData válasz nem tartalmazott invoiceData elemet.");
+      }
+      return { found: true, invoiceDataXml: Buffer.from(encoded, "base64").toString("utf8") };
+    },
+
     async queryTaxpayer(rawCredentials, taxNumber): Promise<NavTaxpayerQueryResult> {
       assertSoftwareConfigured();
       const credentials = requireCredentials(rawCredentials);
@@ -158,12 +184,12 @@ export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">
         valid: true,
         vatCode: (taxDetail && extractTag(taxDetail, "vatCode")) || undefined,
         countyCode: (taxDetail && extractTag(taxDetail, "countyCode")) || undefined,
-        incorporation: extractTag(text, "incorporation") ?? undefined,
         name: extractTag(text, "taxpayerName") ?? undefined,
         city: extractTag(addressBlock, "city") ?? undefined,
         zipCode: extractTag(addressBlock, "postalCode") ?? undefined,
         address: extractTag(addressBlock, "streetName") ?? undefined,
         country: extractTag(addressBlock, "countryCode") ?? "HU",
+        incorporation: parseIncorporation(extractTag(text, "incorporation")),
       };
     },
   };

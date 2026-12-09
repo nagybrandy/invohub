@@ -3,8 +3,8 @@
 import { authenticateApiKey, type ApiKeyRecord } from "@/lib/api-keys/service";
 import { parseApiKeyCredentials } from "@/lib/api-keys/credentials";
 import { keyAllows, type ApiKeyScope } from "@/lib/api-keys/scopes";
-import { checkRateLimit } from "@/lib/api/rate-limit";
 import { recordWebshopAuthFailure } from "@/lib/webshop/auth-failure";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 
 export { parseApiKeyCredentials };
 
@@ -42,7 +42,10 @@ export async function requireApiKey(request: Request): Promise<ApiKeyAuthResult>
 }
 
 export function jsonApiResponse(data: unknown, status = 200) {
-  return Response.json(data, { status });
+  // `partnerAutoSave` is a transient UI hint set by upsertInvoice for session
+  // routes; the public v1 response shape must not change.
+  const body = JSON.stringify(data, (key, value) => (key === "partnerAutoSave" ? undefined : value));
+  return new Response(body, { status, headers: { "Content-Type": "application/json" } });
 }
 
 /** Reasonable default: a single API key can make 120 v1 requests per minute. */
@@ -86,7 +89,7 @@ export async function requireApiKeyForV1(
     };
   }
 
-  const result = checkRateLimit(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);
+  const result = await checkRateLimitShared(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);
   if (!result.allowed) {
     return { ok: false, response: rateLimitedResponse(result.retryAfterSeconds) };
   }

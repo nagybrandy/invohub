@@ -26,7 +26,23 @@ type NavSubmissionRow = {
   submittedAt: string | null;
   checkedAt: string | null;
   createdAt: string;
+  /** queryInvoiceData read-back verdict (lib/nav/readback-run.ts); null = never read back. */
+  readbackStatus?: "match" | "mismatch" | "not_found" | null;
+  /** JSON-stringified NavReadbackDiffEntry[] (mismatch only). */
+  readbackDiff?: string | null;
 };
+
+type ReadbackDiffEntry = { field: string; expected: string; actual: string };
+
+function parseReadbackDiff(raw: string | null | undefined): ReadbackDiffEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((d) => d && typeof d.field === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 function parseMessages(raw: string | null): string[] {
   if (!raw) return [];
@@ -85,6 +101,7 @@ export function NavStatusCard({
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [readingBack, setReadingBack] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   // `t` is captured via ref (not a dependency) so an unstable `t` identity
@@ -157,6 +174,19 @@ export function NavStatusCard({
     [invoiceId, load]
   );
 
+  async function handleReadback() {
+    setReadingBack(true);
+    setError(null);
+    try {
+      await apiFetch("/api/nav/readback", { method: "POST", body: JSON.stringify({ invoiceId }) });
+      await load();
+    } catch (e) {
+      setError(t(navResultI18nKey(e instanceof ApiError ? e.code : undefined, "invoices.nav.readbackFailed")));
+    } finally {
+      setReadingBack(false);
+    }
+  }
+
   // Auto-poll while NAV is still processing (bounded, so a stuck transaction
   // doesn't poll forever — the manual refresh stays available).
   const pollStatus = submission?.transactionId && isInProgressStatus(submission.status) ? submission.status : null;
@@ -174,6 +204,16 @@ export function NavStatusCard({
   const messages = submission ? parseMessages(submission.messages) : [];
   const isDemo = submission?.mode === "demo";
   const failed = submission ? isFailedStatus(submission.status) : false;
+  const canReadback = !!submission && !isDemo && submission.status.toLowerCase() === "done";
+  const readbackDiffText = (submission ? parseReadbackDiff(submission.readbackDiff) : [])
+    .map((d) =>
+      t("invoices.nav.readbackDiffItem", {
+        field: t(`invoices.nav.readbackFields.${d.field}`, { defaultValue: d.field }),
+        expected: d.expected || "-",
+        actual: d.actual || "-",
+      })
+    )
+    .join("; ");
 
   return (
     <Card className="p-4">
@@ -232,6 +272,30 @@ export function NavStatusCard({
                 </Text>
                 <Text size="sm">{submission.transactionId}</Text>
               </HStack>
+            ) : null}
+            {submission.readbackStatus ? (
+              <Text
+                size="xs"
+                className={submission.readbackStatus === "match" ? "text-ok" : "text-err"}
+                testID="nav-status-readback-result"
+              >
+                {submission.readbackStatus === "match"
+                  ? t("invoices.nav.readbackMatch")
+                  : submission.readbackStatus === "mismatch"
+                    ? t("invoices.nav.readbackMismatch", { diff: readbackDiffText })
+                    : t("invoices.nav.readbackNotFound")}
+              </Text>
+            ) : null}
+            {canReadback ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => void handleReadback()}
+                disabled={readingBack}
+                testID="nav-status-readback"
+              >
+                <ButtonText>{readingBack ? t("invoices.nav.readbackRunning") : t("invoices.nav.readbackRun")}</ButtonText>
+              </Button>
             ) : null}
             {submission.errorMessage ? (
               <Text size="xs" className="text-err" testID="nav-status-error-message">

@@ -45,7 +45,8 @@ async function main() {
   let userId;
   try {
     const result = await auth.api.signUpEmail({
-      body: { name, email, password },
+      // Operator-created test account: the operator accepts the ÁSZF on its behalf.
+      body: { name, email, password, termsAcceptedAt: new Date().toISOString() },
     });
     userId = result.user.id;
     console.log(`Created test user ${email} (${userId}).`);

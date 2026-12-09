@@ -62,6 +62,8 @@ export function StatusTabs<K extends string>({
             testID={`${testIDPrefix}${tab.key}`}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
+            // react-native-web does not derive aria-checked from the state.
+            aria-checked={selected}
             accessibilityLabel={tab.label}
             onPress={() => onChange(tab.key)}
             className="web:cursor-pointer"

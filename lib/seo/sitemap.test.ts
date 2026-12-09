@@ -13,6 +13,7 @@ describe("sitemap and robots", () => {
         "/",
         "/blog",
         "/developers",
+        "/arak",
         "/aszf",
         "/adatkezeles",
         "/cookie-tajekoztato",

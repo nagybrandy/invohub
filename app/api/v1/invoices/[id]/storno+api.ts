@@ -31,6 +31,15 @@ export async function POST(
           body: { error: "A proforma cannot be cancelled (storno).", code: "proformaNotStornoable" },
         };
       }
+      if (result.reason === "advance_deducted") {
+        return {
+          status: 409,
+          body: {
+            error: "This advance invoice is deducted by a final invoice; cancel the final invoice first.",
+            code: "advanceDeducted",
+          },
+        };
+      }
       return { status: 400, body: { error: "Invoice is already cancelled." } };
     }
 

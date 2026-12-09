@@ -21,9 +21,12 @@ import { groupVatRows } from "@/components/invoices/composer/composer-logic";
 import { QUICK_PRODUCT_COUNT } from "@/components/invoices/composer/composer-view";
 import {
   COMPOSER_GRID_COLUMNS,
+  denseColumns,
   isCompactWidth,
   lineItemLayoutForWidth,
 } from "@/components/invoices/composer/grid-columns";
+import { summarizeFinalInvoice } from "@/lib/invoices/advance-deduction";
+import type { OpenAdvanceOffer } from "@/lib/invoices/advance-offer";
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { InvoiceCurrency, InvoiceLineItem } from "@/lib/invoices/types";
 import type { UnitPriceMode } from "@/lib/invoices/unit-price";
@@ -38,10 +41,17 @@ export function StepLineItems({
   onAdd,
   onAddFromProduct,
   onRemove,
+  previousItemCount = 0,
+  onLoadPreviousItems,
   isModification = false,
   error,
   focusField,
   onFocusHandled,
+  openAdvances = [],
+  onAddAdvances,
+  dense = false,
+  aam = false,
+  buyerHasTaxNumber = true,
   t,
 }: {
   lineItems: InvoiceLineItem[];
@@ -51,6 +61,9 @@ export function StepLineItems({
   onAdd: () => void;
   onAddFromProduct: (product: Product) => void;
   onRemove: (id: string) => void;
+  /** Lines of the picked partner's last invoice, offered as "Előző tételek betöltése". */
+  previousItemCount?: number;
+  onLoadPreviousItems?: () => void;
   /**
    * Helyesbítő (modify) draft: it starts as reversing line + editable copy
    * per original line (lib/invoices/modification-lines.ts). Shows the hint
@@ -62,13 +75,24 @@ export function StepLineItems({
   /** The composer's focusField; "lineItem-0-description" focuses the first description. */
   focusField?: string | null;
   onFocusHandled?: () => void;
+  /** Végszámla: the partner's open előlegszámlák, offered as "Előleg levonása". */
+  openAdvances?: OpenAdvanceOffer[];
+  onAddAdvances?: (advanceIds: string[]) => void;
+  /** Table view: the lines as a compact table (spec 2026-12-05 §2.5). */
+  dense?: boolean;
+  /** AAM user (company.vatExempt): one Összesen column, no ÁFA picker. Presentation only. */
+  aam?: boolean;
+  /** Buyer has a tax number / EU VAT number: fordított adózás is offered only then. */
+  buyerHasTaxNumber?: boolean;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
   const totals = calculateInvoiceTotals(lineItems);
+  const finalSummary = summarizeFinalInvoice(lineItems);
   const vatRows = groupVatRows(lineItems);
   const [priceMode, setPriceMode] = React.useState<UnitPriceMode>("net");
   const { width, onLayout } = useMeasuredWidth();
-  const layout = lineItemLayoutForWidth(width);
+  const layout = lineItemLayoutForWidth(width, dense);
+  const columns = dense ? denseColumns(aam) : COMPOSER_GRID_COLUMNS;
   const compact = layout === "stacked" && isCompactWidth(width);
   const quickProducts = products.slice(0, QUICK_PRODUCT_COUNT);
   const grossEntry = priceMode === "gross";
@@ -105,11 +129,11 @@ export function StepLineItems({
 
         {layout === "row" ? (
           <Box className="flex-row gap-2 pb-1" testID="line-items-grid-header">
-            {COMPOSER_GRID_COLUMNS.map((col) => (
+            {columns.map((col) => (
               <Box key={col.key} className={col.className}>
                 {col.labelKey ? (
                   <Text
-                    className={`text-xs text-muted-ink ${col.key === "total" ? "text-right" : ""} ${
+                    className={`${dense ? "text-[11px]" : "text-xs"} text-muted-ink ${col.key === "total" || col.key === "net" || col.key === "gross" ? "text-right" : ""} ${
                       col.key === "quantity" || col.key === "unitPrice" ? "pr-1" : ""
                     }`}
                   >
@@ -121,7 +145,7 @@ export function StepLineItems({
           </Box>
         ) : null}
 
-        <Box>
+        <Box testID={dense ? "line-items-table" : undefined}>
           {lineItems.map((item, index) => (
             <LineItemRow
               key={item.id}
@@ -134,6 +158,9 @@ export function StepLineItems({
               canDelete={lineItems.length > 1}
               allowNegativeQuantity={isModification}
               priceMode={priceMode}
+              dense={dense}
+              aam={aam}
+              buyerHasTaxNumber={buyerHasTaxNumber}
               focusDescription={index === 0 && focusField === "lineItem-0-description"}
               onFocusHandled={onFocusHandled}
               onChange={(patch) => onUpdate(item.id, patch)}
@@ -160,6 +187,11 @@ export function StepLineItems({
           <Button variant="secondary" size="sm" onPress={onAdd} testID="composer-add-item">
             <ButtonText>+ {t("composer.addItem")}</ButtonText>
           </Button>
+          {previousItemCount > 0 && onLoadPreviousItems ? (
+            <Button variant="secondary" size="sm" onPress={onLoadPreviousItems} testID="composer-load-previous-items">
+              <ButtonText>{t("invoices.composer.loadPreviousItems")}</ButtonText>
+            </Button>
+          ) : null}
           {quickProducts.length > 0 ? (
             <Box className="max-w-full flex-row flex-wrap items-center gap-2" testID="composer-quick-add">
               <Text className="text-[13px] text-muted-ink">{t("composer.quickAdd")}</Text>
@@ -178,7 +210,53 @@ export function StepLineItems({
           ) : null}
         </Box>
 
+        {openAdvances.length > 0 && onAddAdvances ? (
+          <Box
+            className="mt-3 rounded-control border border-line-strong bg-neutral-wash px-3 py-3"
+            testID="composer-advance-offer"
+          >
+            <Text className="mb-2 text-sm font-semibold text-ink">
+              {t("invoices.finalInvoice.offerTitle", { count: openAdvances.length })}
+            </Text>
+            <Box className="flex-row flex-wrap items-center gap-2">
+              {openAdvances.map((offer) => (
+                <Button
+                  key={offer.id}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => onAddAdvances([offer.id])}
+                  testID={`composer-advance-add-${offer.id}`}
+                >
+                  <ButtonText>{t("invoices.finalInvoice.offerAdd", { number: offer.invoiceNumber })}</ButtonText>
+                </Button>
+              ))}
+              {openAdvances.length > 1 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => onAddAdvances(openAdvances.map((offer) => offer.id))}
+                  testID="composer-advance-add-all"
+                >
+                  <ButtonText>{t("invoices.finalInvoice.offerAddAll")}</ButtonText>
+                </Button>
+              ) : null}
+            </Box>
+          </Box>
+        ) : null}
+
         <ComposerTotals
+          leadRows={
+            finalSummary
+              ? [
+                  { key: "advance-full", label: t("invoices.finalInvoice.fullAmount"), amount: finalSummary.fullGross },
+                  ...finalSummary.deductions.map((d) => ({
+                    key: `advance-${d.advanceInvoiceId}`,
+                    label: t("invoices.finalInvoice.deduction", { number: d.advanceInvoiceNumber }),
+                    amount: d.gross,
+                  })),
+                ]
+              : undefined
+          }
           netLabel={t("invoices.totals.netTotal")}
           net={totals.subtotal}
           vatRows={
@@ -190,7 +268,7 @@ export function StepLineItems({
                 }))
               : [{ key: "empty", label: t("invoices.composer.vatRowEmpty"), amount: 0 }]
           }
-          grossLabel={t("invoices.totals.grossTotal")}
+          grossLabel={t(finalSummary ? "invoices.finalInvoice.payable" : "invoices.totals.grossTotal")}
           gross={totals.totalAmount}
           currency={currency}
         />

@@ -262,6 +262,10 @@ describe("mapLineItemToDb", () => {
       vatExemptionReason: null,
       unit: null,
       comment: null,
+      advanceInvoiceId: null,
+      advanceInvoiceNumber: null,
+      advancePaymentDate: null,
+      advanceExchangeRate: null,
       sortOrder: 0,
     });
   });
@@ -364,5 +368,41 @@ describe("language and line remark", () => {
     expect(mapInvoiceFromDb({ ...base, language: "xx", createdAt: new Date(), updatedAt: new Date(), paidAt: null, paidAmount: null, exchangeRate: null } as never, []).language).toBeUndefined();
     const li = mapLineItemFromDb({ id: "l", invoiceId: "i", description: "d", quantity: "1", unitPrice: "1", vatRate: 27, vatCategory: "normal", vatExemptionReason: null, unit: null, comment: "x", sortOrder: 0, createdAt: new Date(), updatedAt: new Date() } as never);
     expect(li.comment).toBe("x");
+  });
+});
+
+describe("advance deduction columns", () => {
+  const deduction = {
+    advanceInvoiceId: "adv-1",
+    advanceInvoiceNumber: "ELO-2026-00001",
+    advancePaymentDate: "2026-03-05",
+    advanceExchangeRate: 385.5,
+  };
+
+  it("writes the snapshot to the nullable line columns", () => {
+    expect(mapLineItemToDb(makeLineItem({ advanceDeduction: deduction }), "inv", 0)).toMatchObject({
+      advanceInvoiceId: "adv-1",
+      advanceInvoiceNumber: "ELO-2026-00001",
+      advancePaymentDate: "2026-03-05",
+      advanceExchangeRate: "385.5",
+    });
+  });
+
+  it("writes nulls for an ordinary line", () => {
+    expect(mapLineItemToDb(makeLineItem(), "inv", 0)).toMatchObject({
+      advanceInvoiceId: null,
+      advanceInvoiceNumber: null,
+      advancePaymentDate: null,
+      advanceExchangeRate: null,
+    });
+  });
+
+  it("reads the snapshot back, and none for an ordinary or legacy row", () => {
+    const base = { id: "l", invoiceId: "i", description: "d", quantity: "1", unitPrice: "-1", vatRate: 27, vatCategory: "normal", vatExemptionReason: null, unit: null, comment: null, sortOrder: 0, createdAt: now, updatedAt: now };
+    expect(
+      mapLineItemFromDb({ ...base, advanceInvoiceId: "adv-1", advanceInvoiceNumber: "ELO-2026-00001", advancePaymentDate: "2026-03-05", advanceExchangeRate: "385.500000" } as never).advanceDeduction
+    ).toEqual(deduction);
+    expect(mapLineItemFromDb({ ...base, advanceInvoiceId: null, advanceInvoiceNumber: null, advancePaymentDate: null, advanceExchangeRate: null } as never).advanceDeduction).toBeUndefined();
+    expect(mapLineItemFromDb(base as never).advanceDeduction).toBeUndefined();
   });
 });

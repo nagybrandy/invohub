@@ -41,6 +41,7 @@ export function Sheet({
   maxWidth = DIALOG_MAX_WIDTH,
   topOffset,
   hideHeader = false,
+  bare = false,
   testID = "sheet",
 }: SheetProps) {
   const { t } = useTranslation();
@@ -98,10 +99,10 @@ export function Sheet({
   if (!open || typeof document === "undefined") return null;
 
   const panelClass = isSheet
-    ? `fixed inset-x-0 bottom-0 z-[1001] flex max-h-[88vh] flex-col rounded-t-sheet bg-surface px-4 pt-2 shadow-sheet transition-transform duration-[260ms] ease-out ${
+    ? `fixed inset-x-0 bottom-0 z-[1001] flex max-h-[88vh] flex-col rounded-t-sheet bg-surface ${bare ? "h-[88vh]" : "px-4 pt-2"} shadow-sheet transition-transform duration-[260ms] ease-out ${
         entered ? "translate-y-0" : "translate-y-full"
       }`
-    : `fixed left-1/2 top-1/2 z-[1001] flex max-h-[calc(100%-48px)] w-[calc(100%-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface shadow-dialog transition-opacity duration-150 ${
+    : `fixed left-1/2 top-1/2 z-[1001] flex max-h-[calc(100%-48px)] ${bare ? "h-[min(860px,92vh)]" : ""} w-[calc(100%-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface shadow-dialog transition-opacity duration-150 ${
         entered ? "opacity-100" : "opacity-0"
       }`;
 
@@ -156,11 +157,13 @@ export function Sheet({
             </button>
           </div>
         )}
-        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${isSheet ? "" : "px-5 pb-3 pt-1"}`}>
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${bare ? "overflow-hidden" : `overflow-y-auto ${isSheet ? "" : "px-5 pb-3 pt-1"}`}`}
+        >
           {children}
         </div>
         {footer ? (
-          <div className={`shrink-0 ${isSheet ? "pt-2" : "border-t border-line px-5 pb-[18px] pt-3"}`}>{footer}</div>
+          <div className={`shrink-0 ${bare ? "" : isSheet ? "pt-2" : "border-t border-line px-5 pb-[18px] pt-3"}`}>{footer}</div>
         ) : null}
       </div>
     </div>,

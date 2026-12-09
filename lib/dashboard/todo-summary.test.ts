@@ -2,6 +2,11 @@
 import { computeTodoSummary, splitOutstanding } from "@/lib/dashboard/todo-summary";
 
 describe("computeTodoSummary", () => {
+  it("counts the bank-review card as one non-urgent to-do", () => {
+    expect(computeTodoSummary({ bankReviewCount: 4 })).toEqual({ total: 1, urgent: 0, allDone: false });
+    expect(computeTodoSummary({ bankReviewCount: 0 }).allDone).toBe(true);
+  });
+
   it("counts one to-do per next-step card that is present", () => {
     expect(computeTodoSummary({ navFailedCount: 2, overdueCount: 5, draftCount: 3 })).toEqual({
       total: 3,
