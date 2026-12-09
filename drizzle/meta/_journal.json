@@ -211,6 +211,13 @@
       "when": 1796810594602,
       "tag": "0029_webshop",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796811298515,
+      "tag": "0030_analytics-events",
+      "breakpoints": true
     }
   ]
 }
