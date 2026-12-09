@@ -132,12 +132,26 @@ describe("PricingScreen", () => {
     }
   });
 
-  it("sends a signed-in visitor to the dashboard", () => {
+  it("sends a signed-in visitor to the dashboard from the free plan", () => {
+    mockSession = { user: { id: "u1" } };
+    const tree = render();
+    const cta = byId(tree, "pricing-cta-free").find((n) => typeof n.props.onPress === "function")!;
+    act(() => cta.props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/dashboard");
+    mockSession = null;
+  });
+
+  it("sends a signed-in visitor from a paid plan to the Előfizetés screen with the chosen interval", () => {
     mockSession = { user: { id: "u1" } };
     const tree = render();
     const cta = byId(tree, "pricing-cta-pro").find((n) => typeof n.props.onPress === "function")!;
     act(() => cta.props.onPress());
-    expect(mockPush).toHaveBeenLastCalledWith("/dashboard");
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/settings/subscription", params: { interval: "monthly" } });
+    const yearly = byId(tree, "pricing-interval-yearly").find((n) => typeof n.props.onPress === "function")!;
+    act(() => yearly.props.onPress());
+    const alap = byId(tree, "pricing-cta-alap").find((n) => typeof n.props.onPress === "function")!;
+    act(() => alap.props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/settings/subscription", params: { interval: "yearly" } });
     mockSession = null;
   });
 });
