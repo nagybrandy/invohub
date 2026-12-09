@@ -1,6 +1,6 @@
 // lib/i18n/locales/ui-locales-parity.test.ts
-// ar / fa / es / ru are app-UI-only locales (machine-made, pending native
-// review). They must mirror en.ts's key structure, with i18next plural
+// de / fr / ar / fa / es / ru are machine-made locales (pending native
+// review) covering the app UI and the public landing page. They must mirror en.ts's key structure, with i18next plural
 // suffix families respected: en has `_one`/`_other`, Arabic needs
 // zero/one/two/few/many/other, Russian one/few/many/other.
 import en from "@/lib/i18n/locales/en";
@@ -8,6 +8,8 @@ import ar from "@/lib/i18n/locales/ar";
 import fa from "@/lib/i18n/locales/fa";
 import es from "@/lib/i18n/locales/es";
 import ru from "@/lib/i18n/locales/ru";
+import de from "@/lib/i18n/locales/de";
+import fr from "@/lib/i18n/locales/fr";
 import { flattenTranslationKeys } from "@/lib/i18n/flatten-keys";
 import { UI_LOCALE_EN_FALLBACK_SECTIONS } from "@/lib/i18n/locales/fallback-sections";
 
@@ -35,8 +37,10 @@ const PLURAL_CATEGORIES = {
   fa: ["one", "other"],
   es: ["one", "many", "other"],
   ru: ["one", "few", "many", "other"],
+  de: ["one", "other"],
+  fr: ["one", "many", "other"],
 } as const;
-const locales = { ar, fa, es, ru } as const;
+const locales = { de, fr, ar, fa, es, ru } as const;
 
 describe.each(Object.entries(locales))("%s locale", (code, tree) => {
   const flat = flattenTranslationKeys(tree);

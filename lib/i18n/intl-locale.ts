@@ -14,6 +14,10 @@ export function uiLatinDigitsLocale(language: string | null | undefined): string
       return "es-ES";
     case "ru":
       return "ru-RU";
+    case "de":
+      return "de-DE";
+    case "fr":
+      return "fr-FR";
     case "hu":
       return "hu-HU";
     default:

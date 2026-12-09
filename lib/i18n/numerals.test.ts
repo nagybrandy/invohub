@@ -16,6 +16,8 @@ describe("intl locale for the UI language", () => {
     expect(uiLatinDigitsLocale("en")).toBe("en-GB");
     expect(uiLatinDigitsLocale("es-ES")).toBe("es-ES");
     expect(uiLatinDigitsLocale("ru")).toBe("ru-RU");
+    expect(uiLatinDigitsLocale("de")).toBe("de-DE");
+    expect(uiLatinDigitsLocale("fr")).toBe("fr-FR");
     expect(uiLatinDigitsLocale(undefined)).toBe("hu-HU");
   });
 

@@ -71,16 +71,16 @@ describe("LanguageSwitcher", () => {
     expect(json).toContain("English");
   });
 
-  it("lists all six languages by native name", async () => {
+  it("lists all eight languages by native name", async () => {
     const tree = await render();
     await act(async () => {
       field(tree).props.onPress();
     });
-    for (const code of ["hu", "en", "ar", "fa", "es", "ru"]) {
+    for (const code of ["hu", "en", "de", "fr", "ar", "fa", "es", "ru"]) {
       expect(tree.root.findByProps({ testID: `language-switcher-option-${code}` })).toBeTruthy();
     }
     const json = JSON.stringify(tree.toJSON());
-    for (const name of ["العربية", "فارسی", "Español", "Русский"]) expect(json).toContain(name);
+    for (const name of ["Deutsch", "Français", "العربية", "فارسی", "Español", "Русский"]) expect(json).toContain(name);
   });
 
   it("shows the active ru language, not Hungarian", async () => {
