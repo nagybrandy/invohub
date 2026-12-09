@@ -1,6 +1,6 @@
 import { parseCsv } from "@/lib/bank-import/csv/reader";
 import { detectBankFormat, parseBankCsv, BANK_MAPPINGS } from "@/lib/bank-import/csv";
-import { REVOLUT_CSV, WISE_CSV, OTP_LIKE_CSV } from "@/lib/bank-import/__fixtures__/csv";
+import { REVOLUT_CSV, WISE_CSV, OTP_LIKE_CSV, OTP_DIREKT_CSV, KH_CSV } from "@/lib/bank-import/__fixtures__/csv";
 
 describe("parseCsv", () => {
   it("handles BOM, quotes, escaped quotes, embedded newlines and CRLF", () => {
@@ -92,5 +92,47 @@ describe("parseBankCsv", () => {
 
   it("throws when no format is detected and none is given", () => {
     expect(() => parseBankCsv("Foo;Bar\n1;2")).toThrow(/format/i);
+  });
+});
+
+describe("Hungarian bank exports (documented formats, still unverified)", () => {
+  it("parses OTP's headerless semicolon export by column position", () => {
+    const r = parseBankCsv(OTP_DIREKT_CSV, "otp");
+    expect(r.verified).toBe(false);
+    expect(r.skipped).toEqual([]);
+    expect(r.transactions).toHaveLength(2);
+    expect(r.transactions[0]).toMatchObject({
+      bookingDate: "2026-11-03",
+      valueDate: "2026-11-03",
+      amount: "150000",
+      currency: "HUF",
+      counterpartyName: "Minta Kft.",
+      counterpartyAccount: "123456781234567812345678",
+      remittanceUnstructured: "INV-2026-0042",
+    });
+    expect(r.transactions[1]).toMatchObject({ amount: "-2490", counterpartyName: "Példa Szolgáltató Zrt." });
+  });
+
+  it("still reads an OTP file that does have a header row", () => {
+    expect(parseBankCsv(OTP_LIKE_CSV, "otp").transactions).toHaveLength(2);
+  });
+
+  it("parses K&H's tab-separated export with its own header names", () => {
+    const r = parseBankCsv(KH_CSV, "kh");
+    expect(r.verified).toBe(false);
+    expect(r.skipped).toEqual([]);
+    expect(r.transactions[0]).toMatchObject({
+      bookingDate: "2026-11-03",
+      amount: "150000",
+      currency: "HUF",
+      counterpartyName: "Minta Kft.",
+      remittanceUnstructured: "INV-2026-0043",
+    });
+    expect(r.transactions[1].amount).toBe("-2490");
+  });
+
+  it("never auto-detects the unverified Hungarian formats", () => {
+    expect(detectBankFormat(parseCsv(KH_CSV)[0])).toBeNull();
+    expect(detectBankFormat(parseCsv(OTP_DIREKT_CSV)[0])).toBeNull();
   });
 });
