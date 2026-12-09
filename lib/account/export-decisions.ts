@@ -58,6 +58,9 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   bank_match_event: { decision: "include", exportKey: "bankMatchEvents" },
   workspace_access: { decision: "include", exportKey: "workspaceAccess", note: "grants on this account and grants held by the person" },
   workspace_invite: { decision: "include", exportKey: "workspaceInvites", omit: ["tokenHash"] },
+  webshop_connection: { decision: "include", exportKey: "webshopConnections" },
+  webshop_order_link: { decision: "include", exportKey: "webshopOrderLinks" },
+  webshop_pending_refund: { decision: "exclude", reason: "Transient queue of refunds that arrived before their order; each row is consumed when the order link appears." },
   company_directory: { decision: "exclude", reason: "Shared public NAV registry cache, not user data." },
   company_directory_exclusion: { decision: "exclude", reason: "C3 opt-out list of the shared directory, not account data." },
   company_directory_backfill_check: { decision: "exclude", reason: "C1 sweep memory: public törzsszám + outcome only, no account link." },
@@ -90,7 +93,9 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
  * a secret.
  */
 export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> = {
-  api_key: ["id", "userId", "name", "publicKey", "secretHash", "enabled", "lastUsedAt", "createdAt", "updatedAt"],
+  webshop_connection: ["id", "userId", "platform", "name", "shopUrl", "apiKeyId", "status", "settings", "pluginVersion", "lastSeenAt", "lastSeenMode", "lastOrderAt", "lastAuthFailureAt", "createdAt", "updatedAt"],
+  webshop_order_link: ["id", "connectionId", "userId", "externalOrderId", "externalOrderNumber", "invoiceId", "state", "reasons", "orderSnapshot", "orderTotal", "currency", "paidAt", "refundState", "refundPayload", "lastError", "claimedAt", "createdAt", "updatedAt"],
+  api_key: ["id", "userId", "name", "publicKey", "secretHash", "scopes", "enabled", "lastUsedAt", "createdAt", "updatedAt"],
   assistant_action: ["id", "conversationId", "userId", "actorId", "tool", "level", "input", "outcome", "result", "pendingActionId", "createdAt"],
   assistant_attachment: ["id", "userId", "conversationId", "mime", "size", "sha256", "dataUri", "createdAt", "expiresAt", "consumedAt"],
   assistant_conversation: ["id", "userId", "actorId", "title", "titleSource", "createdAt", "updatedAt", "expiresAt"],
