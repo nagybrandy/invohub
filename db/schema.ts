@@ -357,11 +357,30 @@ export const invoiceLineItem = pgTable(
     vatExemptionReason: text("vat_exemption_reason"),
     /** Per-line remark ("megjegyzés") shown under the description on the PDF; not sent to NAV. */
     comment: text("comment"),
+    /**
+     * Végszámla deduction link — all four nullable/additive. Set on a line of
+     * a final invoice that deducts an előlegszámla: the deducted advance, and
+     * a snapshot of its number / payment date / own HUF rate (NAV
+     * advanceOriginalInvoice / advancePaymentDate / advanceExchangeRate), so
+     * the issued document never depends on a later read of the advance. The
+     * advance invoice row itself is never touched. "set null" so removing an
+     * (unissued) advance can never be blocked by, or cascade into, a final
+     * invoice.
+     */
+    advanceInvoiceId: text("advance_invoice_id").references(() => invoice.id, {
+      onDelete: "set null",
+    }),
+    advanceInvoiceNumber: text("advance_invoice_number"),
+    advancePaymentDate: text("advance_payment_date"),
+    advanceExchangeRate: numeric("advance_exchange_rate", { precision: 12, scale: 6 }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("invoice_line_item_invoice_id_idx").on(table.invoiceId)]
+  (table) => [
+    index("invoice_line_item_invoice_id_idx").on(table.invoiceId),
+    index("invoice_line_item_advance_invoice_id_idx").on(table.advanceInvoiceId),
+  ]
 );
 
 export const documentSequence = pgTable(

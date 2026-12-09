@@ -888,6 +888,9 @@ export default {
       exchangeRate: "Exchange rate",
       exchangeRateValue: "1 {{currency}} = {{rate}} HUF",
       vatInHuf: "VAT amount in HUF",
+      advanceDeduction: "Advance deduction – {{number}}",
+      advanceFullAmount: "Full consideration",
+      advancePayable: "Payable after deduction",
       continued: "continued",
       pageIndicator: "Page {{page}} of {{total}}",
       // AC2/AC9 (pdf-notes-continuation-page-caption): the repeated section
@@ -1166,6 +1169,8 @@ export default {
       exchangeRateInvalid: "The exchange rate must be a number greater than zero.",
       exchangeRateFetchFailed: "Couldn't fetch the MNB rate — enter it manually.",
       navExchangeRateMissing: "NAV submission cannot start: the invoice has no HUF exchange rate.",
+      advanceDeducted:
+        "A final invoice deducts this advance invoice — cancel the final invoice first, then the advance can be cancelled.",
       proformaNotStornoable:
         "A proforma is not an accounting document — it cannot be cancelled or corrected. Delete it, or convert it into an invoice.",
       navMissingExchangeRate:
@@ -1358,6 +1363,21 @@ export default {
       notProforma: "Only a proforma can be converted into an invoice.",
       cancelledSource: "A cancelled proforma cannot be converted.",
       convertedBadge: "Invoiced",
+    },
+    // Final invoice: the invoice that deducts a previously invoiced advance.
+    finalInvoice: {
+      action: "Create final invoice",
+      failed: "Could not create the final invoice.",
+      alreadyDeducted: "This advance invoice has already been deducted on another invoice.",
+      notDeductible:
+        "This advance invoice cannot be deducted here (only an issued advance of the same partner and currency can be deducted).",
+      offerTitle: "Deduct advance ({{count}} open advance invoice(s))",
+      offerAdd: "Deduct: {{number}}",
+      offerAddAll: "Deduct all",
+      lockedHint: "Advance deduction – not editable. Remove it if you do not want to deduct it.",
+      fullAmount: "Full consideration",
+      deduction: "Advance deduction – {{number}}",
+      payable: "Payable after deduction",
     },
     links: {
       title: "Related documents",

@@ -888,6 +888,9 @@ export default {
       exchangeRate: "Árfolyam",
       exchangeRateValue: "1 {{currency}} = {{rate}} HUF",
       vatInHuf: "ÁFA összege forintban",
+      advanceDeduction: "Előleg levonása – {{number}}",
+      advanceFullAmount: "Teljes ellenérték",
+      advancePayable: "Fizetendő a levonás után",
       continued: "folytatás",
       pageIndicator: "{{page}}/{{total}}. oldal",
       // AC2/AC9 (pdf-notes-continuation-page-caption): the repeated section
@@ -1165,6 +1168,8 @@ export default {
       exchangeRateInvalid: "Az árfolyam csak nullánál nagyobb szám lehet.",
       exchangeRateFetchFailed: "Nem sikerült lekérni az MNB árfolyamot — add meg kézzel.",
       navExchangeRateMissing: "A NAV beküldés nem indítható el: hiányzik a számla HUF árfolyama.",
+      advanceDeducted:
+        "Ezt az előlegszámlát egy végszámla levonja — előbb sztornózd a végszámlát, utána az előleg is sztornózható.",
       proformaNotStornoable:
         "A díjbekérő nem adóügyi bizonylat — nem sztornózható és nem helyesbíthető. Töröld, vagy készíts belőle számlát.",
       navMissingExchangeRate:
@@ -1357,6 +1362,21 @@ export default {
       notProforma: "Csak díjbekérőből lehet számlát készíteni.",
       cancelledSource: "Törölt díjbekérőből nem készíthető számla.",
       convertedBadge: "Számlázva",
+    },
+    // Végszámla: a számla, amely levonja a korábban kiszámlázott előleget.
+    finalInvoice: {
+      action: "Végszámla készítése",
+      failed: "A végszámla létrehozása sikertelen.",
+      alreadyDeducted: "Ezt az előlegszámlát már levonták egy másik számlán.",
+      notDeductible:
+        "Ez az előlegszámla nem vonható le ezen a számlán (csak kiállított, azonos partnerű és pénznemű előleg vonható le).",
+      offerTitle: "Előleg levonása ({{count}} db nyitott előlegszámla)",
+      offerAdd: "Levonás: {{number}}",
+      offerAddAll: "Összes levonása",
+      lockedHint: "Előleg levonása – nem szerkeszthető. Törölheted, ha nem szeretnéd levonni.",
+      fullAmount: "Teljes ellenérték",
+      deduction: "Előleg levonása – {{number}}",
+      payable: "Fizetendő a levonás után",
     },
     links: {
       title: "Kapcsolódó bizonylatok",
