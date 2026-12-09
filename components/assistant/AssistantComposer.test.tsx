@@ -31,6 +31,8 @@ jest.mock("@/hooks/useDictation", () => ({
     return mockDictation.current;
   },
 }));
+const mockMarkAutofocus = jest.fn();
+jest.mock("@/lib/ui/focus-trap", () => ({ markAutofocus: (node: unknown) => mockMarkAutofocus(node) }));
 jest.mock("@/components/ui/input", () => {
   const { View, TextInput } = require("react-native");
   return { Input: View, InputField: TextInput };
@@ -99,7 +101,6 @@ describe("AssistantComposer", () => {
     const input = byId(r, "assistant-input")[0];
     expect(input.props.maxLength).toBe(4000);
     expect(input.props.accessibilityLabel).toBe("assistant.inputLabel");
-    expect(input.props.dataSet).toEqual({ autofocus: "" });
   });
 
   it("shows the lock foot note", () => {
@@ -316,6 +317,31 @@ describe("AssistantComposer", () => {
       expect(text(r)).toContain(`assistant.dictation.errors.${code}`);
       act(() => byId(r, "assistant-dictation-dismiss")[0].props.onPress());
       expect(mockDictation.current.dismiss).toHaveBeenCalled();
+    });
+  });
+
+  describe("layout", () => {
+    it("puts attach, input, mic and send in one bordered box, like the Főoldal composer", () => {
+      mockDictation.current = dictation();
+      const { r } = render({ attach: { supported: true, pick: jest.fn(), upload: jest.fn() } });
+      const box = byId(r, "assistant-composer-box")[0];
+      expect(box.props.className).toContain("border");
+      expect(box.props.className).toContain("rounded-card");
+      // The house 2 px focus ring sits on the box (the field inside is borderless).
+      expect(box.props.className).toContain("web:focus-within:outline-2");
+      for (const id of ["assistant-attach", "assistant-input", "assistant-mic", "assistant-send"]) {
+        expect(box.findAllByProps({ testID: id }).length).toBeGreaterThan(0);
+      }
+      expect(byId(r, "assistant-attach")[0].props.variant).toBe("tertiary");
+      expect(byId(r, "assistant-mic")[0].props.variant).toBe("tertiary");
+    });
+
+    it("marks the input as the dialog's first focus (Sheet's data-autofocus)", () => {
+      mockMarkAutofocus.mockClear();
+      const { r } = render();
+      const input = byId(r, "assistant-input")[0];
+      expect(mockMarkAutofocus).toHaveBeenCalled();
+      expect(mockMarkAutofocus.mock.calls.some(([node]) => node === input.instance)).toBe(true);
     });
   });
 });

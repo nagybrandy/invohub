@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // lib/ui/focus-trap.test.ts
-import { focusInitial, getFocusable, rememberFocus, trapTab } from "@/lib/ui/focus-trap";
+import { focusInitial, getFocusable, markAutofocus, rememberFocus, trapTab } from "@/lib/ui/focus-trap";
 
 function setup() {
   document.body.innerHTML = `
@@ -108,5 +108,25 @@ describe("focusInitial / rememberFocus", () => {
     const restore = rememberFocus();
     opener.remove();
     expect(() => restore()).not.toThrow();
+  });
+});
+
+describe("markAutofocus", () => {
+  it("puts data-autofocus on a DOM node, so focusInitial picks it over earlier buttons", () => {
+    const box = document.createElement("div");
+    const button = document.createElement("button");
+    const input = document.createElement("input");
+    box.append(button, input);
+    document.body.append(box);
+    markAutofocus(input);
+    expect(input.hasAttribute("data-autofocus")).toBe(true);
+    focusInitial(box);
+    expect(document.activeElement).toBe(input);
+    box.remove();
+  });
+
+  it("ignores null and native refs without setAttribute", () => {
+    expect(() => markAutofocus(null)).not.toThrow();
+    expect(() => markAutofocus({ focus: () => {} })).not.toThrow();
   });
 });
