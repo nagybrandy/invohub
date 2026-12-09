@@ -25,4 +25,12 @@ export const authUserAdditionalFields = {
     defaultValue: "entrepreneur",
     input: true,
   },
+  // ÁSZF acceptance. The signup form sends it; lib/auth.ts refuses a signup
+  // without it and overwrites the value with the server's clock, and strips it
+  // from self-service updates (lib/auth-terms.ts).
+  termsAcceptedAt: {
+    type: "date",
+    required: false,
+    input: true,
+  },
 } as const;
