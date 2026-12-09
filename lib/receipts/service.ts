@@ -1,4 +1,5 @@
 // lib/receipts/service.ts
+import { track } from "@/lib/analytics/track";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billing-settings";
 import { and, between, desc, eq, inArray } from "drizzle-orm";
@@ -256,14 +257,14 @@ export async function createReceipt(
   // locked, so concurrent issues cannot overshoot the limit.
   const check = (tx?: IssueCheckOptions["tx"]) =>
     assertCanIssueDocument(userId, documentType, { tx, referencedDocumentId: options.referencedDocumentId });
-  if (billingEnforcementEnabled()) {
-    return runInTransaction(async (tx) => {
-      await check(tx as never);
-      return write(tx as never);
-    });
-  }
-  await check();
-  return write(db);
+  const saved = billingEnforcementEnabled()
+    ? await runInTransaction(async (tx) => {
+        await check(tx as never);
+        return write(tx as never);
+      })
+    : await check().then(() => write(db));
+  await track("receipt_issued", { userId, entityId: saved.id });
+  return saved;
 }
 
 export async function getReceiptById(

@@ -15,6 +15,7 @@
 //    re-checked afterwards, so two concurrent requests can't both submit;
 //  - a failure is recorded on the row (status "error" + errorMessage) and
 //    returned, never thrown, so the UI can offer "Újrapróbálás".
+import { track } from "@/lib/analytics/track";
 import { getClientById } from "@/lib/clients/service";
 import { getCompanyByUserId, type Company } from "@/lib/companies/service";
 import { findInvoicesReferencing, getInvoiceById } from "@/lib/invoices/service";
@@ -174,6 +175,7 @@ export async function submitOutgoingInvoiceToNav(userId: string, invoice: Invoic
   } catch (error) {
     const message = error instanceof Error ? error.message : "NAV beküldés sikertelen.";
     await markNavSubmissionFailed(claimId, message);
+    await track("nav_submission_error", { userId, entityId: invoice.id }, { env: mode, errorKind: "other" });
     return { kind: "failed", submission: await getNavSubmissionRecord(invoice.id, claimId), error: message };
   }
 
@@ -181,6 +183,7 @@ export async function submitOutgoingInvoiceToNav(userId: string, invoice: Invoic
   // failure (that would invite a duplicate retry). If the DB write itself
   // fails, the row stays `pending` and keeps blocking until it goes stale.
   await markNavSubmissionSent(claimId, transactionId);
+  await track("nav_submission_ok", { userId, entityId: invoice.id }, { env: mode });
 
   // Record what this submission told NAV (currency, rate, HUF VAT) — the
   // audit trail lib/nav/reported-rate.ts reads. Bookkeeping only: NAV has

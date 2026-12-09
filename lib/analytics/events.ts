@@ -11,6 +11,9 @@ export type PropSpec = Enum | "boolean" | "count";
 const PLATFORMS = ["web", "ios", "android"] as const;
 const INVOICE_SOURCE = ["composer", "assistant", "recurring", "api", "webshop", "import"] as const;
 const OUTCOME = ["ok", "error"] as const;
+// lib/billing/plans.ts PLAN_IDS (minus free) / BILLING_INTERVALS
+const PAID_PLANS = ["alap", "pro", "uzlet"] as const;
+const INTERVALS = ["monthly", "yearly"] as const;
 
 export const EVENT_CATALOG = {
   // Auth & account
@@ -29,18 +32,16 @@ export const EVENT_CATALOG = {
   invoice_draft_created: { source: { oneOf: INVOICE_SOURCE } },
   invoice_issued: {
     source: { oneOf: INVOICE_SOURCE },
-    type: { oneOf: ["normal", "proforma", "advance", "final"] },
-    vatCase: { oneOf: ["standard", "aam", "tam", "fad", "eu", "export", "mixed", "other"] },
+    type: { oneOf: ["invoice", "proforma", "advance", "storno", "modify"] },
+    vatCase: { oneOf: ["normal", "aam", "tam", "kbaet", "ahk", "fad", "atk", "mixed"] },
     currencyIsHuf: "boolean",
     lineCount: "count",
   },
-  invoice_storno: {},
-  invoice_corrected: {},
   invoice_pdf_downloaded: {},
   invoice_emailed: {},
   // NAV
-  nav_submission_ok: { env: { oneOf: ["test", "production"] } },
-  nav_submission_error: { env: { oneOf: ["test", "production"] }, errorKind: { oneOf: ["validation", "auth", "network", "nav_error", "other"] } },
+  nav_submission_ok: { env: { oneOf: ["demo", "test", "production"] } },
+  nav_submission_error: { env: { oneOf: ["demo", "test", "production"] }, errorKind: { oneOf: ["validation", "auth", "network", "nav_error", "other"] } },
   // Receipts
   receipt_issued: {},
   receipt_reported: { count: "count" },
@@ -49,7 +50,7 @@ export const EVENT_CATALOG = {
   partner_search: {},
   product_created: {},
   // Bank
-  bank_import: { format: { oneOf: ["csv", "camt053"] }, rowCount: "count" },
+  bank_import: { format: { oneOf: ["csv", "camt053"] }, rowCount: "count", autoConfirmed: "count" },
   bank_match_confirmed: { auto: "boolean" },
   bank_match_rejected: {},
   // Recurring
@@ -59,8 +60,8 @@ export const EVENT_CATALOG = {
   assistant_message: { dictated: "boolean" },
   assistant_tool_call: { level: { oneOf: ["read", "draft", "write", "confirm"] }, outcome: { oneOf: ["ok", "error", "invalid_input"] } },
   // Billing (Stripe webhook)
-  checkout_started: { plan: { oneOf: ["starter", "pro", "business"] }, interval: { oneOf: ["month", "year"] } },
-  subscription_started: { plan: { oneOf: ["starter", "pro", "business"] }, interval: { oneOf: ["month", "year"] } },
+  checkout_started: { plan: { oneOf: PAID_PLANS }, interval: { oneOf: INTERVALS } },
+  subscription_started: { plan: { oneOf: PAID_PLANS }, interval: { oneOf: INTERVALS } },
   subscription_canceled: {},
   payment_failed: {},
   // Views (slice 5); `screen`/`page` are route patterns from a fixed list.

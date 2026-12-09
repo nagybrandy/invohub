@@ -214,6 +214,7 @@ jest.mock("@/lib/billing/enforce", () => ({
   },
 }));
 
+import { track } from "@/lib/analytics/track";
 import { db } from "@/db";
 import { invoice as invoiceTable } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
@@ -297,6 +298,23 @@ beforeEach(() => {
   mockBeforeFail = null;
   mockGetCompany.mockResolvedValue(COMPLETE_COMPANY as never);
   mockGetPdfTemplate.mockResolvedValue({ ...LIVE_TEMPLATE });
+});
+
+describe("upsertInvoice — analytics", () => {
+  it("records invoice_issued once a document is numbered, with no content", async () => {
+    await upsertInvoice("user-1", draft({ status: "unpaid", documentType: "invoice" }));
+    expect(track).toHaveBeenCalledWith(
+      "invoice_issued",
+      { userId: "user-1", entityId: "inv-1" },
+      expect.objectContaining({ type: "invoice" }),
+    );
+  });
+
+  it("records nothing when issuance was refused", async () => {
+    (assertCanIssueDocument as jest.Mock).mockRejectedValueOnce(new Error("limit"));
+    await expect(upsertInvoice("user-1", draft({ status: "unpaid" }))).rejects.toThrow();
+    expect(track).not.toHaveBeenCalled();
+  });
 });
 
 describe("upsertInvoice — plan limit", () => {

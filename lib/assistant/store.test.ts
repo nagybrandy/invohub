@@ -21,6 +21,7 @@ jest.mock("@/db", () => {
   };
 });
 
+import { track } from "@/lib/analytics/track";
 import { appendMessages, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 
 beforeEach(() => {
@@ -79,6 +80,11 @@ describe("assistant store", () => {
       logAction({ userId: "a", tool: "t", level: "read", input: {}, outcome: "ok" }),
     ).resolves.toBeUndefined();
     spy.mockRestore();
+  });
+
+  it("logAction also records assistant_tool_call with level/outcome only (never input or result)", async () => {
+    await logAction({ userId: "a", actorId: "p", tool: "create_invoice_draft", level: "draft", input: { buyer: "Kiss" }, outcome: "ok" });
+    expect(track).toHaveBeenLastCalledWith("assistant_tool_call", { userId: "a", actorId: "p" }, { level: "draft", outcome: "ok" });
   });
 
   it("tokensUsedToday sums the account's tokens since UTC midnight", async () => {
