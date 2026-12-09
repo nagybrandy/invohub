@@ -22,9 +22,13 @@ jest.mock("@/components/navigation/NotificationBell", () => ({
 }));
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
 let mockHost: Record<string, unknown> | null = null;
+let mockPathname = "/invoices";
+const mockFieldProps: { current: Record<string, unknown> | null } = { current: null };
+jest.mock("expo-router", () => ({ usePathname: () => mockPathname }));
 jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
 jest.mock("@/components/assistant/AssistantTopBarField", () => ({
   AssistantTopBarField: (props: Record<string, any>) => {
+    mockFieldProps.current = props;
     const { Pressable, Text } = require("@/__tests__/mocks/gluestack-ui");
     return (
       <Pressable testID="stub-assistant-field" onPress={() => props.onAsk("hello")}>
@@ -45,6 +49,7 @@ function render(props: Partial<React.ComponentProps<typeof AppTopStrip>> = {}) {
 
 beforeEach(() => {
   mockHost = null;
+  mockPathname = "/invoices";
 });
 
 describe("AppTopStrip", () => {
@@ -110,6 +115,21 @@ describe("AppTopStrip", () => {
       mockHost = null;
       const { tree } = render();
       expect(tree.root.findAllByProps({ testID: "stub-assistant-field" })).toHaveLength(0);
+    });
+
+    it("hides the top-bar prompt on Főoldal, where the page's own assistant card is the entry", () => {
+      mockHost = host;
+      mockPathname = "/dashboard";
+      const { tree } = render();
+      expect(tree.root.findAllByProps({ testID: "stub-assistant-field" })).toHaveLength(0);
+      expect(tree.root.findByProps({ testID: "stub-search" })).toBeTruthy();
+    });
+
+    it("does not hand the field a separate conversations-list action", () => {
+      mockHost = host;
+      render();
+      expect(mockFieldProps.current).not.toBeNull();
+      expect(mockFieldProps.current).not.toHaveProperty("onOpenList");
     });
 
     it("still has search and bell and no breadcrumb", () => {
