@@ -68,3 +68,13 @@ export function rememberFocus(doc: Document = document): () => void {
     }
   };
 }
+
+/**
+ * Mark a node as the first focus of the modal surface it sits in (see focusInitial). For RN-Web
+ * inputs whose wrapper overwrites `dataSet`: the marker goes straight onto the DOM node. A native
+ * ref (no setAttribute) or null is ignored.
+ */
+export function markAutofocus(node: unknown): void {
+  const el = node as { setAttribute?: (name: string, value: string) => void } | null | undefined;
+  if (el && typeof el.setAttribute === "function") el.setAttribute("data-autofocus", "");
+}

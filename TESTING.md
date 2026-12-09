@@ -38,6 +38,13 @@ E2E_TEST_EMAIL=e2e-test@invohub.test E2E_TEST_PASSWORD='...' \
   npm run test:e2e:web
 ```
 
+The signed-in specs are **read-only**: they navigate, check headings, controls and
+empty/loading states, and open (then close) sheets and popovers, but never create,
+save, issue, send or delete anything, so they are safe against an account on a real
+database. `fixtures/auth.ts` enforces this: it aborts every non-GET request except
+`/api/auth/*` and fails the test if one was attempted. Don't switch the composer to
+the "Táblázat" view in a spec (that persists the account's default view).
+
 Without `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` set, those authenticated specs report a
 clear skip reason instead of running against an unauthenticated page (see
 `e2e/web/fixtures/auth.ts`).

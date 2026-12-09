@@ -8,7 +8,7 @@ import * as React from "react";
 import { ActivityIndicator, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, FileEdit, Mail, Wallet, CheckCircle2 } from "lucide-react-native";
+import { Copy, Download, FileCode, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoicePill, ChoicePillGroup } from "@/components/ui/choice-pill";
@@ -25,6 +25,7 @@ import { VStack } from "@/components/ui/vstack";
 import { InvoicePdfPreview } from "@/components/invoices/InvoicePdfPreview";
 import { InvoiceMoneyHeader } from "@/components/invoices/InvoiceMoneyHeader";
 import { InvoiceTimeline, type NavTimelineState } from "@/components/invoices/InvoiceTimeline";
+import { PostIssuePartnerNotice } from "@/components/invoices/PostIssuePartnerNotice";
 import { NavStatusCard } from "@/components/invoices/NavStatusCard";
 import {
   NavExchangeRateAuditCard,
@@ -34,9 +35,13 @@ import { DangerZone } from "@/components/layout/DangerZone";
 import type { OverflowMenuItem } from "@/components/layout/OverflowMenu";
 import { AnchoredPopover } from "@/components/layout/AnchoredPopover";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { MakeRecurringSheet } from "@/components/recurring/MakeRecurringSheet";
+import { canMakeRecurring } from "@/lib/lists/invoice-menu";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch, ApiError, invoicePdfUrl } from "@/lib/api/client";
+import { saveDownload } from "@/components/settings/save-download";
 import { formatCurrency } from "@/lib/invoices/calculations";
+import { downloadEInvoice, eInvoiceDownloadMessage } from "@/lib/invoices/e-invoice/download";
 import { isMissingExchangeRate } from "@/lib/invoices/exchange-rate";
 import { SEND_INVOICE_ERROR_I18N_KEY } from "@/lib/invoices/send-error-i18n";
 import { STATUS_I18N_KEY } from "@/lib/invoices/status-i18n";
@@ -44,6 +49,8 @@ import { isOverdue } from "@/lib/invoices/status-visuals";
 import type { Invoice, PaymentMethod } from "@/lib/invoices/types";
 import { isPaymentProviderAvailable } from "@/lib/payments/availability";
 import { routes } from "@/lib/navigation";
+import { composerLimit } from "@/lib/billing/composer-limit";
+import { useBillingStatus } from "@/hooks/useBillingStatus";
 import { useRouteParam } from "@/lib/routing/route-param";
 import { useIconColors } from "@/lib/theme/icon-colors";
 import { confirmAsync } from "@/lib/ui/confirm";
@@ -98,9 +105,13 @@ export default function InvoiceDetailScreen() {
   const id = useRouteParam("id");
   const navError = useRouteParam("navError");
   const { t } = useTranslation();
+  const { status: billingStatus } = useBillingStatus();
+  // Storno and helyesbítő are never limited; only creating a new document is.
+  const atPlanLimit = composerLimit(billingStatus, "invoice").blocked;
   const icons = useIconColors();
   const isDesktop = useIsDesktop();
   const [invoice, setInvoice] = React.useState<Invoice | null>(null);
+  const [recurringOpen, setRecurringOpen] = React.useState(false);
   const [links, setLinks] = React.useState<InvoiceLinks | null>(null);
   const [navSubmission, setNavSubmission] = React.useState<NavSubmissionRow | null>(null);
   const [exchangeRateReport, setExchangeRateReport] = React.useState<NavExchangeRateAuditReport>({
@@ -308,6 +319,15 @@ export default function InvoiceDetailScreen() {
     await Linking.openURL(url);
   }
 
+  // Structured e-invoice (UBL 2.1 / EN 16931) next to the PDF; a 422 names
+  // what is missing (lib/invoices/e-invoice/download.ts).
+  async function handleDownloadEInvoice() {
+    if (!id) return;
+    setMessage(null);
+    const result = await downloadEInvoice(id, { save: saveDownload });
+    setMessage(eInvoiceDownloadMessage(t, result));
+  }
+
   async function handlePaymentLink(provider: "revolut" | "barion") {
     if (!id) return;
     await runAction(provider, async () => {
@@ -379,7 +399,10 @@ export default function InvoiceDetailScreen() {
   const markPaidDisabled = invoice.status === "draft" || invoice.status === "cancelled" || invoice.status === "paid";
 
   const overflowItems: OverflowMenuItem[] = [
-    { label: t("invoices.list.duplicateAction"), icon: Copy, onPress: () => void handleDuplicate() },
+    { label: t("invoices.list.duplicateAction"), icon: Copy, disabled: atPlanLimit, onPress: () => void handleDuplicate() },
+    ...(canMakeRecurring(invoice)
+      ? [{ label: t("recurring.makeRecurring"), icon: Repeat, onPress: () => setRecurringOpen(true) } satisfies OverflowMenuItem]
+      : []),
     {
       label: t("invoices.correction.action"),
       icon: FileEdit,
@@ -387,6 +410,15 @@ export default function InvoiceDetailScreen() {
       onPress: () => void handleCorrection(),
     },
     { label: t("invoices.list.pdfAction"), icon: Download, onPress: () => void handleDownloadPdf() },
+    ...(invoice.status !== "draft" && !isProforma
+      ? [
+          {
+            label: t("invoices.eInvoice.action"),
+            icon: FileCode,
+            onPress: () => void handleDownloadEInvoice(),
+          } satisfies OverflowMenuItem,
+        ]
+      : []),
     // Revolut/Barion are placeholder adapters (no real provider API call —
     // see lib/payments/availability.ts) until a real integration ships, so
     // they're hidden rather than handing out a link that goes nowhere.
@@ -434,12 +466,18 @@ export default function InvoiceDetailScreen() {
       }
     >
       <VStack space="lg">
+        <PostIssuePartnerNotice invoiceId={invoice.id} />
+        {atPlanLimit ? (
+          <Text className="text-[13px] text-muted-ink" testID="invoice-detail-limit-note">
+            {t("subscription.detail.limitNote")}
+          </Text>
+        ) : null}
         <InvoiceMoneyHeader
           invoice={invoice}
           primaryAction={
             <Button
               variant="default"
-              disabled={!!primaryBusyKey && busy === primaryBusyKey}
+              disabled={(!!primaryBusyKey && busy === primaryBusyKey) || (atPlanLimit && (primaryBusyKey === "convert" || invoice.status === "cancelled"))}
               onPress={primaryOnPress}
             >
               <ButtonText>{primaryLabel}</ButtonText>
@@ -716,6 +754,7 @@ export default function InvoiceDetailScreen() {
           </DangerZone>
         ) : null}
       </VStack>
+      <MakeRecurringSheet invoice={recurringOpen ? invoice : null} onClose={() => setRecurringOpen(false)} />
     </ScreenLayout>
   );
 }

@@ -66,6 +66,11 @@ function mapInvoiceStatus(raw: string | null): NavTransactionStatusValue {
   }
 }
 
+function parseIncorporation(raw: string | null | undefined): "ORGANIZATION" | "SELF_EMPLOYED" | "TAXABLE_PERSON" | undefined {
+  const value = raw?.trim();
+  return value === "ORGANIZATION" || value === "SELF_EMPLOYED" || value === "TAXABLE_PERSON" ? value : undefined;
+}
+
 export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">): NavClient {
   const baseUrl = NAV_API_BASE_URL[environment];
   const software = getNavSoftwareInfo();
@@ -184,6 +189,7 @@ export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">
         zipCode: extractTag(addressBlock, "postalCode") ?? undefined,
         address: extractTag(addressBlock, "streetName") ?? undefined,
         country: extractTag(addressBlock, "countryCode") ?? "HU",
+        incorporation: parseIncorporation(extractTag(text, "incorporation")),
       };
     },
   };

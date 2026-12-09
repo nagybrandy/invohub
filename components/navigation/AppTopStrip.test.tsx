@@ -21,6 +21,22 @@ jest.mock("@/components/navigation/NotificationBell", () => ({
   },
 }));
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
+let mockHost: Record<string, unknown> | null = null;
+let mockPathname = "/invoices";
+const mockFieldProps: { current: Record<string, unknown> | null } = { current: null };
+jest.mock("expo-router", () => ({ usePathname: () => mockPathname }));
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+jest.mock("@/components/assistant/AssistantTopBarField", () => ({
+  AssistantTopBarField: (props: Record<string, any>) => {
+    mockFieldProps.current = props;
+    const { Pressable, Text } = require("@/__tests__/mocks/gluestack-ui");
+    return (
+      <Pressable testID="stub-assistant-field" onPress={() => props.onAsk("hello")}>
+        <Text>{`recent:${props.recent.length}`}</Text>
+      </Pressable>
+    );
+  },
+}));
 
 function render(props: Partial<React.ComponentProps<typeof AppTopStrip>> = {}) {
   const onOpenNotifications = jest.fn();
@@ -30,6 +46,11 @@ function render(props: Partial<React.ComponentProps<typeof AppTopStrip>> = {}) {
   });
   return { tree, onOpenNotifications };
 }
+
+beforeEach(() => {
+  mockHost = null;
+  mockPathname = "/invoices";
+});
 
 describe("AppTopStrip", () => {
   it("is 56px high on the surface colour with a line underneath", () => {
@@ -67,5 +88,56 @@ describe("AppTopStrip", () => {
 
   it("passes the open state to the bell", () => {
     expect(JSON.stringify(render({ notificationsOpen: true }).tree.toJSON())).toContain("6:true");
+  });
+
+  describe("assistant entry (left side)", () => {
+    const host = { available: true, recent: [{ id: "c1", title: "T", updatedAt: new Date() }], ask: jest.fn(), askSecret: jest.fn(), openChat: jest.fn(), openList: jest.fn(), showAllChats: jest.fn(), newChat: jest.fn() };
+
+    it("renders the prompt field first, before the search and the bell, when the assistant is available", () => {
+      mockHost = host;
+      const { tree } = render();
+      expect(tree.root.findAllByProps({ testID: "stub-assistant-field" }).length).toBeGreaterThan(0);
+      expect(JSON.stringify(tree.toJSON())).toContain("recent:1");
+      const json = JSON.stringify(tree.toJSON());
+      expect(json.indexOf("recent:1")).toBeLessThan(json.indexOf("desktop"));
+    });
+
+    it("Enter in the field asks the host (a new chat with the text)", () => {
+      mockHost = host;
+      const { tree } = render();
+      act(() => tree.root.findAllByProps({ testID: "stub-assistant-field" })[0].props.onPress());
+      expect(host.ask).toHaveBeenCalledWith("hello");
+    });
+
+    it("renders no field and no placeholder when the assistant is off or there is no host", () => {
+      mockHost = { ...host, available: false };
+      expect(JSON.stringify(render().tree.toJSON())).not.toContain("stub-assistant-field");
+      mockHost = null;
+      const { tree } = render();
+      expect(tree.root.findAllByProps({ testID: "stub-assistant-field" })).toHaveLength(0);
+    });
+
+    it("hides the top-bar prompt on Főoldal, where the page's own assistant card is the entry", () => {
+      mockHost = host;
+      mockPathname = "/dashboard";
+      const { tree } = render();
+      expect(tree.root.findAllByProps({ testID: "stub-assistant-field" })).toHaveLength(0);
+      expect(tree.root.findByProps({ testID: "stub-search" })).toBeTruthy();
+    });
+
+    it("does not hand the field a separate conversations-list action", () => {
+      mockHost = host;
+      render();
+      expect(mockFieldProps.current).not.toBeNull();
+      expect(mockFieldProps.current).not.toHaveProperty("onOpenList");
+    });
+
+    it("still has search and bell and no breadcrumb", () => {
+      mockHost = host;
+      const { tree } = render();
+      expect(tree.root.findByProps({ testID: "stub-search" })).toBeTruthy();
+      expect(tree.root.findByProps({ testID: "stub-bell" })).toBeTruthy();
+      expect(JSON.stringify(tree.toJSON()).toLowerCase()).not.toContain("breadcrumb");
+    });
   });
 });

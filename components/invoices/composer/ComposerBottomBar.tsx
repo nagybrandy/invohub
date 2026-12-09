@@ -19,6 +19,7 @@ export function ComposerBottomBar({
   netLabel,
   grossLabel,
   error,
+  summary,
   children,
   testID = "composer-bottom-bar",
 }: {
@@ -30,6 +31,8 @@ export function ComposerBottomBar({
   grossLabel: string;
   /** First blocking message, shown above the actions. */
   error?: string;
+  /** PDF view: the missing-count chip / "all there" text (aria-live polite). */
+  summary?: React.ReactNode;
   /** The action buttons. */
   children: React.ReactNode;
   testID?: string;
@@ -39,7 +42,7 @@ export function ComposerBottomBar({
       className="relative z-20 border-t border-line bg-surface px-4 pb-3 pt-3 tab:px-6"
       testID={testID}
     >
-      <Box className="mx-auto w-full max-w-[1240px] gap-3">
+      <Box className="w-full max-w-[1400px] gap-3">
         {error ? (
           <Text
             accessibilityRole="alert"
@@ -48,6 +51,11 @@ export function ComposerBottomBar({
           >
             {error}
           </Text>
+        ) : null}
+        {summary ? (
+          <Box accessibilityLiveRegion="polite" testID="composer-bottom-summary">
+            {summary}
+          </Box>
         ) : null}
         <Box className="flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 phone:flex-col phone:items-stretch">
           <HStack className="gap-6" testID="composer-bottom-totals">

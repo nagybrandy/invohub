@@ -4,9 +4,7 @@
 // reports them) one by one — so it stops being a bulk-undo-able action, which
 // is why the screen asks for confirmation first.
 import type { BulkInvoiceRow, BulkReceiptRow, BulkRowResult } from "@/lib/bulk/validate";
-import type { Client, ClientInput } from "@/lib/clients/service";
 import { createId } from "@/lib/id";
-import { partnerToRemember } from "@/lib/invoices/remember-entities";
 import type { Invoice } from "@/lib/invoices/types";
 
 export function invoiceFromBulkRow(row: BulkInvoiceRow, opts: { issueNow: boolean; clientId?: string; now?: Date }): Invoice {
@@ -50,8 +48,6 @@ export function receiptBodyFromBulkRow(row: BulkReceiptRow) {
 export type BulkRunDeps = {
   createInvoice: (invoice: Invoice) => Promise<Invoice>;
   createReceipt: (body: ReturnType<typeof receiptBodyFromBulkRow>) => Promise<{ receiptNumber: string }>;
-  createClient: (input: ClientInput) => Promise<Client>;
-  existingClients: Pick<Client, "id" | "name" | "taxNumber">[];
 };
 
 export type BulkRunOutcome = {
@@ -69,7 +65,6 @@ export async function runBulk(
   onProgress?: (done: number, total: number) => void,
 ): Promise<BulkRunOutcome[]> {
   const valid = results.filter((r) => r.errors.length === 0 && (r.invoice || r.receipt));
-  const known = [...deps.existingClients];
   const outcomes: BulkRunOutcome[] = [];
 
   for (let i = 0; i < valid.length; i++) {
@@ -79,27 +74,10 @@ export async function runBulk(
         const created = await deps.createReceipt(receiptBodyFromBulkRow(r.receipt));
         outcomes.push({ row: r.row, ok: true, number: created.receiptNumber });
       } else if (r.invoice) {
-        // Saving the partner is best effort: the document is what matters.
-        let clientId: string | undefined;
-        const toSave = partnerToRemember(
-          { clientName: r.invoice.partner.name, clientTaxNumber: r.invoice.partner.taxNumber, clientEmail: r.invoice.partner.email,
-            clientZipCode: r.invoice.partner.zipCode, clientCity: r.invoice.partner.city, clientAddress: r.invoice.partner.address,
-            clientCountry: r.invoice.partner.country },
-          known,
-        );
-        if (toSave) {
-          try {
-            const client = await deps.createClient(toSave);
-            clientId = client.id;
-            known.push({ id: client.id, name: client.name, taxNumber: client.taxNumber });
-          } catch {
-            /* keep going without the link */
-          }
-        } else {
-          const match = known.find((c) => c.name.trim().toLowerCase() === r.invoice!.partner.name.trim().toLowerCase());
-          clientId = match?.id;
-        }
-        const saved = await deps.createInvoice(invoiceFromBulkRow(r.invoice, { issueNow: opts.issueNow, clientId }));
+        // The buyer is saved as a partner by the server when the invoice is
+        // issued (lib/clients/auto-save.ts); bulk neither creates partners nor
+        // links them by name.
+        const saved = await deps.createInvoice(invoiceFromBulkRow(r.invoice, { issueNow: opts.issueNow }));
         outcomes.push({ row: r.row, ok: true, number: saved.invoiceNumber });
       }
     } catch (e) {

@@ -245,6 +245,10 @@ before or alongside Phase 1 items that depend on it.
       (needs tax/legal sign-off — the document retention period and what may
       be deleted vs. anonymized must come from the lawyer review, not from a
       guessed number)
+      **Proposal PR open — needs owner + legal sign-off.** Data export already
+      exists (Adatexport, `/export`). Proposal:
+      `docs/decisions/2026-11-08-self-serve-account-deletion.md`; request flow
+      is built but gated OFF (`ACCOUNT_DELETION_ENABLED`), closure not wired.
 - [ ] Ship-loop review worktrees have no way to take authenticated
       Playwright/browser screenshots — the owner's production Neon
       `DATABASE_URL` (`.env`) exists only in the main checkout, and
@@ -257,6 +261,45 @@ before or alongside Phase 1 items that depend on it.
       screenshot. Give review worktrees a non-production/test DB (seeded,
       throwaway) so `ux-reviewer`/`continuous-audit` can capture real
       screenshots without touching prod credentials.
+- [x] AI assistant, slice 1 "Alapok" (owner request 2026-12-03; plan
+      `docs/plans/2026-12-03-ai-assistant-and-company-data.md` on
+      `origin/docs/ai-assistant-plan`) — additive tables
+      (`assistant_conversation|message|pending_action|action`, migration
+      `0016`), `lib/assistant/openai-client.ts` (fetch, `store:false`,
+      timeout, token cap), read-only tool registry (`list_invoices`,
+      `unpaid_summary`, `find_partner`, `lookup_company`), `POST/GET
+      /api/assistant/chat` (single JSON response; session, per-account rate
+      limit, daily token budget, `ASSISTANT_ENABLED` +
+      `ASSISTANT_ALLOWED_ACCOUNTS`, off when unset), and the Főoldal
+      "Mit szeretnél csinálni?" bar + panel, rendered only when enabled.
+      Registry has no write/draft/confirm tool; a test proves injected
+      tool output cannot trigger one. **Not live until the owner sets the
+      env vars and a lawyer/DPO signs off the OpenAI data-processor step
+      (plan §3).** Next: slice 2 (drafts).
+- [x] AI assistant, slice 2 "Piszkozatok" (branch `feat/assistant-drafts`,
+      stacked on slice 1) — draft-level tools `create_invoice_draft`
+      (invoice / díjbekérő / előlegszámla) and `update_invoice_draft`, both
+      through `createInvoiceFromPayload` / `updateDraftInvoiceFromPayload`;
+      read tool `find_product`; asks back via `needs_info` / `needs_choice`;
+      server-built `ChoiceCard` and draft card (opens the composer).
+      Registry allows only levels read + draft; tools accept no status,
+      numbering, VAT category, exemption or NAV fields. No migration.
+      Not done: nyugta draft (receipts have no draft state, only
+      `createReceipt` = issued) and partner creation (no draft state; a
+      write-level action, slice 4).
+- [x] AI assistant, slice 3 "Megerősítéses műveletek" (branch
+      `feat/assistant-confirm`, stacked on slice 2) — **NAV-gated: needs
+      owner sign-off before merge.** Confirm-level tools `issue_invoice`,
+      `send_invoice_email`, `storno_invoice`, `mark_invoice_paid`,
+      `create_receipt` only PREPARE an `assistant_pending_action` (resolved
+      input + content hash over input and the target's state, 10 min expiry)
+      and return a confirm card; `POST /api/assistant/confirm` (the user's
+      click) re-checks ownership/expiry/hash, claims atomically (single use)
+      and runs the existing service (finalizeInvoice + auto-submit,
+      sendInvoiceNotificationEmail, performStorno, markInvoicePaid,
+      createReceipt). No new NAV path; no NAV production in tests. Also:
+      `get_invoice` read tool, 3 draft + 3 confirm calls per turn, and the
+      draft tool now asks for a missing due date. No migration.
 
 ## Phase 1 — Core invoicing, NAV-compliant
 
@@ -264,6 +307,18 @@ before or alongside Phase 1 items that depend on it.
 
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
+
+**Found 2026-12-05 (video-script audit), NAV/tax-gated — needs sign-off:**
+- [ ] **Receipt numbers can collide or skip.** `lib/receipts/numbers.ts`
+  computes max+1 in app code from the rows it was given. The `receipt` table
+  has no unique constraint on the number (`db/schema.ts`), so two concurrent
+  issues can get the same `NYG-YYYY-NNN`. The year also comes from the
+  server clock (UTC on Vercel), not Europe/Budapest, so receipts issued
+  between 00:00 and 01:00 on 1 January get the old year.
+  Fix: allocate the number in a transaction (counter row or `FOR UPDATE`),
+  add a unique index per account and number (additive, after a duplicate
+  check on production data), and use the Budapest date helpers. Add tests
+  for concurrent issue and the New Year boundary.
 
 **Found 2026-09-22 while shipping the PDF redesign + full v1 API — take the
 first one next, ahead of everything below:**
@@ -2011,6 +2066,17 @@ Remaining for the launch gate:
       - Status filter is single-choice, because the API takes one status.
       - Főoldal has no quarter switcher and no NAV-resend or reminder buttons.
 
+- [x] **Own logo upload on invoices** — PNG/JPEG/SVG up to 500 KB, preview /
+      replace / remove in Settings > Számla testreszabása, drawn on the invoice
+      PDF (the same PDF is the preview and detail view). Stored in the existing
+      `company.logo_url` column as a validated data: URI (no migration).
+      `POST/GET/DELETE /api/company/logo`, magic-byte sniffing, SVG reject
+      list (`lib/companies/logo-validation.ts`). `PUT /api/companies` no longer
+      accepts `logoUrl`; the PDF renderer never fetches a URL. Shipped on
+      `feat/invoice-logo-upload`; the settings block is deliberately minimal
+      (design pass to follow). Open: SVG is not drawn in the PDF (pdfkit; falls
+      back to the monogram) and native has no file picker dependency yet.
+
 ### Owner feedback 2026-11-06 (screenshots of Főoldal and Új számla, desktop)
 
 Planned 2026-11-06; scheduled to start 2026-11-07 afternoon, one item at a
@@ -2032,7 +2098,7 @@ Order = execution order (bugs first).
       shows the subject/frame but not the template body. The preview must
       render the same body the sent e-mail would (placeholders filled with
       sample data). Test the preview with a body containing placeholders.
-- [ ] **Sidebar: real logo, collapsed alignment, toggle position, long
+- [x] **Sidebar: real logo, collapsed alignment, toggle position, long
       account names.** (`components/navigation/AppSidebar.tsx`,
       `AccountMenu.tsx`/`AccountAvatar.tsx`)
       - Top-left shows the real InvoHub mark + wordmark (the brand mark from
@@ -2050,7 +2116,7 @@ Order = execution order (bugs first).
       the next-steps card no longer sits alone on its own row. Below that it
       stacks as today. (`app/(app)/dashboard*`, `components/dashboard/*`).
       Test: layout test at wide/narrow widths.
-- [ ] **Invoice appearance: drop "Korábbi", default "Letisztult".** The
+- [x] **Invoice appearance: drop "Korábbi", default "Letisztult".** The
       Számla testreszabása picker (`app/(app)/settings/pdf.tsx`) offers only
       Letisztult / Sávos / Keretes; a new account and an account still on
       `legacy` get **Letisztult** for new invoices. Already issued invoices
@@ -2062,7 +2128,7 @@ Order = execution order (bugs first).
       template as `clean` when rendering drafts/new invoices. Tests:
       picker options, default, legacy template → clean for new invoices,
       issued-invoice snapshot unchanged, golden test still green.
-- [ ] **Partner suggestions from past invoices, with the usual settings
+- [x] **Partner suggestions from past invoices, with the usual settings
       prefilled.** In the composer partner field, suggest partners you have
       already invoiced (most recent / most frequent first, matching name or
       tax number while typing; also show the top few on focus). Picking one
@@ -2138,7 +2204,9 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       new locale needs a `lib/i18n/locales/<lang>.ts` with key parity and
       the language picker extended; landing copy still has no
       future-feature claims.
-- [ ] **Recurring invoices (ismétlődő számlázás)** — requested by the owner
+- [x] **Recurring invoices (ismétlődő számlázás)** — shipped in PR #152
+      (core: templates, schedule, daily cron → drafts) and PR #159 (screen,
+      entry points, missed-runs). Original request by the owner
       2026-11-05; nothing exists yet (no table, route or cron). Today a
       monthly retainer has to be re-created by hand or with "Másolat".
       Scope for v1: save an issued invoice (or a draft) as a recurring
@@ -2230,6 +2298,95 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
   shown on the NAV card. `lib/nav/xsd-validate.ts` `validateInvoiceXml`
   runs structural checks before submission; vendoring the official XSDs
   needs owner approval (see `lib/nav/xsd/README.md`).
+### Owner requests 2026-12-05
+
+**Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a
+sorrendbe és döntsd el"). Max 2 agents at once; Fable designs, Sonnet
+builds, Opus reviews.
+1. Finish what is running: webshop W1 review fixes, UI-languages review.
+2. **Invoice composer redesign, Fable design pass:**
+   - PDF-view editing by default: click a part of the invoice to edit it.
+   - Every field not yet filled is marked with a red "!" and a box.
+   - A switch between the PDF view and the table view, in the composer and
+     in Settings.
+   - A compact table editor: less empty space, smaller, clearer.
+   Then the Sonnet build.
+3. **Stripe subscriptions, backend in test mode.** Plans and limits from
+   `docs/plans/2026-12-05-pricing-and-stripe.md`, prices as proposed
+   (config, easy to change). The Előfizetés screen is designed first.
+4. **AI top bar + saved chats + DigitalConto FAQ knowledge.** Fable design,
+   then build on the assistant branches.
+5. **Bank matching PR 2 (review-queue UI)** and **Partner PR 2 (unified
+   search field)**, both designed already.
+6. **Video help centre.** Fable: layout plus the 15 video scripts; Sonnet:
+   UI with placeholders.
+7. **Webshop W2 (WooCommerce plugin)**, then API and plugin documentation.
+
+- [ ] **Invoice composer: PDF-view editing plus a compact table editor.**
+      - Opens on the invoice itself (PDF view). Clicking an element (buyer,
+        dates, a line, payment, notes) edits it in place.
+      - Unedited required fields carry a red "!" and an outline until they
+        are filled.
+      - A view switch (PDF / table) remembers the user's choice, with a
+        default in Settings.
+      - The table editor is redesigned by Fable: denser, less whitespace.
+      - Design on the Claude Design canvas first.
+
+- [x] **AI top bar + saved chats.** Shipped (`AssistantTopBarField` in
+      `AppTopStrip`, `/api/assistant/conversations`). A prompt field on the LEFT of the top bar
+      (no breadcrumb); typing there opens the assistant. Multiple saved
+      conversations, reopenable from the top bar. Design on the Claude Design
+      canvas first; builds on the `feat/assistant-*` branches.
+- [ ] **Assistant knowledge from the DigitalConto FAQ.** Source:
+      https://digitalconto.hu/faq/ (the owner's company). Curated,
+      versioned knowledge file plus retrieval. Answers cite the FAQ entry and
+      carry the "tájékoztatás, nem adótanácsadás" disclaimer.
+- [ ] **App UI languages ar/fa/es/ru, plus the assistant chat in the user's
+      language.** No RTL mirroring ("köztes megoldás"). Invoices stay hu/en
+      (de/fr/es invoice languages already built). Machine translations need a
+      native-speaker review before launch.
+- [ ] **API documentation.** Bring the developer docs up to date with v1,
+      including the webshop endpoint (`POST /api/v1/webshop/orders`), scoped
+      keys, idempotency and error codes, once W1 ships.
+- [ ] **Plugin documentation.** WooCommerce install and setup guide,
+      settings reference, checkout behaviour (adószám auto-fill for
+      companies only) and troubleshooting. Later: Shopify, UNAS, ShopRenter.
+- [ ] **Searchable video help centre ("Súgó / Videótár").**
+      - Layout: left table of contents (grouped by topic), large video on the
+        right, transcript and step list under it.
+      - Full-text search over titles, chapters and transcripts.
+      - Prepared with placeholder videos first.
+      - First the 15 most important features: plugin setup, issuing an
+        invoice, issuing a receipt, and so on. Fable plans the 15 scripts and
+        draws the screens on the canvas.
+
+### Owner request 2026-12-04 — webshop plugins + company data import
+
+Plan: `docs/plans/2026-12-04-webshop-plugins-and-company-import.md`. One slice
+per PR, one agent at a time. No scraping of e-cégjegyzék / NAV EV lookup —
+licensed bulk provider + NAV queryTaxpayer only. Uncertain webshop orders
+become drafts, never auto-finalized invoices. No marketing claims until shipped.
+
+- [ ] W1 InvoHub webshop endpoint: `webshop:orders` API-key scope, additive
+      `webshop_connection` / `webshop_order_link`, pure order→invoice mapper,
+      idempotent `POST /api/v1/webshop/orders`, "Webshopból érkezett,
+      ellenőrizendő" draft list (NAV-touching → sign-off PR)
+- [ ] W2 WooCommerce plugin MVP in `integrations/woocommerce/` (settings, auto/
+      manual invoicing, Action Scheduler retries, HPOS, PDF link; ZIP install;
+      PHPUnit + wp-env)
+- [ ] W3 WooCommerce checkout adószám field with NAV validation, invoice link in
+      e-mail and My account, refund notification (no auto-storno)
+- [ ] W4 WordPress.org plugin directory submission (owner's WP.org account)
+- [ ] W5 Shopify app (after owner's Shopify Partner account)
+- [ ] W6 UNAS + ShopRenter integrations (after owner's partner/API access)
+- [ ] C1 Backfill `company_directory` from existing partners' adószám via NAV
+      queryTaxpayer (daily cap, companies only; agents demo/test mode only)
+- [ ] C2 Provider-agnostic company-data layer (`lib/company/providers/`) with a
+      mock provider + nightly bulk import into `company_directory`, companies only
+- [ ] C3 Partner field: directory search-as-you-type, "Hozzáadás partnerként",
+      opt-out/removal request path
+- [ ] C4 Wire the chosen licensed provider (after owner contract + key in Vercel);
+      EV data only if the lawyer signs off
 
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
@@ -2239,11 +2396,43 @@ may auto-confirm.
 
 - [x] Pure match candidate scoring (amount / remittance / name / date; no
       auto-finalize unless exact) — `lib/bank-matching/`
-- [ ] Bank statement import: CSV and camt.053 parsing (`lib/import/`)
-- [ ] Matching engine wiring + human review UI for non-exact candidates
-- [ ] PSD2 / live bank provider evaluation — only after CSV/camt.053 import
-      has shipped and been used; needs its own security/provider review
-      before any code is written against a real provider
+Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
+Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
+
+- [x] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
+      Dedupe by bank id or a content hash. Additive tables
+      `bank_statement_import` + `bank_transaction` (`source = file | provider`).
+- [x] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+      paid only on an exact, unambiguous match (amount + currency, invoice
+      number in the remittance, a single open invoice). Everything else goes
+      to the review queue; partial or over-payments never auto. Additive
+      `bank_match` table (decision, who, when).
+- [x] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+      "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
+      Főoldal next-steps card.
+      Shipped in release PR 131 (2026-12-05); mocked-API Playwright flow
+      `e2e/web/bank.spec.ts` added 2026-12-08. Open, pending merge as of
+      2026-12-08: PR 183 (typo'd invoice number as a review-only reason),
+      PR 187 (other-currency hint instead of FX matching; owner decision: no
+      cross-currency confirm in v1).
+- [ ] Verified per-bank CSV mappings from real anonymized exports (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB) + fixtures + `detect` headers.
+      Today the seven HU banks share one unverified generic header set
+      (`lib/bank-import/csv/mappings.ts`, `TODO(needs-sample-file)`).
+- [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
+      list incl. business/EV accounts, price per connection, consent
+      lifetime). Sign the contract + DPA. Get the lawyer's answer on the
+      operating model (under the provider's licence) and the privacy/ÁSZF
+      update. Add the provider keys to Vercel yourself.
+- [ ] Live connection (after the owner item above): provider-agnostic
+      `lib/bank/providers/*` interface with a mock provider first; encrypted
+      consent tokens; daily sync cron with failure alerting; a consent-expiry
+      reminder 7 days ahead; security review before any real provider goes
+      live; owner-account-only flag until legal is done. No marketing claim
+      until shipped and gated.
+- [ ] Own MNB AISP registration — not now; revisit only if provider fees
+      exceed the cost of holding the registration (see plan §4).
 
 ## Phase 3 — EV tax calculator
 

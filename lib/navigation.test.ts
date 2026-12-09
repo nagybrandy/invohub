@@ -21,6 +21,7 @@ describe("routes", () => {
     expect(routes.settingsCompany).toBe("/settings/company");
     expect(routes.settingsBilling).toBe("/settings/billing");
     expect(routes.settingsAccess).toBe("/settings/access");
+    expect(routes.settingsSubscription).toBe("/settings/subscription");
     expect(routes.invite).toBe("/invite");
     expect(routes.receipts).toBe("/receipts");
     expect(routes.dataExport).toBe("/export");
@@ -28,13 +29,28 @@ describe("routes", () => {
     expect(routes.admin).toBe("/admin");
   });
 
+  it("builds the recurring-invoices routes under Számlák", () => {
+    expect(routes.recurringInvoices).toBe("/invoices/recurring");
+    expect(routes.recurringMissed("t1")).toEqual({ pathname: "/invoices/recurring", params: { missed: "t1" } });
+  });
+
+  it("builds the bank statement routes under Számlák", () => {
+    expect(routes.bankStatement).toBe("/invoices/bank");
+    expect(routes.bankReview).toBe("/invoices/bank/review");
+    expect(routes.bankTransaction("t1")).toBe("/invoices/bank/t1");
+  });
+
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {
     expect(routes.settingsAppearance).toBe("/settings/appearance");
     expect(routes.settingsNav).toBe("/settings/nav");
+    expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
+    expect(routes.settingsAccount).toBe("/settings/account");
   });
 
   it("exposes every required public legal route", () => {
+    expect(routes.pricing).toBe("/arak");
+    expect(routes.register).toEqual({ pathname: "/login", params: { mode: "signup" } });
     expect(routes.terms).toBe("/aszf");
     expect(routes.privacy).toBe("/adatkezeles");
     expect(routes.cookies).toBe("/cookie-tajekoztato");

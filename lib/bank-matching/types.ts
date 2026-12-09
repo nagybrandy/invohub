@@ -5,7 +5,7 @@ export type BankTransaction = {
   id: string;
   /** Signed amount in major currency units; credits (incoming) are positive. */
   amount: number;
-  currency: "HUF" | "EUR";
+  currency: string;
   bookedAt: string;
   counterpartyName: string;
   remittanceInfo?: string;
@@ -17,7 +17,9 @@ export type MatchableInvoice = {
   clientName: string;
   /** Gross total in major currency units. */
   totalAmount: number;
-  currency: "HUF" | "EUR";
+  /** Total minus already-paid; scoring compares against this when present. */
+  outstandingAmount?: number;
+  currency: string;
   issueDate: string;
   dueDate: string;
   status: "sent" | "overdue";
@@ -27,6 +29,8 @@ export type MatchConfidence = "exact" | "high" | "medium" | "low";
 
 export type MatchReason =
   | "invoice_number_in_remittance"
+  /** Near-miss of the number (one typo, or the bare tail). Review only. */
+  | "invoice_number_similar"
   | "amount_equal"
   | "amount_near"
   | "counterparty_exact"

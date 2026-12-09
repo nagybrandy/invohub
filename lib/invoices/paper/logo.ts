@@ -27,6 +27,16 @@ export function parseLogoDataUri(logoUrl: string | undefined): Buffer | null {
   return buffer;
 }
 
+/** The decoded text of a data:image/svg+xml;base64 URI, or null. */
+export function parseSvgLogoDataUri(logoUrl: string | undefined): string | null {
+  if (!logoUrl) return null;
+  const match = /^data:image\/svg\+xml;base64,([A-Za-z0-9+/=\s]+)$/i.exec(logoUrl.trim());
+  if (!match) return null;
+  const buffer = Buffer.from(match[1]!.replace(/\s+/g, ""), "base64");
+  if (buffer.length === 0 || buffer.length > MAX_LOGO_BYTES) return null;
+  return buffer.toString("utf8");
+}
+
 // Hungarian company-form suffixes the monogram ignores.
 const COMPANY_FORM_RE = /^(e\.?\s?v\.?|kft\.?|zrt\.?|bt\.?|nyrt\.?|kkt\.?|ev\.?)$/i;
 

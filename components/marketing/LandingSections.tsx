@@ -524,7 +524,7 @@ export function FinalCta({
 
 export type FooterRoute = (typeof routes)[keyof Pick<
   typeof routes,
-  "terms" | "privacy" | "cookies" | "imprint" | "blog" | "developers"
+  "terms" | "privacy" | "cookies" | "imprint" | "blog" | "developers" | "pricing"
 >];
 
 export function LandingFooter({
@@ -557,6 +557,11 @@ export function LandingFooter({
             </Text>
           </VStack>
           <FooterColumn title={t("landing.footer.product")}>
+            <FooterLink
+              label={t("landing.footer.pricing")}
+              onPress={() => onNavigateRoute(routes.pricing)}
+              testID="landing-footer-pricing"
+            />
             <FooterLink
               label={t("landing.footer.login")}
               onPress={onLogin}

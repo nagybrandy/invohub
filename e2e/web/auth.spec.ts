@@ -5,7 +5,9 @@ import { test, expect } from "@playwright/test";
 test.describe("Authentication flow", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/login");
-    await page.waitForLoadState("networkidle");
+    // The page is server-rendered: its text shows before React has attached
+    // handlers, and a click in that gap is lost. Wait for the client-only flag.
+    await expect(page.getByTestId("login-hydrated")).toBeVisible();
   });
 
   test.describe("Login page rendering", () => {
@@ -71,6 +73,20 @@ test.describe("Authentication flow", () => {
       ).toBeVisible();
     });
 
+    test("asks for ÁSZF acceptance with links to the terms and privacy notice", async ({ page }) => {
+      const box = page.getByRole("checkbox");
+      await expect(box).toBeVisible();
+      await expect(box).not.toBeChecked();
+      await expect(page.getByText("ÁSZF", { exact: true })).toBeVisible();
+      await expect(page.getByText("Adatkezelési tájékoztató", { exact: true })).toBeVisible();
+      await page.getByPlaceholder("te@pelda.hu").fill("anna@example.hu");
+      await page.locator('input[type="password"]').fill("secret-pass-123");
+      await page.getByRole("button", { name: "Regisztráció", exact: true }).last().click();
+      await expect(page.getByText("A regisztrációhoz fogadd el az ÁSZF-et.")).toBeVisible();
+      await box.click();
+      await expect(box).toBeChecked();
+    });
+
     test("shows link back to sign-in", async ({ page }) => {
       await expect(
         page.getByText("Már van fiókod? Jelentkezz be")
@@ -93,10 +109,8 @@ test.describe("Authentication flow", () => {
   test.describe("Form validation", () => {
     test("shows error on empty credentials submission", async ({ page }) => {
       await page.getByRole("button", { name: "Bejelentkezés" }).click();
-      await page.waitForTimeout(2000);
-      const errorText = page.getByTestId("login-error");
-      // TODO: Requires running auth backend; error message depends on server response
-      await expect(errorText.first()).toBeVisible({ timeout: 5000 });
+      // Validated on the client: no auth backend involved.
+      await expect(page.getByTestId("login-error")).toHaveText("Add meg az e-mail címedet és a jelszavadat.");
     });
   });
 });

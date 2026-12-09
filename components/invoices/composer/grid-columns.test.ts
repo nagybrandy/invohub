@@ -2,6 +2,9 @@
 import {
   COMPACT_MAX_WIDTH,
   COMPOSER_GRID_COLUMNS,
+  DENSE_GRID_COLUMNS,
+  DENSE_ROW_LAYOUT_MIN_WIDTH,
+  denseColumns,
   ROW_LAYOUT_MIN_WIDTH,
   fixedColumnsWidth,
   isCompactWidth,
@@ -50,5 +53,29 @@ describe("isCompactWidth", () => {
     expect(isCompactWidth(COMPACT_MAX_WIDTH - 1)).toBe(true);
     expect(isCompactWidth(COMPACT_MAX_WIDTH)).toBe(false);
     expect(isCompactWidth(null)).toBe(true);
+  });
+});
+
+describe("dense table view columns (spec 2026-12-05 §2.5)", () => {
+  it("uses the compact widths", () => {
+    const widths = Object.fromEntries(DENSE_GRID_COLUMNS.map((c) => [c.key, c.width]));
+    expect(widths).toMatchObject({
+      index: 28, quantity: 64, unit: 68, unitPrice: 108, vat: 76, net: 108, gross: 116, actions: 32,
+    });
+    expect(DENSE_GRID_COLUMNS.find((c) => c.key === "description")!.className).toContain("min-w-[160px]");
+  });
+
+  it("keeps class names in step with widths and fits the 820px threshold", () => {
+    for (const col of DENSE_GRID_COLUMNS) {
+      if (col.width) expect(col.className).toContain(`w-[${col.width}px]`);
+    }
+    const fixed = DENSE_GRID_COLUMNS.reduce((sum, c) => sum + (c.width ?? 0), 0) + 8 * (DENSE_GRID_COLUMNS.length - 1);
+    expect(DENSE_ROW_LAYOUT_MIN_WIDTH - fixed).toBeGreaterThanOrEqual(160);
+  });
+
+  it("AAM drops ÁFA, Nettó and Bruttó for a single Összesen column", () => {
+    const keys = denseColumns(true).map((c) => c.key);
+    expect(keys).toEqual(["index", "description", "quantity", "unit", "unitPrice", "total", "actions"]);
+    expect(denseColumns(false)).toBe(DENSE_GRID_COLUMNS);
   });
 });
