@@ -19,3 +19,30 @@ export const OTP_LIKE_CSV = `﻿Könyvelés dátuma;Értéknap;Összeg;Devizanem
 2026.11.03.;2026.11.04.;-1 234 567,50;HUF;Minta Kft.;11773016-11111018-00000000;INV-2026-0042;TX-1
 03.11.2026;2026-11-04;98.000;HUF;Példa Bt.;;Díj;TX-2
 `;
+
+// ---------------------------------------------------------------------------
+// Fixtures built from third-party descriptions of the Hungarian banks' real
+// exports. Synthetic values only (fake names, test account numbers). These are
+// NOT real bank files: each mapping stays `verified: false` until an anonymized
+// real export confirms it. Sources: docs/bank-csv-samples.md.
+
+// OTP Bank "hagyományos CSV" (OTPdirekt / InternetBank account history):
+// semicolon-separated, NO header row, YYYYMMDD dates. Column roles from the
+// Firefly III community import configuration for OTP (hu/otp/default.json):
+// 0 own account, 1 debit/credit flag, 2 signed amount, 3 currency,
+// 4 booking date, 5 value date, 6 (unused), 7 counterparty account,
+// 8 counterparty name, 9 remittance, 10-11 (unused), 12 note, 13 (unused).
+export const OTP_DIREKT_CSV = [
+  "11773016-11111018-00000000;J;+150000;HUF;20261103;20261103;;12345678-12345678-12345678;Minta Kft.;INV-2026-0042;;;ÁTUTALÁS JÓVÁÍRÁS;",
+  "11773016-11111018-00000000;T;-2490;HUF;20261104;20261104;;;Példa Szolgáltató Zrt.;Havi díj;;;KÁRTYATRANZAKCIÓ;",
+].join("\r\n");
+
+// K&H Bank e-bank account-history CSV: tab-separated, header row, YYYY.MM.DD
+// dates. Header names from the open-source K&H CSV processor
+// "whatsthedamage" (config.yml.default): könyvelés dátuma, típus,
+// partner elnevezése, összeg, összeg devizaneme, könyvelési számla, közlemény.
+export const KH_CSV = [
+  "Könyvelés dátuma\tTípus\tKönyvelési számla\tPartner elnevezése\tÖsszeg\tÖsszeg devizaneme\tKözlemény",
+  "2026.11.03\tJóváírás\t10400000-00000000-00000000\tMinta Kft.\t150000\tHUF\tINV-2026-0043",
+  "2026.11.04\tVásárlás\t10400000-00000000-00000000\tPélda Bolt\t-2490\tHUF\t",
+].join("\n");

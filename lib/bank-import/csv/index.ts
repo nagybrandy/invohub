@@ -57,7 +57,14 @@ export function parseBankCsv(text: string, bank?: BankId): ParsedBankCsv {
   if (!id) throw new Error("Could not detect the CSV format; choose the bank explicitly");
   const mapping: CsvMapping = BANK_MAPPINGS[id];
 
-  const col = (aliases?: string[]) => indexOfAny(headers, aliases);
+  const c = mapping.columns;
+  // Headerless export (e.g. OTP's classic CSV): the first row is data and the
+  // columns come from fixed positions.
+  const headerless =
+    !!mapping.positional &&
+    (!indexOfAny(headers, c.bookingDate).length || !indexOfAny(headers, c.amount).length);
+  const col = (aliases?: string[], field?: keyof typeof c): number[] =>
+    headerless ? (field ? mapping.positional?.[field] ?? [] : []) : indexOfAny(headers, aliases);
   const first = <T,>(cells: string[], idxs: number[]): string | null => {
     for (const i of idxs) {
       const v = cells[i]?.trim();
@@ -66,26 +73,26 @@ export function parseBankCsv(text: string, bank?: BankId): ParsedBankCsv {
     return null;
   };
 
-  const c = mapping.columns;
-  const dateIdx = col(c.bookingDate);
-  const amountIdx = col(c.amount);
+  const dateIdx = col(c.bookingDate, "bookingDate");
+  const amountIdx = col(c.amount, "amount");
   if (!dateIdx.length || !amountIdx.length) {
     throw new Error(`CSV is missing the booking date or amount column for ${mapping.label}`);
   }
-  const valueIdx = col(c.valueDate);
-  const currencyIdx = col(c.currency);
-  const nameIdx = col(c.counterpartyName);
-  const acctIdx = col(c.counterpartyAccount);
-  const rmtIdx = col(c.remittance);
-  const refIdx = col(c.bankRef);
-  const e2eIdx = col(c.endToEndId);
+  const valueIdx = col(c.valueDate, "valueDate");
+  const currencyIdx = col(c.currency, "currency");
+  const nameIdx = col(c.counterpartyName, "counterpartyName");
+  const acctIdx = col(c.counterpartyAccount, "counterpartyAccount");
+  const rmtIdx = col(c.remittance, "remittance");
+  const refIdx = col(c.bankRef, "bankRef");
+  const e2eIdx = col(c.endToEndId, "endToEndId");
   const filterIdx = mapping.rowFilter ? col([mapping.rowFilter.column]) : [];
 
   const transactions: BankTransaction[] = [];
   const skipped: SkippedRow[] = [];
 
-  rows.slice(1).forEach((cells, i) => {
-    const rowNo = i + 2;
+  const firstData = headerless ? 0 : 1;
+  rows.slice(firstData).forEach((cells, i) => {
+    const rowNo = i + firstData + 1;
     if (mapping.rowFilter && filterIdx.length) {
       const v = first(cells, filterIdx) ?? "";
       if (v.toUpperCase() !== mapping.rowFilter.equals.toUpperCase()) return;
