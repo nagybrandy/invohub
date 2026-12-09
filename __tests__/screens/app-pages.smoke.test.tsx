@@ -79,6 +79,18 @@ jest.mock("@/lib/api/client", () => {
         ],
       };
     }
+    if (path.includes("/api/admin/analytics")) {
+      return {
+        kpis: { activeUsers30d: 2, navErrorRate30d: 0.25 },
+        trends: { signup: [{ day: "2026-12-09", count: 1 }] },
+        usage: [{ name: "login", platform: "web", count: 3 }],
+        funnel90d: [{ step: "signup", users: 2 }, { step: "invoice_issued", users: 1 }],
+        accessLog: [{ adminId: "a", targetUserId: "u", createdAt: "2026-12-09T08:00:00Z" }],
+      };
+    }
+    if (path.includes("/api/admin/users/") && path.endsWith("/activity")) {
+      return { events: [{ id: "e1", name: "login", platform: "web", details: "", createdAt: "2026-12-09T08:00:00Z" }] };
+    }
     if (path.includes("/api/admin")) {
       return {
         users: [{ id: "user-1", name: "Test", email: "test@example.com", role: "admin" }],
@@ -337,6 +349,8 @@ const SCREENS: Array<{ label: string; loader: () => { default: React.ComponentTy
   { label: "settings api keys", loader: () => require("@/app/(app)/settings/api-keys") },
   { label: "settings pdf", loader: () => require("@/app/(app)/settings/pdf") },
   { label: "admin", loader: () => require("@/app/(app)/admin/index") },
+  { label: "admin analytics", loader: () => require("@/app/(app)/admin/analytics") },
+  { label: "admin user activity", loader: () => require("@/app/(app)/admin/users/[id]") },
 ];
 
 function renderScreen(Screen: React.ComponentType) {
