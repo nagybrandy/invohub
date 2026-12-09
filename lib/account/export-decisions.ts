@@ -115,7 +115,7 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   partner_search_audit: ["id", "viewerUserId", "action", "query", "source", "targetTaxBase", "resultCounts", "createdAt"],
   payment_reminder_schedule: ["id", "userId", "invoiceId", "intervalDays", "maxReminders", "remindersSent", "lastSentAt", "enabled", "createdAt", "updatedAt"],
   product: ["id", "userId", "name", "description", "unitPrice", "vatRate", "currency", "unit", "createdAt", "updatedAt"],
-  receipt: ["id", "userId", "companyId", "receiptNumber", "clientName", "totalAmount", "currency", "paymentMethod", "language", "qrToken", "navSubmitted", "issuedAt", "createdAt", "updatedAt"],
+  receipt: ["id", "userId", "companyId", "receiptNumber", "clientName", "totalAmount", "currency", "paymentMethod", "language", "qrToken", "navSubmitted", "issuedAt", "stornoOfReceiptId", "cancelledAt", "cancelledByReceiptId", "createdAt", "updatedAt"],
   receipt_line_item: ["id", "receiptId", "description", "quantity", "unitPrice", "vatRate", "unit", "sortOrder", "createdAt", "updatedAt"],
   subscription: ["id", "userId", "stripeCustomerId", "stripeSubscriptionId", "plan", "interval", "status", "currentPeriodEnd", "cancelAtPeriodEnd", "pastDueSince", "createdAt", "updatedAt"],
   subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt"],

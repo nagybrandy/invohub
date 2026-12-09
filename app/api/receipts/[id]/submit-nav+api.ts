@@ -203,7 +203,7 @@ export async function POST(
         status: "pending",
         attemptCount: 1,
         receiptCount: report.numberOfSaleDocument,
-        cancelledCount: 0,
+        cancelledCount: report.numberOfModifyingDocument,
         startReceiptNumber: reportedNumbers[0] ?? "",
         endReceiptNumber: reportedNumbers[reportedNumbers.length - 1] ?? "",
         vatBreakdown: JSON.stringify(report.vatCategoryItems),

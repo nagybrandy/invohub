@@ -183,6 +183,13 @@
       "when": 1796807628947,
       "tag": "0025_company-directory-exclusion",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796808756441,
+      "tag": "0026_receipt-storno",
+      "breakpoints": true
     }
   ]
 }
