@@ -1,5 +1,7 @@
 // lib/invoices/service.ts
 // Server-side invoice CRUD against Neon via Drizzle.
+import { invoiceIssuedProps } from "@/lib/analytics/invoice-props";
+import { track } from "@/lib/analytics/track";
 import { and, count, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { hasAdvanceDeductions } from "@/lib/invoices/advance-deduction";
 import { resolveAdvanceDeductions, resolveMirroredDeductions } from "@/lib/invoices/advance-guard";
@@ -561,6 +563,9 @@ export async function upsertInvoice(
   const suppliedNumberIssuance =
     !needsNumberAssignment(data) && data.status !== "draft" && hasInvoiceNumber(data) && !(existing && isIssuedAndNumbered(existing));
 
+  // Analytics: true for every path that turns this into a NEW issued document.
+  const issuance = needsNumberAssignment(data) || suppliedNumberIssuance;
+
   if (suppliedNumberIssuance && billingEnforcementEnabled()) {
     await runInTransaction(async (tx) => {
       await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
@@ -621,6 +626,7 @@ export async function upsertInvoice(
 
   const saved = await getInvoiceById(userId, data.id);
   if (!saved) throw new Error("Failed to save invoice.");
+  if (issuance) await track("invoice_issued", { userId, entityId: data.id }, invoiceIssuedProps(data));
   if (partnerAutoSave) {
     // Transient, never persisted; session routes pass it through for the toast.
     saved.partnerAutoSave = partnerAutoSave;

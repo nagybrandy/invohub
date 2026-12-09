@@ -2,6 +2,7 @@
 // Persistence for the assistant: conversations, messages, the audit log and the
 // daily token tally. Every read is scoped by `userId` (the active billing
 // account), so one account can never load another's conversation.
+import { track } from "@/lib/analytics/track";
 import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assistantAction, assistantAttachment, assistantConversation, assistantMessage, assistantPendingAction, assistantUsage } from "@/db/schema";
@@ -191,7 +192,11 @@ export async function logAction(entry: ActionLogEntry): Promise<void> {
   } catch (error) {
     // Auditing must not break a read-only answer, but a failure must be loud.
     console.error("[assistant audit log]", error);
-  }
+  }  await track(
+    "assistant_tool_call",
+    { userId: entry.userId, actorId: entry.actorId ?? null },
+    { level: entry.level, outcome: entry.outcome } as never,
+  );
 }
 
 /** Prompt + completion tokens this account has used since 00:00 UTC (from the ledger, which survives chat deletes). */

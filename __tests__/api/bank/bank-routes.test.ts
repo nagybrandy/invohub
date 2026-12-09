@@ -13,6 +13,7 @@ jest.mock("@/lib/api/session", () => ({
 jest.mock("@/lib/bank/deps", () => ({ get defaultBankDeps() { return mockFake.deps; } }));
 jest.mock("@/db", () => ({ db: {} }));
 
+import { track } from "@/lib/analytics/track";
 import { POST as importPost, GET as importsGet } from "@/app/api/bank/imports+api";
 import { GET as summaryGet } from "@/app/api/bank/summary+api";
 import { GET as listGet } from "@/app/api/bank/transactions+api";
@@ -86,6 +87,12 @@ describe("POST /api/bank/imports", () => {
     expect(mockFake.state.txs).toHaveLength(1);
     expect(mockFake.state.markPaidCalls).toHaveLength(1);
     expect(mockFake.state.markPaidCalls[0].userId).toBe("acct-a");
+  });
+
+  it("records bank_import with format and counts only", async () => {
+    (track as jest.Mock).mockClear();
+    await importPost(uploadRequest(CSV, "s.csv", { bank: "otp" }));
+    expect(track).toHaveBeenCalledWith("bank_import", { userId: "acct-a" }, { format: "csv", rowCount: 1, autoConfirmed: 1 });
   });
 
   it("unknown format is a 400 and nothing is stored", async () => {

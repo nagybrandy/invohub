@@ -2,6 +2,7 @@
 // POST: upload a statement (camt.053 XML or bank CSV, <= 5 MB), parse in memory,
 // dedupe-insert, score, auto-confirm only exact unambiguous matches, queue the rest.
 // GET: past imports. The uploaded bytes are never persisted.
+import { track } from "@/lib/analytics/track";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { bankErrorResponse } from "@/lib/bank/http";
 import { defaultBankDeps as deps } from "@/lib/bank/deps";
@@ -35,6 +36,12 @@ export async function POST(request: Request) {
       session.user.id,
       { fileName: file.name ?? null, content, bank },
       deps
+    );
+    const format = /\.xml$/i.test(file.name ?? "") ? "camt053" : "csv";
+    await track(
+      "bank_import",
+      { userId: session.user.id },
+      { format, rowCount: result.counts.total, autoConfirmed: result.counts.autoConfirmed },
     );
     return jsonResponse(result, 201);
   } catch (e) {

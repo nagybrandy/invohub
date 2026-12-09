@@ -1,4 +1,5 @@
 // lib/receipts/service.ts
+import { track } from "@/lib/analytics/track";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billing-settings";
 import { and, between, desc, eq, inArray } from "drizzle-orm";
@@ -264,7 +265,7 @@ export async function createReceipt(
   // document_sequence row lock serializes concurrent issues, so two receipts
   // can never get the same number) and the insert (a failure rolls the
   // number back, so the series stays gapless).
-  return runInTransaction(async (tx) => {
+  const saved = await runInTransaction(async (tx) => {
     await assertCanIssueDocument(userId, documentType, {
       tx: tx as never,
       referencedDocumentId: options.referencedDocumentId,
@@ -272,6 +273,8 @@ export async function createReceipt(
     const receiptNum = manualNumber ?? (await allocateReceiptNumber(userId, now, tx));
     return write(tx as never, receiptNum);
   });
+  await track("receipt_issued", { userId, entityId: saved.id });
+  return saved;
 }
 
 export async function getReceiptById(
