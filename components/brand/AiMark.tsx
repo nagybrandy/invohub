@@ -1,43 +1,46 @@
 // components/brand/AiMark.tsx
-// The InvoHub AI mark (owner request 2026-12-09): the InvoHub "H" ribbon logo with a highlighted
-// "AI" label beside it. Every assistant entry point uses this one mark (top-bar button, phone
-// header button, the assistant header, the "AI-beszélgetések" menu row, the empty chat), so
-// "AI" always looks the same in the app. Decorative by default: the button or row around it
-// carries the accessible name.
+// The InvoHub AI mark (owner request 2026-12-09): the InvoHub "H" ribbon and the letters "AI"
+// fused into one logo: the A leans with the H's ribbons, tucks into its right leg and shares
+// its blue gradient, so it reads as a single mark rather than an icon with a badge.
+// Artwork: assets/brand/invohub-ai-mark.png (rendered from the brand mark + Stack Sans Notch).
+// Every assistant entry point uses this one mark (top-bar button, phone header button, the
+// assistant header, the "AI-beszélgetések" menu row, the empty chat). Decorative: the button
+// or row around it carries the accessible name.
 import * as React from "react";
-import { BrandMark } from "@/components/marketing/BrandLogo";
-import { HStack } from "@/components/ui/hstack";
-import { Text } from "@/components/ui/text";
+import { Image } from "react-native";
+import { Box } from "@/components/ui/box";
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+export const AI_MARK_SOURCE = require("@/assets/brand/invohub-ai-mark.png");
+/** Width / height of the artwork (449 x 230 px). */
+export const AI_MARK_ASPECT = 449 / 230;
 
 export type AiMarkProps = {
-  /** Height of the logo in px; the "AI" label scales with it. */
+  /** Rendered height in px. */
   size?: number;
   testID?: string;
 };
 
 export function AiMark({ size = 20, testID = "ai-mark" }: AiMarkProps) {
-  const fontSize = Math.max(9, Math.round(size * 0.55));
+  const height = Math.max(12, Math.round(size));
   return (
-    <HStack
+    <Box
       testID={testID}
-      className="items-center gap-1"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       {...({ "aria-hidden": true } as Record<string, unknown>)}
     >
-      <BrandMark size={size} labelled={false} testID={`${testID}-logo`} />
-      <Text
-        testID={`${testID}-label`}
-        className="rounded-[5px] bg-primary px-1 font-heading font-bold text-white"
-        style={{ fontSize, lineHeight: Math.round(fontSize * 1.35) }}
-      >
-        AI
-      </Text>
-    </HStack>
+      <Image
+        testID={`${testID}-image`}
+        source={AI_MARK_SOURCE}
+        resizeMode="contain"
+        style={{ height, width: Math.round(height * AI_MARK_ASPECT) }}
+      />
+    </Box>
   );
 }
 
 /** The mark in an icon slot (menu rows): takes the slot's size; colour is ignored (the mark is full colour). */
 export function AiMarkIcon({ size = 18 }: { size?: number; color?: string }) {
-  return <AiMark size={Math.round(size * 0.9)} testID="ai-mark-icon" />;
+  return <AiMark size={Math.round(size * 0.95)} testID="ai-mark-icon" />;
 }

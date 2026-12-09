@@ -28,7 +28,7 @@ export function AssistantLauncherButton({ testID = "assistant-launcher" }: { tes
         host.isOpen ? "bg-primary-wash" : "data-[hover=true]:bg-neutral-wash"
       }`}
     >
-      <AiMark size={20} testID={`${testID}-mark`} />
+      <AiMark size={22} testID={`${testID}-mark`} />
       {inProgress ? (
         <Box
           testID={`${testID}-dot`}

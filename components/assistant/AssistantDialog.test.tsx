@@ -115,7 +115,7 @@ describe("AssistantDialog", () => {
   it("the header wears the InvoHub AI mark", () => {
     const r = render(props());
     expect(byId(r, "assistant-header-mark").length).toBeGreaterThan(0);
-    expect(byId(r, "assistant-header-mark-label")[0]).toBeTruthy();
+    expect(byId(r, "assistant-header-mark-image")[0]).toBeTruthy();
   });
 
   it("docked: a 440 px complementary panel with header, transcript and composer, no Sheet", () => {

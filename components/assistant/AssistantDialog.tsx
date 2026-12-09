@@ -119,7 +119,7 @@ export function AssistantDialog({
       >
         <PanelLeft size={16} color={railOpen ? icons.primary : icons.muted} />
       </Button>
-      <AiMark size={18} testID="assistant-header-mark" />
+      <AiMark size={20} testID="assistant-header-mark" />
       <Box className="min-w-0 flex-1">
         <Heading accessibilityRole="header" numberOfLines={1} className="font-heading text-base font-bold text-ink">
           {assistant.title ?? t("assistant.title")}
