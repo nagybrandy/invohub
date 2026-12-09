@@ -48,3 +48,18 @@ describe("language helpers", () => {
     expect(changeLanguage).toHaveBeenCalledWith("en");
   });
 });
+
+describe("language registry", () => {
+  it("lists six languages with native names", () => {
+    const { APP_LANGUAGES } = require("@/lib/i18n/language");
+    expect(APP_LANGUAGES.map((l: { code: string; label: string }) => [l.code, l.label])).toEqual([
+      ["hu", "Magyar"],
+      ["en", "English"],
+      ["ar", "العربية"],
+      ["fa", "فارسی"],
+      ["es", "Español"],
+      ["ru", "Русский"],
+    ]);
+    for (const code of ["ar", "fa", "es", "ru"]) expect(isAppLanguage(code)).toBe(true);
+  });
+});
