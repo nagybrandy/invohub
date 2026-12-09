@@ -1,5 +1,5 @@
 {
-  "id": "02d7fcd5-762c-40c9-8ab5-24138559bae2",
+  "id": "349c7cc6-9556-4557-8e1f-699761fb2db1",
   "prevId": "35ca6e9b-f301-4fe6-b492-2c9a24e16037",
   "version": "7",
   "dialect": "postgresql",
@@ -2223,8 +2223,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.company_directory_exclusion": {
-      "name": "company_directory_exclusion",
+    "public.company_directory_backfill_check": {
+      "name": "company_directory_backfill_check",
       "schema": "",
       "columns": {
         "tax_number_base": {
@@ -2233,14 +2233,14 @@
           "primaryKey": true,
           "notNull": true
         },
-        "created_by": {
-          "name": "created_by",
+        "outcome": {
+          "name": "outcome",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
+        "checked_at": {
+          "name": "checked_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": true,

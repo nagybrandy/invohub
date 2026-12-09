@@ -60,6 +60,7 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   workspace_invite: { decision: "include", exportKey: "workspaceInvites", omit: ["tokenHash"] },
   company_directory: { decision: "exclude", reason: "Shared public NAV registry cache, not user data." },
   company_directory_exclusion: { decision: "exclude", reason: "C3 opt-out list of the shared directory, not account data." },
+  company_directory_backfill_check: { decision: "exclude", reason: "C1 sweep memory: public törzsszám + outcome only, no account link." },
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
   assistant_conversation: { decision: "include", exportKey: "assistantConversations" },
   assistant_message: { decision: "include", exportKey: "assistantConversations[].messages" },

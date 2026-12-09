@@ -23,14 +23,16 @@ module.exports = {
         wide: "1100px",
       },
       fontFamily: {
-        sans: ["Stack Sans Text", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
-        body: ["Stack Sans Text", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["Stack Sans Text", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Noto Sans Arabic", "Tahoma", "sans-serif"],
+        body: ["Stack Sans Text", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Noto Sans Arabic", "Tahoma", "sans-serif"],
         heading: [
           "Stack Sans Notch",
           "Stack Sans Text",
           "system-ui",
           "-apple-system",
           "Segoe UI",
+          "Noto Sans Arabic",
+          "Tahoma",
           "sans-serif",
         ],
       },
