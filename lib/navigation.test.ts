@@ -32,6 +32,8 @@ describe("routes", () => {
     expect(routes.dataExport).toBe("/export");
     expect(routes.bulkUpload).toBe("/bulk");
     expect(routes.admin).toBe("/admin");
+    expect(routes.adminAnalytics).toBe("/admin/analytics");
+    expect(routes.adminUserActivity("u1")).toEqual({ pathname: "/admin/users/[id]", params: { id: "u1" } });
   });
 
   it("builds the recurring-invoices routes under Számlák", () => {

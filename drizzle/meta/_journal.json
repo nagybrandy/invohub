@@ -218,6 +218,13 @@
       "when": 1796811298515,
       "tag": "0030_analytics-events",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796811612868,
+      "tag": "0031_admin-step-up",
+      "breakpoints": true
     }
   ]
 }

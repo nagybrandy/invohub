@@ -9,6 +9,7 @@ jest.mock("@/lib/assistant/consent", () => ({
   setAiConsent: jest.fn(),
 }));
 
+import { track } from "@/lib/analytics/track";
 import { POST } from "@/app/api/assistant/consent+api";
 import { requireSession } from "@/lib/api/session";
 import { setAiConsent } from "@/lib/assistant/consent";
@@ -52,5 +53,14 @@ describe("POST /api/assistant/consent", () => {
     expect(setAiConsent).toHaveBeenLastCalledWith("person-7", true);
     await post({ agree: false });
     expect(setAiConsent).toHaveBeenLastCalledWith("person-7", false);
+  });
+
+  it("records ai_consent_given for the person acting, only on agreement", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1" }, scope: { actorId: "person-7" } });
+    (track as jest.Mock).mockClear();
+    await post({ agree: false });
+    expect(track).not.toHaveBeenCalled();
+    await post({ agree: true });
+    expect(track).toHaveBeenCalledWith("ai_consent_given", { userId: "person-7", accountId: "acc-1" });
   });
 });

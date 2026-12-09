@@ -65,6 +65,7 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   company_directory_exclusion: { decision: "exclude", reason: "C3 opt-out list of the shared directory, not account data." },
   company_directory_backfill_check: { decision: "exclude", reason: "C1 sweep memory: public törzsszám + outcome only, no account link." },
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
+  admin_step_up: { decision: "exclude", reason: "Admin second-factor state per session (code hash); security data, deleted with the session." },
   app_event: { decision: "include", exportKey: "analyticsEvents", note: "own product-analytics events (whitelisted props only)" },
   app_event_daily: { decision: "exclude", reason: "Platform-wide daily counts with no user id." },
   assistant_conversation: { decision: "include", exportKey: "assistantConversations" },

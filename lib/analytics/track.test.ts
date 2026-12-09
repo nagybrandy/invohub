@@ -1,4 +1,5 @@
 /** @jest-environment node */
+jest.unmock("@/lib/analytics/track");
 const mockInsertValues = jest.fn();
 const mockSelectRows: unknown[][] = [];
 jest.mock("@/db", () => ({
