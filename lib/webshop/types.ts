@@ -63,6 +63,7 @@ export const REASON_CODES = [
   "missingAddress",
   "invalidTaxNumber",
   "taxNumberUnverified",
+  "domesticTaxNumberMissing",
   "unknownVat",
   "vatMismatch",
   "totalMismatch",

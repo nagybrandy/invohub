@@ -20,7 +20,9 @@ class PayloadBuilder {
 	public static function build( array $dto, array $settings ) {
 		$currency = strtoupper( self::str( self::get( $dto, 'currency', '' ), 3 ) );
 		$billing  = self::get( $dto, 'billing', array() );
-		$is_co    = ! empty( $dto['is_company'] );
+		$typed    = trim( (string) self::get( $dto, 'tax_number', '' ) );
+		// A typed tax number means a business buyer (block checkout shows the field without the checkbox).
+		$is_co    = ! empty( $dto['is_company'] ) || '' !== $typed;
 
 		$lines = array();
 		foreach ( (array) self::get( $dto, 'items', array() ) as $item ) {
@@ -37,10 +39,17 @@ class PayloadBuilder {
 		}
 
 		$tax_number = null;
-		if ( $is_co && '' !== trim( (string) self::get( $dto, 'tax_number', '' ) ) ) {
-			$tax_number = self::str( TaxNumber::format( trim( (string) $dto['tax_number'] ) ), 64 );
+		$eu_vat     = trim( (string) self::get( $dto, 'eu_vat_number', '' ) );
+		if ( '' !== $typed ) {
+			if ( TaxNumber::is_foreign( $typed ) || TaxNumber::is_eu_hu_format( $typed ) ) {
+				// Block checkout has one field: an EU VAT number typed there is not a HU adószám.
+				if ( '' === $eu_vat ) {
+					$eu_vat = strtoupper( (string) preg_replace( '/\s+/', '', $typed ) );
+				}
+			} else {
+				$tax_number = self::str( TaxNumber::format( $typed ), 64 );
+			}
 		}
-		$eu_vat = trim( (string) self::get( $dto, 'eu_vat_number', '' ) );
 
 		$shipping = self::get( $dto, 'shipping', null );
 

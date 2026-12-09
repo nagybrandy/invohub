@@ -83,7 +83,14 @@ export function orderToInvoice(order: WebshopOrderV1, ctx: MapContext): MapResul
   let city = billing.city?.trim() ?? "";
   let street = [billing.line1?.trim(), billing.line2?.trim()].filter(Boolean).join(" ");
 
-  if (isB2B && !euVat) {
+  // A HU adószám is checked whenever one was typed, even next to an EU VAT
+  // number: a domestic invoice to a Hungarian business shows the buyer's
+  // adószám (Áfa tv. 169. § d) pont). A Hungarian buyer with only a
+  // HU-prefixed EU VAT number goes to review instead of auto-finalizing.
+  if (isB2B && !typedTax && euVat && (hu || euVat.toUpperCase().startsWith("HU"))) {
+    reasons.push({ code: "domesticTaxNumberMissing", blocking: false });
+  }
+  if (isB2B && (typedTax || !euVat)) {
     const parsed = typedTax ? parseHuTaxNumber(typedTax) : ({ ok: false } as const);
     if (!typedTax || !parsed.ok) {
       reasons.push({ code: "invalidTaxNumber", blocking: false });
