@@ -305,6 +305,14 @@ before or alongside Phase 1 items that depend on it.
 
 ### Prioritás (owner, 2026-09-14) — feature-first order for the dev-loop
 
+- [~] needs sign-off (PR #129) **Végszámla (final invoice) that deducts
+  előlegszámla(s).** `slice/final-invoice-advance-deduction` branch
+  `feat/final-invoice-advance-deduction`: deduction lines linked to the
+  advance (`invoice_line_item.advance_*`, migration 0016), double-deduction
+  block, NAV `advanceData/advancePaymentData`, document totals, composer offer.
+  **NAV/tax-gated** — owner must confirm the NAV 3.0 element usage and the
+  Áfa tv. assumptions listed in the PR before merge.
+
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
 
@@ -2093,11 +2101,15 @@ Order = execution order (bugs first).
       in the composer (portal / anchored popover, correct z-order on web),
       and the copy-from link sits below the field, never under the list.
       Test: render test for order/visibility; check at 1440 and 375.
-- [ ] **E-mail preview has no body text.** Beállítások → E-mail szerkesztő
+- [x] **E-mail preview has no body text.** Beállítások → E-mail szerkesztő
       (`app/(app)/settings/templates.tsx`, `components/email/EmailPreview*.tsx`)
       shows the subject/frame but not the template body. The preview must
       render the same body the sent e-mail would (placeholders filled with
       sample data). Test the preview with a body containing placeholders.
+      Done: the body was fixed by a120ede (frame height) + 416dfb8 (same
+      renderer as the sender). Guarded by `e2e/web/email-preview.spec.ts`
+      (mocked API, body + live update while typing, desktop + mobile) and
+      `components/email/EmailPreview.test.tsx` (native text preview).
 - [x] **Sidebar: real logo, collapsed alignment, toggle position, long
       account names.** (`components/navigation/AppSidebar.tsx`,
       `AccountMenu.tsx`/`AccountAvatar.tsx`)
@@ -2298,6 +2310,13 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
   shown on the NAV card. `lib/nav/xsd-validate.ts` `validateInvoiceXml`
   runs structural checks before submission; vendoring the official XSDs
   needs owner approval (see `lib/nav/xsd/README.md`).
+- [~] needs sign-off (PR #126): receipt cancellation (nyugta sztornó) —
+      `POST /api/receipts/[id]/storno`, strictly numbered cancelling receipt
+      with negated lines, original flagged cancelled (additive migration
+      `drizzle/0026_receipt-storno.sql`), NAV daily report sends sztornó
+      receipts as `modifyingDocument` / `numberOfModifyingDocument`
+      (`cancelledCount` column now filled), UI badge + confirm, e-mail title.
+      NAV/tax-gated — needs owner sign-off before merge.
 ### Owner requests 2026-12-05
 
 **Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a

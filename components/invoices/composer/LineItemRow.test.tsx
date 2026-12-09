@@ -312,6 +312,45 @@ describe("LineItemRow — stacked (container < 820)", () => {
   });
 });
 
+describe("LineItemRow — advance deduction line (végszámla)", () => {
+  const deduction = makeLineItem({
+    id: "ded-1",
+    description: "Előleg levonása – ELO-2026-00001",
+    quantity: 1,
+    unitPrice: -100000,
+    vatRate: 27,
+    advanceDeduction: {
+      advanceInvoiceId: "adv-1",
+      advanceInvoiceNumber: "ELO-2026-00001",
+      advancePaymentDate: "2026-03-05",
+      advanceExchangeRate: 1,
+    },
+  });
+
+  it.each(["row", "stacked"] as const)("is read-only in the %s layout: label, hint and amount, no editable fields", (layout) => {
+    const { tree } = render({ item: deduction, layout });
+    const json = texts(tree);
+    expect(json).toContain("invoices.finalInvoice.deduction");
+    expect(json).toContain("ELO-2026-00001");
+    expect(json).toContain("invoices.finalInvoice.lockedHint");
+    expect(byTestID(tree.root, "lineItem-0-description")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-quantity")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-unitPrice")).toHaveLength(0);
+    expect(byTestID(tree.root, "lineItem-0-locked").length).toBeGreaterThan(0);
+    expect(byTestID(tree.root, "lineItem-0-total").length).toBeGreaterThan(0);
+  });
+
+  it("can still be removed (un-deducting) without a text-confirmation about the description", async () => {
+    mockConfirmAsync.mockResolvedValue(true);
+    const { tree, onRemove } = render({ item: deduction });
+    const del = byTestID(tree.root, "lineItem-0-delete")[0];
+    await act(async () => {
+      await del.props.onPress();
+    });
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    });
+  });
+
 describe("LineItemRow — dense table row", () => {
   it("renders one cell per dense column, 34px cells, with separate Nettó and Bruttó", () => {
     lastVat = null;

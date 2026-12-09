@@ -212,7 +212,7 @@ authTest.describe("Új számla composer — desktop 1440×900 (authenticated, re
     page,
   }) => {
     await gotoApp(page, "/invoices/new");
-    await page.getByTestId("composer-region-target-buyer").click();
+    await page.getByTestId("composer-region-buyer").click();
     const popover = page.getByTestId("composer-editor-popover");
     await authExpect(popover).toBeVisible();
     const search = popover.getByTestId("composer-partner-search");
@@ -227,7 +227,7 @@ authTest.describe("Új számla composer — desktop 1440×900 (authenticated, re
 
   authTest("the dates and payment region opens its editor", async ({ page }) => {
     await gotoApp(page, "/invoices/new");
-    await page.getByTestId("composer-region-target-currency").click();
+    await page.getByTestId("composer-region-currency").click();
     const popover = page.getByTestId("composer-editor-popover");
     await authExpect(popover.getByTestId("composer-terms-summary")).toBeVisible();
     await popover.getByTestId("composer-editor-done").click();
@@ -238,7 +238,8 @@ authTest.describe("Új számla composer — desktop 1440×900 (authenticated, re
     await gotoApp(page, "/invoices/new");
     const paper = page.getByTestId("invoice-paper");
     await authExpect(paper.getByText("KIBOCSÁTÓ")).toBeVisible();
-    await authExpect(paper.getByTestId("composer-region-buyer")).toContainText("Vevő");
+    // The hotspot carries its name for assistive tech; on the paper it only shows the "!" badge.
+    await authExpect(paper.getByTestId("composer-region-buyer")).toHaveAccessibleName(/Vevő/);
     await authExpect(page.getByText(/\b(invoices|billing|settings|receipts|composer)\.[a-zA-Z]+\.[a-zA-Z.]+/)).toHaveCount(0);
   });
 });
@@ -251,7 +252,8 @@ authTest.describe("Új számla composer — phone 375×812 (authenticated, read-
     await gotoApp(page, "/invoices/new");
     await authExpect(page.getByRole("heading", { name: "Új bizonylat kiállítása" })).toBeVisible();
     await authExpect(page.getByTestId("composer-view-switch")).toBeVisible();
-    await authExpect(page.getByTestId("composer-todo-buyer")).toBeVisible();
+    // On a phone the to-do rail is folded into the "N adat hiányzik" chip.
+    await authExpect(page.getByTestId("composer-missing-chip")).toContainText(/\d+ adat hiányzik/);
     await authExpect(page.getByTestId("composer-save-draft")).toBeVisible();
     await authExpect(page.getByTestId("composer-action-finalize")).toBeVisible();
   });

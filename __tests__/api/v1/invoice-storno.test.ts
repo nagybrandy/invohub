@@ -74,6 +74,14 @@ describe("POST /api/v1/invoices/[id]/storno", () => {
     expect(response.status).toBe(400);
   });
 
+  it("returns 409 advanceDeducted when a final invoice still deducts the advance", async () => {
+    authOk();
+    mockPerform.mockResolvedValue({ ok: false, reason: "advance_deducted" });
+    const response = await POST(req("adv-1"), params("adv-1"));
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("advanceDeducted");
+  });
+
   it("creates the storno document", async () => {
     authOk("user-1");
     const storno = makeInvoice({ id: "storno-1", documentType: "storno" });

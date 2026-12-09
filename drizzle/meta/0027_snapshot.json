@@ -1,5 +1,5 @@
 {
-  "id": "fc5d66f4-1497-4e24-9bbc-ec88cc3df0ff",
+  "id": "91a6539d-0d4c-4f78-81a1-2daaebe54dd9",
   "prevId": "88e5de87-cf3b-44d3-9a3c-951649ce218c",
   "version": "7",
   "dialect": "postgresql",
@@ -2223,6 +2223,70 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.company_directory_backfill_check": {
+      "name": "company_directory_backfill_check",
+      "schema": "",
+      "columns": {
+        "tax_number_base": {
+          "name": "tax_number_base",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.company_directory_exclusion": {
+      "name": "company_directory_exclusion",
+      "schema": "",
+      "columns": {
+        "tax_number_base": {
+          "name": "tax_number_base",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.document_sequence": {
       "name": "document_sequence",
       "schema": "",
@@ -3225,6 +3289,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "advance_invoice_id": {
+          "name": "advance_invoice_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "advance_invoice_number": {
+          "name": "advance_invoice_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "advance_payment_date": {
+          "name": "advance_payment_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "advance_exchange_rate": {
+          "name": "advance_exchange_rate",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "integer",
@@ -3262,6 +3350,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "invoice_line_item_advance_invoice_id_idx": {
+          "name": "invoice_line_item_advance_invoice_id_idx",
+          "columns": [
+            {
+              "expression": "advance_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3276,6 +3379,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "invoice_line_item_advance_invoice_id_invoice_id_fk": {
+          "name": "invoice_line_item_advance_invoice_id_invoice_id_fk",
+          "tableFrom": "invoice_line_item",
+          "tableTo": "invoice",
+          "columnsFrom": [
+            "advance_invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -3743,24 +3859,6 @@
         "reported_vat_huf": {
           "name": "reported_vat_huf",
           "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "readback_status": {
-          "name": "readback_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "readback_diff": {
-          "name": "readback_diff",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "readback_at": {
-          "name": "readback_at",
-          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         }
@@ -4497,6 +4595,24 @@
           "notNull": true,
           "default": false
         },
+        "storno_of_receipt_id": {
+          "name": "storno_of_receipt_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by_receipt_id": {
+          "name": "cancelled_by_receipt_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "issued_at": {
           "name": "issued_at",
           "type": "timestamp",
@@ -4546,6 +4662,21 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "receipt_storno_of_receipt_id_uidx": {
+          "name": "receipt_storno_of_receipt_id_uidx",
+          "columns": [
+            {
+              "expression": "storno_of_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

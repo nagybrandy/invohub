@@ -357,11 +357,30 @@ export const invoiceLineItem = pgTable(
     vatExemptionReason: text("vat_exemption_reason"),
     /** Per-line remark ("megjegyzés") shown under the description on the PDF; not sent to NAV. */
     comment: text("comment"),
+    /**
+     * Végszámla deduction link — all four nullable/additive. Set on a line of
+     * a final invoice that deducts an előlegszámla: the deducted advance, and
+     * a snapshot of its number / payment date / own HUF rate (NAV
+     * advanceOriginalInvoice / advancePaymentDate / advanceExchangeRate), so
+     * the issued document never depends on a later read of the advance. The
+     * advance invoice row itself is never touched. "set null" so removing an
+     * (unissued) advance can never be blocked by, or cascade into, a final
+     * invoice.
+     */
+    advanceInvoiceId: text("advance_invoice_id").references(() => invoice.id, {
+      onDelete: "set null",
+    }),
+    advanceInvoiceNumber: text("advance_invoice_number"),
+    advancePaymentDate: text("advance_payment_date"),
+    advanceExchangeRate: numeric("advance_exchange_rate", { precision: 12, scale: 6 }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("invoice_line_item_invoice_id_idx").on(table.invoiceId)]
+  (table) => [
+    index("invoice_line_item_invoice_id_idx").on(table.invoiceId),
+    index("invoice_line_item_advance_invoice_id_idx").on(table.advanceInvoiceId),
+  ]
 );
 
 export const documentSequence = pgTable(
@@ -543,6 +562,12 @@ export const receipt = pgTable(
     language: text("language"),
     qrToken: text("qr_token").notNull().unique(),
     navSubmitted: boolean("nav_submitted").notNull().default(false),
+    /** Set on a sztornó receipt: id of the receipt it cancels. */
+    stornoOfReceiptId: text("storno_of_receipt_id"),
+    /** Set on a cancelled receipt: when it was cancelled. */
+    cancelledAt: timestamp("cancelled_at"),
+    /** Set on a cancelled receipt: id of the sztornó receipt that cancels it. */
+    cancelledByReceiptId: text("cancelled_by_receipt_id"),
     issuedAt: timestamp("issued_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -550,6 +575,8 @@ export const receipt = pgTable(
   (table) => [
     index("receipt_user_id_idx").on(table.userId),
     index("receipt_issued_at_idx").on(table.issuedAt),
+    // A receipt can be cancelled only once: at most one sztornó per original.
+    uniqueIndex("receipt_storno_of_receipt_id_uidx").on(table.stornoOfReceiptId),
   ]
 );
 
@@ -1071,6 +1098,30 @@ export const companyDirectory = pgTable(
   },
   (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
 );
+/**
+ * C3 opt-out list for the shared company_directory: a törzsszám here is never
+ * cached, imported or offered by name search (lib/company/exclusions.ts).
+ * Added by an admin on the company's request (adatkezelés contact).
+ */
+export const companyDirectoryExclusion = pgTable("company_directory_exclusion", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** The admin user id that recorded the request; no fk, the record outlives the admin account. */
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+/**
+ * C1 backfill memory (lib/company/backfill.ts): a partner törzsszám the daily
+ * NAV sweep already asked about that is NOT a cacheable organisation (sole
+ * proprietor, private taxable person, or unknown to NAV). Holds no name or
+ * address, only the public 8-digit törzsszám and the outcome, so the sweep
+ * does not spend its daily cap asking again within the directory TTL.
+ */
+export const companyDirectoryBackfillCheck = pgTable("company_directory_backfill_check", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** "not_organisation" | "invalid" */
+  outcome: text("outcome").notNull(),
+  checkedAt: timestamp("checked_at").notNull().defaultNow(),
+});
 /**
  * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
  * limit of record for the per-account rate limit: the in-memory limiter is

@@ -30,6 +30,18 @@ export async function GET(
     const receipt = await getReceiptById(session.user.id, id);
     if (!receipt) return jsonResponse({ error: "Not found" }, 404);
 
+    // Sztornó link: a cancelled original points at its sztornó and vice versa.
+    // Looked up through getReceiptById, so it stays scoped to this account.
+    const linkedId = receipt.stornoOfReceiptId ?? receipt.cancelledByReceiptId;
+    const linked = linkedId ? await getReceiptById(session.user.id, linkedId) : null;
+    const linkedReceipt = linked
+      ? {
+          id: linked.id,
+          receiptNumber: linked.receiptNumber,
+          relation: receipt.stornoOfReceiptId ? ("stornoOf" as const) : ("cancelledBy" as const),
+        }
+      : null;
+
     const comp = await getCompanyByUserId(session.user.id);
     const navMode = parseNavReceiptEnvironment(comp?.navEnvironment);
 
@@ -66,6 +78,7 @@ export async function GET(
 
     return jsonResponse({
       receipt,
+      linkedReceipt,
       navMode,
       navReportId: lastSubmission?.status === "submitted" ? lastSubmission.transactionId ?? null : null,
       navError: lastSubmission?.status === "failed" ? lastSubmission.errorMessage ?? null : null,

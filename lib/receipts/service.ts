@@ -4,8 +4,7 @@ import { isDocumentLanguage, type DocumentLanguage } from "@/lib/companies/billi
 import { and, between, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { receipt, receiptLineItem } from "@/db/schema";
-import { assertCanIssueDocument, type IssueCheckOptions } from "@/lib/billing/enforce";
-import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
+import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { runInTransaction } from "@/db/transaction";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId, createSecureToken } from "@/lib/id";
@@ -14,7 +13,7 @@ import {
   type ReceiptLineItemCalcInput,
   type VatBreakdownEntry,
 } from "@/lib/receipts/calculations";
-import { generateReceiptNumber } from "@/lib/receipts/numbers";
+import { allocateReceiptNumber } from "@/lib/receipts/numbers";
 import { buildReceiptQrUrl } from "@/lib/receipts/qr-payload";
 import type { PublicReceiptView, ReceiptCurrency } from "@/lib/receipts/types";
 
@@ -57,6 +56,12 @@ export type ReceiptRecord = {
   qrToken: string;
   qrUrl: string;
   navSubmitted: boolean;
+  /** On a sztornó receipt: id of the receipt it cancels. */
+  stornoOfReceiptId: string | null;
+  /** On a cancelled receipt: when it was cancelled. */
+  cancelledAt: string | null;
+  /** On a cancelled receipt: id of the sztornó receipt that cancels it. */
+  cancelledByReceiptId: string | null;
   lineItems: ReceiptLineItemRecord[];
   issuedAt: string;
   createdAt: string;
@@ -79,6 +84,9 @@ function mapRow(
     qrToken: row.qrToken,
     qrUrl: buildReceiptQrUrl(row.qrToken),
     navSubmitted: row.navSubmitted,
+    stornoOfReceiptId: row.stornoOfReceiptId ?? null,
+    cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,
+    cancelledByReceiptId: row.cancelledByReceiptId ?? null,
     lineItems: items.map((li) => ({
       id: li.id,
       receiptId: li.receiptId,
@@ -182,11 +190,10 @@ export async function createReceipt(
     throw new Error(validationError);
   }
 
-  const existing = await listReceipts(userId);
-  const receiptNum =
-    input.receiptNumber?.trim() || generateReceiptNumber(existing);
-
-  if (await receiptNumberInUse(userId, receiptNum)) {
+  // A caller-supplied number is checked up front; a generated one is
+  // allocated from document_sequence inside the insert transaction below.
+  const manualNumber = input.receiptNumber?.trim() || null;
+  if (manualNumber && (await receiptNumberInUse(userId, manualNumber))) {
     throw new Error("Receipt number already exists for this account.");
   }
 
@@ -208,7 +215,7 @@ export async function createReceipt(
   const qrToken = createSecureToken();
 
   const documentType = options.documentType ?? "receipt";
-  const write = async (executor: Pick<typeof db, "insert">) => {
+  const write = async (executor: Pick<typeof db, "insert">, receiptNum: string) => {
   const [row] = await executor
     .insert(receipt)
     .values({
@@ -251,19 +258,20 @@ export async function createReceipt(
   return mapRow(row, items);
   };
 
-  // Plan limit (no-op unless BILLING_ENFORCEMENT_ENABLED). When enforced, the
-  // count, the check and the insert share one transaction with the account
-  // locked, so concurrent issues cannot overshoot the limit.
-  const check = (tx?: IssueCheckOptions["tx"]) =>
-    assertCanIssueDocument(userId, documentType, { tx, referencedDocumentId: options.referencedDocumentId });
-  if (billingEnforcementEnabled()) {
-    return runInTransaction(async (tx) => {
-      await check(tx as never);
-      return write(tx as never);
+  // One transaction for: plan-limit check (no-op unless
+  // BILLING_ENFORCEMENT_ENABLED; when enforced it locks the account so
+  // concurrent issues cannot overshoot the limit), number allocation (the
+  // document_sequence row lock serializes concurrent issues, so two receipts
+  // can never get the same number) and the insert (a failure rolls the
+  // number back, so the series stays gapless).
+  return runInTransaction(async (tx) => {
+    await assertCanIssueDocument(userId, documentType, {
+      tx: tx as never,
+      referencedDocumentId: options.referencedDocumentId,
     });
-  }
-  await check();
-  return write(db);
+    const receiptNum = manualNumber ?? (await allocateReceiptNumber(userId, now, tx));
+    return write(tx as never, receiptNum);
+  });
 }
 
 export async function getReceiptById(
@@ -427,4 +435,106 @@ export async function markReceiptsSubmittedForRange(
     .update(receipt)
     .set({ navSubmitted: true, updatedAt: new Date() })
     .where(and(...conditions));
+}
+
+export type StornoReceiptResult =
+  | { ok: true; receipt: ReceiptRecord; original: ReceiptRecord }
+  | { ok: false; reason: "not_found" | "already_cancelled" | "is_storno" };
+
+function isUniqueViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "23505";
+}
+
+/**
+ * Cancels an issued receipt (nyugta sztornó): inserts a NEW receipt with its
+ * own number from the same strict sequence, whose lines are negated copies of
+ * the original's (so the two net to zero), then flags the original cancelled.
+ * The original is never deleted or renumbered. A receipt can be cancelled
+ * once (also enforced by a unique index on storno_of_receipt_id), and a
+ * sztornó cannot itself be cancelled. Scoped to `userId` like every receipt
+ * read — another account's receipt is "not_found".
+ */
+export async function stornoReceipt(
+  userId: string,
+  receiptId: string
+): Promise<StornoReceiptResult> {
+  const original = await getReceiptById(userId, receiptId);
+  if (!original) return { ok: false, reason: "not_found" };
+  if (original.stornoOfReceiptId) return { ok: false, reason: "is_storno" };
+  if (original.cancelledAt || original.cancelledByReceiptId) {
+    return { ok: false, reason: "already_cancelled" };
+  }
+
+  const now = new Date();
+  const id = createId();
+  const totalAmount = -original.totalAmount;
+
+  // Same strict, gapless sequence as every other receipt: the number is
+  // allocated under the document_sequence row lock and rolled back with the
+  // insert if anything below fails (no plan-limit check: a cancellation must
+  // always be possible).
+  let row: typeof receipt.$inferSelect;
+  let items: (typeof receiptLineItem.$inferSelect)[] = [];
+  try {
+    ({ row, items } = await runInTransaction(async (tx) => {
+      const t = tx as unknown as typeof db;
+      const receiptNum = await allocateReceiptNumber(userId, now, tx);
+      const [inserted] = await t
+        .insert(receipt)
+        .values({
+          id,
+          userId,
+          receiptNumber: receiptNum,
+          clientName: original.clientName ?? null,
+          totalAmount: String(totalAmount),
+          currency: original.currency,
+          paymentMethod: original.paymentMethod,
+          language: original.language ?? null,
+          qrToken: createSecureToken(),
+          stornoOfReceiptId: original.id,
+          issuedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      const insertedItems =
+        original.lineItems.length > 0
+          ? await t
+              .insert(receiptLineItem)
+              .values(
+                original.lineItems.map((li, idx) => ({
+                  id: createId(),
+                  receiptId: id,
+                  description: li.description,
+                  quantity: String(-li.quantity),
+                  unitPrice: String(li.unitPrice),
+                  vatRate: li.vatRate,
+                  unit: li.unit,
+                  sortOrder: idx,
+                  createdAt: now,
+                  updatedAt: now,
+                }))
+              )
+              .returning()
+          : [];
+      await t
+        .update(receipt)
+        .set({ cancelledAt: now, cancelledByReceiptId: id, updatedAt: now })
+        .where(and(eq(receipt.id, original.id), eq(receipt.userId, userId)));
+      return { row: inserted, items: insertedItems };
+    }));
+  } catch (e) {
+    if (isUniqueViolation(e)) return { ok: false, reason: "already_cancelled" };
+    throw e;
+  }
+
+  return {
+    ok: true,
+    receipt: mapRow(row, items),
+    original: {
+      ...original,
+      cancelledAt: now.toISOString(),
+      cancelledByReceiptId: id,
+    },
+  };
 }
