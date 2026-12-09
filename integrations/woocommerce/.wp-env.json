@@ -1,0 +1,17 @@
+{
+  "core": null,
+  "phpVersion": "7.4",
+  "plugins": [
+    "https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip",
+    "https://downloads.wordpress.org/plugin/plugin-check.latest-stable.zip",
+    "./invohub-for-woocommerce"
+  ],
+  "config": {
+    "WP_DEBUG": true,
+    "WP_DEBUG_LOG": true,
+    "SCRIPT_DEBUG": false
+  },
+  "lifecycleScripts": {
+    "afterStart": "wp-env run cli wp option update woocommerce_custom_orders_table_enabled yes && wp-env run cli wp option update woocommerce_custom_orders_table_data_sync_enabled no"
+  }
+}

@@ -8,6 +8,7 @@ import { navSubmission } from "@/db/schema";
 import { createId } from "@/lib/id";
 import type { NavEnvironment } from "@/lib/nav/environment";
 import { listNavSubmissionsForInvoice } from "@/lib/nav/list-submissions";
+import type { NavReadbackDiffEntry } from "@/lib/nav/readback";
 import type { NavReportedAmounts } from "@/lib/nav/reported-amounts";
 
 export type NavSubmissionRecord = Awaited<ReturnType<typeof listNavSubmissionsForInvoice>>[number];
@@ -44,6 +45,23 @@ export async function recordNavReportedAmounts(id: string, amounts: NavReportedA
   await db
     .update(navSubmission)
     .set({ ...amounts, updatedAt: new Date() })
+    .where(eq(navSubmission.id, id));
+}
+
+/** Stores the queryInvoiceData read-back verdict (see lib/nav/readback-run.ts). */
+export async function recordNavReadback(
+  id: string,
+  result: { status: "match" | "mismatch" | "not_found"; diffs: NavReadbackDiffEntry[] }
+): Promise<void> {
+  const now = new Date();
+  await db
+    .update(navSubmission)
+    .set({
+      readbackStatus: result.status,
+      readbackDiff: result.diffs.length > 0 ? JSON.stringify(result.diffs) : null,
+      readbackAt: now,
+      updatedAt: now,
+    })
     .where(eq(navSubmission.id, id));
 }
 

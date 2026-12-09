@@ -28,6 +28,8 @@ describe("routes", () => {
     expect(routes.dataExport).toBe("/export");
     expect(routes.bulkUpload).toBe("/bulk");
     expect(routes.admin).toBe("/admin");
+    expect(routes.adminAnalytics).toBe("/admin/analytics");
+    expect(routes.adminUserActivity("u1")).toEqual({ pathname: "/admin/users/[id]", params: { id: "u1" } });
   });
 
   it("builds the recurring-invoices routes under Számlák", () => {
@@ -47,6 +49,11 @@ describe("routes", () => {
     expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
     expect(routes.settingsAccount).toBe("/settings/account");
+  });
+
+  it("exposes the webshop routes (settings + invoices review list)", () => {
+    expect(routes.settingsWebshop).toBe("/settings/webshop");
+    expect(routes.invoicesWebshopReview).toBe("/invoices/webshop");
   });
 
   it("exposes every required public legal route", () => {

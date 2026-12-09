@@ -218,6 +218,15 @@ describe("submitOutgoingInvoiceToNav", () => {
     expect(mockManageInvoice).not.toHaveBeenCalled();
   });
 
+  it("pre-validates the XML: a structurally invalid invoice is recorded as failed and never sent to NAV", async () => {
+    const outcome = await submitOutgoingInvoiceToNav("user-1", makeInvoice({ lineItems: [] }));
+
+    expect(outcome.kind).toBe("failed");
+    expect(mockMarkFailed).toHaveBeenCalledWith("claim-1", expect.stringMatching(/XML ellenőrzés sikertelen/));
+    expect(mockTokenExchange).not.toHaveBeenCalled();
+    expect(mockManageInvoice).not.toHaveBeenCalled();
+  });
+
   describe("customer data", () => {
     it("loads the linked partner and reports a DOMESTIC buyer's address", async () => {
       mockGetClientById.mockResolvedValue({

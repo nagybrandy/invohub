@@ -46,6 +46,8 @@ import {
   user,
   workspaceAccess,
   workspaceInvite,
+  webshopConnection,
+  webshopOrderLink,
 } from "@/db/schema";
 import { ACCOUNT_EXPORT_DECISIONS } from "@/lib/account/export-decisions";
 
@@ -157,6 +159,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     subscriptionJobs,
     recurringTemplates,
     recurringRuns,
+    webshopConnections,
+    webshopOrderLinks,
   ] = await Promise.all([
     load(company, "company", eq(company.userId, userId)),
     load(client, "client", eq(client.userId, userId)),
@@ -190,6 +194,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     load(subscriptionInvoiceJob, "subscription_invoice_job", eq(subscriptionInvoiceJob.userId, userId)),
     load(recurringInvoiceTemplate, "recurring_invoice_template", eq(recurringInvoiceTemplate.userId, userId)),
     load(recurringInvoiceRun, "recurring_invoice_run", eq(recurringInvoiceRun.userId, userId)),
+    load(webshopConnection, "webshop_connection", eq(webshopConnection.userId, userId)),
+    load(webshopOrderLink, "webshop_order_link", eq(webshopOrderLink.userId, userId)),
   ]);
 
   // Child tables are reached through the parent ids loaded above, so another
@@ -256,6 +262,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     subscriptionInvoiceJobs: subscriptionJobs,
     recurringInvoiceTemplates: recurringTemplates,
     recurringInvoiceRuns: recurringRuns,
+    webshopConnections,
+    webshopOrderLinks,
   };
 }
 
