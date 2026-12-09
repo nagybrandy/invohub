@@ -10,6 +10,7 @@ import {
   verifySecretKey,
 } from "@/lib/api-keys/crypto";
 import { createId } from "@/lib/id";
+import { parseScopes } from "@/lib/api-keys/scopes";
 
 export type ApiKeyRecord = {
   id: string;
@@ -17,6 +18,8 @@ export type ApiKeyRecord = {
   name: string;
   publicKey: string;
   enabled: boolean;
+  /** null = legacy full-access key; array = restricted to those scopes. */
+  scopes: string[] | null;
   lastUsedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -34,6 +37,7 @@ function mapRow(row: typeof apiKey.$inferSelect): ApiKeyRecord {
     name: row.name,
     publicKey: row.publicKey,
     enabled: row.enabled,
+    scopes: row.scopes ?? null,
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -51,8 +55,13 @@ export async function listApiKeys(userId: string): Promise<ApiKeyRecord[]> {
 
 export async function createApiKey(
   userId: string,
-  name: string
+  name: string,
+  options: { scopes?: string[] } = {}
 ): Promise<CreatedApiKey> {
+  const scopes = options.scopes === undefined ? null : parseScopes(options.scopes);
+  if (options.scopes !== undefined && scopes === null) {
+    throw new Error("Unknown API key scope.");
+  }
   const now = new Date();
   const publicKeyValue = generatePublicKey();
   const secretKeyValue = generateSecretKey();
@@ -67,6 +76,7 @@ export async function createApiKey(
       publicKey: publicKeyValue,
       secretHash: hashSecretKey(secretKeyValue),
       enabled: true,
+      scopes,
       createdAt: now,
       updatedAt: now,
     })
