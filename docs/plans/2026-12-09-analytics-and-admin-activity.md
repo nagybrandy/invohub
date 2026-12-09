@@ -1,6 +1,6 @@
 # Analytics and admin activity view
 
-Date: 2026-12-09. Status: **plan only, no app code.** Waiting for the owner's OK.
+Date: 2026-12-09. Status: **approved by the owner 2026-12-09** (decisions in section 9); built in slices.
 Every slice that changes the privacy notice is `[NEEDS SIGN-OFF: privacy]`.
 
 ## 0. Why
@@ -29,7 +29,7 @@ So: (1) product numbers (visits, signups, activation, what people use), and
 Store events **in our own Postgres** (one new `app_event` table, server-side
 writes), build the dashboard **inside the existing admin panel**, keep
 **invoice content and personal data out of event properties** by a typed
-whitelist, keep raw events **180 days** and daily aggregates without user ids
+whitelist, keep raw events **12 months** and daily aggregates without user ids
 indefinitely. For marketing-site page views, use **cookieless, first-party
 counting** into the same table with no visitor id. No new processor, no third
 country transfer, no cookie banner change for the app. The privacy notice
@@ -148,9 +148,11 @@ Migration via `drizzle-kit generate` only; `db:push` stays the owner's / Ship's 
   content stays out.
 - **Legal basis:** legitimate interest (GDPR 6(1)(f)): running, securing and
   improving the service, support. Needs a short LIA note in `docs/legal/` and a
-  right to object (an "Ne gyűjts használati statisztikát rólam" toggle in
-  Settings, stored as `user.analytics_opt_out_at`; `track()` then writes only
-  user-less counts). Users are B2B sole proprietors; the data is low-risk.
+  right to object (GDPR 21). Owner decision: **no Settings toggle**. The
+  legal minimum is that the notice names the right and a channel: objection
+  by e-mail, after which an admin sets `user.analytics_opt_out_at`; `track()`
+  then writes only user-less counts. Users are B2B sole proprietors; the data
+  is low-risk.
 - **Cookie banner / ePrivacy (Eht. 155. § (4)):** consent is needed only for
   storing/reading info on the device that is not strictly necessary. Server
   events use no device storage, and the app screen views reuse the existing
@@ -159,11 +161,11 @@ Migration via `drizzle-kit generate` only; `db:push` stays the owner's / Ship's 
   stay cookieless. The existing banner's `analytics` toggle stays reserved for
   a future third-party tool (option C), which would need it.
 - **Privacy notice update (required before go-live):** new section "Használati
-  statisztika és tevékenységnapló": what, purpose, legal basis, 180-day
-  retention, aggregates, objection toggle; cookie notice sentence "analitikai
+  statisztika és tevékenységnapló": what, purpose, legal basis, 12-month
+  retention, aggregates, objection by e-mail; cookie notice sentence "analitikai
   követőt nem használ" changes to "harmadik féltől származó analitikai követőt
   nem használ; saját, süti nélküli látogatásszámlálást végzünk". → `[NEEDS SIGN-OFF: privacy]`.
-- **Retention:** raw `app_event` 180 days, purged by a daily cron (same
+- **Retention:** raw `app_event` 12 months (365 days), purged by a daily cron (same
   pattern as `partner_search_audit`); `app_event_daily` kept indefinitely (no
   user id). On account closure: `user_id` set to null for that user's events.
 - **Data subject access:** the existing admin export (`/api/admin/users/[id]/export`)
@@ -183,8 +185,11 @@ Migration via `drizzle-kit generate` only; `db:push` stays the owner's / Ship's 
    `requireAdminAccess`; tests for 401/403.
 2. Every admin view of a single user's timeline writes an `admin_viewed_user_activity`
    event (who looked at whom, when). Admins see this log too.
-3. Recommended: require 2FA for admin accounts (Better Auth `twoFactor`
-   plugin) — open decision, it's a separate change.
+3. **2FA is mandatory for admins** (owner decision): Better Auth `twoFactor`
+   plugin with e-mail OTP; the code goes to the admin's own login e-mail.
+   `requireAdminAccess` additionally requires a session that passed 2FA.
+   The two admin accounts are the owner's; their addresses live in an env
+   var / the DB, not in the repo.
 
 **Screens (in `app/(app)/admin/`, desktop-first, mobile readable):**
 1. **Áttekintés:** KPI tiles (active users 1/7/30 days, signups, invoices
@@ -207,20 +212,18 @@ library beyond what we already have unless needed (decide in slice 2).
 |---|---|---|
 | 1 | `app_event` + `app_event_daily` schema/migration, `lib/analytics/track.ts` with zod whitelist + PII test, purge + aggregate cron, account-closure nulling, opt-out flag. No call sites yet. | db:push before deploy |
 | 2 | Call sites for 3.1 (auth, invoices, NAV, receipts, bank, assistant, billing webhook). | — |
-| 3 | Privacy + cookie notice update, Settings opt-out toggle. **Must merge before or with slice 2's deploy.** | `[NEEDS SIGN-OFF: privacy]` |
-| 4 | Admin dashboard (screens 1, 3, 4) + admin access log. | — |
-| 5 | Screen views (app) + cookieless page views (marketing) + funnels/visits screens. | — |
+| 3 | Privacy + cookie notice update (objection by e-mail, Vercel Speed Insights). **Must merge before or with slice 2's deploy.** | `[NEEDS SIGN-OFF: privacy]` |
+| 4 | Admin 2FA (e-mail OTP), then admin dashboard (screens 1, 3, 4) + admin access log. | — |
+| 5 | Screen views (app) + cookieless page views (marketing) + funnels/visits screens + Vercel Speed Insights (Pro, cookieless). | — |
 
 Estimated effort: slices 1–4 are the useful core; 5 is nice-to-have.
 
-## 9. Open decisions for the owner
+## 9. Owner decisions (2026-12-09)
 
-1. **Storage:** own Postgres (recommended) vs PostHog EU vs both?
-2. **Per-user timeline:** keep it (needs the privacy update and objection
-   toggle), or only aggregates with no user ids (simpler GDPR, but no
-   "what did user X do")?
-3. **Retention:** 180 days raw (recommended), 90, or 12 months?
-4. **Opt-out toggle in Settings** (recommended) vs only by e-mail, as with AI consent.
-5. **2FA required for admin accounts:** yes (recommended) / later.
-6. **Who else may be admin** besides the owner (e.g. DigitalConto staff)? Each extra admin sees all users' activity.
-7. **Vercel plan:** if the project is on Pro, do we also want Vercel Web Analytics/Speed Insights for performance (separate, cookieless)?
+1. Storage: own Postgres (recommendation; not contested).
+2. Per-user timeline: **yes**.
+3. Raw retention: **12 months**.
+4. Opt-out: **no toggle**; right to object by e-mail (legal minimum).
+5. Admin 2FA: **mandatory**, code by e-mail.
+6. Admins: the owner's two accounts only.
+7. Vercel is on **Pro**: add Speed Insights.
