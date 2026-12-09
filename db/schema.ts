@@ -1066,6 +1066,17 @@ export const companyDirectory = pgTable(
   (table) => [index("company_directory_incorporation_name_idx").on(table.incorporation, table.name)]
 );
 /**
+ * C3 opt-out list for the shared company_directory: a törzsszám here is never
+ * cached, imported or offered by name search (lib/company/exclusions.ts).
+ * Added by an admin on the company's request (adatkezelés contact).
+ */
+export const companyDirectoryExclusion = pgTable("company_directory_exclusion", {
+  taxNumberBase: text("tax_number_base").primaryKey(),
+  /** The admin user id that recorded the request; no fk, the record outlives the admin account. */
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+/**
  * Every server-side partner search / resolve (lib/partners/audit.ts). Also the
  * limit of record for the per-account rate limit: the in-memory limiter is
  * per serverless instance, this count is not. No IP / user agent stored.

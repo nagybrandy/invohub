@@ -45,6 +45,7 @@ export const ACCOUNT_DATA_CLASSIFICATION: Record<string, TableClassification> = 
   workspace_access: { action: "delete", legalConfirm: false, note: "Grants into and out of the account." },
   workspace_invite: { action: "delete", legalConfirm: false, note: "Invitations (contain e-mail addresses)." },
   company_directory: { action: "not-account-data", legalConfirm: false, note: "Shared public NAV taxpayer registry cache." },
+  company_directory_exclusion: { action: "not-account-data", legalConfirm: false, note: "C3 opt-out list: public törzsszám + recording admin id." },
   account_deletion_request: { action: "retain", legalConfirm: true, note: "Record of who asked and when; retention period to be confirmed." },
   // Added 2026-12-08 when rebased onto main. closure.ts does NOT yet handle these
   // tables; extending it is part of the closure-job PR (ADR step 4).

@@ -59,6 +59,7 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   workspace_access: { decision: "include", exportKey: "workspaceAccess", note: "grants on this account and grants held by the person" },
   workspace_invite: { decision: "include", exportKey: "workspaceInvites", omit: ["tokenHash"] },
   company_directory: { decision: "exclude", reason: "Shared public NAV registry cache, not user data." },
+  company_directory_exclusion: { decision: "exclude", reason: "C3 opt-out list of the shared directory, not account data." },
   partner_search_audit: { decision: "include", exportKey: "partnerSearchAudit" },
   assistant_conversation: { decision: "include", exportKey: "assistantConversations" },
   assistant_message: { decision: "include", exportKey: "assistantConversations[].messages" },
