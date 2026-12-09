@@ -1,8 +1,9 @@
 // app/(app)/dashboard/index.tsx
 // Főoldal (redesign 2026-11, SPEC §7.1; reworked 2026-12-08 after owner feedback that the page
-// was empty and did not say what to do): the header with the to-do summary, the assistant card,
-// "Gyors műveletek" tiles, one KPI row (Kintlévőség hero, received, VAT), then "Legutóbbi
-// számlák" beside a side column with "Következő lépések" and the usage card. No quarter
+// was empty and did not say what to do): the header ("Üdvözlünk, {name}") with the to-do
+// summary, one KPI row (Kintlévőség hero, received, VAT), the "Gyors műveletek" tiles under the
+// cards, then "Legutóbbi számlák" beside a side column with "Következő lépések" and the usage
+// card. The assistant card left the page 2026-12-09: the AI button beside the bell opens it. No quarter
 // switcher (the summary API has no period parameter). The M2M demo panel stays at the very bottom
 // behind its flag.
 import * as React from "react";
@@ -14,7 +15,6 @@ import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { AssistantBar } from "@/components/assistant/AssistantBar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardStatCard } from "@/components/dashboard/DashboardStatCard";
 import { M2mDemoCard } from "@/components/dashboard/M2mDemoCard";
@@ -26,6 +26,8 @@ import { UsageCard } from "@/components/billing/UsageCard";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch } from "@/lib/api/client";
 import { computeTodoSummary } from "@/lib/dashboard/todo-summary";
+import { homeTitle } from "@/lib/dashboard/greeting";
+import { useSession } from "@/lib/auth-client";
 import { formatAsOfDate, formatMonthLabel } from "@/lib/dashboard/period-labels";
 import { formatVatPeriodLabel } from "@/lib/dashboard/vat-period";
 import { formatCurrency } from "@/lib/invoices/calculations";
@@ -48,6 +50,7 @@ const CURRENCY = "HUF" as const;
 
 export default function DashboardScreen() {
   const { t, i18n } = useTranslation();
+  const { data: session } = useSession();
   const { summary, draftCount, outstandingCount, loading, error, refresh } = useDashboardSummary();
   const { needsReview: bankReviewCount } = useBankSummary();
   const { status: billingStatus } = useBillingStatus();
@@ -179,7 +182,7 @@ export default function DashboardScreen() {
     <ScreenLayout
       header={
         <DashboardHeader
-          title={t("nav.dashboard")}
+          title={homeTitle(session?.user?.name, t)}
           summary={todo}
           loading={loading}
           overflowActions={
@@ -198,9 +201,6 @@ export default function DashboardScreen() {
       }
     >
       <VStack space="lg">
-        {/* Renders nothing unless ASSISTANT_ENABLED + the allow-list include this user. */}
-        <AssistantBar />
-        <QuickActions onOpen={(href) => router.push(href)} />
         <Box onLayout={onRowLayout} className="w-full" testID="dashboard-top-row">
           {threeColumns ? (
             // Container >= 1100: Kintlévőség | received | VAT, all the same height.
@@ -234,6 +234,8 @@ export default function DashboardScreen() {
             </VStack>
           )}
         </Box>
+
+        <QuickActions onOpen={(href) => router.push(href)} />
 
         {threeColumns ? (
           // Recent invoices take the room; next steps and the usage card sit beside them.

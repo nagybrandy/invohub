@@ -2,6 +2,7 @@
 // Drizzle schema: Better Auth tables + InvoHub business domain.
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -51,6 +52,12 @@ export const user = pgTable("user", {
   aiConsentAt: timestamp("ai_consent_at"),
   /** When the person accepted the ÁSZF at signup (server time). Null for accounts created before the checkbox. */
   termsAcceptedAt: timestamp("terms_accepted_at"),
+  /**
+   * Set by an admin when the person objected (GDPR 21) to product analytics,
+   * by e-mail. lib/analytics/track.ts then stores their events without any
+   * id. Nullable/additive. Plan docs/plans/2026-12-09-analytics-and-admin-activity.md.
+   */
+  analyticsOptOutAt: timestamp("analytics_opt_out_at"),
   /**
    * "person" = someone who signs in; "workspace" = a billing account created
    * under a person (own company, numbering, partners, invoices — every table
@@ -1353,6 +1360,64 @@ export const assistantAttachment = pgTable(
     consumedAt: timestamp("consumed_at"),
   },
   (table) => [index("assistant_attachment_user_expires_idx").on(table.userId, table.expiresAt)],
+);
+
+/**
+ * Admin second factor (lib/admin/step-up.ts): one row per Better Auth session
+ * of a platform admin. Only the SHA-256 of the e-mailed code is stored.
+ */
+export const adminStepUp = pgTable("admin_step_up", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => session.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash"),
+  codeSentAt: timestamp("code_sent_at"),
+  codeExpiresAt: timestamp("code_expires_at"),
+  attempts: integer("attempts").notNull().default(0),
+  verifiedUntil: timestamp("verified_until"),
+});
+
+/**
+ * Product-analytics events (lib/analytics/track.ts, plan 2026-12-09). Props
+ * are whitelisted enums/booleans/counts only (lib/analytics/events.ts): no
+ * invoice content or personal data. Raw rows are kept 12 months
+ * (lib/analytics/retention.ts). Deliberately no foreign keys: anonymous page
+ * views have no user, and account closure nulls user_id instead of deleting.
+ */
+export const appEvent = pgTable(
+  "app_event",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    userId: text("user_id"),
+    accountId: text("account_id"),
+    actorId: text("actor_id"),
+    entityId: text("entity_id"),
+    /** web | ios | android | server | cron | api */
+    platform: text("platform"),
+    props: jsonb("props"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("app_event_name_created_idx").on(table.name, table.createdAt),
+    index("app_event_user_created_idx").on(table.userId, table.createdAt),
+  ],
+);
+
+/** Daily counts per event name + platform; no user ids, kept indefinitely. */
+export const appEventDaily = pgTable(
+  "app_event_daily",
+  {
+    day: date("day").notNull(),
+    name: text("name").notNull(),
+    /** '' when the event had no platform. */
+    platform: text("platform").notNull().default(""),
+    count: integer("count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.name, table.platform] })],
 );
 
 /** Audit log: every tool call (name, validated input, result summary, who, when). */

@@ -12,6 +12,10 @@ jest.mock("@/lib/partners/audit", () => ({
   purgePartnerAudit: jest.fn().mockResolvedValue(0),
 }));
 
+jest.mock("@/lib/analytics/retention", () => ({
+  runAnalyticsRetention: jest.fn().mockResolvedValue({ purged: 0 }),
+}));
+
 jest.mock("@/lib/reminders/process", () => ({
   processPaymentReminders: jest.fn(),
 }));

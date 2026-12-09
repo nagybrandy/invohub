@@ -39,6 +39,7 @@ jest.mock("@/lib/theme/icon-colors", () => ({
 }));
 
 jest.mock("@/lib/api/client", () => ({ apiFetch: jest.fn() }));
+jest.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: { user: { id: "user-1", name: "Test" } } }) }));
 
 const mockUseIsDesktop = jest.fn(() => true);
 jest.mock("@/lib/useIsDesktop", () => ({

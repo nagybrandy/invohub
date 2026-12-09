@@ -91,3 +91,9 @@ if (typeof globalThis.window === "undefined") {
 if (typeof globalThis.window.dispatchEvent !== "function") {
   globalThis.window.dispatchEvent = () => true;
 }
+
+// Product analytics (lib/analytics/track.ts) is a side channel: by default
+// every test sees a resolved no-op, so a module's own DB mocks are never
+// consumed by an analytics insert. lib/analytics/track.test.ts unmocks it;
+// call-site tests assert on this mock.
+jest.mock("@/lib/analytics/track", () => ({ track: jest.fn().mockResolvedValue(undefined) }));

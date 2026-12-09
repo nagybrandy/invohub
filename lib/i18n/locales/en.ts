@@ -2,6 +2,7 @@
 export default {
   nav: {
     dashboard: "Home",
+    assistantChats: "AI chats",
     invoices: "Invoices",
     newInvoice: "New invoice",
     newReceipt: "New receipt",
@@ -221,8 +222,9 @@ export default {
     },
     // TODO(lawyer): confirm the disclaimer, refusal and chat-retention wording below before external users see it.
     launcher: {
-      dock: "Dock to the side",
-      undock: "Undock from the side",
+      expand: "Full page with chats",
+      collapse: "Back to the side panel",
+      button: "AI assistant",
       inProgress: "Conversation in progress",
       resumeLabel: "Continue the conversation: {{title}}",
     },
@@ -707,6 +709,49 @@ export default {
     },
   },
   admin: {
+    analytics: {
+      open: "Analytics",
+      openHint: "Active users, funnel, feature usage and the admin access log.",
+      title: "Analytics",
+      subtitle: "First-party, cookieless event log. No invoice content.",
+      kpi: {
+        activeUsers1d: "Active (1 day)",
+        activeUsers7d: "Active (7 days)",
+        activeUsers30d: "Active (30 days)",
+        signups30d: "Sign-ups (30 days)",
+        invoicesIssued30d: "Documents issued (30 days)",
+        navErrorRate30d: "NAV error rate (30 days)",
+        assistantActions30d: "Assistant actions (30 days)",
+        payingAccounts: "Paying accounts",
+      },
+      trends: "Daily trend (30 days)",
+      funnel: "Activation funnel (90 days)",
+      usage: "Feature usage (30 days)",
+      accessLog: "Admin access log",
+      accessLogEntry: "{{admin}} viewed {{target}}",
+      empty: "No data yet.",
+      activity: "Activity",
+      activityTitle: "User activity",
+      activitySubtitle: "The last 200 events. This view is logged.",
+    },
+    stepUp: {
+      title: "Admin verification",
+      hint: "The admin area requires two-step verification. We'll send a 6-digit code to your sign-in e-mail address.",
+      sentHint: "We sent the code to your e-mail. It is valid for 10 minutes.",
+      send: "Send code",
+      resend: "Send a new code",
+      codeLabel: "Verification code",
+      verify: "Verify",
+      error: {
+        wrong_code: "Wrong code.",
+        expired: "The code expired, request a new one.",
+        too_many_attempts: "Too many wrong attempts. Request a new code.",
+        no_code: "Request a code first.",
+        too_soon: "Wait a minute before requesting another code.",
+        send_failed: "Could not send the e-mail.",
+        unknown: "Something went wrong, try again.",
+      },
+    },
     title: "Admin panel",
     subtitle: "Manage users, roles, and platform overview.",
     users: "All users",
@@ -1803,6 +1848,7 @@ export default {
     },
   },
   home: {
+    greeting: "Welcome, {{name}}",
     summary: {
       todoLead_one: "{{count}} to-do",
       todoLead_other: "{{count}} to-dos",

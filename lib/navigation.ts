@@ -19,6 +19,8 @@ export const routes = {
   cookies: "/cookie-tajekoztato" as Href,
   imprint: "/impresszum" as Href,
   dashboard: "/dashboard" as Href,
+  /** "AI-beszélgetések": the assistant as a full page, with the chat list. */
+  assistant: "/assistant" as Href,
   invoices: "/invoices" as Href,
   /** /invoices pre-filtered by status — dashboard KPI cards + next-actions link here (A4). */
   invoicesFiltered: (status: string) =>
@@ -90,6 +92,8 @@ export const routes = {
   receiptDetail: (id: string) => `/receipts/${id}` as Href,
   admin: "/admin" as Href,
   adminApiDocs: "/admin/api-docs" as Href,
+  adminAnalytics: "/admin/analytics" as Href,
+  adminUserActivity: (id: string) => ({ pathname: "/admin/users/[id]", params: { id } }) as Href,
   onboarding: "/onboarding" as Href,
 } as const;
 

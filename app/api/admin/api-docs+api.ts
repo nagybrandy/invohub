@@ -1,6 +1,6 @@
 // app/api/admin/api-docs+api.ts
 // Admin-only: serve external API integration documentation.
-import { requireAdminAccess } from "@/lib/api/permissions";
+import { requireAdminWithStepUp } from "@/lib/admin/step-up";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import {
   EXTERNAL_API_DOC_FILENAME,
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
 
-  const denied = requireAdminAccess(session);
+  const denied = await requireAdminWithStepUp(session);
   if (denied) return denied;
 
   const url = new URL(request.url);

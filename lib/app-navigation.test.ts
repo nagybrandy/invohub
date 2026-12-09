@@ -1,6 +1,7 @@
 // lib/app-navigation.test.ts
 import {
   ADMIN_NAV,
+  ASSISTANT_NAV,
   DASHBOARD_FEATURE_NAV,
   getBreadcrumb,
   getDashboardFeatures,
@@ -305,5 +306,14 @@ describe("getBreadcrumb", () => {
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();
+  });
+});
+
+describe("AI-beszélgetések in the sidebar", () => {
+  it("is the last menu row, only when the assistant is on", () => {
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false })).not.toContain(ASSISTANT_NAV);
+    const on = getSidebarSecondaryNav("admin", { importEnabled: false }, true);
+    expect(on[on.length - 1]).toBe(ASSISTANT_NAV);
+    expect(ASSISTANT_NAV.labelKey).toBe("nav.assistantChats");
   });
 });

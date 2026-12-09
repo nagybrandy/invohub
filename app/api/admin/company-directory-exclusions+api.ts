@@ -4,14 +4,14 @@
 //   GET                      list
 //   POST {taxNumber}         exclude (and delete the cached row)
 //   DELETE ?taxNumber=…      lift the exclusion
-import { requireAdminAccess } from "@/lib/api/permissions";
+import { requireAdminWithStepUp } from "@/lib/admin/step-up";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { excludeFromDirectory, includeInDirectory, listExclusions } from "@/lib/company/exclusions";
 
 async function admin(request: Request) {
   const session = await requireSession(request);
   if (!session) return { denied: unauthorizedResponse() };
-  const denied = requireAdminAccess(session);
+  const denied = await requireAdminWithStepUp(session);
   if (denied) return { denied };
   return { session };
 }
