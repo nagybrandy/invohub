@@ -73,6 +73,18 @@ describe("AssistantPanel", () => {
       expect(send).toHaveBeenCalledWith("assistant.suggestions.unpaid");
     });
 
+    it("centres the welcome block in the dialog and shows the suggestions as pill chips", () => {
+      const r = render();
+      expect(byId(r, "assistant-panel-body")[0].props.className).toContain("items-center");
+      expect(byId(r, "assistant-scroll")[0].props.contentContainerClassName).toContain("justify-center");
+      expect(byId(r, "assistant-suggestion-unpaid")[0].props.className).toContain("rounded-full");
+    });
+
+    it("stops centring once the chat has messages", () => {
+      const r = render(api({ messages: [{ role: "user", content: "q" }] }));
+      expect(byId(r, "assistant-scroll")[0].props.contentContainerClassName).not.toContain("justify-center");
+    });
+
     it("drops the read-only note once there are messages", () => {
       const r = render(api({ messages: [{ role: "user", content: "q" }] }));
       expect(json(r)).not.toContain("assistant.readOnlyNote");

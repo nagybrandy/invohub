@@ -34,7 +34,7 @@ export function AssistantBar() {
         accessibilityLabel={t("assistant.barLabel")}
         testID="assistant-bar"
         onPress={() => host.resume()}
-        className={`h-[52px] w-full max-w-[720px] flex-row items-center gap-3 rounded-card border border-primary-line bg-surface pl-2.5 pr-2 shadow-card data-[hover=true]:border-primary ${FOCUS_RING}`}
+        className={`h-[52px] w-full flex-row items-center gap-3 rounded-card border border-primary-line bg-surface pl-2.5 pr-2 shadow-card data-[hover=true]:border-primary ${FOCUS_RING}`}
       >
         <Box className="h-8 w-8 items-center justify-center rounded-full bg-primary-wash">
           <Sparkles size={16} color={icons.primary} />

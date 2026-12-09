@@ -43,9 +43,9 @@ describe("GlobalSearchField", () => {
     expect(JSON.stringify(tree.toJSON())).not.toMatch(/⌘|Ctrl|kbd|\/<|"K"/);
   });
 
-  it("desktop: 36px high, 340px wide; phone: 40px and full width", () => {
+  it("desktop: 36px high, 280px wide; phone: 40px and full width", () => {
     const desktop = render();
-    expect(desktop.root.findByProps({ testID: "global-search-root" }).props.className).toContain("w-[340px]");
+    expect(desktop.root.findByProps({ testID: "global-search-root" }).props.className).toContain("w-[280px]");
     expect(JSON.stringify(desktop.toJSON())).toContain("h-9");
     const phone = render({ variant: "phone" });
     expect(phone.root.findByProps({ testID: "global-search-root" }).props.className).toContain("flex-1");
