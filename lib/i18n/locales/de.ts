@@ -3213,6 +3213,7 @@ export default {
       missingAddress: { chip: "Adresse fehlt", body: "Name oder Adresse des Käufers ist unvollständig. Vervollständigen Sie den Entwurf." },
       invalidTaxNumber: { chip: "Ungültige Steuernummer", body: "Die Steuernummer ist falsch oder wurde nicht gefunden. Korrigieren Sie sie oder stellen Sie ohne Steuernummer aus." },
       taxNumberUnverified: { chip: "Steuernummer nicht geprüft", body: "Wir konnten die Steuernummer gerade nicht bei der NAV prüfen." },
+      domesticTaxNumberMissing: { chip: "Ungarische Steuernummer fehlt", body: "Der Käufer hat nur eine EU-USt-IdNr. (HU…) angegeben. Eine Inlandsrechnung braucht die ungarische Steuernummer (12345678-1-23): Ergänzen Sie sie vor dem Ausstellen." },
       unknownVat: { chip: "Unbekannte USt", body: "Der USt-Satz einer Zeile konnte nicht ermittelt werden. Legen Sie ihn im Entwurf fest." },
       vatMismatch: { chip: "USt-Abweichung", body: "Die USt-Daten des Shops passen nicht zum USt-Status Ihres Unternehmens." },
       totalMismatch: { chip: "Abweichende Summe", body: "Die Rechnungssumme weicht von der Summe der Shop-Bestellung ab." },

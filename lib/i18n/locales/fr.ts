@@ -3238,6 +3238,7 @@ export default {
       missingAddress: { chip: "Adresse manquante", body: "Le nom ou l'adresse de l'acheteur est incomplet. Complétez le brouillon." },
       invalidTaxNumber: { chip: "Numéro fiscal non valide", body: "Le numéro fiscal est erroné ou introuvable. Corrigez-le, ou émettez sans numéro fiscal." },
       taxNumberUnverified: { chip: "Numéro fiscal non vérifié", body: "Nous n'avons pas pu vérifier le numéro fiscal auprès de la NAV pour le moment." },
+      domesticTaxNumberMissing: { chip: "Numéro fiscal hongrois manquant", body: "L'acheteur n'a indiqué qu'un numéro de TVA intracommunautaire (HU…). Une facture nationale nécessite le numéro fiscal hongrois (12345678-1-23) : ajoutez-le avant d'émettre." },
       unknownVat: { chip: "TVA inconnue", body: "Le taux de TVA d'une ligne n'a pas pu être déterminé. Définissez-le dans le brouillon." },
       vatMismatch: { chip: "Écart de TVA", body: "Les données de TVA de la boutique ne correspondent pas au statut TVA de votre entreprise." },
       totalMismatch: { chip: "Écart de total", body: "Le total de la facture diffère du total de la commande de la boutique." },
