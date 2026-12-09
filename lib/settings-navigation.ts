@@ -15,6 +15,7 @@ import {
   Mail,
   MessageSquare,
   ShieldCheck,
+  ShoppingCart,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
@@ -30,6 +31,7 @@ export type SettingsNavKey =
   | "access"
   | "subscription"
   | "appearance"
+  | "webshop"
   | "data"
   | "apiKeys";
 
@@ -53,6 +55,7 @@ export const SETTINGS_NAV_ITEMS: readonly SettingsNavItem[] = [
   { key: "access", href: routes.settingsAccess, path: "/settings/access", icon: Users, group: "main" },
   { key: "subscription", href: routes.settingsSubscription, path: "/settings/subscription", icon: CreditCard, group: "main" },
   { key: "appearance", href: routes.settingsAppearance, path: "/settings/appearance", icon: Globe, group: "main" },
+  { key: "webshop", href: routes.settingsWebshop, path: "/settings/webshop", icon: ShoppingCart, group: "main" },
   { key: "data", href: routes.settingsData, path: "/settings/data", icon: Download, group: "main" },
   { key: "apiKeys", href: routes.settingsApiKeys, path: "/settings/api-keys", icon: KeyRound, group: "after" },
 ];

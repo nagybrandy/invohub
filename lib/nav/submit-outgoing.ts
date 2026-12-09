@@ -39,6 +39,7 @@ import {
   type NavSubmissionRecord,
 } from "@/lib/nav/submission-store";
 import type { NavInvoiceOperationKind } from "@/lib/nav/types";
+import { validateInvoiceXml } from "@/lib/nav/xsd-validate";
 
 /**
  * documentType "storno" -> NAV STORNO, "modify" -> NAV MODIFY, everything
@@ -165,6 +166,12 @@ export async function submitOutgoingInvoiceToNav(userId: string, invoice: Invoic
   let transactionId: string;
   try {
     invoiceXml = await buildNavInvoiceXmlForSubmission(userId, invoice, company);
+    // Reject malformed invoice XML here with a readable reason instead of
+    // sending it and waiting for NAV's SCHEMA_VIOLATION (see lib/nav/xsd/README.md).
+    const validation = validateInvoiceXml(invoiceXml);
+    if (!validation.ok) {
+      throw new Error(`Számla XML ellenőrzés sikertelen: ${validation.errors.join(" ")}`);
+    }
     const invoiceDataBase64 = Buffer.from(invoiceXml, "utf8").toString("base64");
     const client = getNavClient(mode);
     const credentials = mode === "demo" ? null : resolveNavCredentials(company);
@@ -214,6 +221,9 @@ export async function submitOutgoingInvoiceToNav(userId: string, invoice: Invoic
     reportedCurrency: reported?.reportedCurrency ?? null,
     reportedExchangeRate: reported?.reportedExchangeRate ?? null,
     reportedVatHuf: reported?.reportedVatHuf ?? null,
+    readbackStatus: null,
+    readbackDiff: null,
+    readbackAt: null,
   };
   return { kind: "submitted", submission, invoiceXml };
 }

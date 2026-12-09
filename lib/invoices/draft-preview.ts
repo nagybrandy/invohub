@@ -10,6 +10,7 @@
 import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import type {
+  AdvanceDeduction,
   Invoice,
   InvoiceCurrency,
   InvoiceDocumentType,
@@ -74,8 +75,19 @@ function parseLineItem(value: unknown, index: number): InvoiceLineItem {
     vatCategory,
     vatExemptionReason: optionalText(item.vatExemptionReason, 500),
     unit: optionalText(item.unit, 32),
+    advanceDeduction: parseAdvanceDeduction(item.advanceDeduction),
     comment: optionalText(item.comment, 500),
   };
+}
+
+function parseAdvanceDeduction(value: unknown): AdvanceDeduction | undefined {
+  if (!isRecord(value)) return undefined;
+  const id = optionalText(value.advanceInvoiceId, 64);
+  const number = typeof value.advanceInvoiceNumber === "string" ? optionalText(value.advanceInvoiceNumber, 64) : undefined;
+  const date = optionalText(value.advancePaymentDate, 10);
+  const rate = finite(value.advanceExchangeRate);
+  if (!id || !number || !date || rate <= 0) return undefined;
+  return { advanceInvoiceId: id, advanceInvoiceNumber: number, advancePaymentDate: date, advanceExchangeRate: rate };
 }
 
 export function parseDraftPreviewInvoice(body: unknown): Parsed {

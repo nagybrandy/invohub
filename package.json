@@ -80,6 +80,7 @@
     "design:prototype": "node scripts/design-prototype/build.mjs",
     "test": "npm run test:unit",
     "test:unit": "jest --passWithNoTests",
+    "test:woo": "php integrations/woocommerce/invohub-for-woocommerce/tests/run.php",
     "test:unit:watch": "jest --watch",
     "test:unit:coverage": "jest --coverage",
     "validate:einvoice": "node scripts/validate-einvoice.mjs",

@@ -1,0 +1,83 @@
+{
+    "schemaVersion": 1,
+    "mode": "live",
+    "shop": {
+        "platform": "woocommerce",
+        "url": "https://minta-bolt.hu",
+        "pluginVersion": "1.0.0"
+    },
+    "order": {
+        "id": "1241",
+        "number": "1241",
+        "status": "completed",
+        "createdAt": "2026-12-05T09:02:11+00:00",
+        "paidAt": "2026-12-05T09:03:40+00:00",
+        "fulfilledAt": "2026-12-05T10:14:00+00:00",
+        "currency": "HUF",
+        "pricesIncludeTax": true,
+        "total": 29210,
+        "totalTax": 4210,
+        "customerNote": ""
+    },
+    "buyer": {
+        "isCompany": false,
+        "companyName": "",
+        "firstName": "Márta",
+        "lastName": "Kovács",
+        "taxNumber": null,
+        "euVatNumber": null,
+        "email": "marta@example.hu",
+        "billing": {
+            "country": "HU",
+            "zip": "1117",
+            "city": "Budapest",
+            "line1": "Fehérvári út 12.",
+            "line2": ""
+        },
+        "shipping": null
+    },
+    "lines": [
+        {
+            "type": "product",
+            "name": "Szappan",
+            "sku": "SZ-1",
+            "quantity": 2,
+            "netTotal": 10000,
+            "taxTotal": 2700,
+            "netSubtotal": 12000,
+            "taxRatePercent": 27
+        },
+        {
+            "type": "product",
+            "name": "Könyv",
+            "sku": "",
+            "quantity": 1,
+            "netTotal": 5000,
+            "taxTotal": 250,
+            "netSubtotal": 5000,
+            "taxRatePercent": 5
+        },
+        {
+            "type": "shipping",
+            "name": "Házhozszállítás",
+            "sku": "",
+            "quantity": 1,
+            "netTotal": 0,
+            "taxTotal": 0,
+            "netSubtotal": 0,
+            "taxRatePercent": null
+        }
+    ],
+    "discounts": [
+        {
+            "code": "NYAR10",
+            "netAmount": 2000,
+            "taxAmount": 540
+        }
+    ],
+    "payment": {
+        "method": "card",
+        "methodTitle": "Bankkártya",
+        "transactionId": "ch_test_1"
+    }
+}

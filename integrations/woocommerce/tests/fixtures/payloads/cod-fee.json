@@ -1,0 +1,67 @@
+{
+    "schemaVersion": 1,
+    "mode": "live",
+    "shop": {
+        "platform": "woocommerce",
+        "url": "https://minta-bolt.hu",
+        "pluginVersion": "1.0.0"
+    },
+    "order": {
+        "id": "1241",
+        "number": "1241",
+        "status": "processing",
+        "createdAt": "2026-12-05T09:02:11+00:00",
+        "paidAt": null,
+        "fulfilledAt": null,
+        "currency": "HUF",
+        "pricesIncludeTax": true,
+        "total": 13200,
+        "totalTax": 2806.3,
+        "customerNote": ""
+    },
+    "buyer": {
+        "isCompany": false,
+        "companyName": "",
+        "firstName": "Márta",
+        "lastName": "Kovács",
+        "taxNumber": null,
+        "euVatNumber": null,
+        "email": "marta@example.hu",
+        "billing": {
+            "country": "HU",
+            "zip": "1117",
+            "city": "Budapest",
+            "line1": "Fehérvári út 12.",
+            "line2": ""
+        },
+        "shipping": null
+    },
+    "lines": [
+        {
+            "type": "product",
+            "name": "Kézműves szappan – levendula",
+            "sku": "SZ-LEV-100",
+            "quantity": 2,
+            "netTotal": 10000,
+            "taxTotal": 2700,
+            "netSubtotal": 10000,
+            "taxRatePercent": 27
+        },
+        {
+            "type": "fee",
+            "name": "Utánvét díj",
+            "sku": "",
+            "quantity": 1,
+            "netTotal": 393.7,
+            "taxTotal": 106.3,
+            "netSubtotal": 393.7,
+            "taxRatePercent": 27
+        }
+    ],
+    "discounts": [],
+    "payment": {
+        "method": "cod",
+        "methodTitle": "Utánvét",
+        "transactionId": ""
+    }
+}

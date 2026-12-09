@@ -305,6 +305,14 @@ before or alongside Phase 1 items that depend on it.
 
 ### Prioritás (owner, 2026-09-14) — feature-first order for the dev-loop
 
+- [~] needs sign-off (PR #129) **Végszámla (final invoice) that deducts
+  előlegszámla(s).** `slice/final-invoice-advance-deduction` branch
+  `feat/final-invoice-advance-deduction`: deduction lines linked to the
+  advance (`invoice_line_item.advance_*`, migration 0016), double-deduction
+  block, NAV `advanceData/advancePaymentData`, document totals, composer offer.
+  **NAV/tax-gated** — owner must confirm the NAV 3.0 element usage and the
+  Áfa tv. assumptions listed in the PR before merge.
+
 The app's own functions and UX come first; audits, tooling and "confirm
 that" items wait. Build in this order (each maps to an unchecked item below):
 
@@ -2294,6 +2302,21 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       ux)
       Closed 2026-11-08 as obsolete: StepPartner no longer renders the hint; it now lives as a FormField hint in StepDatesPayment.tsx inside a flex-wrap column with min-w-[260px], so the old three-column layout is gone.
 
+- [~] needs sign-off (PR #130) **NAV `queryInvoiceData` read-back + invoice XML
+  pre-validation seam** (NAV-gated). `lib/nav/readback*.ts` reads back what
+  NAV stored for a DONE outbound submission and diffs key fields (number,
+  date, tax numbers, currency, net/VAT/gross, line count) — stored in
+  nullable `nav_submission.readback_*` columns (migration 0016, additive),
+  shown on the NAV card. `lib/nav/xsd-validate.ts` `validateInvoiceXml`
+  runs structural checks before submission; vendoring the official XSDs
+  needs owner approval (see `lib/nav/xsd/README.md`).
+- [~] needs sign-off (PR #126): receipt cancellation (nyugta sztornó) —
+      `POST /api/receipts/[id]/storno`, strictly numbered cancelling receipt
+      with negated lines, original flagged cancelled (additive migration
+      `drizzle/0026_receipt-storno.sql`), NAV daily report sends sztornó
+      receipts as `modifyingDocument` / `numberOfModifyingDocument`
+      (`cancelledCount` column now filled), UI badge + confirm, e-mail title.
+      NAV/tax-gated — needs owner sign-off before merge.
 ### Owner requests 2026-12-05
 
 **Build order** (the owner delegated the sequencing on 2026-12-05: "építsd bele a

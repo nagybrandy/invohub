@@ -626,6 +626,8 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
             onRemove={composer.removeLineItem}
             previousItemCount={composer.previousItems.length}
             onLoadPreviousItems={composer.loadPreviousItems}
+            openAdvances={composer.openAdvances}
+            onAddAdvances={composer.addAdvanceDeductions}
             dense
             aam={aam}
             buyerHasTaxNumber={buyerHasTaxNumber({ taxNumber: composer.clientTaxNumber })}
