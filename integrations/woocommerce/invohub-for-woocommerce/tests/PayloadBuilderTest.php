@@ -100,3 +100,40 @@ ihwc_test( 'PayloadBuilder: payload never contains the API key', function () {
 	$p = PayloadBuilder::build( ihwc_min_dto(), ihwc_settings( array( 'api_key' => 'ih_pk_x:ih_sk_y' ) ) );
 	assert_false( false !== strpos( json_encode( $p ), 'ih_sk_' ) );
 } );
+
+ihwc_test( 'PayloadBuilder W3: block checkout foreign VAT typed in the tax field goes to euVatNumber', function () {
+	$dto = array_merge( ihwc_min_dto(), array( 'is_company' => true, 'tax_number' => 'atu 12345678' ) );
+	$p   = PayloadBuilder::build( $dto, ihwc_settings() );
+	assert_same( null, $p['buyer']['taxNumber'] );
+	assert_same( 'ATU12345678', $p['buyer']['euVatNumber'] );
+} );
+
+ihwc_test( 'PayloadBuilder W3: HU EU VAT typed in the tax field goes to euVatNumber', function () {
+	$dto = array_merge( ihwc_min_dto(), array( 'is_company' => true, 'tax_number' => 'HU 12345676' ) );
+	$p   = PayloadBuilder::build( $dto, ihwc_settings() );
+	assert_same( null, $p['buyer']['taxNumber'] );
+	assert_same( 'HU12345676', $p['buyer']['euVatNumber'] );
+} );
+
+ihwc_test( 'PayloadBuilder W3: a classic-checkout EU VAT meta wins over the tax field', function () {
+	$dto = array_merge( ihwc_min_dto(), array( 'is_company' => true, 'tax_number' => '', 'eu_vat_number' => 'DE123456789' ) );
+	$p   = PayloadBuilder::build( $dto, ihwc_settings() );
+	assert_same( 'DE123456789', $p['buyer']['euVatNumber'] );
+	assert_same( null, $p['buyer']['taxNumber'] );
+} );
+
+ihwc_test( 'PayloadBuilder W3: a typed tax number makes the buyer a company even without the checkbox', function () {
+	$dto = array_merge( ihwc_min_dto(), array( 'is_company' => false, 'tax_number' => '12345676-2-43' ) );
+	$dto['billing']['company'] = 'Minta Kft.';
+	$p = PayloadBuilder::build( $dto, ihwc_settings() );
+	assert_true( $p['buyer']['isCompany'] );
+	assert_same( '12345676-2-43', $p['buyer']['taxNumber'] );
+	assert_same( 'Minta Kft.', $p['buyer']['companyName'] );
+} );
+
+ihwc_test( 'PayloadBuilder W3: Hungarian adószám is formatted 8-1-2', function () {
+	$dto = array_merge( ihwc_min_dto(), array( 'is_company' => true, 'tax_number' => '12345676243' ) );
+	$p   = PayloadBuilder::build( $dto, ihwc_settings() );
+	assert_same( '12345676-2-43', $p['buyer']['taxNumber'] );
+	assert_same( null, $p['buyer']['euVatNumber'] );
+} );

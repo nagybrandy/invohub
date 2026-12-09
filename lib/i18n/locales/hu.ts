@@ -3258,6 +3258,7 @@ export default {
       missingAddress: { chip: "Hiányzó cím", body: "A vevő neve vagy címe hiányos. Egészítsd ki a vázlatot." },
       invalidTaxNumber: { chip: "Érvénytelen adószám", body: "A megadott adószám hibás vagy nem található. Javítsd, vagy állítsd ki adószám nélkül." },
       taxNumberUnverified: { chip: "Adószám nem ellenőrizhető", body: "Az adószámot most nem tudtuk ellenőrizni a NAV-nál." },
+      domesticTaxNumberMissing: { chip: "Hiányzó magyar adószám", body: "A vevő csak közösségi (HU…) adószámot adott meg. Belföldi számlán a magyar adószám (12345678-1-23) kell: pótold, mielőtt kiállítod." },
       unknownVat: { chip: "Ismeretlen ÁFA", body: "Egy tételhez nem állapítható meg az áfakulcs. Add meg a vázlaton." },
       vatMismatch: { chip: "ÁFA eltérés", body: "A bolt áfa-adatai nem egyeznek a céged áfa-státuszával." },
       totalMismatch: { chip: "Végösszeg eltérés", body: "A számla végösszege eltér a bolt rendelésének összegétől." },
