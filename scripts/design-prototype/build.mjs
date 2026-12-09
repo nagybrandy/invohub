@@ -70,6 +70,19 @@ for (const f of fs.readdirSync(jsDir)) {
   js = js.split(`/_expo/static/js/web/${f}`).join(asData);
 }
 
+// --- bundled assets (logo/brand images, PDF fonts) -> data: URIs ------------
+// The bundle refers to them as "/assets/<path>", which file:// cannot load.
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
+let inlinedAssets = 0;
+js = js.replace(/(["'])\/assets\/([^"']+?\.(\w+))\1/g, (m, q, rel, ext) => {
+  const file = path.join(clientDir, "assets", rel);
+  const mime = MIME[ext.toLowerCase()];
+  if (!mime || !fs.existsSync(file)) return m;
+  inlinedAssets += 1;
+  return `${q}data:${mime};base64,${fs.readFileSync(file).toString("base64")}${q}`;
+});
+console.log(`[prototype] inlined ${inlinedAssets} asset references`);
+
 // --- virtual location / history ---------------------------------------------
 const before = { loc: (js.match(/window\.location/g) || []).length, hist: (js.match(/window\.history/g) || []).length };
 js = js
