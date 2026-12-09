@@ -1,6 +1,7 @@
 // lib/nav/submit-outgoing.test.ts
 // Guarded, idempotent NAV submission. Never touches a real NAV endpoint: the
 // client factory is mocked, and the only modes exercised are demo/test.
+import { track } from "@/lib/analytics/track";
 import { submitOutgoingInvoiceToNav } from "@/lib/nav/submit-outgoing";
 import { makeInvoice, makeLineItem } from "@/__tests__/fixtures/invoices";
 
@@ -119,6 +120,11 @@ describe("submitOutgoingInvoiceToNav", () => {
     expect(outcome.invoiceXml).toContain("<invoiceNumber>");
   });
 
+  it("records nav_submission_ok with the mode only (no XML, no numbers)", async () => {
+    await submitOutgoingInvoiceToNav("user-1", makeInvoice());
+    expect(track).toHaveBeenCalledWith("nav_submission_ok", { userId: "user-1", entityId: "inv-1" }, { env: "demo" });
+  });
+
   it("test mode: resolves credentials and uses the test client", async () => {
     mockGetCompanyByUserId.mockResolvedValue({ name: "Demo Kft.", taxNumber: "12345678-1-23", navEnvironment: "test" });
     const creds = { login: "l", environment: "test" };
@@ -194,6 +200,12 @@ describe("submitOutgoingInvoiceToNav", () => {
     if (outcome.kind !== "failed") throw new Error();
     expect(outcome.error).toBe("INVALID_SECURITY_USER");
     expect(outcome.submission.status).toBe("error");
+  });
+
+  it("records nav_submission_error without the NAV message text", async () => {
+    mockManageInvoice.mockRejectedValue(new Error("INVALID_SECURITY_USER"));
+    await submitOutgoingInvoiceToNav("user-1", makeInvoice());
+    expect(track).toHaveBeenCalledWith("nav_submission_error", { userId: "user-1", entityId: "inv-1" }, { env: "demo", errorKind: "other" });
   });
 
   it("records a failure when the storno reference is missing (XML never built, NAV never called)", async () => {
