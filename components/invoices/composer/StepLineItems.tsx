@@ -47,6 +47,7 @@ export function StepLineItems({
   onFocusHandled,
   dense = false,
   aam = false,
+  buyerHasTaxNumber = true,
   t,
 }: {
   lineItems: InvoiceLineItem[];
@@ -74,6 +75,8 @@ export function StepLineItems({
   dense?: boolean;
   /** AAM user (company.vatExempt): one Összesen column, no ÁFA picker. Presentation only. */
   aam?: boolean;
+  /** Buyer has a tax number / EU VAT number: fordított adózás is offered only then. */
+  buyerHasTaxNumber?: boolean;
   t: (key: string, opts?: Record<string, unknown>) => string;
 }) {
   const totals = calculateInvoiceTotals(lineItems);
@@ -149,6 +152,7 @@ export function StepLineItems({
               priceMode={priceMode}
               dense={dense}
               aam={aam}
+              buyerHasTaxNumber={buyerHasTaxNumber}
               focusDescription={index === 0 && focusField === "lineItem-0-description"}
               onFocusHandled={onFocusHandled}
               onChange={(patch) => onUpdate(item.id, patch)}

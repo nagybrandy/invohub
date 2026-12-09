@@ -2,8 +2,8 @@
 // Builds the invoice form card from a draft tool's own state (spec §2.3 prefill
 // order). Pure: the tool passes in what it already resolved. The model's tool
 // arguments only prefill editable inputs; nothing here counts as confirmed.
-import type { FormCardData, FormPartner, InvoiceFormLine, VatCode } from "@/lib/assistant/cards";
-import { FORM_FALLBACK_TERM_DAYS, FORM_VAT_OPTIONS, invoiceFormContext } from "@/lib/assistant/forms/invoice-form";
+import type { FormPartner, InvoiceFormCardData, InvoiceFormLine, VatCode } from "@/lib/assistant/cards";
+import { COMPANY_NAME, FORM_FALLBACK_TERM_DAYS, FORM_VAT_OPTIONS, invoiceFormContext } from "@/lib/assistant/forms/invoice-form";
 import { addDays, type ParsedLineItem } from "@/lib/assistant/tools/draft-shared";
 import { createId } from "@/lib/id";
 
@@ -34,8 +34,6 @@ export type BuildInvoiceFormArgs = {
   mode?: "create" | "update";
   draftId?: string;
 };
-
-const COMPANY_NAME = /\b(kft|bt|zrt|nyrt|kkt|kht|egyesület|alapítvány|ev|e\.v\.)\b\.?/i;
 
 /** A buyer that is not saved: the typed name plus whatever the model already knew. Private by default. */
 export function newBuyerPartner(input: {
@@ -68,7 +66,7 @@ function defaultVat(company: FormCompany): VatCode | null {
   return null;
 }
 
-export function buildInvoiceForm(args: BuildInvoiceFormArgs): FormCardData {
+export function buildInvoiceForm(args: BuildInvoiceFormArgs): InvoiceFormCardData {
   const { company, input = {} } = args;
   const options = invoiceFormContext(company);
   const fallbackVat = defaultVat(company);
@@ -86,7 +84,7 @@ export function buildInvoiceForm(args: BuildInvoiceFormArgs): FormCardData {
 
   const issueDate = input.issueDate ?? args.today;
   let dueDate: string;
-  let dueDateSource: FormCardData["dueDateSource"];
+  let dueDateSource: InvoiceFormCardData["dueDateSource"];
   if (input.dueDate) {
     dueDate = input.dueDate;
     dueDateSource = "user";
@@ -105,7 +103,7 @@ export function buildInvoiceForm(args: BuildInvoiceFormArgs): FormCardData {
   if (!options.currencies.includes(currency)) options.currencies.push(currency);
 
   const method = input.paymentMethod ?? company?.defaultPaymentMethod ?? "transfer";
-  const paymentMethod = (["transfer", "cash", "card", "other"].includes(method) ? method : "transfer") as FormCardData["values"]["paymentMethod"];
+  const paymentMethod = (["transfer", "cash", "card", "other"].includes(method) ? method : "transfer") as InvoiceFormCardData["values"]["paymentMethod"];
 
   return {
     type: "form",

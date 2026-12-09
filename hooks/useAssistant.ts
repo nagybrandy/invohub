@@ -2,9 +2,10 @@
 // Client for POST/GET /api/assistant/chat. Business data stays server-side:
 // the hook only holds the visible transcript and the conversation id.
 import * as React from "react";
-import type { AssistantCard, FormCardData, InvoiceFormValues, SecureFormKind } from "@/lib/assistant/cards";
+import type { AssistantCard, FormCardData, InvoiceFormValues, PartnerFormValues, ReceiptFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { apiFetch } from "@/lib/api/client";
+import { MAX_AUTO_CONTINUES, isEventLine } from "@/lib/assistant/event-line";
 
 /** What the chip in a user bubble shows. Never the bytes, never sent to the model. */
 export type AttachmentInfo = { id: string; mime: string; size: number; name?: string };
@@ -24,11 +25,16 @@ export type AssistantMessage = {
   disclaimer?: "tax";
   /** Fixed server-side notice shown instead of text: no FAQ match, FAQ unavailable, or a form saved a draft. */
   notice?: AssistantNotice;
+  /** The stored partner name a notice talks about ("formPartnerExists"). */
+  noticeName?: string;
   /** On a user message: this is the submission of a form card (the bubble shows a fixed line, not text). */
-  formSubmit?: { formId: string; values: InvoiceFormValues };
+  formSubmit?: { formId: string; values: InvoiceFormValues | PartnerFormValues | ReceiptFormValues };
 };
 
-export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated";
+export type AssistantNotice = "noMatch" | "unavailable" | "formDraftCreated" | "formPartnerReady" | "formPartnerExists" | "formReceiptReady";
+
+/** Notices a form submit leaves behind: the stored result message that marks a submission as finished. */
+export const FORM_RESULT_NOTICES: AssistantNotice[] = ["formDraftCreated", "formPartnerReady", "formPartnerExists", "formReceiptReady"];
 
 export type FaqSource = { id: string; question: string; url: string; sectionTitle: string; fetchedAt: string };
 
@@ -43,7 +49,7 @@ type ChatResponse = {
   title?: string;
 };
 
-type StoredUi = Partial<Pick<AssistantMessage, "cards" | "toolsUsed" | "sources" | "disclaimer" | "notice" | "formSubmit">>;
+type StoredUi = Partial<Pick<AssistantMessage, "cards" | "toolsUsed" | "sources" | "disclaimer" | "notice" | "noticeName" | "formSubmit">>;
 
 /** Optional fields only when present, so a plain answer stays { role, content }. */
 function answerExtras(src: StoredUi | ChatResponse | null | undefined) {
@@ -53,6 +59,7 @@ function answerExtras(src: StoredUi | ChatResponse | null | undefined) {
     ...(src?.sources?.length ? { sources: src.sources } : {}),
     ...(src?.disclaimer ? { disclaimer: src.disclaimer } : {}),
     ...(src?.notice ? { notice: src.notice } : {}),
+    ...(src && "noticeName" in src && src.noticeName ? { noticeName: src.noticeName } : {}),
   };
 }
 
@@ -63,14 +70,25 @@ export type SendOptions = {
   attachment?: AttachmentInfo;
 };
 
-/** True only when the server says the assistant is on for this user (kill switch + allow-list). */
-export function useAssistantAvailable(): boolean {
+export type AssistantAccess = {
+  /** The server says the assistant is on for this user (kill switch + allow-list). */
+  available: boolean;
+  /** The person agreed that data may go to the external AI provider (App Store 5.1.2(i)). */
+  consented: boolean;
+  /** Records the agreement (POST /api/assistant/consent). Throws when the call fails. */
+  agree: () => Promise<void>;
+};
+
+export function useAssistantAccess(): AssistantAccess {
   const [available, setAvailable] = React.useState(false);
+  const [consented, setConsented] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
-    Promise.resolve(apiFetch<{ enabled?: boolean }>("/api/assistant/chat"))
+    Promise.resolve(apiFetch<{ enabled?: boolean; consented?: boolean }>("/api/assistant/chat"))
       .then((res) => {
-        if (!cancelled) setAvailable(res?.enabled === true);
+        if (cancelled) return;
+        setAvailable(res?.enabled === true);
+        setConsented(res?.consented === true);
       })
       .catch(() => {
         if (!cancelled) setAvailable(false);
@@ -79,7 +97,16 @@ export function useAssistantAvailable(): boolean {
       cancelled = true;
     };
   }, []);
-  return available;
+  const agree = React.useCallback(async () => {
+    await apiFetch("/api/assistant/consent", { method: "POST", body: JSON.stringify({ agree: true }) });
+    setConsented(true);
+  }, []);
+  return { available, consented, agree };
+}
+
+/** True only when the server says the assistant is on for this user (kill switch + allow-list). */
+export function useAssistantAvailable(): boolean {
+  return useAssistantAccess().available;
 }
 
 export type ConfirmState = {
@@ -110,9 +137,14 @@ export function useAssistant(options: UseAssistantOptions = {}) {
   const [currentId, setCurrentId] = React.useState<string | undefined>(undefined);
   const [title, setTitle] = React.useState<string | undefined>(undefined);
   const lastSent = React.useRef<{ text: string; options?: SendOptions } | null>(null);
+  /** Auto-continues since the user last typed (the server enforces the same cap). */
+  const autoContinues = React.useRef(0);
+  /** A chat request (typed or auto-continue) is running. */
+  const inFlight = React.useRef(false);
 
   const post = React.useCallback(async (message: string, attachment?: AttachmentInfo) => {
     setError(null);
+    inFlight.current = true;
     setSending(true);
     try {
       const res = await apiFetch<ChatResponse>("/api/assistant/chat", {
@@ -140,6 +172,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
         setError((err as { code?: string })?.code ?? "generic");
       }
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   }, []);
@@ -149,6 +182,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       const message = text.trim();
       if (!message) return;
       lastSent.current = { text: message, options };
+      autoContinues.current = 0;
       setMessages((prev) => [
         ...prev,
         { role: "user", content: options?.display ?? message, ...(options?.attachment ? { attachment: options.attachment } : {}) },
@@ -177,20 +211,54 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     return res.attachment;
   }, []);
 
+  /**
+   * Auto-continue after a confirm card ran (spec §2.8): no user bubble, no text sent. The server
+   * composes the model's line from the executed pending action. A failure is silent: the card
+   * already shows the result, and retry() must not re-send the last typed message for it.
+   */
+  const continueAfterConfirm = React.useCallback(async (pendingId: string) => {
+    const startedIn = conversationId.current;
+    // One request at a time: never next to a typed message or another continue.
+    if (!startedIn || inFlight.current || autoContinues.current >= MAX_AUTO_CONTINUES) return;
+    autoContinues.current += 1;
+    inFlight.current = true;
+    setSending(true);
+    try {
+      const res = await apiFetch<ChatResponse>("/api/assistant/chat", {
+        method: "POST",
+        body: JSON.stringify({ conversationId: startedIn, event: { type: "confirmResult", pendingId } }),
+      });
+      // The user may have opened another chat meanwhile: the answer belongs to the old one (it is stored there).
+      if (conversationId.current !== startedIn) return;
+      setMessages((prev) => [...prev, { role: "assistant", content: res.reply, ...answerExtras(res) }]);
+      onSavedRef.current?.({ conversationId: res.conversationId });
+    } catch (err) {
+      // Mostly silent: the card already shows the result. The spent daily budget is still worth saying.
+      if ((err as { code?: string })?.code === "token_budget" && conversationId.current === startedIn) setError("token_budget");
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  }, []);
+
   // The user's click on a confirm card. Goes straight to the confirm endpoint:
   // the model is not involved and cannot do this on the user's behalf.
   const confirm = React.useCallback(async (pendingId: string) => {
     setActions((prev) => ({ ...prev, [pendingId]: { status: "busy" } }));
+    let continueNow = false;
     try {
-      const res = await apiFetch<{ result?: Record<string, unknown> | null }>("/api/assistant/confirm", {
+      const res = await apiFetch<{ result?: Record<string, unknown> | null; replayed?: boolean }>("/api/assistant/confirm", {
         method: "POST",
         body: JSON.stringify({ pendingId }),
       });
       setActions((prev) => ({ ...prev, [pendingId]: { status: "done", result: res.result ?? null } }));
+      // A replayed confirm (second click on an executed card) already continued once.
+      continueNow = res.replayed !== true;
     } catch (err) {
       setActions((prev) => ({ ...prev, [pendingId]: { status: "error", code: (err as { code?: string })?.code ?? "generic" } }));
     }
-  }, []);
+    if (continueNow) await continueAfterConfirm(pendingId);
+  }, [continueAfterConfirm]);
 
   /**
    * The user pressed "save" on a form card. Goes straight to the form route:
@@ -198,7 +266,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
    * "I filled in the form" bubble and the draft card; on a 422 the card stays
    * editable and shows the server's errors.
    */
-  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues) => {
+  const submitForm = React.useCallback(async (card: FormCardData, values: InvoiceFormValues | PartnerFormValues | ReceiptFormValues) => {
     const formId = card.formId;
     if (formsRef.current[formId]?.status === "busy" || formsRef.current[formId]?.status === "done") return;
     formsRef.current = { ...formsRef.current, [formId]: { status: "busy" } };
@@ -208,14 +276,14 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       setForms(formsRef.current);
     };
     try {
-      const res = await apiFetch<{ conversationId: string; notice?: AssistantNotice; cards?: AssistantCard[] }>("/api/assistant/form", {
+      const res = await apiFetch<{ conversationId: string; notice?: AssistantNotice; noticeName?: string; cards?: AssistantCard[] }>("/api/assistant/form", {
         method: "POST",
         body: JSON.stringify({ conversationId: conversationId.current, formId, values }),
       });
       setMessages((prev) => [
         ...prev,
         { role: "user", content: "", formSubmit: { formId, values } },
-        { role: "assistant", content: "", ...(res.notice ? { notice: res.notice } : {}), ...(res.cards?.length ? { cards: res.cards } : {}) },
+        { role: "assistant", content: "", ...(res.notice ? { notice: res.notice } : {}), ...(res.noticeName ? { noticeName: res.noticeName } : {}), ...(res.cards?.length ? { cards: res.cards } : {}) },
       ]);
       settle({ status: "done" });
     } catch (err) {
@@ -246,6 +314,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     formsRef.current = {};
     setForms({});
     lastSent.current = null;
+    autoContinues.current = 0;
     try {
       const res = await apiFetch<{
         conversation: { id: string; title: string | null; pending?: Record<string, string>; messages: { role: "user" | "assistant"; content: string; ui: StoredUi | null }[] };
@@ -267,10 +336,12 @@ export function useAssistant(options: UseAssistantOptions = {}) {
       setActions(restored);
       // A submission claim with no result after it (the request died) is not shown: the form stays live.
       const stored = res.conversation.messages;
-      const finished = (i: number) => stored.slice(i + 1).some((n) => n.role === "assistant" && n.ui?.notice === "formDraftCreated" && (n.ui as { formId?: string }).formId === stored[i].ui?.formSubmit?.formId);
+      const finished = (i: number) => stored.slice(i + 1).some((n) => n.role === "assistant" && FORM_RESULT_NOTICES.includes(n.ui?.notice as AssistantNotice) && (n.ui as { formId?: string }).formId === stored[i].ui?.formSubmit?.formId);
       setMessages(
         stored
           .filter((m, i) => !(m.role === "user" && m.ui?.formSubmit && !finished(i)))
+          // Server-composed auto-continue lines are not the user's words: no bubble.
+          .filter((m) => !(m.role === "user" && isEventLine(m.content)))
           .map((m) => ({
             role: m.role,
             content: m.content,
@@ -295,6 +366,7 @@ export function useAssistant(options: UseAssistantOptions = {}) {
     setTitle(undefined);
     conversationId.current = undefined;
     lastSent.current = null;
+    autoContinues.current = 0;
     setMessages([]);
     setError(null);
   }, []);

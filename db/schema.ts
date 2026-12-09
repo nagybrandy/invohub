@@ -42,6 +42,16 @@ export const user = pgTable("user", {
    */
   retentionUntil: timestamp("retention_until"),
   /**
+   * When this person agreed that the AI assistant may send their messages,
+   * attachments and the account data it reads to the external AI provider
+   * (App Store guideline 5.1.2(i), GDPR transparency). Null = not agreed:
+   * every assistant route that reaches the model answers 403
+   * ai_consent_required. Nullable/additive. lib/assistant/consent.ts.
+   */
+  aiConsentAt: timestamp("ai_consent_at"),
+  /** When the person accepted the ÁSZF at signup (server time). Null for accounts created before the checkbox. */
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  /**
    * "person" = someone who signs in; "workspace" = a billing account created
    * under a person (own company, numbering, partners, invoices — every table
    * is keyed by user id, so a workspace is a user row that cannot sign in: it
@@ -1323,5 +1333,45 @@ export const rateLimitBucket = pgTable(
   (table) => [
     uniqueIndex("rate_limit_bucket_key_window_idx").on(table.key, table.windowStart),
     index("rate_limit_bucket_expires_idx").on(table.expiresAt),
+  ]
+);
+
+/**
+ * A self-serve request to close an account (feature-flagged OFF by default —
+ * lib/account/deletion-flag.ts; proposal in
+ * docs/decisions/2026-11-08-self-serve-account-deletion.md). A request is a
+ * reversible intent: requested -> cancelled, or (future, not implemented)
+ * -> completed once a separate closure job has run lib/account/closure.ts.
+ * Kept after closure as the record of who asked and when. Rows are NOT
+ * cascade-deleted with the user: ON DELETE NO ACTION, like the user row
+ * itself, which is never hard-deleted. `reason` is optional free text.
+ */
+export const accountDeletionRequest = pgTable(
+  "account_deletion_request",
+  {
+    id: text("id").primaryKey(),
+    /** The signed-in person who asked. */
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    /** The billing account to close (today always the person's own account). */
+    billingAccountId: text("billing_account_id")
+      .notNull()
+      .references(() => user.id),
+    requestedAt: timestamp("requested_at").notNull().defaultNow(),
+    /** End of the cancellable grace period. */
+    scheduledFor: timestamp("scheduled_for").notNull(),
+    /** requested | cancelled | completed */
+    status: text("status").notNull().default("requested"),
+    reason: text("reason"),
+    cancelledAt: timestamp("cancelled_at"),
+    completedAt: timestamp("completed_at"),
+  },
+  (table) => [
+    index("account_deletion_request_user_idx").on(table.userId),
+    // At most one open request per billing account.
+    uniqueIndex("account_deletion_request_open_idx")
+      .on(table.billingAccountId)
+      .where(sql`${table.status} = 'requested'`),
   ]
 );

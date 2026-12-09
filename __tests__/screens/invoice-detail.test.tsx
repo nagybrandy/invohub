@@ -646,6 +646,61 @@ describe("InvoiceDetailScreen", () => {
     expect(messages).not.toContain("535 Authentication failed");
   });
 
+  describe("e-invoice (XML) menu item", () => {
+    function mockInvoice(invoice: ReturnType<typeof makeInvoice>) {
+      mockApiFetch.mockImplementation(async (path: string) => {
+        if (path.includes("/links")) {
+          return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [] };
+        }
+        if (path.includes("/api/nav/status")) return { submissions: [] };
+        return { invoice };
+      });
+    }
+
+    async function openMenu(tree: TestRenderer.ReactTestRenderer) {
+      await act(async () => {
+        tree.root.findByProps({ testID: "overflow-menu-trigger" }).props.onPress?.({});
+      });
+    }
+
+    afterEach(() => {
+      (global as { fetch?: unknown }).fetch = undefined;
+    });
+
+    it("on an issued invoice, fetches the e-invoice endpoint and shows the missing data from a 422", async () => {
+      mockInvoice(makeInvoice({ id: "inv-1", status: "sent" }));
+      const fetchMock = jest.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: "eInvoiceIncomplete", problems: [{ field: "seller.taxNumber", code: "missing" }] }), {
+          status: 422,
+        })
+      );
+      (global as { fetch?: unknown }).fetch = fetchMock;
+
+      const tree = await renderScreen();
+      await openMenu(tree);
+      const item = findPressableWithText(tree.root, "invoices.eInvoice.action");
+      expect(item).toBeTruthy();
+      await act(async () => {
+        item?.props.onPress?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/invoices/inv-1/e-invoice"), { credentials: "include" });
+      expect(textUnder(tree.root)).toContain("invoices.eInvoice.incomplete");
+      expect(textUnder(tree.root)).toContain("invoices.eInvoice.problems.sellerTaxNumber");
+    });
+
+    it.each([
+      ["a draft", { status: "draft" as const, invoiceNumber: "" }],
+      ["a díjbekérő", { documentType: "proforma" as const, status: "proforma" as const }],
+    ])("is not offered on %s", async (_label, overrides) => {
+      mockInvoice(makeInvoice({ id: "inv-1", ...overrides }));
+      const tree = await renderScreen();
+      await openMenu(tree);
+      expect(findPressableWithText(tree.root, "invoices.eInvoice.action")).toBeFalsy();
+    });
+  });
+
   it("on a finalized díjbekérő, the Helyesbítő entry is disabled and there is no danger zone at all (not stornoable, not deletable)", async () => {
     mockApiFetch.mockImplementation(async (path: string) => {
       if (path.includes("/links")) {

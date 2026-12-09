@@ -156,6 +156,37 @@ describe("AssistantPanel", () => {
     expect(onNavigate).toHaveBeenCalled();
   });
 
+  it("result cards: an invoice row opens the invoice (a draft in the editor), the footer opens the list", () => {
+    const onNavigate = jest.fn();
+    const rows = [
+      { id: "i1", number: "2026-1", documentType: "invoice", clientName: "A", dueDate: "2026-12-12", gross: 1, currency: "HUF", status: "unpaid" },
+      { id: "d1", number: null, documentType: "invoice", clientName: "B", dueDate: "2026-12-12", gross: 1, currency: "HUF", status: "draft" },
+    ];
+    const r = render(
+      api({
+        messages: [
+          {
+            role: "assistant",
+            content: "Két számla:",
+            cards: [
+              { type: "invoiceList", total: 2, rows },
+              { type: "unpaidSummary", outstanding: 2, overdue: 0, overdueCount: 0, oldestOverdueDays: 0, currency: "HUF" },
+            ],
+          },
+        ],
+      }),
+      { onNavigate },
+    );
+    expect(byId(r, "assistant-unpaid-card").length).toBeGreaterThan(0);
+    const press = (id: string, i: number) =>
+      r.root.findAll((n) => n.props.testID === id && typeof n.props.onPress === "function" && n.parent?.props.testID !== id)[i].props.onPress();
+    act(() => press("assistant-invoice-row", 0));
+    act(() => press("assistant-invoice-row", 1));
+    act(() => press("assistant-invoice-list-all", 0));
+    expect(mockPush.mock.calls.map((c) => c[0])).toEqual(["/invoices/i1", "/invoices/d1/edit", "/invoices"]);
+    expect(onNavigate).toHaveBeenCalledTimes(3);
+  });
+
   describe("choice cards (F8, F15)", () => {
     const options = [{ id: "n1", label: "Nagy A" }, { id: "n2", label: "Nagy B" }];
     const messages = [{ role: "assistant", content: "Melyik?", cards: [{ type: "choice", kind: "partner", options }] }];
@@ -258,6 +289,68 @@ describe("AssistantPanel: form cards", () => {
     expect(json(r)).toContain("assistant.form.submitted");
     expect(json(r)).toContain("assistant.form.draftCreated");
     expect(byId(r, "assistant-draft-card").length).toBeGreaterThan(0);
+  });
+});
+
+describe("AssistantPanel: partner form", () => {
+  const submitForm = jest.fn();
+  const values: any = { clientType: "private", name: "Nagy Péter", zipCode: "1011", city: "Budapest", address: "Fő u. 1", country: "HU" };
+  const form = (formId: string): any => ({ type: "form", kind: "partner", formId, values, missing: [] });
+
+  it("renders the partner card (not the invoice card) and submits its values", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("pf1")] }] }));
+    expect(byId(r, "assistant-partner-form-card").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-card")).toHaveLength(0);
+    act(() => byId(r, "assistant-partner-form-submit")[0].props.onPress());
+    expect(submitForm).toHaveBeenCalledWith(expect.objectContaining({ formId: "pf1", kind: "partner" }), values);
+  });
+
+  it("an answered partner form shows its summary, the fixed lines and the confirm card", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("pf1")] },
+      { role: "user", content: "", formSubmit: { formId: "pf1", values } },
+      { role: "assistant", content: "", notice: "formPartnerReady", cards: [{ type: "confirm", pendingId: "p1", action: "partner", expiresAt: "2026-12-08T10:00:00.000Z", summary: { fields: [{ field: "name", value: "Nagy Péter" }] } }] },
+    ] }));
+    expect(byId(r, "assistant-partner-form-summary").length).toBeGreaterThan(0);
+    expect(json(r)).toContain("assistant.form.submitted");
+    expect(json(r)).toContain("assistant.form.partnerReady");
+  });
+
+  it("the exists notice names the stored partner", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", notice: "formPartnerExists", noticeName: "Nagy Péter" }] }));
+    expect(json(r)).toContain("assistant.form.partnerExists");
+    expect(json(r)).toContain("Nagy Péter");
+  });
+});
+
+describe("AssistantPanel: receipt form", () => {
+  const submitForm = jest.fn();
+  const values: any = { mode: "total", lineItems: [], totalAmount: 6350, paymentMethod: "cash", currency: "HUF" };
+  const form = (formId: string): any => ({ type: "form", kind: "receipt", formId, values, missing: [], options: { currencies: ["HUF", "EUR"] } });
+
+  it("renders the receipt card (not the invoice or partner card) and submits its values", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("rf1")] }] }));
+    expect(byId(r, "assistant-receipt-form-card").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-form-card")).toHaveLength(0);
+    expect(byId(r, "assistant-partner-form-card")).toHaveLength(0);
+    act(() => byId(r, "assistant-receipt-form-submit")[0].props.onPress());
+    expect(submitForm).toHaveBeenCalledWith(expect.objectContaining({ formId: "rf1", kind: "receipt" }), values);
+  });
+
+  it("an answered receipt form shows its summary, the fixed lines and the confirm card", () => {
+    const r = render(api({ submitForm, messages: [
+      { role: "assistant", content: "", cards: [form("rf1")] },
+      { role: "user", content: "", formSubmit: { formId: "rf1", values } },
+      { role: "assistant", content: "", notice: "formReceiptReady", cards: [{ type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2026-12-08T10:00:00.000Z", summary: { gross: 6350, currency: "HUF", willSubmitToNav: false } }] },
+    ] }));
+    expect(byId(r, "assistant-receipt-form-summary").length).toBeGreaterThan(0);
+    expect(json(r)).toContain("assistant.form.submitted");
+    expect(json(r)).toContain("assistant.form.receiptReady");
+  });
+
+  it("an older unanswered receipt form is collapsed", () => {
+    const r = render(api({ submitForm, messages: [{ role: "assistant", content: "", cards: [form("rf1")] }, { role: "assistant", content: "ok" }] }));
+    expect(byId(r, "assistant-receipt-form-superseded").length).toBeGreaterThan(0);
   });
 });
 

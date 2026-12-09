@@ -1,18 +1,25 @@
 // POST /api/assistant/form: HTTP gates only; the submit logic is mocked (it has its own tests).
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
   jsonResponse: (data: unknown, status = 200) => Response.json(data, { status }),
 }));
-jest.mock("@/lib/assistant/form-submit", () => ({ submitInvoiceForm: jest.fn() }));
+jest.mock("@/lib/assistant/form-submit", () => ({ submitAssistantForm: jest.fn() }));
 
 import { POST } from "@/app/api/assistant/form+api";
 import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
-import { submitInvoiceForm } from "@/lib/assistant/form-submit";
+import { submitAssistantForm } from "@/lib/assistant/form-submit";
+
+import { hasAiConsent } from "@/lib/assistant/consent";
 
 const mockSession = requireSession as jest.Mock;
-const mockSubmit = submitInvoiceForm as jest.Mock;
+const mockSubmit = submitAssistantForm as jest.Mock;
 const ENV = ["ASSISTANT_ENABLED", "ASSISTANT_ALLOWED_ACCOUNTS", "ASSISTANT_RATE_LIMIT_PER_MINUTE"];
 const saved: Record<string, string | undefined> = {};
 const post = (body: unknown) => POST(new Request("http://localhost/api/assistant/form", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
@@ -74,6 +81,14 @@ describe("POST /api/assistant/form", () => {
     expect(mockSubmit).toHaveBeenCalledWith({ userId: "acc-1", actorId: "me", conversationId: "c1", formId: "f1", values: { a: 1 } });
   });
 
+  it("passes the session role on (the partner form runs create_partner under the chat's rule) and the notice name back", async () => {
+    mockSession.mockResolvedValue({ user: { id: "acc-1", email: "a@b.hu", role: "accountant" }, scope: { actorId: "me" } });
+    mockSubmit.mockResolvedValue({ ok: true, duplicate: false, notice: "formPartnerExists", cards: [], noticeName: "Nagy Péter" });
+    const res = await post(ok);
+    expect(mockSubmit).toHaveBeenCalledWith(expect.objectContaining({ role: "accountant" }));
+    expect(await res.json()).toMatchObject({ notice: "formPartnerExists", noticeName: "Nagy Péter", cards: [] });
+  });
+
   it("a repeated submit answers 200 with the same draft and the duplicate flag", async () => {
     mockSubmit.mockResolvedValue({ ok: true, duplicate: true, notice: "formDraftCreated", cards: [{ type: "draft", id: "i1" }], invoiceId: "i1" });
     const body = await (await post(ok)).json();
@@ -99,5 +114,15 @@ describe("POST /api/assistant/form", () => {
     const res = await post(ok);
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("secret");
+  });
+});
+
+describe("AI consent gate (App Store 5.1.2(i))", () => {
+  it("403 ai_consent_required before anything is processed", async () => {
+    (hasAiConsent as jest.Mock).mockResolvedValueOnce(false);
+    const res = await post(ok);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "ai_consent_required" });
+    expect(mockSubmit).not.toHaveBeenCalled();
   });
 });

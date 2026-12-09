@@ -101,19 +101,39 @@ describe("MobileAppHeader", () => {
   });
 
   describe("assistant pill", () => {
-    it("shows a prompt pill between the account button and the search icon when the assistant is on, and opens a new chat", () => {
+    it("shows a 44 px prompt pill between the account button and the search icon, and opens the assistant by the resume rule", () => {
+      const resume = jest.fn();
       const newChat = jest.fn();
-      mockHost = { available: true, newChat };
+      mockHost = { available: true, current: null, resume, newChat };
       const { tree } = render();
       const pill = tree.root.findAllByProps({ testID: "mobile-assistant-pill" })[0];
       expect(pill.props.accessibilityRole).toBe("button");
       expect(pill.props.accessibilityLabel).toBe("assistant.topbar.label");
       expect(pill.props.className).toContain("rounded-full");
-      expect(pill.props.className).toContain("h-10");
+      expect(pill.props.className).toContain("h-11");
+      expect(pill.props.className).not.toContain("h-10");
       act(() => pill.props.onPress());
-      expect(newChat).toHaveBeenCalled();
+      expect(resume).toHaveBeenCalled();
+      expect(newChat).not.toHaveBeenCalled();
+      expect(tree.root.findAllByProps({ testID: "mobile-assistant-pill-dot" })).toHaveLength(0);
       expect(tree.root.findByProps({ testID: "mobile-search-button" })).toBeTruthy();
       expect(tree.root.findByProps({ testID: "stub-bell" })).toBeTruthy();
+    });
+
+    it("with a conversation in progress shows its title and a dot, and says so to screen readers", () => {
+      mockHost = { available: true, current: { title: "Számla Nagy Bendegúznak" }, resume: jest.fn(), newChat: jest.fn() };
+      const { tree } = render();
+      const pill = tree.root.findAllByProps({ testID: "mobile-assistant-pill" })[0];
+      expect(JSON.stringify(tree.toJSON())).toContain("Számla Nagy Bendegúznak");
+      expect(tree.root.findAllByProps({ testID: "mobile-assistant-pill-dot" }).length).toBeGreaterThan(0);
+      expect(pill.props.accessibilityLabel).toBe("assistant.launcher.resumeLabel");
+    });
+
+    it("an untitled conversation in progress shows the in-progress label", () => {
+      mockHost = { available: true, current: {}, resume: jest.fn(), newChat: jest.fn() };
+      const { tree } = render();
+      expect(JSON.stringify(tree.toJSON())).toContain("assistant.launcher.inProgress");
+      expect(tree.root.findAllByProps({ testID: "mobile-assistant-pill-dot" }).length).toBeGreaterThan(0);
     });
 
     it("is absent when the assistant is off or there is no host", () => {

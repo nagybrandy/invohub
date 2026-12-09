@@ -9,10 +9,16 @@ import { AlertTriangle, Check, ChevronRight, Sparkles } from "lucide-react-nativ
 import { useTranslation } from "react-i18next";
 import { ScrollView } from "react-native";
 import { MessageBubble } from "@/components/assistant/MessageBubble";
+import { InvoiceCard } from "@/components/assistant/cards/InvoiceCard";
+import { InvoiceListCard } from "@/components/assistant/cards/InvoiceListCard";
+import { UnpaidSummaryCard } from "@/components/assistant/cards/UnpaidSummaryCard";
 import { SourceCard } from "@/components/assistant/SourceCard";
 import { ThinkingRow } from "@/components/assistant/ThinkingRow";
 import { ChoiceCard } from "@/components/assistant/cards/ChoiceCard";
 import { ConfirmCard } from "@/components/assistant/cards/ConfirmCard";
+import { PartnerFormCard } from "@/components/assistant/cards/PartnerFormCard";
+import { ReceiptFormCard } from "@/components/assistant/cards/ReceiptFormCard";
+import { useKeptState } from "@/components/assistant/KeptState";
 import { InvoiceFormCard } from "@/components/assistant/cards/InvoiceFormCard";
 import { InvoiceDraftCard } from "@/components/assistant/cards/InvoiceDraftCard";
 import { LinkCard } from "@/components/assistant/cards/LinkCard";
@@ -26,7 +32,7 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import type { useAssistant } from "@/hooks/useAssistant";
-import type { AssistantCard, ChoiceOption, InvoiceFormValues, SecureFormKind } from "@/lib/assistant/cards";
+import type { AssistantCard, ChoiceOption, InvoiceFormValues, PartnerFormValues, ReceiptFormValues, SecureFormKind } from "@/lib/assistant/cards";
 import { openLookPreview } from "@/lib/assistant/open-look-preview";
 import type { SecureResult } from "@/lib/assistant/secure-update";
 import { routes } from "@/lib/navigation";
@@ -66,7 +72,9 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
   const icons = useIconColors();
   const { messages, sending, error, send, retry, actions, confirm, cancel, forms = {}, submitForm } = assistant;
   const scrollRef = React.useRef<ScrollView>(null);
-  const [chosen, setChosen] = React.useState<Record<string, string>>({});
+  // Kept across a dock toggle, per chat (card keys are positions, so they repeat between chats).
+  const chat = assistant.conversationId ?? "new";
+  const [chosen, setChosen] = useKeptState<Record<string, string>>(`chat:${chat}:chosen`, {});
 
   const scrollToEnd = React.useCallback(() => scrollRef.current?.scrollToEnd?.({ animated: true }), []);
 
@@ -112,7 +120,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
 
   // A form is answered once a later message carries its submission; only the LATEST
   // unanswered form (last message of the chat) is editable, older ones collapse.
-  const submissions = new Map<string, InvoiceFormValues>();
+  const submissions = new Map<string, InvoiceFormValues | PartnerFormValues | ReceiptFormValues>();
   for (const m of messages) if (m.formSubmit) submissions.set(m.formSubmit.formId, m.formSubmit.values);
 
   const lastIndex = messages.length - 1;
@@ -135,12 +143,44 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
       case "form": {
         const answered = submissions.has(card.formId);
         const state = forms[card.formId];
+        if (card.kind === "partner") {
+          return (
+            <PartnerFormCard
+              key={`form-${card.formId}`}
+              keepPrefix={`chat:${chat}:form:${card.formId}`}
+              card={card}
+              mode={answered ? "answered" : isLatest ? "live" : "superseded"}
+              submittedValues={submissions.get(card.formId) as PartnerFormValues | undefined}
+              busy={state?.status === "busy"}
+              serverErrors={state?.errors ?? (state?.code ? [{ path: "", code: "rejected" }] : null)}
+              onSubmit={(values) => void submitForm?.(card, values)}
+              onInvalid={() => revealMessage(messageIndex)}
+            />
+          );
+        }
+        if (card.kind === "receipt") {
+          return (
+            <ReceiptFormCard
+              key={`form-${card.formId}`}
+              keepPrefix={`chat:${chat}:form:${card.formId}`}
+              card={card}
+              mode={answered ? "answered" : isLatest ? "live" : "superseded"}
+              submittedValues={submissions.get(card.formId) as ReceiptFormValues | undefined}
+              busy={state?.status === "busy"}
+              serverErrors={state?.errors ?? (state?.code ? [{ path: "", code: "rejected" }] : null)}
+              onSubmit={(values) => void submitForm?.(card, values)}
+              onInvalid={() => revealMessage(messageIndex)}
+            />
+          );
+        }
         return (
           <InvoiceFormCard
-            key={key}
+            // By formId: another chat's form at the same position must not reuse this one's edits.
+            key={`form-${card.formId}`}
+            keepPrefix={`chat:${chat}:form:${card.formId}`}
             card={card}
             mode={answered ? "answered" : isLatest ? "live" : "superseded"}
-            submittedValues={submissions.get(card.formId)}
+            submittedValues={submissions.get(card.formId) as InvoiceFormValues | undefined}
             busy={state?.status === "busy"}
             serverErrors={state?.errors ?? (state?.code ? [{ path: "", code: "rejected" }] : null)}
             onSubmit={(values) => void submitForm?.(card, values)}
@@ -171,6 +211,25 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
         return <SecureFormCard key={key} kind={card.kind} onResult={secureResult} />;
       case "link":
         return <LinkCard key={key} card={card} onOpen={openRoute} />;
+      case "invoiceList":
+        return (
+          <InvoiceListCard
+            key={key}
+            card={card}
+            onOpenInvoice={(id, draft) => openRoute((draft ? routes.invoiceEdit(id) : routes.invoiceDetail(id)) as string)}
+            onOpenList={() => openRoute(routes.invoices as string)}
+          />
+        );
+      case "unpaidSummary":
+        return <UnpaidSummaryCard key={key} card={card} />;
+      case "invoice":
+        return (
+          <InvoiceCard
+            key={key}
+            card={card}
+            onOpen={(id, draft) => openRoute((draft ? routes.invoiceEdit(id) : routes.invoiceDetail(id)) as string)}
+          />
+        );
       default:
         // Only the latest choice is still answerable; older ones are history.
         return (
@@ -245,7 +304,13 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
                       ? t("assistant.form.submitted")
                       : m.notice === "formDraftCreated"
                         ? t("assistant.form.draftCreated")
-                        : m.notice
+                        : m.notice === "formPartnerReady"
+                          ? t("assistant.form.partnerReady")
+                          : m.notice === "formReceiptReady"
+                            ? t("assistant.form.receiptReady")
+                            : m.notice === "formPartnerExists"
+                            ? t("assistant.form.partnerExists", { name: m.noticeName ?? "" })
+                            : m.notice
                           ? t(`assistant.faq.${m.notice}`)
                           : m.content
                   }
