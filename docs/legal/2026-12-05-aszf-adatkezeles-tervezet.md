@@ -8,6 +8,12 @@
 > pont. A jogszabályhelyekre tett hivatkozások csak irányt mutatnak, és
 > ellenőrizni kell őket.
 
+> **Állapot 2026-12-08:** a béta-időszakra szóló végleges ÁSZF, impresszum és
+> adatkezelési tájékoztató a `lib/legal-content.ts`-ben van, a cégadatok a
+> `lib/legal/provider.ts`-ben. Ez a fájl a fizetős csomagok, a partnerkereső-
+> profilok és a Stripe szövegeinek tartaléka: akkor kerül át az ÁSZF-be, amikor
+> ezek a funkciók élesednek.
+
 - **Szolgáltató / adatkezelő:** DigitalConto Kft. (cégadatok: `[KITÖLTENDŐ]`)
 - **Szolgáltatás:** InvoHub, www.invohub.hu. A jogi oldalak címe `/aszf` és `/adatkezeles`.
 - **Kódállapot, amelyből a tervezet készült:** `origin/main` `a749e10`, 2026-12-05.
