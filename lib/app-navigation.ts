@@ -41,19 +41,15 @@ export const ADMIN_NAV: AppNavItem = {
 
 /**
  * "AI-beszélgetések": the assistant as a full page with the chat list (owner request
- * 2026-12-09). Shown only when the assistant is on for this user, right under Főoldal in the
- * sidebar and first in the phone "Továbbiak" sheet; screens draw the AI mark instead of `icon`.
+ * 2026-12-09). Shown only when the assistant is on for this user, at the bottom of the sidebar
+ * menu (owner, same day) and first in the phone "Továbbiak" sheet; screens draw the AI mark
+ * instead of `icon`.
  */
 export const ASSISTANT_NAV: AppNavItem = {
   href: routes.assistant,
   labelKey: "nav.assistantChats",
   icon: MessagesSquare,
 };
-
-/** The primary sidebar list, with "AI-beszélgetések" after Főoldal when the assistant is on. */
-export function getSidebarPrimaryNav(assistantOn: boolean): AppNavItem[] {
-  return assistantOn ? [SIDEBAR_PRIMARY_NAV[0], ASSISTANT_NAV, ...SIDEBAR_PRIMARY_NAV.slice(1)] : SIDEBAR_PRIMARY_NAV;
-}
 
 /**
  * Desktop sidebar — primary sections above the divider, in the owner's
@@ -94,9 +90,12 @@ function withFeatures(items: AppNavItem[], features: NavFeatures): AppNavItem[] 
 export function getSidebarSecondaryNav(
   role: string | undefined,
   features: NavFeatures = defaultFeatures(),
+  assistantOn = false,
 ): AppNavItem[] {
   const base = withFeatures(SIDEBAR_SECONDARY_NAV, features);
-  return isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  const withAdmin = isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  // "AI-beszélgetések" is the last menu row when the assistant is on.
+  return assistantOn ? [...withAdmin, ASSISTANT_NAV] : withAdmin;
 }
 
 /**

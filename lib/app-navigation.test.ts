@@ -2,7 +2,6 @@
 import {
   ADMIN_NAV,
   ASSISTANT_NAV,
-  getSidebarPrimaryNav,
   DASHBOARD_FEATURE_NAV,
   getBreadcrumb,
   getDashboardFeatures,
@@ -286,11 +285,11 @@ describe("getBreadcrumb", () => {
   });
 });
 
-describe("getSidebarPrimaryNav", () => {
-  it("puts AI-beszélgetések right after Főoldal only when the assistant is on", () => {
-    expect(getSidebarPrimaryNav(false)).toEqual(SIDEBAR_PRIMARY_NAV);
-    const on = getSidebarPrimaryNav(true);
-    expect(on.map((i) => i.href)).toEqual([routes.dashboard, routes.assistant, ...SIDEBAR_PRIMARY_NAV.slice(1).map((i) => i.href)]);
+describe("AI-beszélgetések in the sidebar", () => {
+  it("is the last menu row, only when the assistant is on", () => {
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false })).not.toContain(ASSISTANT_NAV);
+    const on = getSidebarSecondaryNav("admin", { importEnabled: false }, true);
+    expect(on[on.length - 1]).toBe(ASSISTANT_NAV);
     expect(ASSISTANT_NAV.labelKey).toBe("nav.assistantChats");
   });
 });

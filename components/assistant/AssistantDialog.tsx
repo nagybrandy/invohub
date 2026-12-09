@@ -1,7 +1,7 @@
 // components/assistant/AssistantDialog.tsx
 // The assistant dialog: a centred 560 px dialog (880 px with the chat list open) or a bottom
 // sheet on phones, with its own header, the optional saved-chat rail, a scrolling transcript
-// and the composer pinned in the footer. Rendered once, by AssistantHost; the top-bar field,
+// and the composer right under the latest message (inside the transcript, 2026-12-09). Rendered once, by AssistantHost; the top-bar field,
 // the phone header pill and the Főoldal card all open this same dialog.
 // Docked (plan §4.2, from 1280 px; the default there since 2026-12-09): the same header,
 // transcript and composer as a 440 px right-side panel under the top strip, no scrim,
@@ -94,6 +94,7 @@ export function AssistantDialog({
       onSecureFormRequest={assistant.showSecureForm}
       seedText={seedText}
       keepPrefix={`composer:${composerKey ?? 0}`}
+      inline
       attach={{
         supported: logoPickerSupported,
         pick: pickLogoFile,
@@ -190,7 +191,7 @@ export function AssistantDialog({
 
   // Docked, the page stays usable beside the chat: following a card link keeps the panel open.
   // On the full page a card link leaves the page (the route changes), which is what the person asked for.
-  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={docked || page ? undefined : onClose} />;
+  const transcript = <AssistantPanel assistant={assistant} logoUris={logoUris} onNavigate={docked || page ? undefined : onClose} composer={composer} />;
 
   const body = consent ? (
     <AiConsentCard onAgree={consent.onAgree} onDecline={onClose} />
@@ -210,7 +211,6 @@ export function AssistantDialog({
       <Box testID="assistant-page" accessibilityLabel={t("assistant.title")} className="min-h-0 flex-1 bg-surface">
         {header}
         {body}
-        {composer}
       </Box>
     );
   }
@@ -235,7 +235,6 @@ export function AssistantDialog({
             </Box>
           ) : null}
         </Box>
-        {composer}
       </Box>
     );
   }
@@ -249,7 +248,6 @@ export function AssistantDialog({
       maxWidth={railOpen ? DIALOG_WIDTH_WITH_LIST : DIALOG_WIDTH}
       hideHeader
       bare
-      footer={composer}
     >
       <Box className="min-h-0 flex-1">
         {header}

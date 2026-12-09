@@ -16,13 +16,13 @@ import { VStack } from "@/components/ui/vstack";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BrandLogo } from "@/components/marketing/BrandLogo";
 import { useAssistantHost } from "@/components/assistant/AssistantHost";
-import { AiMarkIcon } from "@/components/brand/AiMark";
+import { AiMarkIconOnDark } from "@/components/brand/AiMark";
 import { NewCreateButton } from "@/components/navigation/NewCreateButton";
 import {
   ASSISTANT_NAV,
-  getSidebarPrimaryNav,
   getSidebarSecondaryNav,
   isNavActive,
+  SIDEBAR_PRIMARY_NAV,
   type AppNavItem,
 } from "@/lib/app-navigation";
 import { LAYOUT } from "@/lib/theme/layout";
@@ -43,7 +43,7 @@ function SidebarNavRow({
   const { t } = useTranslation();
   const icons = useIconColors();
   // "AI-beszélgetések" wears the AI mark, like every assistant entry point.
-  const Icon = item.href === ASSISTANT_NAV.href ? AiMarkIcon : item.icon;
+  const Icon = item.href === ASSISTANT_NAV.href ? AiMarkIconOnDark : item.icon;
   const label = t(item.labelKey);
   const row = (
     <Pressable
@@ -104,8 +104,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const secondaryNav = getSidebarSecondaryNav(role);
-  const primaryNav = getSidebarPrimaryNav(useAssistantHost()?.available === true);
+  const secondaryNav = getSidebarSecondaryNav(role, undefined, useAssistantHost()?.available === true);
   const width = collapsed ? LAYOUT.sidebarCollapsed : LAYOUT.sidebarWidth;
 
   const logo = (
@@ -170,7 +169,7 @@ export function AppSidebar({
             role="navigation"
             aria-label={t("nav.primaryNav")}
           >
-            {primaryNav.map((item) => (
+            {SIDEBAR_PRIMARY_NAV.map((item) => (
               <SidebarNavRow
                 key={item.href as string}
                 item={item}

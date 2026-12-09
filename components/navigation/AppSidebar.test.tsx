@@ -135,13 +135,13 @@ describe("AppSidebar", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
-  it("adds AI-beszélgetések, with the AI mark, right under Főoldal only when the assistant is on", () => {
+  it("adds AI-beszélgetések, with the AI mark, as the last menu row only when the assistant is on", () => {
     expect(JSON.stringify(render().tree.toJSON())).not.toContain("nav.assistantChats");
     mockHost = { available: true };
     const { tree, row, onNavigate } = render();
     const json = JSON.stringify(tree.toJSON());
-    expect(json.indexOf('"nav.dashboard"')).toBeLessThan(json.indexOf('"nav.assistantChats"'));
-    expect(json.indexOf('"nav.assistantChats"')).toBeLessThan(json.indexOf('"nav.invoices"'));
+    expect(json.indexOf('"nav.bulkUpload"')).toBeLessThan(json.indexOf('"nav.assistantChats"'));
+    expect(json.indexOf('"nav.assistantChats"')).toBeLessThan(json.indexOf("sidebar-footer"));
     expect(json).toContain("ai-mark-icon");
     act(() => row("sidebar-nav-assistantChats").props.onPress());
     expect(onNavigate).toHaveBeenCalledWith("/assistant");

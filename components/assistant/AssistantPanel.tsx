@@ -1,8 +1,9 @@
 // components/assistant/AssistantPanel.tsx
 // The transcript: bubbles, tool trail, cards, thinking row, errors. It scrolls
-// to the newest content; the composer lives in the Sheet footer (see
-// the top-bar AI button) so it never scrolls away. Only assistant output is a live
-// region; errors are role="alert".
+// to the newest content. The composer (passed in by the dialog) sits right under the latest
+// message, inside the scrolling content, not pinned to the bottom of the panel (owner request
+// 2026-12-09); empty, it sits under the welcome block. Only assistant output is a live region;
+// errors are role="alert".
 import * as React from "react";
 import { router } from "expo-router";
 import { AlertTriangle, Check } from "lucide-react-native";
@@ -66,9 +67,11 @@ export type AssistantPanelProps = {
   onNavigate?: () => void;
   /** PNG/JPEG attachments the user picked, by id (local only), for previews. */
   logoUris?: Record<string, string>;
+  /** The composer, rendered right under the latest message. */
+  composer?: React.ReactNode;
 };
 
-export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPanelProps) {
+export function AssistantPanel({ assistant, onNavigate, logoUris, composer }: AssistantPanelProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
   const { messages, sending, error, send, retry, actions, confirm, cancel, forms = {}, submitForm } = assistant;
@@ -366,6 +369,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris }: AssistantPan
             ) : null}
           </VStack>
         ) : null}
+        {composer}
       </VStack>
     </ScrollView>
   );

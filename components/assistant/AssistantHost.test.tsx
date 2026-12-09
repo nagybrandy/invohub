@@ -247,14 +247,17 @@ describe("AssistantHostProvider", () => {
   });
 
   describe("dialog", () => {
-    it("is 560 wide, has its own header and the composer pinned in the footer (F1, F12)", () => {
+    it("is 560 wide, has its own header and the composer right under the latest message (F1, 2026-12-09)", () => {
       const r = render();
       act(() => host!.newChat());
       expect(sheetProps.maxWidth).toBe(560);
       expect(sheetProps.hideHeader).toBe(true);
       expect(sheetProps.bare).toBe(true);
-      expect(sheetProps.footer).toBeTruthy();
+      expect(sheetProps.footer).toBeUndefined();
       expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
+      // Inside the scrolling transcript, after the messages, not pinned to the bottom.
+      const transcript = byId(r, "assistant-transcript")[0];
+      expect(transcript.findAll((n) => n.props.testID === "assistant-input").length).toBeGreaterThan(0);
       expect(byId(r, "assistant-scroll").length).toBeGreaterThan(0);
     });
 

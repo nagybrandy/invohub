@@ -18,14 +18,15 @@ function render() {
 const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAll((n) => typeof n.type === "string" && n.props.testID === id);
 
 describe("AssistantLauncherButton", () => {
-  it("shows the fused InvoHub AI mark and toggles the assistant", () => {
+  it("shows the InvoHub mark with AI in its corner and toggles the assistant", () => {
     const toggle = jest.fn();
     mockHost = { available: true, current: null, isOpen: false, toggle };
     const r = render();
-    // One fused artwork (logo + "AI"), not an icon with a separate badge.
-    const img = byId(r, "assistant-launcher-mark-image")[0];
-    expect(img).toBeTruthy();
-    expect(byId(r, "assistant-launcher-mark-label")).toHaveLength(0);
+    // The real InvoHub mark with "AI" in its top-right corner (owner pick B).
+    expect(byId(r, "assistant-launcher-mark-logo").length).toBeGreaterThan(0);
+    const label = byId(r, "assistant-launcher-mark-label")[0];
+    expect(label.props.children).toBe("AI");
+    expect(label.props.style.marginTop).toBeLessThan(0);
     const btn = byId(r, "assistant-launcher")[0];
     expect(btn.props.accessibilityLabel).toBe("assistant.launcher.button");
     expect(btn.props.accessibilityState).toEqual({ expanded: false });
