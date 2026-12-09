@@ -1,7 +1,9 @@
 // components/assistant/AssistantTopBarField.tsx
 // Left side of the desktop top bar (spec §2.1): the assistant prompt field and the
-// "Beszélgetések" button. Typing is never an action: Enter starts a NEW conversation with
-// the text as its first message (continuing an older one is a click on a recent row).
+// "Beszélgetések" button. Enter sends the text to the assistant: into the running chat when
+// its last message is under 30 minutes old (the host's resume rule), else a NEW conversation
+// (continuing an older one is a click on a recent row). Cmd/Ctrl+K belongs to the host: it
+// opens the dialog itself with the composer focused; this field only shows the hint.
 // Focus with an empty field shows up to 5 recent chats plus "Új beszélgetés" and
 // "Összes beszélgetés"; typing hides the list (the text is a question, not a filter).
 // Secret-looking text is never sent: the panel opens with it in the composer instead.
@@ -27,7 +29,7 @@ export type TopBarChat = { id: string; title: string | null; updatedAt: Date };
 
 export type AssistantTopBarFieldProps = {
   recent: TopBarChat[];
-  /** Enter with text: open the panel on a NEW conversation and send it. */
+  /** Enter with text: open the panel (resume rule) and send it. */
   onAsk: (text: string) => void;
   /** Enter with text that looks like a secret: open the panel with it in the composer, send nothing. */
   onSecret: (text: string) => void;
@@ -61,19 +63,6 @@ export function AssistantTopBarField({ recent, onAsk, onSecret, onOpenChat, onNe
   const total = chats.length + 2;
   const open = focused && text === "";
   const hint = shortcutLabel();
-
-  React.useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined" || typeof document === "undefined") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!isFocusShortcut(e)) return;
-      // Not while another dialog is open.
-      if (document.querySelector('[aria-modal="true"]')) return;
-      e.preventDefault();
-      inputRef.current?.focus?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   React.useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
 

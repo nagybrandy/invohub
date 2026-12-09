@@ -6,6 +6,8 @@
 // the model cannot set. Commit repeats the duplicate check and enforces the
 // same access rule as POST /api/clients (requireAccountantAccess).
 import type { ConfirmCardData } from "@/lib/assistant/cards";
+import { FORM_SHOWN_HINT } from "@/lib/assistant/forms/build-invoice-form";
+import { buildPartnerForm, PARTNER_EMAIL_PATTERN, partnerFormValues, partnerSummaryFields } from "@/lib/assistant/forms/partner-form";
 import { preparePending } from "@/lib/assistant/tools/confirm-shared";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool, CommitResult, ToolContext } from "@/lib/assistant/tools/types";
@@ -35,7 +37,7 @@ const SPEC = {
   city: { type: "string", max: 100 },
   address: { type: "string", max: 200 },
   country: { type: "string", max: 2, pattern: /^[A-Za-z]{2}$/ },
-  email: { type: "string", max: 254, pattern: /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/ },
+  email: { type: "string", max: 254, pattern: PARTNER_EMAIL_PATTERN },
 } as const;
 
 const norm = (s: string) =>
@@ -69,7 +71,7 @@ async function registryCheck(ctx: ToolContext, taxNumber: string, name: string):
 export const createPartnerTool: AssistantTool<Input> = {
   name: "create_partner",
   description:
-    "Ask to create a NEW partner (client). Give name and, if the user provided them, tax number, address, e-mail. This does NOT create anything: it shows a confirmation card (with a registry check when a tax number is given). If the partner already exists you are told so.",
+    "Ask to create a NEW partner (client). Give name and, if the user provided them, tax number, address, e-mail. Call it with whatever is known: if facts are missing the tool answers needs_info and the user sees a form (reply with one short sentence, do not list the fields). This does NOT create anything: it shows a confirmation card (with a registry check when a tax number is given). If the partner already exists you are told so.",
   level: "confirm",
   parameters: {
     type: "object",
@@ -97,18 +99,19 @@ export const createPartnerTool: AssistantTool<Input> = {
 
   async execute(input, ctx) {
     if (!canManageClients(ctx.role ?? "entrepreneur")) return { status: "not_allowed", hint: "This account cannot manage partners." };
-    const value: Input = { ...input, partyType: input.partyType ?? "company", country: (input.country ?? "HU").toUpperCase() };
+    const formValues = partnerFormValues(input);
+    const value: Input = { ...input, partyType: formValues.clientType === "company" ? "company" : "private_person", country: formValues.country };
     const { byTax, byName } = await duplicateStatus(ctx, value);
     const existing = byTax ?? byName;
     if (existing) return { status: "already_exists", partner: { id: existing.id, name: existing.name } };
 
+    // Facts missing (same rules as the invoice form's new buyer): the server shows a form
+    // prefilled from the input instead of a confirm card. Nothing is prepared or created.
+    const card = buildPartnerForm(input);
+    if (card.missing.length > 0) return { status: "needs_info", form: "shown", hint: FORM_SHOWN_HINT, card };
+
     const registry = value.taxNumber ? await registryCheck(ctx, value.taxNumber, value.name) : undefined;
-    const fields: { field: string; value: string }[] = [{ field: "name", value: value.name }, { field: "partyType", value: value.partyType! }];
-    if (value.taxNumber) fields.push({ field: "taxNumber", value: value.taxNumber });
-    if (value.euVatNumber) fields.push({ field: "euVatNumber", value: value.euVatNumber });
-    const address = [value.zipCode, value.city, value.address].filter(Boolean).join(" ");
-    if (address) fields.push({ field: "address", value: address });
-    if (value.email) fields.push({ field: "email", value: value.email });
+    const fields = partnerSummaryFields(value);
 
     return preparePending({
       ctx,

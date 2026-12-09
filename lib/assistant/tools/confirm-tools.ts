@@ -10,6 +10,8 @@
 // No tool here accepts a recipient, status, amount-to-NAV or any NAV field from
 // the model; the e-mail recipient is resolved by the server and shown on the card.
 import { getCompanyByUserId, resolveInvoiceEmailRecipients } from "@/lib/companies/service";
+import { FORM_SHOWN_HINT } from "@/lib/assistant/forms/build-invoice-form";
+import { buildReceiptForm, receiptSummary } from "@/lib/assistant/forms/receipt-form";
 import { invoiceSummary, invoiceState, navInfo, preparePending } from "@/lib/assistant/tools/confirm-shared";
 import { parseStrictObject } from "@/lib/assistant/tools/validate";
 import type { AssistantTool, CommitResult, ToolContext } from "@/lib/assistant/tools/types";
@@ -245,7 +247,7 @@ type ReceiptToolInput = {
 export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
   name: "create_receipt",
   description:
-    "Ask to ISSUE a nyugta (receipt): either a gross totalAmount, or lineItems with a VAT rate each. Never guess amounts or VAT. This does NOT issue it: it shows a confirmation card.",
+    "Ask to ISSUE a nyugta (receipt): either a gross totalAmount, or lineItems with a VAT rate each. Never guess amounts or VAT. Call it with whatever is known: with neither a total nor items the tool answers needs_info and the user sees a form (reply with one short sentence, do not list the fields). This does NOT issue it: it shows a confirmation card.",
   level: "confirm",
   parameters: {
     type: "object",
@@ -295,7 +297,8 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
   async execute(input, ctx) {
     const hasLines = !!input.lineItems && input.lineItems.length > 0;
     if (!hasLines && input.totalAmount === undefined) {
-      return { status: "needs_info", missing: ["totalAmount or lineItems"], hint: "Ask the user for the amount (or the items with VAT rates)." };
+      // The server shows a form prefilled from what is known; the model never sees its fields.
+      return { status: "needs_info", form: "shown", hint: FORM_SHOWN_HINT, card: buildReceiptForm(input) };
     }
     if (hasLines && input.totalAmount !== undefined) {
       return { status: "invalid", message: "Give either totalAmount or lineItems, not both." };
@@ -308,17 +311,10 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
     };
     const error = validateReceiptInput(stored);
     if (error) return { status: "invalid", message: error };
-    const gross = hasLines ? round2(calculateLineItemTotals(input.lineItems!).grossTotal) : input.totalAmount!;
+    const summary = receiptSummary(stored);
     return preparePending({
-      ctx, tool: "create_receipt", input: stored as Record<string, unknown>, state: { receipt: true, gross }, action: "receipt",
-      summary: {
-        clientName: input.clientName,
-        gross,
-        currency: stored.currency,
-        willSubmitToNav: false,
-        ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
-        ...(hasLines ? { lines: input.lineItems!.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })) } : {}),
-      },
+      ctx, tool: "create_receipt", input: stored as Record<string, unknown>, state: { receipt: true, gross: summary.gross }, action: "receipt",
+      summary,
     });
   },
 

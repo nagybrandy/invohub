@@ -245,6 +245,10 @@ before or alongside Phase 1 items that depend on it.
       (needs tax/legal sign-off — the document retention period and what may
       be deleted vs. anonymized must come from the lawyer review, not from a
       guessed number)
+      **Proposal PR open — needs owner + legal sign-off.** Data export already
+      exists (Adatexport, `/export`). Proposal:
+      `docs/decisions/2026-11-08-self-serve-account-deletion.md`; request flow
+      is built but gated OFF (`ACCOUNT_DELETION_ENABLED`), closure not wired.
 - [ ] Ship-loop review worktrees have no way to take authenticated
       Playwright/browser screenshots — the owner's production Neon
       `DATABASE_URL` (`.env`) exists only in the main checkout, and
@@ -2200,7 +2204,9 @@ one-row-per-document CSV/Excel (#85–#93). Still open:
       new locale needs a `lib/i18n/locales/<lang>.ts` with key parity and
       the language picker extended; landing copy still has no
       future-feature claims.
-- [ ] **Recurring invoices (ismétlődő számlázás)** — requested by the owner
+- [x] **Recurring invoices (ismétlődő számlázás)** — shipped in PR #152
+      (core: templates, schedule, daily cron → drafts) and PR #159 (screen,
+      entry points, missed-runs). Original request by the owner
       2026-11-05; nothing exists yet (no table, route or cron). Today a
       monthly retainer has to be re-created by hand or with "Másolat".
       Scope for v1: save an issued invoice (or a draft) as a recurring
@@ -2318,7 +2324,8 @@ builds, Opus reviews.
       - The table editor is redesigned by Fable: denser, less whitespace.
       - Design on the Claude Design canvas first.
 
-- [ ] **AI top bar + saved chats.** A prompt field on the LEFT of the top bar
+- [x] **AI top bar + saved chats.** Shipped (`AssistantTopBarField` in
+      `AppTopStrip`, `/api/assistant/conversations`). A prompt field on the LEFT of the top bar
       (no breadcrumb); typing there opens the assistant. Multiple saved
       conversations, reopenable from the top bar. Design on the Claude Design
       canvas first; builds on the `feat/assistant-*` branches.
@@ -2384,18 +2391,27 @@ may auto-confirm.
 Owner override 2026-12-03: Phase 2 may start before the Phase 1 launch gate.
 Plan and research: `docs/plans/2026-12-04-bank-integration.md`.
 
-- [ ] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
+- [x] Bank statement import: camt.053 first, then per-bank CSV (OTP, K&H,
       MBH, Erste, Raiffeisen, UniCredit, CIB, Revolut, Wise), with fixtures.
       Dedupe by bank id or a content hash. Additive tables
       `bank_statement_import` + `bank_transaction` (`source = file | provider`).
-- [ ] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
+- [x] Matching engine wiring: run `lib/bank-matching` on import. Auto-mark
       paid only on an exact, unambiguous match (amount + currency, invoice
       number in the remittance, a single open invoice). Everything else goes
       to the review queue; partial or over-payments never auto. Additive
       `bank_match` table (decision, who, when).
-- [ ] Review UI: Számlák → "Banki kivonat" (upload, transactions,
+- [x] Review UI: Számlák → "Banki kivonat" (upload, transactions,
       "Párosításra vár (N)"), a one-click Ez az / Nem ez decision, and a
       Főoldal next-steps card.
+      Shipped in release PR 131 (2026-12-05); mocked-API Playwright flow
+      `e2e/web/bank.spec.ts` added 2026-12-08. Open, pending merge as of
+      2026-12-08: PR 183 (typo'd invoice number as a review-only reason),
+      PR 187 (other-currency hint instead of FX matching; owner decision: no
+      cross-currency confirm in v1).
+- [ ] Verified per-bank CSV mappings from real anonymized exports (OTP, K&H,
+      MBH, Erste, Raiffeisen, UniCredit, CIB) + fixtures + `detect` headers.
+      Today the seven HU banks share one unverified generic header set
+      (`lib/bank-import/csv/mappings.ts`, `TODO(needs-sample-file)`).
 - [ ] **Owner:** request quotes from Salt Edge and Enable Banking (HU bank
       list incl. business/EV accounts, price per connection, consent
       lifetime). Sign the contract + DPA. Get the lawyer's answer on the

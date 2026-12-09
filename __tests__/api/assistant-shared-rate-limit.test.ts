@@ -1,6 +1,11 @@
 /** @jest-environment node */
 // Every assistant route that spends tokens or writes must use the GLOBAL
 // (Postgres-backed) limiter, not the per-instance memory one.
+jest.mock("@/db", () => ({ db: {} }));
+jest.mock("@/lib/assistant/consent", () => ({
+  ...jest.requireActual("@/lib/assistant/consent"),
+  hasAiConsent: jest.fn(async () => true),
+}));
 jest.mock("@/lib/api/rate-limit-shared", () => ({ checkRateLimitShared: jest.fn() }));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(async () => ({ user: { id: "u1", email: "a@b.hu" } })),
@@ -18,6 +23,7 @@ jest.mock("@/lib/assistant/store", () => ({
   appendMessages: jest.fn(),
   createConversation: jest.fn(),
   loadHistory: jest.fn(),
+  recentUserMessages: jest.fn(async () => []),
   logAction: jest.fn(),
   recordUsage: jest.fn(),
   tokensUsedToday: jest.fn(),
@@ -26,6 +32,7 @@ jest.mock("@/lib/assistant/store", () => ({
   renameConversation: jest.fn(),
 }));
 jest.mock("@/lib/assistant/confirm", () => ({ cancelPendingAction: jest.fn(), confirmPendingAction: jest.fn() }));
+jest.mock("@/lib/assistant/confirm-event", () => ({ ...jest.requireActual("@/lib/assistant/event-line"), countTrailingEvents: jest.fn(() => 0), resolveConfirmEvent: jest.fn() }));
 jest.mock("@/lib/api/resolve-id-param", () => ({ resolveIdParam: jest.fn(async () => "c1") }));
 
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";

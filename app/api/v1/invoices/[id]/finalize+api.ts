@@ -13,6 +13,7 @@ import { withIdempotency } from "@/lib/api/idempotency";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
+import { vatChoiceErrorBody } from "@/lib/invoices/errors";
 import { finalizeInvoice, upsertInvoice } from "@/lib/invoices/service";
 import type { Invoice } from "@/lib/invoices/types";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
@@ -68,6 +69,9 @@ export async function POST(
             code: "fulfillment_date_required",
           },
         };
+      }
+      if (result.reason === "vat_choice_not_allowed") {
+        return { status: 422, body: vatChoiceErrorBody(result) };
       }
       if (result.reason === "company_profile_incomplete") {
         return {

@@ -21,7 +21,7 @@ jest.mock("@/db", () => ({
   },
 }));
 
-import { claimFormSubmission, completeFormSubmission, FORM_CLAIM_STALE_MS, releaseFormSubmission } from "@/lib/assistant/store";
+import { claimFormSubmission, completeFormSubmission, FORM_CLAIM_STALE_MS, releaseFormSubmission, reopenFormSubmission } from "@/lib/assistant/store";
 
 const args = { conversationId: "c1", formId: "f1", content: "[form invoiceDraft submitted] {}", ui: { formSubmit: { formId: "f1", values: {} } } };
 beforeEach(() => {
@@ -51,7 +51,7 @@ describe("claimFormSubmission", () => {
 });
 
 describe("releaseFormSubmission / completeFormSubmission", () => {
-  it("release deletes the claim row", async () => {
+  it("release deletes the claim row (only while unfinished)", async () => {
     await releaseFormSubmission("f1");
     expect(mockCalls).toEqual(["delete"]);
   });
@@ -59,5 +59,13 @@ describe("releaseFormSubmission / completeFormSubmission", () => {
     await completeFormSubmission("f1", "inv-9");
     expect(mockCalls).toEqual(["update"]);
     expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ ui: expect.anything() }));
+  });
+  it("complete can record a result ref (partner form) instead of an invoice id", async () => {
+    await completeFormSubmission("f1", "pend-1", "resultRef");
+    expect(mockCalls).toEqual(["update"]);
+  });
+  it("reopen deletes a completed claim by its ref", async () => {
+    await reopenFormSubmission("f1", "pend-1");
+    expect(mockCalls).toEqual(["delete"]);
   });
 });

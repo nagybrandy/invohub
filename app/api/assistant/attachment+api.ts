@@ -4,6 +4,7 @@
 // the SAME validator as the settings upload (magic bytes, <= 500 KB, SVG
 // reject-on-sight). Returns only { id, mime, size }: the model is told the same
 // three things and nothing else. Bytes and file names never reach it.
+import { aiConsentPersonId, aiConsentRequiredResponse, hasAiConsent } from "@/lib/assistant/consent";
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { assistantRateLimitPerMinute, isAssistantEnabledFor } from "@/lib/assistant/config";
@@ -24,6 +25,9 @@ export async function POST(request: Request) {
   const userId = session.user.id;
   const who = { accountId: userId, actorId: session.scope?.actorId, email: session.user.email ?? undefined };
   if (!isAssistantEnabledFor(who)) return jsonResponse({ error: "Not found" }, 404);
+
+  // App Store 5.1.2(i): nothing reaches the AI provider before the person agreed.
+  if (!(await hasAiConsent(aiConsentPersonId(session)))) return aiConsentRequiredResponse();
 
   const limit = await checkRateLimitShared(`assistant:${userId}`, assistantRateLimitPerMinute(), 60_000);
   if (!limit.allowed) {

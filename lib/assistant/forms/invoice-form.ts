@@ -6,6 +6,7 @@
 import type { FormPartner, InvoiceFormOptions, InvoiceFormValues, VatCode } from "@/lib/assistant/cards";
 import { PAYMENT_METHODS } from "@/lib/invoices/payment-status";
 import type { VatCategory, VatRate } from "@/lib/invoices/types";
+import { buyerHasTaxNumber, isTamActivityId, tamExemptionReason, type TamActivityId } from "@/lib/invoices/vat-choices";
 
 /**
  * The VAT options the form offers, in display order. Owner confirmed (2026-12-07,
@@ -20,11 +21,14 @@ export const FORM_FALLBACK_TERM_DAYS = 8;
 
 export type FormError = { path: string; code: string };
 
-/** The options a form is built and validated with. `vatExempt` companies are locked to AAM. */
+/**
+ * The options a form is built and validated with. `vatExempt` companies are locked to AAM;
+ * every other company never gets AAM (lib/invoices/vat-choices.ts, [NEEDS SIGN-OFF: tax]).
+ */
 export function invoiceFormContext(company: { vatExempt?: boolean | null } | null | undefined): InvoiceFormOptions {
   const locked = company?.vatExempt === true;
   return {
-    vat: locked ? ["AAM"] : [...FORM_VAT_OPTIONS],
+    vat: locked ? ["AAM"] : FORM_VAT_OPTIONS.filter((c) => c !== "AAM"),
     ...(locked ? { vatLocked: "AAM" as const } : {}),
     currencies: [...FORM_CURRENCIES],
     units: [...FORM_UNITS],
@@ -48,9 +52,27 @@ export function isValidFormTaxNumber(value: string): boolean {
   return /^\d{8}-\d-\d{2}$/.test(value.trim());
 }
 
+/**
+ * Whether a new buyer typed into the form has tax data. A saved buyer's record
+ * lives on the server: undefined here, checked by the submit route instead.
+ */
+export function formBuyerHasTaxNumber(p: FormPartner): boolean | undefined {
+  if (p.mode !== "new") return undefined;
+  if (p.clientType !== "company") return false;
+  // Domestic reverse charge: a Hungarian company with a valid tax number only.
+  if ((p.country ?? "HU").toUpperCase() !== "HU") return false;
+  return buyerHasTaxNumber({ taxNumber: p.taxNumber });
+}
+
 /** The service-level VAT of a form choice. A category other than "normal" is always 0%. */
-export function vatCodeToLine(code: VatCode): { vatRate: VatRate; vatCategory: VatCategory } {
-  if (code === "AAM" || code === "TAM" || code === "FAD") return { vatRate: 0, vatCategory: code };
+export function vatCodeToLine(
+  code: VatCode,
+  tamActivity?: TamActivityId
+): { vatRate: VatRate; vatCategory: VatCategory; vatExemptionReason?: string } {
+  if (code === "TAM") {
+    return { vatRate: 0, vatCategory: "TAM", ...(tamActivity ? { vatExemptionReason: tamExemptionReason(tamActivity) } : {}) };
+  }
+  if (code === "AAM" || code === "FAD") return { vatRate: 0, vatCategory: code };
   return { vatRate: Number(code) as VatRate, vatCategory: "normal" };
 }
 
@@ -60,7 +82,46 @@ export function isFormDate(value: unknown): value is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+/** Names that read as a company (used to pick the default type of a new buyer / partner). */
+export const COMPANY_NAME =
+  /\b(kft|bt|zrt|nyrt|kkt|kht|egyesület|alapítvány|ev|e\.v\.|gmbh|ltd|llc|srl|s\.r\.l|s\.a|sa|s\.r\.o|sro|ag|inc)\b\.?/i;
+
 const blank = (v: string | undefined) => !v || v.trim() === "";
+
+/** The fields of a new buyer / new partner; the invoice form and the partner form share one rule set. */
+export type NewPartnerFields = {
+  clientType: "private" | "company";
+  name: string;
+  taxNumber?: string;
+  euVatNumber?: string;
+  zipCode?: string;
+  city?: string;
+  address?: string;
+  country?: string;
+};
+
+/** Validates a new buyer / partner; error paths are `${prefix}name`, `${prefix}zipCode` ... */
+export function validateNewPartnerFields(p: NewPartnerFields, prefix: string, out: FormError[]) {
+  const name = p.name?.trim() ?? "";
+  if (name.length < 2) out.push({ path: `${prefix}name`, code: "required" });
+  else if (name.length > 100) out.push({ path: `${prefix}name`, code: "tooLong" });
+  const country = p.country?.trim() ?? "";
+  if (country && !/^[A-Z]{2}$/.test(country.toUpperCase())) out.push({ path: `${prefix}country`, code: "invalid" });
+  if (p.clientType === "company") {
+    if ((p.country ?? "HU").toUpperCase() === "HU") {
+      if (blank(p.taxNumber)) out.push({ path: `${prefix}taxNumber`, code: "required" });
+      else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: `${prefix}taxNumber`, code: "invalid" });
+    } else if (blank(p.euVatNumber)) out.push({ path: `${prefix}euVatNumber`, code: "required" });
+    else if (!isValidFormEuVatNumber(p.euVatNumber!)) out.push({ path: `${prefix}euVatNumber`, code: "invalid" });
+    return;
+  }
+  if (blank(p.zipCode)) out.push({ path: `${prefix}zipCode`, code: "required" });
+  else if (p.zipCode!.trim().length > 20) out.push({ path: `${prefix}zipCode`, code: "tooLong" });
+  if (blank(p.city)) out.push({ path: `${prefix}city`, code: "required" });
+  else if (p.city!.trim().length > 100) out.push({ path: `${prefix}city`, code: "tooLong" });
+  if (blank(p.address)) out.push({ path: `${prefix}address`, code: "required" });
+  else if (p.address!.trim().length > 200) out.push({ path: `${prefix}address`, code: "tooLong" });
+}
 
 function validatePartner(p: FormPartner, out: FormError[]) {
   if (p.mode === "saved") {
@@ -71,27 +132,20 @@ function validatePartner(p: FormPartner, out: FormError[]) {
     out.push({ path: "partner", code: "required" });
     return;
   }
-  const name = p.name?.trim() ?? "";
-  if (name.length < 2) out.push({ path: "partner.name", code: "required" });
-  else if (name.length > 100) out.push({ path: "partner.name", code: "tooLong" });
-  if (p.clientType === "company") {
-    if ((p.country ?? "HU").toUpperCase() === "HU") {
-      if (blank(p.taxNumber)) out.push({ path: "partner.taxNumber", code: "required" });
-      else if (!isValidFormTaxNumber(p.taxNumber!)) out.push({ path: "partner.taxNumber", code: "invalid" });
-    } else if (blank(p.euVatNumber)) out.push({ path: "partner.euVatNumber", code: "required" });
-    else if (!isValidFormEuVatNumber(p.euVatNumber!)) out.push({ path: "partner.euVatNumber", code: "invalid" });
-    return;
-  }
-  if (blank(p.zipCode)) out.push({ path: "partner.zipCode", code: "required" });
-  else if (p.zipCode!.trim().length > 20) out.push({ path: "partner.zipCode", code: "tooLong" });
-  if (blank(p.city)) out.push({ path: "partner.city", code: "required" });
-  else if (p.city!.trim().length > 100) out.push({ path: "partner.city", code: "tooLong" });
-  if (blank(p.address)) out.push({ path: "partner.address", code: "required" });
-  else if (p.address!.trim().length > 200) out.push({ path: "partner.address", code: "tooLong" });
+  validateNewPartnerFields(p, "partner.", out);
 }
 
-export function validateInvoiceForm(values: InvoiceFormValues, options: InvoiceFormOptions): FormError[] {
+/**
+ * `buyer.buyerHasTaxNumber` overrides what the form itself knows about the buyer
+ * (the submit route passes it for a saved client it has loaded).
+ */
+export function validateInvoiceForm(
+  values: InvoiceFormValues,
+  options: InvoiceFormOptions,
+  buyer: { buyerHasTaxNumber?: boolean } = {}
+): FormError[] {
   const out: FormError[] = [];
+  const hasTaxNumber = buyer.buyerHasTaxNumber ?? formBuyerHasTaxNumber(values.partner);
   validatePartner(values.partner, out);
 
   const rows = values.lineItems ?? [];
@@ -111,6 +165,9 @@ export function validateInvoiceForm(values: InvoiceFormValues, options: InvoiceF
     else if (r.unitPrice < 0) out.push({ path: at("unitPrice"), code: "negative" });
     if (r.vat === null || r.vat === undefined) out.push({ path: at("vat"), code: "required" });
     else if (!options.vat.includes(r.vat)) out.push({ path: at("vat"), code: "notAllowed" });
+    // Reverse charge moves the VAT to the buyer: only a buyer with a tax number can take it.
+    else if (r.vat === "FAD" && hasTaxNumber === false) out.push({ path: at("vat"), code: "reverseChargeNeedsTaxNumber" });
+    else if (r.vat === "TAM" && !isTamActivityId(r.tamActivity)) out.push({ path: at("tamActivity"), code: "required" });
   });
 
   const issueOk = isFormDate(values.issueDate);
@@ -163,7 +220,8 @@ export function strictParseInvoiceFormValues(raw: unknown): { ok: true; value: I
   if (!shapeOfPartner(raw.partner)) return { ok: false };
   if (!Array.isArray(raw.lineItems) || raw.lineItems.length > INVOICE_FORM_MAX_LINES + 10) return { ok: false };
   for (const l of raw.lineItems) {
-    if (!isObj(l) || !onlyKeys(l, ["description", "quantity", "unit", "unitPrice", "vat"])) return { ok: false };
+    if (!isObj(l) || !onlyKeys(l, ["description", "quantity", "unit", "unitPrice", "vat", "tamActivity"])) return { ok: false };
+    if (l.tamActivity !== undefined && !str(l.tamActivity, 40)) return { ok: false };
     if (!str(l.description) || !str(l.unit, 100) || !numOrNull(l.quantity) || !numOrNull(l.unitPrice)) return { ok: false };
     if (l.vat !== null && !str(l.vat, 10)) return { ok: false };
   }

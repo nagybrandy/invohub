@@ -29,6 +29,8 @@ export type MatchConfidence = "exact" | "high" | "medium" | "low";
 
 export type MatchReason =
   | "invoice_number_in_remittance"
+  /** Near-miss of the number (one typo, or the bare tail). Review only. */
+  | "invoice_number_similar"
   | "amount_equal"
   | "amount_near"
   | "counterparty_exact"

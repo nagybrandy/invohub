@@ -57,6 +57,21 @@ export async function loadHistory(conversationId: string, userId: string, actorI
     .map((r) => ({ role: r.role as "user" | "assistant", content: r.content }));
 }
 
+/**
+ * The newest `limit` USER rows of a conversation, newest first (role and content only).
+ * Used to count auto-continue events since the last typed message without the
+ * tool-traffic-diluted history window.
+ */
+export async function recentUserMessages(conversationId: string, limit: number): Promise<ChatMessage[]> {
+  const rows = await db
+    .select({ content: assistantMessage.content })
+    .from(assistantMessage)
+    .where(and(eq(assistantMessage.conversationId, conversationId), eq(assistantMessage.role, "user")))
+    .orderBy(desc(assistantMessage.createdAt))
+    .limit(limit);
+  return rows.reverse().map((r) => ({ role: "user" as const, content: r.content }));
+}
+
 export async function appendMessages(
   conversationId: string,
   messages: ChatMessage[],
@@ -113,7 +128,7 @@ export async function claimFormSubmission(args: {
       and(
         eq(assistantMessage.id, id),
         lt(assistantMessage.createdAt, new Date(now.getTime() - FORM_CLAIM_STALE_MS)),
-        sql`${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId' is null`,
+        sql`coalesce(${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId', ${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef') is null`,
       ),
     );
   const rows = await db
@@ -124,17 +139,39 @@ export async function claimFormSubmission(args: {
   return rows.length > 0;
 }
 
-/** Undoes a claim when the draft could not be created, so the form can be submitted again. */
+/**
+ * Undoes a claim when the draft could not be created, so the form can be submitted again.
+ * A COMPLETED claim (invoiceId recorded, e.g. by a parallel re-claim that won) is never released.
+ */
 export async function releaseFormSubmission(formId: string): Promise<void> {
-  await db.delete(assistantMessage).where(eq(assistantMessage.id, `formsub-${formId}`));
+  await db
+    .delete(assistantMessage)
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`coalesce(${assistantMessage.ui} -> 'formSubmit' ->> 'invoiceId', ${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef') is null`));
 }
 
-/** Records the created draft on the claim: a finished submit stays recognisable even if the result message failed. */
-export async function completeFormSubmission(formId: string, invoiceId: string): Promise<void> {
+/**
+ * Records the outcome on the claim: a finished submit stays recognisable even if the result message failed.
+ * `invoiceId` for the invoice form (the draft id), `resultRef` for the partner form (a pending action id or "exists").
+ */
+export async function completeFormSubmission(formId: string, ref: string, key: "invoiceId" | "resultRef" = "invoiceId"): Promise<void> {
+  const set =
+    key === "resultRef"
+      ? sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,resultRef}', to_jsonb(${ref}::text))`
+      : sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,invoiceId}', to_jsonb(${ref}::text))`;
   await db
     .update(assistantMessage)
-    .set({ ui: sql`jsonb_set(${assistantMessage.ui}, '{formSubmit,invoiceId}', to_jsonb(${invoiceId}::text))` })
+    .set({ ui: set })
     .where(eq(assistantMessage.id, `formsub-${formId}`));
+}
+
+/**
+ * Deletes a COMPLETED claim so the form can be prepared again (its confirm card expired). Only the claim
+ * that still carries `resultRef` goes: a newer claim of a parallel re-submit (another ref, or none) stays.
+ */
+export async function reopenFormSubmission(formId: string, resultRef: string): Promise<void> {
+  await db
+    .delete(assistantMessage)
+    .where(and(eq(assistantMessage.id, `formsub-${formId}`), sql`${assistantMessage.ui} -> 'formSubmit' ->> 'resultRef' = ${resultRef}`));
 }
 
 export async function logAction(entry: ActionLogEntry): Promise<void> {
@@ -248,7 +285,8 @@ export async function getConversation(
   const now = Date.now();
   const pending: Record<string, PendingState> = {};
   for (const p of pendingRows) {
-    pending[p.id] = p.status === "pending" ? (p.expiresAt.getTime() <= now ? "expired" : "pending") : (p.status as PendingState);
+    // "continued" is an executed action that the assistant has already followed up on.
+    pending[p.id] = p.status === "pending" ? (p.expiresAt.getTime() <= now ? "expired" : "pending") : p.status === "continued" ? "confirmed" : (p.status as PendingState);
   }
   return { id: conversation.id, title: conversation.title, messages, pending };
 }

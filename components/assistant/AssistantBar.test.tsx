@@ -20,6 +20,7 @@ jest.mock("@/components/assistant/AssistantPanel", () => ({ ASSISTANT_SUGGESTION
 
 const ask = jest.fn();
 const newChat = jest.fn();
+const resume = jest.fn();
 
 function render() {
   let r!: TestRenderer.ReactTestRenderer;
@@ -30,7 +31,7 @@ function render() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
-  mockHost = { available: true, ask, newChat };
+  mockHost = { available: true, ask, newChat, resume };
 });
 
 const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAllByProps({ testID: id });
@@ -43,14 +44,15 @@ describe("AssistantBar", () => {
     expect(render().toJSON()).toBeNull();
   });
 
-  it("renders a 52 px bar with a decorative send box, and opens a new chat on press", () => {
+  it("renders a 52 px bar with a decorative send box, and opens the assistant by the resume rule on press", () => {
     const r = render();
     const bar = byId(r, "assistant-bar")[0];
     expect(bar.props.className).toContain("h-[52px]");
     expect(bar.props.accessibilityRole).toBe("button");
     expect(bar.props.accessibilityLabel).toBe("assistant.barLabel");
     act(() => bar.props.onPress());
-    expect(newChat).toHaveBeenCalled();
+    expect(resume).toHaveBeenCalled();
+    expect(newChat).not.toHaveBeenCalled();
   });
 
   it("chips are one horizontal scroller on phones with 44 px targets (F2, F11)", () => {
