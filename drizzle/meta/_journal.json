@@ -187,15 +187,43 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1796809910378,
-      "tag": "0026_analytics-events",
+      "when": 1796808756441,
+      "tag": "0026_receipt-storno",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
-      "when": 1796809947084,
-      "tag": "0027_admin-step-up",
+      "when": 1796809943411,
+      "tag": "0027_final-invoice-advance-deduction",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796810261845,
+      "tag": "0028_nav-readback",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796810594602,
+      "tag": "0029_webshop",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796811298515,
+      "tag": "0030_analytics-events",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796811612868,
+      "tag": "0031_admin-step-up",
       "breakpoints": true
     }
   ]

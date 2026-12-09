@@ -13,6 +13,7 @@ import { type } from "@/lib/ui/type";
 export type TotalsRow = { key: string; label: string; amount: number };
 
 export function ComposerTotals({
+  leadRows = [],
   netLabel,
   net,
   vatRows,
@@ -21,6 +22,8 @@ export function ComposerTotals({
   currency,
   testID = "composer-totals",
 }: {
+  /** Rows above the net line — the végszámla's full amount and its advance deductions. */
+  leadRows?: TotalsRow[];
   netLabel: string;
   net: number;
   vatRows: TotalsRow[];
@@ -31,6 +34,12 @@ export function ComposerTotals({
 }) {
   return (
     <Box className="mt-5 w-full max-w-[340px] self-end" testID={testID}>
+      {leadRows.map((row) => (
+        <HStack key={row.key} className="min-h-[26px] items-center justify-between gap-4">
+          <Text className="text-sm text-muted-ink">{row.label}</Text>
+          <Text className={`${type.money} text-sm text-ink`}>{formatCurrency(row.amount, currency)}</Text>
+        </HStack>
+      ))}
       <HStack className="min-h-[26px] items-center justify-between gap-4">
         <Text className="text-sm text-muted-ink">{netLabel}</Text>
         <Text className={`${type.money} text-sm text-ink`}>{formatCurrency(net, currency)}</Text>

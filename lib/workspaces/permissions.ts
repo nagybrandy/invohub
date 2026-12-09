@@ -65,6 +65,9 @@ const ACCOUNTANT_WRITABLE = [
   /^\/api\/notifications(\/|$)/,
   /^\/api\/payments$/,
   /^\/api\/import(\/|$)/,
+  // Issuing/discarding webshop drafts is invoice work. Connections (API keys)
+  // are NOT listed: managing them stays owner/admin only.
+  /^\/api\/webshop\/review(\/|$)/,
   // Bank statement matching: owner decision 2026-12-05, modelled on Számlázz.hu's
   // matrix (2025-06) where both accountant roles view and edit the bank list.
   /^\/api\/bank(\/|$)/,

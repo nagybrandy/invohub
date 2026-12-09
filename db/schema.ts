@@ -364,11 +364,30 @@ export const invoiceLineItem = pgTable(
     vatExemptionReason: text("vat_exemption_reason"),
     /** Per-line remark ("megjegyzés") shown under the description on the PDF; not sent to NAV. */
     comment: text("comment"),
+    /**
+     * Végszámla deduction link — all four nullable/additive. Set on a line of
+     * a final invoice that deducts an előlegszámla: the deducted advance, and
+     * a snapshot of its number / payment date / own HUF rate (NAV
+     * advanceOriginalInvoice / advancePaymentDate / advanceExchangeRate), so
+     * the issued document never depends on a later read of the advance. The
+     * advance invoice row itself is never touched. "set null" so removing an
+     * (unissued) advance can never be blocked by, or cascade into, a final
+     * invoice.
+     */
+    advanceInvoiceId: text("advance_invoice_id").references(() => invoice.id, {
+      onDelete: "set null",
+    }),
+    advanceInvoiceNumber: text("advance_invoice_number"),
+    advancePaymentDate: text("advance_payment_date"),
+    advanceExchangeRate: numeric("advance_exchange_rate", { precision: 12, scale: 6 }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("invoice_line_item_invoice_id_idx").on(table.invoiceId)]
+  (table) => [
+    index("invoice_line_item_invoice_id_idx").on(table.invoiceId),
+    index("invoice_line_item_advance_invoice_id_idx").on(table.advanceInvoiceId),
+  ]
 );
 
 export const documentSequence = pgTable(
@@ -417,6 +436,12 @@ export const navSubmission = pgTable(
     reportedExchangeRate: numeric("reported_exchange_rate", { precision: 12, scale: 6 }),
     /** Summed per-line HUF VAT as actually reported (…HUF elements). */
     reportedVatHuf: numeric("reported_vat_huf", { precision: 14, scale: 2 }),
+    // queryInvoiceData read-back (lib/nav/readback-run.ts): NULL until a DONE
+    // submission has been read back. "match" | "mismatch" | "not_found".
+    readbackStatus: text("readback_status"),
+    // JSON-stringified NavReadbackDiffEntry[] — only set for "mismatch".
+    readbackDiff: text("readback_diff"),
+    readbackAt: timestamp("readback_at"),
   },
   (table) => [index("nav_submission_invoice_id_idx").on(table.invoiceId)]
 );
@@ -544,6 +569,12 @@ export const receipt = pgTable(
     language: text("language"),
     qrToken: text("qr_token").notNull().unique(),
     navSubmitted: boolean("nav_submitted").notNull().default(false),
+    /** Set on a sztornó receipt: id of the receipt it cancels. */
+    stornoOfReceiptId: text("storno_of_receipt_id"),
+    /** Set on a cancelled receipt: when it was cancelled. */
+    cancelledAt: timestamp("cancelled_at"),
+    /** Set on a cancelled receipt: id of the sztornó receipt that cancels it. */
+    cancelledByReceiptId: text("cancelled_by_receipt_id"),
     issuedAt: timestamp("issued_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -551,6 +582,8 @@ export const receipt = pgTable(
   (table) => [
     index("receipt_user_id_idx").on(table.userId),
     index("receipt_issued_at_idx").on(table.issuedAt),
+    // A receipt can be cancelled only once: at most one sztornó per original.
+    uniqueIndex("receipt_storno_of_receipt_id_uidx").on(table.stornoOfReceiptId),
   ]
 );
 
@@ -654,6 +687,8 @@ export const apiKey = pgTable(
     publicKey: text("public_key").notNull().unique(),
     secretHash: text("secret_hash").notNull(),
     enabled: boolean("enabled").notNull().default(true),
+    // NULL = legacy full-access key; non-null = restricted (lib/api-keys/scopes.ts).
+    scopes: text("scopes").array(),
     lastUsedAt: timestamp("last_used_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -661,6 +696,92 @@ export const apiKey = pgTable(
   (table) => [
     index("api_key_user_id_idx").on(table.userId),
     index("api_key_public_key_idx").on(table.publicKey),
+  ]
+);
+
+/** A connected webshop (W1). One API key <-> one connection; resolved from the key, never the payload. */
+export const webshopConnection = pgTable(
+  "webshop_connection",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    platform: text("platform").notNull(),
+    name: text("name").notNull(),
+    shopUrl: text("shop_url").notNull(),
+    apiKeyId: text("api_key_id").references(() => apiKey.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("pending"), // pending | active | disabled
+    settings: jsonb("settings").notNull().default({}),
+    pluginVersion: text("plugin_version"),
+    lastSeenAt: timestamp("last_seen_at"),
+    lastSeenMode: text("last_seen_mode"),
+    lastOrderAt: timestamp("last_order_at"),
+    lastAuthFailureAt: timestamp("last_auth_failure_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("webshop_connection_user_id_idx").on(t.userId),
+    uniqueIndex("webshop_connection_api_key_id_uq").on(t.apiKeyId),
+  ]
+);
+
+/** One row per received webshop order; the unique index is the permanent idempotency key. */
+export const webshopOrderLink = pgTable(
+  "webshop_order_link",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    externalOrderNumber: text("external_order_number"),
+    invoiceId: text("invoice_id").references(() => invoice.id, { onDelete: "set null" }),
+    state: text("state").notNull(), // processing | finalized | draft | discarded
+    reasons: jsonb("reasons").notNull().default([]),
+    // Buyer PII. TODO(owner/privacy): null this 90 days after finalized/discarded.
+    orderSnapshot: jsonb("order_snapshot"),
+    orderTotal: numeric("order_total"),
+    currency: text("currency"),
+    paidAt: timestamp("paid_at"),
+    refundState: text("refund_state").notNull().default("none"),
+    refundPayload: jsonb("refund_payload"),
+    // Last post-draft failure (finalize/markPaid/...); set so a retry resumes from invoice_id.
+    lastError: text("last_error"),
+    claimedAt: timestamp("claimed_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_order_link_connection_order_uq").on(t.connectionId, t.externalOrderId),
+    index("webshop_order_link_user_state_idx").on(t.userId, t.state),
+    index("webshop_order_link_invoice_id_idx").on(t.invoiceId),
+  ]
+);
+
+/**
+ * A shop refund/cancel notice that arrived before the order itself reached
+ * InvoHub. Applied (as `orderRefunded`, forcing a draft) when the order's draft
+ * is created, then deleted. Additive table; one row per (connection, order, refund id).
+ */
+export const webshopPendingRefund = pgTable(
+  "webshop_pending_refund",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => webshopConnection.id, { onDelete: "cascade" }),
+    externalOrderId: text("external_order_id").notNull(),
+    refundId: text("refund_id").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("webshop_pending_refund_uq").on(t.connectionId, t.externalOrderId, t.refundId),
   ]
 );
 

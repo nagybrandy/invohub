@@ -1,0 +1,19 @@
+{
+  "name": "invohub-for-woocommerce-dev",
+  "private": true,
+  "description": "Dev tooling for the InvoHub WooCommerce plugin (wp-env integration tests, ZIP build). Never shipped.",
+  "scripts": {
+    "test:pure": "php invohub-for-woocommerce/tests/run.php",
+    "test:zip": "sh tests/zip.test.sh",
+    "build:zip": "sh build-zip.sh",
+    "env:start": "wp-env start",
+    "env:stop": "wp-env stop",
+    "env:destroy": "wp-env destroy",
+    "test:int": "wp-env run tests-cli --env-cwd=wp-content/plugins/invohub-for-woocommerce vendor/bin/phpunit -c phpunit.xml.dist",
+    "test:int:legacy": "wp-env run tests-cli --env-cwd=wp-content/plugins/invohub-for-woocommerce env INVOHUB_TEST_HPOS=0 vendor/bin/phpunit -c phpunit.xml.dist",
+    "plugin-check": "wp-env run cli wp plugin check invohub-for-woocommerce --format=table"
+  },
+  "devDependencies": {
+    "@wordpress/env": "^10.0.0"
+  }
+}
