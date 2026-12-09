@@ -33,7 +33,13 @@ export function PricingScreen() {
   const [interval, setInterval] = React.useState<BillingInterval>("monthly");
   const rows = comparisonRows(PLANS, FEATURE_STATUS);
   const { data: session } = useSession();
-  const register = () => router.push(session ? routes.dashboard : routes.register);
+  // Signed out: register first. Signed in: a paid plan goes to Előfizetés (web checkout)
+  // with the interval already chosen here; the free plan just opens the app.
+  const choose = (plan: PlanId) => {
+    if (!session) return router.push(routes.register);
+    if (plan === "free") return router.push(routes.dashboard);
+    router.push(routes.settingsSubscriptionPlans(interval));
+  };
 
   const cellLabel = (c: Cell): string | undefined => {
     if (c.kind === "always" || (c.kind === "bool" && c.value)) return t("pricing.included");
@@ -121,7 +127,7 @@ export function PricingScreen() {
                   size="lg"
                   className="mt-2 w-full"
                   accessibilityLabel={`${t("pricing.cta")}: ${t(`subscription.plans.${plan}`)}`}
-                  onPress={register}
+                  onPress={() => choose(plan)}
                 >
                   <ButtonText>{t("pricing.cta")}</ButtonText>
                 </Button>

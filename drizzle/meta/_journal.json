@@ -187,8 +187,15 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1796809934720,
-      "tag": "0026_final-invoice-advance-deduction",
+      "when": 1796808756441,
+      "tag": "0026_receipt-storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796809943411,
+      "tag": "0027_final-invoice-advance-deduction",
       "breakpoints": true
     }
   ]
