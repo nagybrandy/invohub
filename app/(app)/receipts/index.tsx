@@ -12,6 +12,7 @@ import { Button, ButtonText } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { NavStateIcon } from "@/components/invoices/NavStateIcon";
+import { ReceiptStatusChip } from "@/components/receipts/ReceiptStatusChip";
 import { ListCardRow } from "@/components/lists/ListCardRow";
 import { ListFooterBar } from "@/components/lists/ListFooterBar";
 import { ListSearchField } from "@/components/lists/ListSearchField";
@@ -86,6 +87,12 @@ export default function ReceiptsScreen() {
           {formatCurrency(r.totalAmount, r.currency)}
         </Text>
       ),
+    },
+    {
+      key: "status",
+      header: t("receipts.columnStatus"),
+      width: 150,
+      render: (r) => <ReceiptStatusChip receipt={r} />,
     },
     {
       key: "nav",
@@ -169,7 +176,12 @@ export default function ReceiptsScreen() {
                 title={r.clientName ?? r.receiptNumber}
                 amount={formatCurrency(r.totalAmount, r.currency)}
                 meta={`${r.clientName ? `${r.receiptNumber} · ` : ""}${formatDateOnly(r.issuedAt)}`}
-                badges={<NavStateIcon status={navStatus(r)} testID="receipt-card-nav" />}
+                badges={
+                  <>
+                    <ReceiptStatusChip receipt={r} />
+                    <NavStateIcon status={navStatus(r)} testID="receipt-card-nav" />
+                  </>
+                }
                 menu={menu(r)}
                 onPress={() => router.push(routes.receiptDetail(r.id))}
                 testID="receipt-card"

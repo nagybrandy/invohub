@@ -14,6 +14,7 @@ jest.mock("@/lib/billing/stripe-client", () => ({
   getStripe: () => ({ subscriptions: { retrieve: (...a: unknown[]) => mockRetrieve(...a) } }),
 }));
 
+import { track } from "@/lib/analytics/track";
 import { handleStripeEvent } from "@/lib/billing/webhook";
 import { claimStripeEvent, completeStripeEvent, getSubscriptionByCustomer, releaseStripeEvent, saveSubscription } from "@/lib/billing/store";
 import { issueSubscriptionInvoice } from "@/lib/billing/subscription-invoice";
@@ -126,6 +127,15 @@ describe("state transitions use the CURRENT Stripe state, not the event payload"
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ stripeSubscriptionId: "sub_1", plan: "pro", interval: "yearly", status: "active" }));
   });
 
+  it("records subscription_started with plan and interval only", async () => {
+    byCustomer.mockResolvedValue(null);
+    await handleStripeEvent(
+      ev("checkout.session.completed", { client_reference_id: "u1", customer: "cus_1", subscription: "sub_1", metadata: { userId: "u1", plan: "pro", interval: "yearly" } }),
+      { env: ENV }
+    );
+    expect(track).toHaveBeenCalledWith("subscription_started", { userId: "u1", platform: "server" }, { plan: "pro", interval: "yearly" });
+  });
+
   it("checkout.session.completed without an account reference changes nothing", async () => {
     await handleStripeEvent(ev("checkout.session.completed", { customer: "cus_1", subscription: "sub_1", metadata: {} }), { env: ENV });
     expect(save).not.toHaveBeenCalled();
@@ -170,6 +180,11 @@ describe("customer.subscription.deleted", () => {
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ plan: "free", status: "canceled", cancelAtPeriodEnd: false, pastDueSince: null }));
   });
 
+  it("records subscription_canceled", async () => {
+    await handleStripeEvent(ev("customer.subscription.deleted", subObject({ status: "canceled" })), { env: ENV });
+    expect(track).toHaveBeenCalledWith("subscription_canceled", { userId: "u1", platform: "server" });
+  });
+
   it("ignores a deleted event of a subscription that is not the stored current one", async () => {
     byCustomer.mockResolvedValue(stored({ stripeSubscriptionId: "sub_current" }));
     await handleStripeEvent(ev("customer.subscription.deleted", subObject({ id: "sub_old", status: "canceled" })), { env: ENV });
@@ -203,6 +218,12 @@ describe("invoices", () => {
     await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1", subscription: "sub_1" }, 1796000000), { env: ENV });
     expect(save).toHaveBeenCalledWith("u1", "cus_1", expect.objectContaining({ status: "past_due", pastDueSince: new Date(1796000000 * 1000) }));
     expect(issue).not.toHaveBeenCalled();
+  });
+
+  it("records payment_failed", async () => {
+    mockRetrieve.mockResolvedValue(subObject({ status: "past_due" }));
+    await handleStripeEvent(ev("invoice.payment_failed", { id: "in_2", customer: "cus_1", subscription: "sub_1" }), { env: ENV });
+    expect(track).toHaveBeenCalledWith("payment_failed", { userId: "u1", platform: "server" });
   });
 
   it("a stale invoice.payment_failed does not downgrade a subscription that is active again", async () => {

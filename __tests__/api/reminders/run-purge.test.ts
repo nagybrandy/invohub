@@ -3,6 +3,8 @@ jest.mock("@/lib/monitoring/cron-alert", () => ({ alertCronFailures: jest.fn().m
 const mockProcess = jest.fn();
 jest.mock("@/lib/reminders/process", () => ({ processPaymentReminders: (...a: unknown[]) => mockProcess(...a) }));
 const mockPurge = jest.fn();
+const mockAnalytics = jest.fn();
+jest.mock("@/lib/analytics/retention", () => ({ runAnalyticsRetention: (...a: unknown[]) => mockAnalytics(...a) }));
 jest.mock("@/lib/partners/audit", () => ({ purgePartnerAudit: (...a: unknown[]) => mockPurge(...a) }));
 const mockRequireSession = jest.fn();
 jest.mock("@/lib/api/session", () => ({
@@ -21,6 +23,7 @@ beforeEach(() => {
   process.env.CRON_SECRET = "cron-secret";
   mockProcess.mockResolvedValue({ sent: 2 });
   mockPurge.mockResolvedValue(7);
+  mockAnalytics.mockResolvedValue({ purged: 3 });
   jest.spyOn(console, "log").mockImplementation(() => {});
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -54,5 +57,25 @@ describe("reminders cron also purges the partner-search audit (90-day retention)
     mockRequireSession.mockResolvedValue({ user: { id: "u1" } });
     await POST(new Request("http://localhost/api/reminders/run", { method: "POST" }));
     expect(mockPurge).not.toHaveBeenCalled();
+  });
+});
+
+describe("reminders cron also runs analytics retention (12 months + daily rollup)", () => {
+  it("runs once on the cron path", async () => {
+    expect((await GET(cronReq("GET"))).status).toBe(200);
+    expect(mockAnalytics).toHaveBeenCalledTimes(1);
+  });
+
+  it("an analytics failure never fails the run", async () => {
+    mockAnalytics.mockResolvedValue({ error: "db down" });
+    const res = await GET(cronReq("GET"));
+    expect(res.status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("analytics"));
+  });
+
+  it("a signed-in user's manual run does not touch analytics", async () => {
+    mockRequireSession.mockResolvedValue({ user: { id: "u1" } });
+    await POST(new Request("http://localhost/api/reminders/run", { method: "POST" }));
+    expect(mockAnalytics).not.toHaveBeenCalled();
   });
 });

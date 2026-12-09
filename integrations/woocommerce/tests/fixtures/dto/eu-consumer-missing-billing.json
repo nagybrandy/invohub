@@ -1,0 +1,55 @@
+{
+  "dto": {
+    "id": 1241,
+    "number": "1241",
+    "status": "on-hold",
+    "created_at": "2026-12-05T09:02:11+00:00",
+    "paid_at": null,
+    "completed_at": null,
+    "currency": "EUR",
+    "prices_include_tax": true,
+    "total": "50.00",
+    "total_tax": "0.00",
+    "customer_note": "",
+    "billing": {
+      "first_name": "Hans",
+      "last_name": "Muster",
+      "company": "",
+      "email": "hans@example.at",
+      "country": "AT",
+      "postcode": "",
+      "city": "Wien",
+      "address_1": "",
+      "address_2": ""
+    },
+    "shipping": null,
+    "is_company": false,
+    "tax_number": "",
+    "eu_vat_number": "ATU12345678",
+    "items": [
+      {
+        "type": "product",
+        "name": "Soap",
+        "sku": "",
+        "quantity": 1,
+        "total": "50.00",
+        "total_tax": "0.00",
+        "subtotal": "50.00",
+        "rate_percent": null
+      }
+    ],
+    "coupons": [],
+    "payment_method": "bacs",
+    "payment_method_title": "Átutalás",
+    "transaction_id": "",
+    "shop_url": "https://minta-bolt.hu"
+  },
+  "settings": {
+    "test_mode": false,
+    "plugin_version": "1.0.0",
+    "card_gateways": [
+      "stripe",
+      "barion"
+    ]
+  }
+}

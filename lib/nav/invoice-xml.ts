@@ -79,7 +79,7 @@ import {
 import { navLineUnitOf, toNavUnitOfMeasure } from "@/lib/nav/unit-of-measure";
 import { formatNavBankAccountNumber } from "@/lib/nav/bank-account";
 
-const NS_DATA = "http://schemas.nav.gov.hu/OSA/3.0/data";
+export const NS_DATA ="http://schemas.nav.gov.hu/OSA/3.0/data";
 const NS_BASE = "http://schemas.nav.gov.hu/OSA/3.0/base";
 
 export type NavVatExemption = {
@@ -279,6 +279,16 @@ function isZeroVatTreatment(treatment: NavLineItemExtra): boolean {
   return !!(treatment.vatExemption || treatment.vatOutOfScope || treatment.reverseCharge);
 }
 
+/**
+ * HUF rate a line converts at: the document's own rate, except a végszámla
+ * line that deducts an advance — that one is converted at the ADVANCE's rate
+ * (its advanceExchangeRate), so the deduction cancels exactly the HUF amounts
+ * the advance already declared to NAV.
+ */
+function hufRateOf(line: InvoiceLineItem, documentRate: number): number {
+  return line.advanceDeduction?.advanceExchangeRate ?? documentRate;
+}
+
 type LineContext = {
   /** Set for modification documents: lineNumberReference = base + lineNumber. */
   lineNumberReferenceBase?: number;
@@ -293,6 +303,7 @@ function buildLineXml(
   context: LineContext
 ): string {
   const net = lineItemNetTotal(line);
+  const lineRate = hufRateOf(line, rate);
   const treatment = resolveLineNavTreatment(line, extra);
   const isExempt = isZeroVatTreatment(treatment);
   const vat = isExempt ? 0 : lineItemVatAmount(line);
@@ -310,12 +321,27 @@ function buildLineXml(
           <lineOperation>CREATE</lineOperation>
         </lineModificationReference>`
       : "";
-  const advanceXml = context.advance
+  // AdvanceDataType: advanceIndicator, then (optional) advancePaymentData =
+  // advanceOriginalInvoice, advancePaymentDate, advanceExchangeRate. A line of
+  // an előlegszámla carries just the indicator; a végszámla line that deducts
+  // an advance carries the indicator plus the payment data of that advance.
+  const deduction = line.advanceDeduction;
+  const advanceXml = deduction
     ? `
         <advanceData>
           <advanceIndicator>true</advanceIndicator>
+          <advancePaymentData>
+            <advanceOriginalInvoice>${escapeXml(deduction.advanceInvoiceNumber)}</advanceOriginalInvoice>
+            <advancePaymentDate>${escapeXml(toNavDate(deduction.advancePaymentDate) ?? deduction.advancePaymentDate)}</advancePaymentDate>
+            <advanceExchangeRate>${formatExchangeRate(deduction.advanceExchangeRate)}</advanceExchangeRate>
+          </advancePaymentData>
         </advanceData>`
-    : "";
+    : context.advance
+      ? `
+        <advanceData>
+          <advanceIndicator>true</advanceIndicator>
+        </advanceData>`
+      : "";
   const unit = toNavUnitOfMeasure(navLineUnitOf(line));
   const unitOwnXml = unit.unitOfMeasureOwn
     ? `
@@ -333,18 +359,18 @@ function buildLineXml(
         <lineAmountsNormal>
           <lineNetAmountData>
             <lineNetAmount>${formatAmount(net)}</lineNetAmount>
-            <lineNetAmountHUF>${formatAmount(toHufAmount(net, rate))}</lineNetAmountHUF>
+            <lineNetAmountHUF>${formatAmount(toHufAmount(net, lineRate))}</lineNetAmountHUF>
           </lineNetAmountData>
           <lineVatRate>
             ${vatRateXml}
           </lineVatRate>
           <lineVatData>
             <lineVatAmount>${formatAmount(vat)}</lineVatAmount>
-            <lineVatAmountHUF>${formatAmount(toHufAmount(vat, rate))}</lineVatAmountHUF>
+            <lineVatAmountHUF>${formatAmount(toHufAmount(vat, lineRate))}</lineVatAmountHUF>
           </lineVatData>
           <lineGrossAmountData>
             <lineGrossAmountNormal>${formatAmount(gross)}</lineGrossAmountNormal>
-            <lineGrossAmountNormalHUF>${formatAmount(toHufAmount(gross, rate))}</lineGrossAmountNormalHUF>
+            <lineGrossAmountNormalHUF>${formatAmount(toHufAmount(gross, lineRate))}</lineGrossAmountNormalHUF>
           </lineGrossAmountData>
         </lineAmountsNormal>
       </line>`;
@@ -382,6 +408,7 @@ function buildSummaryXml(
     const treatment = resolveLineNavTreatment(line, lineExtras[line.id] ?? {});
     const key = vatRateGroupKey(line, treatment);
     const net = lineItemNetTotal(line);
+    const lineRate = hufRateOf(line, rate);
     const isExempt = isZeroVatTreatment(treatment);
     const vat = isExempt ? 0 : lineItemVatAmount(line);
     const gross = isExempt ? net : lineItemGrossTotal(line);
@@ -389,9 +416,9 @@ function buildSummaryXml(
     // convert an already-summed document-currency total. This is what keeps
     // NAV's cross-sum validation (summaryByVatRate / invoice totals against
     // the per-line amounts) consistent; see plan §2(b).
-    const netHuf = toHufAmount(net, rate);
-    const vatHuf = toHufAmount(vat, rate);
-    const grossHuf = toHufAmount(gross, rate);
+    const netHuf = toHufAmount(net, lineRate);
+    const vatHuf = toHufAmount(vat, lineRate);
+    const grossHuf = toHufAmount(gross, lineRate);
     const existing = groups.get(key);
     if (existing) {
       existing.net += net;
@@ -440,11 +467,11 @@ function buildSummaryXml(
   // Same per-line-then-sum rule for the invoice-level HUF totals — equal to
   // the sum of the group HUF sums above, computed independently here so a
   // future refactor of either block still has to keep both honest.
-  const netTotalHuf = lineItems.reduce((sum, line) => sum + toHufAmount(lineItemNetTotal(line), rate), 0);
+  const netTotalHuf = lineItems.reduce((sum, line) => sum + toHufAmount(lineItemNetTotal(line), hufRateOf(line, rate)), 0);
   const vatTotalHuf = lineItems.reduce((sum, line) => {
     const treatment = resolveLineNavTreatment(line, lineExtras[line.id] ?? {});
     const vat = isZeroVatTreatment(treatment) ? 0 : lineItemVatAmount(line);
-    return sum + toHufAmount(vat, rate);
+    return sum + toHufAmount(vat, hufRateOf(line, rate));
   }, 0);
   const grossTotalHuf = netTotalHuf + vatTotalHuf;
 

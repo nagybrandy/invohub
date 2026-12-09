@@ -1,5 +1,6 @@
 // lib/auth.ts
 // Better Auth server instance: Drizzle/Neon adapter, email+password, Expo plugin. Runs inside the Expo API route.
+import { trackSessionCreated, trackSignup } from "@/lib/analytics/auth-events";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { expo } from "@better-auth/expo";
@@ -67,6 +68,7 @@ export const auth = betterAuth({
           const resolved = resolveSignupRole((user as { signupRole?: unknown }).signupRole);
           return { data: { ...terms.data, role: resolved, signupRole: resolved } };
         },
+        after: async (user) => trackSignup(user as never),
       },
       update: {
         before: async (update) => ({ data: stripTermsFromUpdate(update as Record<string, unknown>) }),
@@ -80,6 +82,7 @@ export const auth = betterAuth({
       create: {
         // A closed account can never get a new session.
         before: makeClosedAccountSessionGuard(isAccountClosed),
+        after: async (session) => trackSessionCreated(session as never),
       },
     },
   },

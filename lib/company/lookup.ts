@@ -65,6 +65,11 @@ export type LookupDeps = {
   directory?: CompanyDirectory;
   /** The platform's read-only lookup account; defaults to the NAV_LOOKUP_* environment. */
   platformCredentials?: () => NavRealCredentials | null;
+  /**
+   * Set to false when the caller must not reach NAV production (pass
+   * isNavProductionEnabled()). Defaults to true to keep existing callers.
+   */
+  allowProduction?: boolean;
 };
 
 /** Never let a broken cache break invoicing. */
@@ -125,6 +130,8 @@ export async function lookupCompanyByTaxNumber(
       if (platform) live = { credentials: platform, environment: platform.environment, own: false };
     }
 
+    if (live && live.environment === "production" && deps.allowProduction === false) live = null;
+
     if (live) {
       try {
         const result = await getNavClient(live.environment).queryTaxpayer(live.credentials, digits);
@@ -138,7 +145,9 @@ export async function lookupCompanyByTaxNumber(
           country: result.country ?? "HU",
           incorporation: result.incorporation,
         };
-        if (live.environment === "production" && directory && found.name) {
+        // The directory is shared across accounts: only organizations are
+        // ever written to it - never an EV / private person (privacy).
+        if (live.environment === "production" && directory && found.name && found.incorporation === "ORGANIZATION") {
           await safely(() => directory.save(digits, found));
         }
         return found;

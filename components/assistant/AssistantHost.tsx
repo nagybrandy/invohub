@@ -1,38 +1,50 @@
 // components/assistant/AssistantHost.tsx
 // One assistant for the whole signed-in shell: it owns the chat state, the saved-chat list
-// and the dialog. The top-bar field, the phone header pill and the Főoldal card are only
-// entry points (they call ask / resume / openWith / openChat / openList / newChat from
-// useAssistantHost()). Launcher rules (plan §4.2): every launcher resumes the running chat
-// when its last message is under 30 minutes old (web remembers it across a reload),
-// Cmd/Ctrl+K opens and closes the dialog, and from 1280 px the dialog can be docked as a
-// right-side panel that AppShell places with <AssistantDockSlot />. Docking moves the dialog
-// in the tree (so React remounts it); the draft and form edits survive via KeptState, and a running dictation via DictationProvider.
+// and the dialog. The AI button beside the bell (desktop top bar and phone header) and the
+// "AI-beszélgetések" page are only entry points (they call toggle / resume / openWith /
+// openChat / newChat from useAssistantHost()). Launcher rules (plan §4.2): every launcher
+// resumes the running chat when its last message is under 30 minutes old (web remembers it
+// across a reload) and Cmd/Ctrl+K opens and closes it.
+// Where it shows (owner request 2026-12-09): from 1280 px a right-side panel that AppShell
+// places with <AssistantDockSlot />; narrower, the centred dialog / phone bottom sheet. Its
+// expand button opens the full-page view (/assistant, also in the menu), which shows the chat
+// list beside the chat and renders through <AssistantPageSlot />; collapsing goes back to the
+// panel. Moving between these places remounts the dialog; the draft and form edits survive via
+// KeptState, and a running dictation via DictationProvider.
 // Renders nothing extra, and every entry point disappears, unless the server says the
 // assistant is on for this user (kill switch + allow-list): no placeholder, no "coming soon".
 import * as React from "react";
 import { useWindowDimensions } from "react-native";
+import { router } from "expo-router";
 import { DictationProvider } from "@/components/assistant/DictationProvider";
 import { AssistantDialog } from "@/components/assistant/AssistantDialog";
-import { isFocusShortcut } from "@/components/assistant/AssistantTopBarField";
 import { KeptStateProvider, pruneKept, type KeptStore } from "@/components/assistant/KeptState";
 import { useAssistant, useAssistantAccess } from "@/hooks/useAssistant";
 import { useAssistantConversations, type ConversationSummary } from "@/hooks/useAssistantConversations";
 import {
   canDock,
   clearCurrentChat,
+  isFocusShortcut,
   isResumable,
   readCurrentChat,
-  readDockPref,
   RESUME_WINDOW_MS,
   writeCurrentChat,
-  writeDockPref,
 } from "@/lib/assistant/launcher";
+import { routes } from "@/lib/navigation";
 
 const RAIL_PREF_KEY = "invohub.assistant.chatRail";
 const NARROW_WIDTH = 768;
 
 export type AssistantHostApi = {
   available: boolean;
+  /** The server has answered whether the assistant is on (until then `available` is false). */
+  ready: boolean;
+  /** The panel / dialog is showing (the full-page view counts). */
+  isOpen: boolean;
+  /** The AI button: closes the open panel, else opens it by the resume rule. */
+  toggle: () => void;
+  /** The panel's expand button: the full-page view with the chat list. */
+  openPage: () => void;
   /** Saved chats, newest first (for the top-bar dropdown). */
   recent: ConversationSummary[];
   /** The chat a launcher would resume right now (the phone pill shows its title), or null. */
@@ -56,6 +68,27 @@ export type AssistantHostApi = {
 const AssistantHostContext = React.createContext<AssistantHostApi | null>(null);
 /** The docked panel, when there is one to show; AppShell renders it beside the page. */
 const AssistantDockContext = React.createContext<React.ReactNode>(null);
+/** The full-page view: the dialog to render, and how the /assistant page tells the host it is showing. */
+const AssistantPageContext = React.createContext<{ dialog: React.ReactNode; setMounted: (on: boolean) => void } | null>(null);
+
+/** Where the full-page view goes (the /assistant route). While mounted the dialog renders here, open. */
+export function AssistantPageSlot() {
+  const ctx = React.useContext(AssistantPageContext);
+  const setMounted = ctx?.setMounted;
+  React.useEffect(() => {
+    if (!setMounted) return;
+    setMounted(true);
+    return () => setMounted(false);
+  }, [setMounted]);
+  return <>{ctx?.dialog ?? null}</>;
+}
+
+/** Leaves the full-page view: back where the person came from, else Főoldal. */
+function leavePage() {
+  const r = router as { canGoBack?: () => boolean; back?: () => void; replace?: (href: unknown) => void };
+  if (r.canGoBack?.() && r.back) r.back();
+  else r.replace?.(routes.dashboard);
+}
 
 /** Where the docked panel goes (desktop shell, beside the page content). Renders nothing otherwise. */
 export function AssistantDockSlot() {
@@ -90,7 +123,7 @@ export type AssistantHostProviderProps = {
 };
 
 export function AssistantHostProvider({ children, viewportWidthForTest }: AssistantHostProviderProps) {
-  const { available, consented, agree } = useAssistantAccess();
+  const { available, consented, agree, ready = true } = useAssistantAccess();
   const conversations = useAssistantConversations(available);
   const { refresh } = conversations;
   const assistant = useAssistant({ onSaved: () => void refresh() });
@@ -106,14 +139,15 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   const [seedNonce, setSeedNonce] = React.useState(0);
   // Moves on whenever another conversation takes the composer (new chat / open chat): ends a running dictation.
   const [chatNonce, setChatNonce] = React.useState(0);
-  const [dockPref, setDockPref] = React.useState(readDockPref);
+  // The /assistant page is showing: the dialog renders there, open, with the chat list.
+  const [page, setPage] = React.useState(false);
   // The composer draft and form edits, kept here so docking / undocking (which remounts the
   // dialog in another place of the tree) does not lose them. In memory only.
   const [kept] = React.useState<KeptStore>(() => new Map());
   // A new composer (seedNonce moved on) never comes back: drop the old drafts, which may hold
   // secret-looking text from askSecret.
   React.useEffect(() => pruneKept(kept, "composer:", `composer:${seedNonce}:`), [kept, seedNonce]);
-  const docked = dockPref && canDock(width);
+  const docked = canDock(width);
 
   // Resume rule. Activity = the user (or an auto-continue) sending in this chat; a chat
   // opened from the list also counts by its saved updatedAt.
@@ -205,11 +239,22 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
   );
 
   // Latest values for the window key listener (registered once).
-  const latest = React.useRef({ open, docked, available, resume: () => {}, close: () => {} });
+  const latest = React.useRef({ open, docked, page, available, resume: () => {}, close: () => {} });
 
   const api = React.useMemo<AssistantHostApi>(
     () => ({
       available,
+      ready,
+      isOpen: open || page,
+      toggle: () => {
+        if (page) return; // the full page has its own close and collapse buttons
+        if (open) setOpen(false);
+        else latest.current.resume();
+      },
+      openPage: () => {
+        setOpen(true);
+        router.push(routes.assistant);
+      },
       recent: conversations.conversations,
       current,
       ask: (text) => {
@@ -280,11 +325,23 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       newChat: startNew,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [available, consented, conversations.conversations, assistant, startNew, openSaved, setRail, lastActivityAt, current?.title, target.kind],
+    [available, ready, open, page, consented, conversations.conversations, assistant, startNew, openSaved, setRail, lastActivityAt, current?.title, target.kind],
   );
 
   const close = React.useCallback(() => setOpen(false), []);
-  latest.current = { open, docked, available, resume: api.resume, close };
+  latest.current = { open, docked, page, available, resume: api.resume, close };
+
+  const setPageMounted = React.useCallback(
+    (on: boolean) => {
+      setPage(on);
+      if (on) {
+        setOpen(true);
+        // The full page is where the chat list lives: show it (not remembered as a preference).
+        setRail(true, false);
+      }
+    },
+    [setRail],
+  );
 
   // Cmd/Ctrl+K opens the assistant (resume rule) and, pressed again, closes it. Esc inside the
   // docked panel closes it (the centred dialog handles its own Esc). Web only.
@@ -294,6 +351,12 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       const s = latest.current;
       if (!s.available) return;
       if (isFocusShortcut(e)) {
+        if (s.page) {
+          // The full page is the assistant: go to its composer.
+          e.preventDefault();
+          (document.querySelector('[data-testid="assistant-page"] [data-testid="assistant-input"]') as HTMLElement | null)?.focus?.();
+          return;
+        }
         if (s.open) {
           if (s.docked) {
             // Docked and the page has focus: go to the composer instead of closing.
@@ -329,17 +392,17 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const toggleDock = React.useCallback(() => {
-    setDockPref((prev) => {
-      writeDockPref(!prev);
-      return !prev;
-    });
-  }, []);
-
   const dialog = available ? (
     <AssistantDialog
-      open={open}
-      onClose={close}
+      open={page || open}
+      onClose={
+        page
+          ? () => {
+              setOpen(false);
+              leavePage();
+            }
+          : close
+      }
       assistant={assistant}
       conversations={conversations.conversations}
       railOpen={railOpen}
@@ -364,8 +427,16 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
       onLogoUri={(id, uri) => setLogoUris((prev) => ({ ...prev, [id]: uri }))}
       seedText={seed}
       composerKey={seedNonce}
-      docked={docked}
-      onToggleDock={canDock(width) ? toggleDock : undefined}
+      variant={page ? "page" : docked ? "dock" : "sheet"}
+      onExpand={page ? undefined : api.openPage}
+      onCollapse={
+        page
+          ? () => {
+              setOpen(true);
+              leavePage();
+            }
+          : undefined
+      }
       consent={consented ? undefined : { onAgree: agree }}
     />
   ) : null;
@@ -374,10 +445,12 @@ export function AssistantHostProvider({ children, viewportWidthForTest }: Assist
     <AssistantHostContext.Provider value={api}>
       <KeptStateProvider store={kept}>
         <DictationProvider active={open} sessionKey={`${seedNonce}:${chatNonce}`}>
-          <AssistantDockContext.Provider value={docked && open ? dialog : null}>
-            {children}
-            {docked ? null : dialog}
-          </AssistantDockContext.Provider>
+          <AssistantPageContext.Provider value={{ dialog: page ? dialog : null, setMounted: setPageMounted }}>
+            <AssistantDockContext.Provider value={!page && docked && open ? dialog : null}>
+              {children}
+              {page || docked ? null : dialog}
+            </AssistantDockContext.Provider>
+          </AssistantPageContext.Provider>
         </DictationProvider>
       </KeptStateProvider>
     </AssistantHostContext.Provider>

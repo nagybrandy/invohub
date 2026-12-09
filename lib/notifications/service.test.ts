@@ -389,3 +389,21 @@ describe("backfillLegacyNotificationText", () => {
     expect(mockDb.update).not.toHaveBeenCalled();
   });
 });
+
+describe("createNotificationOnce", () => {
+  const input = { type: "system" as const, title: "t", href: "/invoices/i1", referenceKey: "webshop-refund:l1:r1" };
+  beforeEach(() => jest.clearAllMocks());
+
+  it("creates the notification when the reference key is new", async () => {
+    makeSelectQueue([[]]);
+    mockDb.insert.mockReturnValue({ values: jest.fn().mockReturnValue({ returning: jest.fn().mockResolvedValue([sampleRow]) }) });
+    expect(await createNotificationOnce("user-1", input)).toBe(true);
+    expect(mockDb.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing when the reference key already exists", async () => {
+    makeSelectQueue([[{ id: "n1" }]]);
+    expect(await createNotificationOnce("user-1", input)).toBe(false);
+    expect(mockDb.insert).not.toHaveBeenCalled();
+  });
+});

@@ -32,7 +32,8 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     await gotoApp(page, "/dashboard");
 
     const header = page.getByTestId("dashboard-header");
-    await authExpect(header.getByRole("heading", { name: "Főoldal" })).toBeVisible();
+    // Greets the signed-in user ("Üdvözlünk, {name}"); "Főoldal" only when the account has no name.
+    await authExpect(header.getByRole("heading", { name: /^(Üdvözlünk, .+|Főoldal)$/ })).toBeVisible();
     await authExpect(header).toContainText(/(\d+ teendő vár rád, ebből \d+ sürgős\.|Minden elintézve\.)/);
     // The sidebar / tab bar own "Új számla"; the page header has none (SPEC §7.1).
     await authExpect(header.getByRole("button", { name: /Új (számla|nyugta|partner)/ })).toHaveCount(0);

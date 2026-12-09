@@ -1,5 +1,6 @@
-// AssistantDialog (slice 4): the centred dialog vs the docked side panel, the dock button and
-// the composer remount that lets a repeated prefill land.
+// AssistantDialog: the centred dialog vs the docked side panel vs the full page (2026-12-09),
+// the expand / collapse buttons, the AI mark, and the composer remount that lets a repeated
+// prefill land.
 import TestRenderer, { act } from "react-test-renderer";
 import * as React from "react";
 import { AssistantDialog, type AssistantDialogProps } from "@/components/assistant/AssistantDialog";
@@ -96,38 +97,67 @@ beforeEach(() => {
 const byId = (r: TestRenderer.ReactTestRenderer, id: string) => r.root.findAll((n) => typeof n.type === "string" && n.props.testID === id);
 
 describe("AssistantDialog", () => {
-  it("has no dock button where docking is not possible", () => {
+  it("has no expand button unless the host offers one", () => {
     const r = render(props());
-    expect(byId(r, "assistant-dock-toggle")).toHaveLength(0);
+    expect(byId(r, "assistant-expand")).toHaveLength(0);
+    expect(byId(r, "assistant-collapse")).toHaveLength(0);
   });
 
-  it("the dock button says what it does and calls back", () => {
-    const onToggleDock = jest.fn();
-    const r = render(props({ onToggleDock }));
-    const btn = r.root.findAllByProps({ testID: "assistant-dock-toggle" })[0];
-    expect(btn.props.accessibilityLabel).toBe("assistant.launcher.dock");
+  it("the expand button says what it does and calls back", () => {
+    const onExpand = jest.fn();
+    const r = render(props({ onExpand }));
+    const btn = r.root.findAllByProps({ testID: "assistant-expand" })[0];
+    expect(btn.props.accessibilityLabel).toBe("assistant.launcher.expand");
     act(() => btn.props.onPress());
-    expect(onToggleDock).toHaveBeenCalled();
+    expect(onExpand).toHaveBeenCalled();
+  });
+
+  it("the header wears the InvoHub AI mark", () => {
+    const r = render(props());
+    expect(byId(r, "assistant-header-mark").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-header-mark-label")[0]).toBeTruthy();
   });
 
   it("docked: a 440 px complementary panel with header, transcript and composer, no Sheet", () => {
-    const r = render(props({ docked: true, onToggleDock: jest.fn() }));
+    const r = render(props({ variant: "dock", onExpand: jest.fn() }));
     expect(sheetProps.open).toBeUndefined();
     const dock = byId(r, "assistant-dock")[0];
     expect(dock.props.role).toBe("complementary");
     expect(dock.props.className).toContain("w-[440px]");
     expect(byId(r, "assistant-scroll").length).toBeGreaterThan(0);
     expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
-    expect(r.root.findAllByProps({ testID: "assistant-dock-toggle" })[0].props.accessibilityLabel).toBe("assistant.launcher.undock");
+    expect(byId(r, "assistant-expand").length).toBeGreaterThan(0);
+  });
+
+  it("page: fills the page with the chat list beside the chat, collapse and close, no Sheet", () => {
+    const onCollapse = jest.fn();
+    const onClose = jest.fn();
+    const r = render(props({ variant: "page", railOpen: true, onCollapse, onClose }));
+    expect(sheetProps.open).toBeUndefined();
+    expect(byId(r, "assistant-page")[0].props.className).toContain("flex-1");
+    const rail = byId(r, "assistant-chat-rail")[0];
+    expect(rail.props.className).toContain("w-[300px]");
+    expect(byId(r, "assistant-scroll").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-input").length).toBeGreaterThan(0);
+    expect(byId(r, "assistant-expand")).toHaveLength(0);
+    act(() => r.root.findAllByProps({ testID: "assistant-collapse" })[0].props.onPress());
+    expect(onCollapse).toHaveBeenCalled();
+    act(() => r.root.findAllByProps({ testID: "assistant-close" })[0].props.onPress());
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("page: the consent gate still applies", () => {
+    const r = render(props({ variant: "page", consent: { onAgree: jest.fn() } }));
+    expect(byId(r, "assistant-input")).toHaveLength(0);
   });
 
   it("docked and closed renders nothing", () => {
-    const r = render(props({ docked: true, open: false }));
+    const r = render(props({ variant: "dock", open: false }));
     expect(r.toJSON()).toBeNull();
   });
 
   it("docked: the chat list is a drawer over the panel, not a 300 px column", () => {
-    const r = render(props({ docked: true, railOpen: true }));
+    const r = render(props({ variant: "dock", railOpen: true }));
     const rail = byId(r, "assistant-chat-rail")[0];
     expect(rail.props.className).toContain("absolute");
     expect(rail.props.className).not.toContain("w-[300px]");

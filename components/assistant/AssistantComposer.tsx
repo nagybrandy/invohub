@@ -36,6 +36,8 @@ export type ComposerAttach = {
 };
 
 export type AssistantComposerProps = {
+  /** Rendered inside the transcript, right under the latest message (owner request 2026-12-09): no top rule, no own side padding. */
+  inline?: boolean;
   onSend: (text: string, attachment?: AttachmentInfo) => void;
   sending: boolean;
   /** Daily token budget used up: the input is disabled. */
@@ -67,7 +69,7 @@ type Staged =
   | { state: "ready"; info: AttachmentInfo; previewUri?: string }
   | { state: "error"; code: string };
 
-export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText, keepPrefix = "composer" }: AssistantComposerProps) {
+export function AssistantComposer({ onSend, sending, budgetExhausted = false, attach, onSecureFormRequest, seedText, keepPrefix = "composer", inline = false }: AssistantComposerProps) {
   const { t, i18n } = useTranslation();
   const icons = useIconColors();
   const [draft, setDraft] = useKeptState(`${keepPrefix}:draft`, "");
@@ -148,7 +150,10 @@ export function AssistantComposer({ onSend, sending, budgetExhausted = false, at
   }
 
   return (
-    <VStack className="gap-2 border-t border-line bg-surface px-4 pb-3 pt-3 phone:px-3 phone:pt-2.5">
+    <VStack
+      testID="assistant-composer"
+      className={inline ? "gap-2 pt-1" : "gap-2 border-t border-line bg-surface px-4 pb-3 pt-3 phone:px-3 phone:pt-2.5"}
+    >
       {blocked ? (
         <Box testID="assistant-secret-blocked" accessibilityRole="alert" className="gap-2">
           <Notice tone="warn">{t("assistant.secret.blocked")}</Notice>

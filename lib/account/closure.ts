@@ -30,6 +30,7 @@ import { db } from "@/db";
 import {
   account,
   apiKey,
+  appEvent,
   client,
   company,
   emailTemplate,
@@ -108,6 +109,8 @@ export function buildClosureStatements(database: Database, input: ClosureInput) 
       ),
     database.delete(emailTemplate).where(eq(emailTemplate.userId, userId)),
     database.delete(notification).where(eq(notification.userId, userId)),
+    // Product analytics (plan 2026-12-09): keep the counts, drop the link to the person.
+    database.update(appEvent).set({ userId: null }).where(eq(appEvent.userId, userId)),
     // Line items snapshot description/price/VAT, so the product catalogue
     // is not needed to reproduce any invoice.
     database.delete(product).where(eq(product.userId, userId)),

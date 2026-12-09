@@ -93,6 +93,12 @@ export function createNavSimulatorClient(): NavClient {
       return { transactionId, status: "DONE", messages: ["Sikeresen feldolgozva (demó szimulátor)."] };
     },
 
+    // The simulator keeps no state (transactionIds encode everything), so
+    // there is nothing stored to read back; callers skip read-back in demo.
+    async queryInvoiceData() {
+      return { found: false as const };
+    },
+
     async queryTaxpayer(_credentials, taxNumber): Promise<NavTaxpayerQueryResult> {
       const digits = taxNumber.replace(/\D/g, "").slice(0, 8);
       const demo = DEMO_TAXPAYERS[digits];

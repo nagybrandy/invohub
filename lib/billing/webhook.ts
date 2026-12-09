@@ -10,6 +10,7 @@
 //   subscription that is not the account's stored current live one are ignored.
 // - The 7-day grace period is `pastDueSince`: the entitlement layer keeps the
 //   paid plan until PAYMENT_GRACE_DAYS passed.
+import { track } from "@/lib/analytics/track";
 import { isBillingInterval, isPaidPlanId, planIdFromStripePrice } from "@/lib/billing/plans";
 import {
   claimStripeEvent,
@@ -145,6 +146,12 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
           ...(isBillingInterval(obj.metadata?.interval) ? { interval: obj.metadata.interval } : {}),
         });
       }
+      if (!ENDED.has(current.status)) {
+        const picked = planIdFromStripePrice(current.items?.data?.[0]?.price?.id, env);
+        const plan = picked?.plan ?? (isPaidPlanId(obj.metadata?.plan) ? obj.metadata.plan : undefined);
+        const interval = picked?.interval ?? (isBillingInterval(obj.metadata?.interval) ? obj.metadata.interval : undefined);
+        await track("subscription_started", { userId, platform: "server" }, { plan, interval });
+      }
       return;
     }
 
@@ -180,6 +187,7 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
         cancelAtPeriodEnd: false,
         pastDueSince: null,
       });
+      await track("subscription_canceled", { userId, platform: "server" });
       return;
     }
 
@@ -192,6 +200,9 @@ async function apply(event: StripeEventLike, env: Env): Promise<void> {
       if (subId && ownsAccount(existing, subId)) {
         const current = await getStripe().subscriptions.retrieve(subId);
         await syncFromSubscription(existing.userId, customer, current, existing, eventAt, env);
+      }
+      if (event.type === "invoice.payment_failed") {
+        await track("payment_failed", { userId: existing.userId, platform: "server" });
       }
       if (event.type === "invoice.paid") {
         // Money was received whichever subscription it was for: it needs a Hungarian invoice.

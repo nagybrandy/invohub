@@ -35,6 +35,12 @@ jest.mock("@/components/navigation/NewCreateButton", () => ({
   },
 }));
 
+let mockHost: { available: boolean } | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+beforeEach(() => {
+  mockHost = null;
+});
+
 function render(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}) {
   const handlers = {
     onToggleCollapsed: jest.fn(),
@@ -127,6 +133,18 @@ describe("AppSidebar", () => {
     const at = keys.map((k) => json.indexOf(`"${k}"`));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it("adds AI-beszélgetések, with the AI mark, as the last menu row only when the assistant is on", () => {
+    expect(JSON.stringify(render().tree.toJSON())).not.toContain("nav.assistantChats");
+    mockHost = { available: true };
+    const { tree, row, onNavigate } = render();
+    const json = JSON.stringify(tree.toJSON());
+    expect(json.indexOf('"nav.bulkUpload"')).toBeLessThan(json.indexOf('"nav.assistantChats"'));
+    expect(json.indexOf('"nav.assistantChats"')).toBeLessThan(json.indexOf("sidebar-footer"));
+    expect(json).toContain("ai-mark-icon");
+    act(() => row("sidebar-nav-assistantChats").props.onPress());
+    expect(onNavigate).toHaveBeenCalledWith("/assistant");
   });
 
   it("lists the real secondary rows (no Importálás unless enabled, Admin only for admins)", () => {

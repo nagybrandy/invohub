@@ -1,6 +1,11 @@
 // lib/invoices/service.ts
 // Server-side invoice CRUD against Neon via Drizzle.
+import { invoiceIssuedProps } from "@/lib/analytics/invoice-props";
+import { track } from "@/lib/analytics/track";
 import { and, count, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { hasAdvanceDeductions } from "@/lib/invoices/advance-deduction";
+import { resolveAdvanceDeductions, resolveMirroredDeductions } from "@/lib/invoices/advance-guard";
+import { findDeductedAdvanceIds } from "@/lib/invoices/advance-store";
 import { isIssuedDocument } from "@/lib/invoices/issued";
 import { monthIssueDateRange } from "@/lib/invoices/list-query";
 import { loadLatestNavStatusByInvoice } from "@/lib/nav/latest-submission-store";
@@ -507,18 +512,75 @@ export async function upsertInvoice(
   }
   let partnerAutoSave: PartnerAutoSaveResult | undefined;
 
+  // Végszámla: while the content can still change (new or draft), every
+  // advance-deduction line is re-derived from the stored advance and checked
+  // (same account, issued, same partner/currency, not already deducted) —
+  // the composer's lines are never trusted. Throws AdvanceDeductionError.
+  // An issued invoice keeps its lines, so mark-paid etc. never re-verify.
+  // A storno / helyesbítő mirrors the lines of the final invoice it refers to:
+  // its deduction lines are checked against THAT invoice, never trusted.
+  const mirrorsFinalInvoice = data.documentType === "storno" || data.documentType === "modify";
+  if (
+    mirrorsFinalInvoice &&
+    hasAdvanceDeductions(data.lineItems) &&
+    (!existing || existing.status === "draft")
+  ) {
+    const sourceId = data.documentType === "modify" ? data.modifiesInvoiceId : data.originalInvoiceId;
+    const source = sourceId ? await getInvoiceById(userId, sourceId) : null;
+    data = { ...data, lineItems: resolveMirroredDeductions(data, source) };
+  }
+
+  // A plain final invoice's deductions are verified INSIDE the write
+  // transaction, after row-locking the advances (SELECT … FOR UPDATE, in id
+  // order so two saves can't deadlock): two concurrent drafts deducting the
+  // same advance serialize on that lock, and the second one then sees the
+  // first one's committed deduction line.
+  const guardDeductions =
+    !mirrorsFinalInvoice && hasAdvanceDeductions(data.lineItems) && (!existing || existing.status === "draft");
+
+  async function verifyDeductionsLocked(tx: Parameters<Parameters<typeof runInTransaction>[0]>[0], inv: Invoice): Promise<Invoice> {
+    const advanceIds = Array.from(
+      new Set(inv.lineItems.map((line) => line.advanceDeduction?.advanceInvoiceId).filter((id): id is string => !!id))
+    ).sort();
+    for (const advanceId of advanceIds) {
+      await tx
+        .select({ id: invoice.id })
+        .from(invoice)
+        .where(and(eq(invoice.id, advanceId), eq(invoice.userId, userId)))
+        .for("update");
+    }
+    return {
+      ...inv,
+      lineItems: await resolveAdvanceDeductions(inv, {
+        loadAdvance: (id) => getInvoiceById(userId, id),
+        findDeducted: (ids, except) => findDeductedAdvanceIds(userId, ids, except, tx),
+      }),
+    };
+  }
+
   // A document that leaves draft carrying a client-supplied number is as much
   // a NEW issuance as one we number ourselves: it must be counted/checked too.
   const suppliedNumberIssuance =
     !needsNumberAssignment(data) && data.status !== "draft" && hasInvoiceNumber(data) && !(existing && isIssuedAndNumbered(existing));
 
+  // Analytics: true for every path that turns this into a NEW issued document.
+  const issuance = needsNumberAssignment(data) || suppliedNumberIssuance;
+
   if (suppliedNumberIssuance && billingEnforcementEnabled()) {
     await runInTransaction(async (tx) => {
       await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
-      await writeInvoiceRows(tx, userId, data, existing, now, undefined, now);
+      const verified = guardDeductions ? await verifyDeductionsLocked(tx, data) : data;
+      await writeInvoiceRows(tx, userId, verified, existing, now, undefined, now);
     });
   } else if (!needsNumberAssignment(data)) {
-    await writeInvoiceRows(db, userId, data, existing, now, undefined, suppliedNumberIssuance ? now : undefined);
+    if (guardDeductions) {
+      await runInTransaction(async (tx) => {
+        const verified = await verifyDeductionsLocked(tx, data);
+        await writeInvoiceRows(tx, userId, verified, existing, now, undefined, suppliedNumberIssuance ? now : undefined);
+      });
+    } else {
+      await writeInvoiceRows(db, userId, data, existing, now, undefined, suppliedNumberIssuance ? now : undefined);
+    }
   } else {
     // --- Validation: everything that can throw, before the transaction. ---
     if (existing && isIssuedAndNumbered(existing)) {
@@ -547,8 +609,9 @@ export async function upsertInvoice(
       // checked on this transaction with the account row locked, so
       // concurrent issues cannot overshoot. Runs before a number is taken.
       await assertCanIssueDocument(userId, data.documentType, { tx, referencedDocumentId: referencedDocumentOf(data) });
-      const invoiceNumber = await generateNextInvoiceNumber(userId, data.documentType, year, tx, issuer.invoicePrefix);
-      await writeInvoiceRows(tx, userId, { ...data, invoiceNumber }, existing, now, appearance, now);
+      const verified = guardDeductions ? await verifyDeductionsLocked(tx, data) : data;
+      const invoiceNumber = await generateNextInvoiceNumber(userId, verified.documentType, year, tx, issuer.invoicePrefix);
+      await writeInvoiceRows(tx, userId, { ...verified, invoiceNumber }, existing, now, appearance, now);
     });
 
     // Best effort, strictly AFTER commit: saving the buyer as a partner must
@@ -563,6 +626,7 @@ export async function upsertInvoice(
 
   const saved = await getInvoiceById(userId, data.id);
   if (!saved) throw new Error("Failed to save invoice.");
+  if (issuance) await track("invoice_issued", { userId, entityId: data.id }, invoiceIssuedProps(data));
   if (partnerAutoSave) {
     // Transient, never persisted; session routes pass it through for the toast.
     saved.partnerAutoSave = partnerAutoSave;
@@ -668,7 +732,13 @@ export async function deleteDraftInvoiceById(
   const existing = await getInvoiceById(userId, id);
   if (!existing) return "not_found";
   if (existing.status !== "draft") return "not_draft";
-  await deleteInvoiceById(userId, id);
+  // The delete itself is conditional: the status may have changed (finalized
+  // in another tab/request) since the check above.
+  const deleted = await db
+    .delete(invoice)
+    .where(and(eq(invoice.id, id), eq(invoice.userId, userId), eq(invoice.status, "draft")))
+    .returning({ id: invoice.id });
+  if (deleted.length === 0) return "not_draft";
   return "deleted";
 }
 
@@ -691,10 +761,15 @@ export function duplicateInvoice(source: Invoice): Invoice {
     paymentMethod: undefined,
     paidAt: undefined,
     paidAmount: undefined,
-    lineItems: source.lineItems.map((item) => ({
-      ...item,
-      id: createId(),
-    })),
+    // A copy never inherits the deduction lines: the advances stay deducted by
+    // the source (and a second deduction is refused) — the composer re-offers
+    // whichever advances are open.
+    lineItems: source.lineItems
+      .filter((item) => !item.advanceDeduction)
+      .map((item) => ({
+        ...item,
+        id: createId(),
+      })),
     createdAt: now,
     updatedAt: now,
   };

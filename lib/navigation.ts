@@ -19,6 +19,8 @@ export const routes = {
   cookies: "/cookie-tajekoztato" as Href,
   imprint: "/impresszum" as Href,
   dashboard: "/dashboard" as Href,
+  /** "AI-beszélgetések": the assistant as a full page, with the chat list. */
+  assistant: "/assistant" as Href,
   invoices: "/invoices" as Href,
   /** /invoices pre-filtered by status — dashboard KPI cards + next-actions link here (A4). */
   invoicesFiltered: (status: string) =>
@@ -73,6 +75,10 @@ export const routes = {
   /** Settings > Adataim (self-serve personal data export). */
   settingsData: "/settings/data" as Href,
   settingsApiKeys: "/settings/api-keys" as Href,
+  /** Settings > Webshop kapcsolatok (W1d). */
+  settingsWebshop: "/settings/webshop" as Href,
+  /** Invoices > "Webshopból érkezett, ellenőrizendő" — webshop drafts awaiting review (W1d). */
+  invoicesWebshopReview: "/invoices/webshop" as Href,
   settingsAccount: "/settings/account" as Href,
   /** Settings > Nyelv és megjelenés (language dropdown + theme cards). The page itself is built by the settings track. */
   settingsAppearance: "/settings/appearance" as Href,
@@ -86,6 +92,8 @@ export const routes = {
   receiptDetail: (id: string) => `/receipts/${id}` as Href,
   admin: "/admin" as Href,
   adminApiDocs: "/admin/api-docs" as Href,
+  adminAnalytics: "/admin/analytics" as Href,
+  adminUserActivity: (id: string) => ({ pathname: "/admin/users/[id]", params: { id } }) as Href,
   onboarding: "/onboarding" as Href,
 } as const;
 

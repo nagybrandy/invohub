@@ -41,6 +41,7 @@ jest.mock("@/lib/billing/enforce", () => ({
   assertCanIssueDocument: jest.fn().mockResolvedValue(undefined),
 }));
 
+import { track } from "@/lib/analytics/track";
 import { db } from "@/db";
 import { runInTransaction } from "@/db/transaction";
 import { assertCanIssueDocument } from "@/lib/billing/enforce";
@@ -266,6 +267,11 @@ describe("createReceipt", () => {
       await createReceipt("u1", { totalAmount: 5000 });
       expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt", expect.objectContaining({ tx: mockTx }));
       expect(runInTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("records receipt_issued after the write, with no amount", async () => {
+      const r = await createReceipt("u1", { totalAmount: 5000 });
+      expect(track).toHaveBeenCalledWith("receipt_issued", { userId: "u1", entityId: r.id });
     });
 
     it("with enforcement on: checks and inserts inside ONE transaction, on the tx handle", async () => {

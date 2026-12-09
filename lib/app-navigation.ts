@@ -13,9 +13,11 @@ import {
   Receipt,
   Settings,
   Shield,
+  ShoppingCart,
   Upload,
   Users,
   MailOpen,
+  MessagesSquare,
 } from "lucide-react-native";
 import { routes, type AppRoute } from "@/lib/navigation";
 import { isAdmin } from "@/lib/user-roles";
@@ -36,6 +38,18 @@ export const ADMIN_NAV: AppNavItem = {
   icon: Shield,
   descriptionKey: "admin.subtitle",
   adminOnly: true,
+};
+
+/**
+ * "AI-beszélgetések": the assistant as a full page with the chat list (owner request
+ * 2026-12-09). Shown only when the assistant is on for this user, at the bottom of the sidebar
+ * menu (owner, same day) and first in the phone "Továbbiak" sheet; screens draw the AI mark
+ * instead of `icon`.
+ */
+export const ASSISTANT_NAV: AppNavItem = {
+  href: routes.assistant,
+  labelKey: "nav.assistantChats",
+  icon: MessagesSquare,
 };
 
 /**
@@ -61,6 +75,11 @@ export const SIDEBAR_SECONDARY_NAV: AppNavItem[] = [
   { href: routes.import, labelKey: "nav.import", icon: Upload },
 ];
 
+/** Sub-entries under Számlák (rendered as a link on the invoice list). */
+export const INVOICES_SUBNAV: AppNavItem[] = [
+  { href: routes.invoicesWebshopReview, labelKey: "webshop.review.navLabel", icon: ShoppingCart },
+];
+
 /** Which flagged features this deploy shows; defaults read the env flags. */
 export type NavFeatures = { importEnabled?: boolean };
 
@@ -77,9 +96,12 @@ function withFeatures(items: AppNavItem[], features: NavFeatures): AppNavItem[] 
 export function getSidebarSecondaryNav(
   role: string | undefined,
   features: NavFeatures = defaultFeatures(),
+  assistantOn = false,
 ): AppNavItem[] {
   const base = withFeatures(SIDEBAR_SECONDARY_NAV, features);
-  return isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  const withAdmin = isAdmin(role) ? [...base, ADMIN_NAV] : base;
+  // "AI-beszélgetések" is the last menu row when the assistant is on.
+  return assistantOn ? [...withAdmin, ASSISTANT_NAV] : withAdmin;
 }
 
 /**
@@ -167,6 +189,7 @@ const SETTINGS_SUBPAGES: { path: AppRoute; labelKey: string }[] = [
   { path: routes.settingsPdf, labelKey: "settings.pdf" },
   { path: routes.settingsReminders, labelKey: "settings.reminders" },
   { path: routes.settingsApiKeys, labelKey: "settings.apiKeys" },
+  { path: routes.settingsWebshop, labelKey: "webshop.settings.title" },
   { path: routes.settingsAppearance, labelKey: "nav.settingsAppearance" },
   { path: routes.settingsNav, labelKey: "nav.settingsNav" },
   { path: routes.settingsData, labelKey: "nav.settingsData" },
@@ -249,6 +272,11 @@ export function getBreadcrumb(
   const settingsKey = getSettingsBreadcrumbLabelKey(path);
   if (settingsKey) {
     return [...home, { label: t("nav.settings"), href: routes.settings }, { label: options.currentLabel ?? t(settingsKey) }];
+  }
+
+  // The webshop review list lives under /invoices/ but is not an invoice record.
+  if (path === (routes.invoicesWebshopReview as string)) {
+    return [...home, { label: t("nav.invoices"), href: routes.invoices }, { label: options.currentLabel ?? t("webshop.review.title") }];
   }
 
   // Számlák › Ismétlődő számlák (a static screen next to /invoices/:id).
