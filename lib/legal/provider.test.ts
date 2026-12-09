@@ -60,8 +60,8 @@ describe("legal provider details", () => {
 });
 
 describe("current provider record", () => {
-  it("is DigitalConto Kft. and only the effective date is still missing", () => {
+  it("is DigitalConto Kft. and complete, so the legal pages are final", () => {
     expect(PROVIDER.shortName).toBe("DigitalConto Kft.");
-    expect(missingProviderFields(PROVIDER)).toEqual(["effectiveDate"]);
+    expect(missingProviderFields(PROVIDER)).toEqual([]);
   });
 });

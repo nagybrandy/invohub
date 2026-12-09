@@ -53,8 +53,8 @@ export const PROVIDER: ProviderDetails = {
   privacyEmail: "info@digitalconto.hu",
   complaintResponseDays: 15,
   dpo: "none",
-  // Set on the day the owner publishes the texts (after legal sign-off).
-  effectiveDate: null,
+  // Owner sign-off 2026-12-09 (decision card in the project thread).
+  effectiveDate: "2026. december 9.",
 };
 
 /** Hosting provider named in the imprint (Ekertv. 4. § f)). Public company data. */
