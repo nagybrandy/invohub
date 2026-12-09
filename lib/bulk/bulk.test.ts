@@ -135,8 +135,6 @@ describe("runBulk", () => {
     return {
       created,
       deps: {
-        existingClients: [{ id: "c-known", name: "Másik Kft.", taxNumber: undefined }],
-        createClient: jest.fn(async (input) => ({ id: "c-new", userId: "u", createdAt: "", updatedAt: "", ...input })),
         createInvoice: jest.fn(async (inv: Invoice) => {
           created.push(inv);
           return { ...inv, invoiceNumber: inv.status === "draft" ? "" : "INV-2026-00001" };
@@ -147,15 +145,16 @@ describe("runBulk", () => {
     };
   }
 
-  it("creates drafts by default, links partners (saving unknown ones once), and issues receipts", async () => {
+  it("creates drafts by default, leaves partner saving to the server (no client creation or name-matching), and issues receipts", async () => {
     const { created, deps: d } = deps();
     const progress: number[] = [];
     const out = await runBulk(rows(), { issueNow: false }, d, (done) => progress.push(done));
     expect(out.map((o) => o.ok)).toEqual([true, true, true]);
     expect(created.map((i) => i.status)).toEqual(["draft", "draft"]);
-    expect(created[0].clientId).toBe("c-new"); // new partner saved and linked
-    expect(created[1].clientId).toBe("c-known"); // existing partner reused, not duplicated
-    expect(d.createClient).toHaveBeenCalledTimes(1);
+    // The server-side auto-save hook (lib/clients/auto-save.ts) saves and links
+    // the buyer on issue; bulk no longer matches partners by name.
+    expect(created.map((i) => i.clientId)).toEqual([undefined, undefined]);
+    expect(d).not.toHaveProperty("createClient");
     expect(out[2].number).toBe("NYG-2026-00007");
     expect(progress).toEqual([1, 2, 3]);
   });

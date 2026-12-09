@@ -30,6 +30,8 @@ export type ComposerPageProps = {
    * frame height that fits the current presentation. Omit for no preview button.
    */
   renderPreview?: (args: { onClose: () => void; height: number }) => React.ReactNode;
+  /** Extra controls in the action bar, left of the preview button (the view switch). */
+  headerActions?: React.ReactNode;
   /** Rendered between the action bar and the sections (notices, banners). */
   notices?: React.ReactNode;
   /** The sections of the form. */
@@ -45,6 +47,7 @@ export function ComposerPage({
   breadcrumb,
   title,
   status,
+  headerActions,
   renderPreview,
   notices,
   children,
@@ -55,8 +58,10 @@ export function ComposerPage({
   const { t } = useTranslation();
   const icons = useIconColors();
   const { width, height } = useWindowDimensions();
-  const [previewOpen, setPreviewOpen] = React.useState(false);
   const presentation = previewPresentation(width);
+  // Owner 2026-12-05: open by default where the preview is a side column;
+  // below 1100px it would be a Sheet over the form, so it starts closed.
+  const [previewOpen, setPreviewOpen] = React.useState(() => presentation === "side");
   const side = presentation === "side";
   const phone = width <= LAYOUT.phoneMax;
   const hasPreview = Boolean(renderPreview);
@@ -77,7 +82,7 @@ export function ComposerPage({
           className="flex-1"
           // The action bar (index 1) sticks to the top while the form scrolls.
           stickyHeaderIndices={[1]}
-          contentContainerClassName="mx-auto w-full max-w-[1240px] pb-10"
+          contentContainerClassName="w-full max-w-[1400px] pb-10"
           keyboardShouldPersistTaps="handled"
         >
           <Box className="px-4 pt-4 tab:px-6">
@@ -91,6 +96,7 @@ export function ComposerPage({
               </Heading>
               <HStack className="items-center gap-3">
                 {status && !phone ? <Box>{status}</Box> : null}
+                {headerActions}
                 {hasPreview ? (
                   <Button
                     variant="secondary"

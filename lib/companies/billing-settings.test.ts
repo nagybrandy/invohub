@@ -1,4 +1,22 @@
-import { normalizeInvoicePrefix, validateBillingSettings } from "@/lib/companies/billing-settings";
+import { isComposerView, normalizeInvoicePrefix, validateBillingSettings } from "@/lib/companies/billing-settings";
+
+describe("defaultComposerView", () => {
+  it("accepts pdf and table, clears on null, rejects anything else", () => {
+    expect(validateBillingSettings({ defaultComposerView: "pdf" }).values).toEqual({ defaultComposerView: "pdf" });
+    expect(validateBillingSettings({ defaultComposerView: "table" }).values).toEqual({ defaultComposerView: "table" });
+    expect(validateBillingSettings({ defaultComposerView: null }).values).toEqual({ defaultComposerView: null });
+    expect(validateBillingSettings({ defaultComposerView: "grid" }).errors).toEqual([
+      { field: "defaultComposerView", code: "invalid" },
+    ]);
+  });
+  it("stays absent when not sent", () => {
+    expect(validateBillingSettings({}).values).toEqual({});
+  });
+  it("isComposerView guards the two values", () => {
+    expect(isComposerView("pdf")).toBe(true);
+    expect(isComposerView("x")).toBe(false);
+  });
+});
 
 describe("normalizeInvoicePrefix", () => {
   it("upper-cases a 1–10 character alphanumeric prefix", () => {

@@ -8,7 +8,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { StepLineItems } from "@/components/invoices/composer/StepLineItems";
-import { COMPOSER_GRID_COLUMNS } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, DENSE_GRID_COLUMNS, denseColumns } from "@/components/invoices/composer/grid-columns";
 import { makeLineItem } from "@/__tests__/fixtures/invoices";
 import type { Product } from "@/lib/products/service";
 
@@ -39,16 +39,20 @@ jest.mock("@/components/invoices/composer/LineItemRow", () => ({
     compact,
     priceMode,
     focusDescription,
+    dense,
+    aam,
   }: {
     item: { id: string; description: string };
     layout: string;
     compact: boolean;
     priceMode: string;
     focusDescription: boolean;
+    dense?: boolean;
+    aam?: boolean;
   }) => {
     const { Text } = require("react-native");
     return (
-      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription}`}>
+      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription};dense:${!!dense};aam:${!!aam}`}>
         {item.description}
       </Text>
     );
@@ -88,9 +92,13 @@ function render(overrides: Partial<React.ComponentProps<typeof StepLineItems>> =
         onAddFromProduct={onAddFromProduct}
         onRemove={onRemove}
         isModification={overrides.isModification}
+        previousItemCount={overrides.previousItemCount}
+        onLoadPreviousItems={overrides.onLoadPreviousItems}
         error={overrides.error}
         focusField={overrides.focusField}
         onFocusHandled={overrides.onFocusHandled}
+        dense={overrides.dense}
+        aam={overrides.aam}
         t={t}
       />
     );
@@ -246,5 +254,49 @@ describe("StepLineItems — messages and requests", () => {
     });
     expect(byTestID(tree.root, "row-a")[0].props.accessibilityHint).toContain("focus:true");
     expect(byTestID(tree.root, "row-b")[0].props.accessibilityHint).toContain("focus:false");
+  });
+});
+
+describe("StepLineItems — dense table view", () => {
+  it("renders the lines as a compact table: one header cell per dense column, rows told to be dense", () => {
+    const { tree } = render({ dense: true });
+    measure(tree, 1000);
+    const header = byTestID(tree.root, "line-items-grid-header").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(header).toBeTruthy();
+    expect(header!.children).toHaveLength(DENSE_GRID_COLUMNS.length);
+    expect(byTestID(tree.root, "line-items-table")).not.toHaveLength(0);
+    expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("dense:true");
+  });
+
+  it("AAM shows only the single Összesen column", () => {
+    const { tree } = render({ dense: true, aam: true });
+    measure(tree, 1000);
+    const header = byTestID(tree.root, "line-items-grid-header").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(header!.children).toHaveLength(denseColumns(true).length);
+    expect(json(tree)).not.toContain("invoices.fields.vat");
+    expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("aam:true");
+  });
+
+  it("is not dense by default", () => {
+    const { tree } = render();
+    expect(byTestID(tree.root, "line-items-table")).toHaveLength(0);
+  });
+});
+
+describe("StepLineItems — Előző tételek betöltése", () => {
+  it("is hidden without previous items", () => {
+    const { tree } = render({ onLoadPreviousItems: jest.fn(), previousItemCount: 0 });
+    expect(byTestID(tree.root, "composer-load-previous-items")).toHaveLength(0);
+  });
+
+  it("is offered with previous items and only fires on press", () => {
+    const onLoad = jest.fn();
+    const { tree } = render({ onLoadPreviousItems: onLoad, previousItemCount: 2 });
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(json(tree)).toContain("invoices.composer.loadPreviousItems");
+    act(() => {
+      byTestID(tree.root, "composer-load-previous-items")[0].props.onPress();
+    });
+    expect(onLoad).toHaveBeenCalledTimes(1);
   });
 });

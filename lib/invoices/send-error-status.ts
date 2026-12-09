@@ -8,8 +8,14 @@ const STATUS_BY_CODE: Record<string, number> = {
   companyProfileIncomplete: 422,
   buyerAddressMissing: 422,
   noRecipient: 422,
+  // A recurring-origin draft needs a hand-entered teljesítés date to be issued.
+  fulfillment_date_required: 422,
+  // A line's VAT treatment does not fit the seller or buyer (lib/invoices/vat-choices.ts).
+  vat_choice_not_allowed: 422,
   // Another request finalized the same draft first (atomic numbering).
   invoiceFinalized: 409,
+  // The plan monthly document limit blocks finalizing this draft.
+  planLimitReached: 402,
   templateNotFound: 500,
   pdfFailed: 500,
   // 502: InvoHub's own request was fine, the downstream SMTP send failed.

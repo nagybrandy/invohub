@@ -15,7 +15,11 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_AUTH_BASE_URL": "https://app.invohub.hu",
+        "EXPO_PUBLIC_ACCOUNT_DELETION_ENABLED": "true"
+      }
     }
   },
   "submit": {

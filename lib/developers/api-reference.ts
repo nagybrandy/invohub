@@ -51,7 +51,7 @@ export type ApiEndpoint = {
   errors: ApiError[];
 };
 
-export const API_BASE_URL = "https://app.invohub.hu";
+export const API_BASE_URL = "https://www.invohub.hu";
 
 export const API_ENDPOINT_GROUPS: { id: ApiEndpointGroupId; title: Localized }[] = [
   { id: "invoices", title: { hu: "Számlák", en: "Invoices" } },

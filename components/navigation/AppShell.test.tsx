@@ -10,7 +10,9 @@ import { AppShell } from "@/components/navigation/AppShell";
 
 const mockRouterPush = jest.fn();
 const mockRouterReplace = jest.fn();
+const mockSetParams = jest.fn();
 let mockPathname = "/dashboard";
+let mockSearchParams: Record<string, string | string[] | undefined> = {};
 
 jest.mock("expo-router", () => ({
   Slot: () => {
@@ -18,13 +20,25 @@ jest.mock("expo-router", () => ({
     return <Text testID="slot-content">content</Text>;
   },
   usePathname: () => mockPathname,
-  useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace }),
+  useGlobalSearchParams: () => mockSearchParams,
+  useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace, setParams: mockSetParams }),
 }));
 
 jest.mock("react-native-safe-area-context", () => {
   const { View } = require("react-native");
   return { SafeAreaView: View };
 });
+
+// The assistant host (own tests) is a pass-through here; the dock slot is a marker.
+let mockHost: Record<string, unknown> | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({
+  AssistantHostProvider: ({ children }: { children: React.ReactNode }) => children,
+  useAssistantHost: () => mockHost,
+  AssistantDockSlot: () => {
+    const { Text } = require("@/__tests__/mocks/gluestack-ui");
+    return <Text testID="assistant-dock-slot">dock</Text>;
+  },
+}));
 
 for (const m of ["box", "hstack", "vstack"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
 
@@ -202,6 +216,9 @@ const present = (tree: TestRenderer.ReactTestRenderer, testID: string) => tree.r
 describe("AppShell", () => {
   beforeEach(() => {
     mockPathname = "/dashboard";
+    mockSearchParams = {};
+    mockHost = null;
+    mockSetParams.mockClear();
     mockRouterPush.mockClear();
     mockRouterReplace.mockClear();
     mockSignOut.mockClear();
@@ -428,6 +445,69 @@ describe("AppShell", () => {
       const tree = await mount(375);
       press(tree, "mobile-app-header");
       expect(present(tree, "notification-panel-open")).toBe(true);
+      act(() => tree.unmount());
+    });
+  });
+
+  describe("assistant launcher (slice 4)", () => {
+    it("desktop: the docked-panel slot sits beside the page content, under the top bar", async () => {
+      const tree = await mount(1440);
+      const slot = tree.root.findByProps({ testID: "assistant-dock-slot" });
+      // Same row as the routed page, so the page shrinks instead of being covered.
+      const row = slot.parent!.parent!;
+      expect(row.findAllByProps({ testID: "slot-content" }).length).toBeGreaterThan(0);
+      expect(row.findAllByProps({ testID: "app-topstrip" })).toHaveLength(0);
+      act(() => tree.unmount());
+    });
+
+    it("phone: no docked-panel slot", async () => {
+      const tree = await mount(375);
+      expect(present(tree, "assistant-dock-slot")).toBe(false);
+      act(() => tree.unmount());
+    });
+
+    it("?ask= prefills the assistant (never sends) and removes the parameter", async () => {
+      const openWith = jest.fn();
+      const ask = jest.fn();
+      mockHost = { available: true, openWith, ask };
+      mockSearchParams = { ask: "Hogyan kapcsolom be a NAV-ot?" };
+      const tree = await mount(1440);
+      expect(openWith).toHaveBeenCalledTimes(1);
+      expect(openWith).toHaveBeenCalledWith({ prompt: "Hogyan kapcsolom be a NAV-ot?" });
+      expect(ask).not.toHaveBeenCalled();
+      expect(mockSetParams).toHaveBeenCalledWith({ ask: undefined });
+      act(() => tree.unmount());
+    });
+
+    it("?ask= waits until the assistant is known to be on", async () => {
+      const openWith = jest.fn();
+      mockHost = { available: false, openWith };
+      mockSearchParams = { ask: "Szia" };
+      const tree = await mount(375);
+      expect(openWith).not.toHaveBeenCalled();
+      expect(mockSetParams).not.toHaveBeenCalled();
+      mockHost = { available: true, openWith };
+      await act(() => tree.update(<AppShell viewportWidthForTest={375} />));
+      expect(openWith).toHaveBeenCalledWith({ prompt: "Szia" });
+      act(() => tree.unmount());
+    });
+
+    it("an over-long ?ask= is dropped: nothing is prefilled, the parameter is still removed", async () => {
+      const openWith = jest.fn();
+      mockHost = { available: true, openWith };
+      mockSearchParams = { ask: "a".repeat(501) };
+      const tree = await mount(1440);
+      expect(openWith).not.toHaveBeenCalled();
+      expect(mockSetParams).toHaveBeenCalledWith({ ask: undefined });
+      act(() => tree.unmount());
+    });
+
+    it("no ?ask= does nothing", async () => {
+      const openWith = jest.fn();
+      mockHost = { available: true, openWith };
+      const tree = await mount(1440);
+      expect(openWith).not.toHaveBeenCalled();
+      expect(mockSetParams).not.toHaveBeenCalled();
       act(() => tree.unmount());
     });
   });

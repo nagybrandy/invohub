@@ -113,6 +113,62 @@
       "when": 1793708603546,
       "tag": "0015_invoice-pdf-template-paper-layout",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796496164852,
+      "tag": "0016_release-2026-12-05",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796542878781,
+      "tag": "0017_gifted_mastermind",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796543174284,
+      "tag": "0018_shared_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796544117252,
+      "tag": "0019_recurring-invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796584795844,
+      "tag": "0020_invoice-pdf-template-default-clean",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796723669902,
+      "tag": "0021_account-deletion-request",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796723887031,
+      "tag": "0022_user-ai-consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796731804750,
+      "tag": "0023_user-terms-accepted",
+      "breakpoints": true
     }
   ]
 }
