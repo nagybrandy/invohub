@@ -1,6 +1,6 @@
 // components/navigation/GlobalSearchField.tsx
 // The global search input (SPEC §5.2, tokens.md §6.11): "Keresés", a search
-// icon, no keyboard-hint badge. Desktop: a 36px field (340px) in the top bar.
+// icon, no keyboard-hint badge. Desktop: a 36px field (280px) in the top bar.
 // Phone: the same field full width with a close button once the header's
 // search icon expanded it. It owns the query and renders the results below
 // through `components/search/GlobalSearchResults` (the home track fills that
@@ -45,7 +45,7 @@ export function GlobalSearchField({
   return (
     <Box
       testID={`${testID}-root`}
-      className={phone ? "relative min-w-0 flex-1" : "relative w-[340px] min-w-[190px] shrink"}
+      className={phone ? "relative min-w-0 flex-1" : "relative w-[280px] min-w-[190px] shrink"}
     >
       <Box
         // The ring sits on the field box (the DOM input inside has no outline).

@@ -57,11 +57,13 @@ export function StepDatesPayment(composer: InvoiceComposerState) {
     setDeadlineDays,
     clientName,
     errors,
+    recurringOrigin,
+    fulfillmentRequired,
     focusField,
     clearFocusField,
   } = composer;
 
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(Boolean(fulfillmentRequired));
   // `as never` matches the other InputField refs (Gluestack types the ref against its own props).
   const exchangeRateInputRef = React.useRef<{ focus: () => void } | null>(null);
 
@@ -82,7 +84,8 @@ export function StepDatesPayment(composer: InvoiceComposerState) {
   const days = daysBetween(issueDate, dueDate);
 
   const cells: TermsCell[] = [
-    { key: "fulfillment", label: t("composer.termsFulfillment"), value: formatDateOnly(fulfillmentDate || issueDate) },
+    { key: "fulfillment", label: t("composer.termsFulfillment"), value: recurringOrigin ? (fulfillmentDate ? formatDateOnly(fulfillmentDate) : "—") : formatDateOnly(fulfillmentDate || issueDate),
+    },
     {
       key: "deadline",
       label: t("invoices.fields.paymentDeadline"),
@@ -111,7 +114,11 @@ export function StepDatesPayment(composer: InvoiceComposerState) {
       >
         <Box className="flex-row flex-wrap gap-x-4 gap-y-5">
           <Box className="min-w-[260px] flex-1 gap-2">
-            <FormField label={t("invoices.fields.fulfillmentDate")} hint={t("invoices.fields.fulfillmentDateHint")}>
+            <FormField
+              label={t("invoices.fields.fulfillmentDate")}
+              hint={t("invoices.fields.fulfillmentDateHint")}
+              error={errors.fulfillmentDate}
+            >
               <DateInput
                 value={fulfillmentDate}
                 onChangeText={setFulfillmentDate}

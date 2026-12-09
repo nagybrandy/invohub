@@ -10,10 +10,12 @@
 // The legacy renderer (lib/invoices/pdf-legacy.ts) is frozen and untouched;
 // this file is only reached for the layouts clean / band / frame.
 import { buildDocumentContent, type DocumentContent } from "@/lib/invoices/document-content";
+import type { DisplayListTap, MarkFn } from "@/lib/invoices/paper/display-list";
 import { toWinAnsiSafe } from "@/lib/invoices/document-labels";
 import { documentInk } from "@/lib/invoices/document-ink";
 import type { InvoicePdfContext } from "@/lib/invoices/generate-pdf";
-import { parseLogoDataUri, paperInitials } from "@/lib/invoices/paper/logo";
+import { paperInitials } from "@/lib/invoices/paper/logo";
+import { loadLogoImage } from "@/lib/invoices/pdf-layout";
 import { sanitizePaperText } from "@/lib/invoices/paper/text-sanitize";
 import {
   A4_HEIGHT_PT,
@@ -162,7 +164,14 @@ function vLine(doc: Doc, x: number, y1: number, y2: number, color: string, width
 
 type PaperInput = InvoicePdfContext & { template: InvoicePdfTemplate };
 
-export async function renderPaperPdf(ctx: PaperInput): Promise<Buffer> {
+const noMark: MarkFn = () => {};
+
+/**
+ * `options.tap` only OBSERVES (display-list.ts): it records what is drawn and
+ * the region marks below. Without it every mark is a no-op and the output is
+ * byte-identical (display-list.parity.test.ts).
+ */
+export async function renderPaperPdf(ctx: PaperInput, options: { tap?: DisplayListTap } = {}): Promise<Buffer> {
   // The buyer's tax number is mandatory content (Áfa tv. 169. § d): the paper
   // layouts print it whenever the invoice carries one, whatever the
   // "Ügyfél adószám" toggle says.
@@ -172,7 +181,7 @@ export async function renderPaperPdf(ctx: PaperInput): Promise<Buffer> {
   // (logoMode "own"), not the image or the issuer name behind it; both are
   // read from the live company row, as the legacy renderer always did. The logo
   // upload item must settle this before shipping.
-  const logoBuffer = variant.logo.mode === "own" ? parseLogoDataUri(ctx.company?.logoUrl) : null;
+  const logoBuffer = variant.logo.mode === "own" ? await loadLogoImage(ctx.company?.logoUrl) : null;
 
   return withPdfKitFonts(
     () =>
@@ -188,6 +197,7 @@ export async function renderPaperPdf(ctx: PaperInput): Promise<Buffer> {
         doc.on("error", reject);
 
         try {
+          options.tap?.attach(doc);
           const fonts = registerPaperFonts(doc, variant.fontStyle);
           // Every string that is measured or drawn goes through one text path:
           // code points the paper fonts lack (non-breaking hyphen, narrow
@@ -206,7 +216,7 @@ export async function renderPaperPdf(ctx: PaperInput): Promise<Buffer> {
           const rawHeight = doc.heightOfString.bind(doc) as (...args: unknown[]) => number;
           doc.heightOfString = ((value: string, ...rest: unknown[]) =>
             rawHeight(clean(String(value)), ...rest)) as typeof doc.heightOfString;
-          drawDocument(doc, createPainter(doc, fonts), content, variant, logoBuffer);
+          drawDocument(doc, createPainter(doc, fonts), content, variant, logoBuffer, options.tap?.mark ?? noMark);
           doc.flushPages();
           doc.end();
         } catch (error) {
@@ -221,7 +231,8 @@ function drawDocument(
   p: Painter,
   c: DocumentContent,
   v: PaperVariant,
-  logoBuffer: Buffer | null
+  logoBuffer: Buffer | null,
+  mark: MarkFn
 ): void {
   const { ink, tint, frameBorder } = v.palette;
   const T = v.tokens;
@@ -313,6 +324,7 @@ function drawDocument(
     // -- draw the issuer group
     if (issuer) {
       const coX = leftAligned ? RIGHT - coW : LEFT;
+      mark("seller", { x: coX, y, w: coW, h: coH });
       if (logoW > 0) {
         const ly = y + (coH - logoH) / 2;
         if (imageSize) {
@@ -342,6 +354,8 @@ function drawDocument(
     const colX = leftAligned ? LEFT : RIGHT - colW;
     const align = leftAligned ? "left" : "right";
     let cy = y;
+    mark("docType", { x: colX, y, w: colW, h: colH - numberLH });
+    mark("number", { x: colX, y: y + colH - numberLH, w: colW, h: numberLH });
     if (tagText && !inlineTag) {
       const tx = leftAligned ? colX : colX + colW - tagW;
       fillRect(doc, { x: tx, y: cy, w: tagW, h: tagH }, 4, PAPER_INK.tagBackground);
@@ -441,6 +455,7 @@ function drawDocument(
       if (rowIndex > 0) hLine(doc, LEFT + px(1), RIGHT - px(1), ry - px(0.5), T.meta.fill === "tint" && !T.meta.cellDividers ? PAPER_INK.white : PAPER_INK.line);
       row.forEach((cell, i) => {
         const cx = LEFT + colOffsets[i]!;
+        if (cell.key) mark(cell.key, { x: cx, y: ry, w: colWidths[i]!, h: rowHeights[rowIndex]! });
         if (i > 0 && T.meta.cellDividers) vLine(doc, cx, ry + px(1), ry + rowHeights[rowIndex]! - px(1), PAPER_INK.line);
         const inner = colWidths[i]! - padX * 2;
         const ly = ry + padY;
@@ -485,6 +500,7 @@ function drawDocument(
     const box = { x: LEFT, y, w: WIDTH, h: totalH };
     if (T.parties.box) strokeRect(doc, box, 8, PAPER_INK.line);
     parties.forEach((party, i) => {
+      mark(party === c.seller ? "seller" : "buyer", { x: LEFT + i * cellW, y, w: cellW, h: totalH });
       if (i > 0 && T.parties.box) vLine(doc, LEFT + i * cellW, y + px(1), y + totalH - px(1), PAPER_INK.line);
       let cy = y + padY;
       cy += p.put(party.title, innerX(i), cy, innerW, captionOpts) + px(2);
@@ -539,6 +555,7 @@ function drawDocument(
     const opts = { role: "head500", size: 8, spacing: 0.05, upper: true } as const;
     const h = px(5) * 2 + p.lineHeight(8);
     const fill = T.itemsHeader === "fill";
+    mark("itemsTable", { x: LEFT, y: atY, w: WIDTH, h });
     if (fill) fillRect(doc, { x: LEFT, y: atY, w: WIDTH, h }, 0, ink);
     c.columnLabels.forEach((label, i) => {
       p.put(label, cols.x[i]! + pad, atY + px(5), cols.w[i]! - pad * 2, {
@@ -569,6 +586,7 @@ function drawDocument(
         rowsStart = y;
       }
       const ry = y + px(6);
+      mark(`line:${row.id}`, { x: LEFT, y, w: WIDTH, h: rowH });
       p.put(row.description, cols.x[0]! + pad, ry, descW, { role: "body700", size: cols.size, color: PAPER_INK.body });
       if (row.note) {
         p.put(row.note, cols.x[0]! + pad, ry + descM.height, descW, { role: "body400", size: 9.5, color: PAPER_INK.secondary });
@@ -640,6 +658,7 @@ function drawDocument(
     const vatH = capH + px(4) + vHeadH + vs.rows.length * vRowH;
     const totalH = sideBySide ? Math.max(vatH, totalsH) : vatH + GAP + totalsH;
     ensure(totalH);
+    mark("totals", { x: LEFT, y, w: WIDTH, h: totalH });
 
     // -- VAT table
     const fill = T.itemsHeader === "fill";
@@ -761,6 +780,7 @@ function drawDocument(
     if (T.strip.topRule) hLine(doc, LEFT, RIGHT, y, PAPER_INK.line);
     let cx = LEFT;
     cells.forEach((cell, i) => {
+      if (cell.key === "bankAccount" || cell.key === "dueDate") mark(cell.key, { x: cx, y, w: widths[i]!, h: cellH });
       if (i > 0 && T.strip.cellDividers) vLine(doc, cx, y + px(1), y + cellH - px(1), PAPER_INK.line);
       const tx = cx + (flush ? 0 : padX);
       const hCap = p.put(cell.label, tx, y + padY, innerWidth(i), captionOpts);
@@ -781,6 +801,9 @@ function drawDocument(
     const body = p.measure(c.notes, nw, bodyOpts);
     // The caption is never orphaned: reserve it plus the first ~3 lines.
     ensure(px(2) + capH + Math.min(body.height, body.lineH * 3));
+    // One region per page the notes touch: [segment start, segment end].
+    let segmentStart = y;
+    let segmentPage = doc.bufferedPageRange().count - 1;
     p.put(c.notesLabel, nx, y + px(2), nw, captionOpts);
     y += px(2) + capH;
 
@@ -797,6 +820,9 @@ function drawDocument(
       if (drawing) return;
       drawing = true;
       try {
+        mark("notes", { x: LEFT, y: segmentStart, w: WIDTH, h: CONTENT_BOTTOM - segmentStart }, segmentPage);
+        segmentPage += 1;
+        segmentStart = doc.y;
         let by = drawBanner(doc.y);
         by += p.put(c.notesContinuedLabel, nx, by, nw, captionOpts) + px(2);
         doc.y = by;
@@ -813,6 +839,7 @@ function drawDocument(
       doc.off("pageAdded", onPageAdded);
     }
     y = doc.y;
+    mark("notes", { x: LEFT, y: segmentStart, w: WIDTH, h: Math.max(1, y - segmentStart) }, segmentPage);
   };
 
   // ----- footer + watermark on every page -----------------------------------
@@ -825,6 +852,8 @@ function drawDocument(
       doc.page.margins.bottom = 0;
 
       if (c.isUnnumberedDraft) drawWatermark();
+
+      mark("footer", { x: LEFT, y: FOOTER_TOP, w: WIDTH, h: A4_HEIGHT_PT - FOOTER_TOP });
 
       hLine(doc, LEFT, RIGHT, FOOTER_TOP, PAPER_INK.footerRule);
       const ty = FOOTER_TOP + px(1) + px(8);

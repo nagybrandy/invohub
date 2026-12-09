@@ -93,6 +93,24 @@ describe("BillingSettingsScreen", () => {
     });
   });
 
+  it("shows the default composer view (PDF when none is stored) and saves a change", async () => {
+    const { byId } = render();
+    expect(byId("billing-composer-view-pdf").props.accessibilityState.selected).toBe(true);
+    expect(byId("billing-composer-view-table").props.accessibilityState.selected).toBe(false);
+    act(() => byId("billing-composer-view-table").props.onPress());
+    expect(byId("billing-composer-view-table").props.accessibilityState.selected).toBe(true);
+    await act(async () => {
+      byId("billing-save").props.onPress();
+    });
+    expect(mockSave.mock.calls[0][0]).toMatchObject({ defaultComposerView: "table" });
+  });
+
+  it("loads a stored table view", () => {
+    mockCompany = { ...(mockCompany as Record<string, unknown>), defaultComposerView: "table" };
+    const { byId } = render();
+    expect(byId("billing-composer-view-table").props.accessibilityState.selected).toBe(true);
+  });
+
   it("shows the sticky save bar only while there are unsaved changes", () => {
     const { byId, tree } = render();
     const hasBar = () => tree.root.findAll((n) => n.props?.testID === "billing-save").length > 0;

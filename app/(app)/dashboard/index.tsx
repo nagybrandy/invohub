@@ -1,9 +1,9 @@
 // app/(app)/dashboard/index.tsx
-// Főoldal (redesign 2026-11, SPEC §7.1): the header with the to-do summary,
-// the Kintlévőség hero card beside two stat cards, "Következő lépések" built
-// from real data only, and "Legutóbbi számlák". No create buttons (the
-// sidebar and the tab bar own those) and no quarter switcher (the summary API
-// has no period parameter). The M2M demo panel stays at the very bottom
+// Főoldal (redesign 2026-11, SPEC §7.1; reworked 2026-12-08 after owner feedback that the page
+// was empty and did not say what to do): the header with the to-do summary, the assistant card,
+// "Gyors műveletek" tiles, one KPI row (Kintlévőség hero, received, VAT), then "Legutóbbi
+// számlák" beside a side column with "Következő lépések" and the usage card. No quarter
+// switcher (the summary API has no period parameter). The M2M demo panel stays at the very bottom
 // behind its flag.
 import * as React from "react";
 import { Linking, Platform, useWindowDimensions } from "react-native";
@@ -14,12 +14,15 @@ import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { AssistantBar } from "@/components/assistant/AssistantBar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardStatCard } from "@/components/dashboard/DashboardStatCard";
 import { M2mDemoCard } from "@/components/dashboard/M2mDemoCard";
 import { NextActionsCard, type NextActionTarget } from "@/components/dashboard/NextActionsCard";
 import { OutstandingCard } from "@/components/dashboard/OutstandingCard";
+import { QuickActions } from "@/components/dashboard/QuickActions";
 import { RecentInvoices } from "@/components/dashboard/RecentInvoices";
+import { UsageCard } from "@/components/billing/UsageCard";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch } from "@/lib/api/client";
 import { computeTodoSummary } from "@/lib/dashboard/todo-summary";
@@ -37,18 +40,22 @@ import {
 } from "@/lib/support/contact";
 import { breakpointForWidth, LAYOUT } from "@/lib/theme/layout";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
+import { useBankSummary } from "@/hooks/useBank";
+import { useBillingStatus } from "@/hooks/useBillingStatus";
 import { useDashboardSummary } from "@/hooks/useDashboardSummary";
 
 const CURRENCY = "HUF" as const;
 
 export default function DashboardScreen() {
   const { t, i18n } = useTranslation();
-  const { summary, draftCount, outstandingCount, loading, refresh } = useDashboardSummary();
+  const { summary, draftCount, outstandingCount, loading, error, refresh } = useDashboardSummary();
+  const { needsReview: bankReviewCount } = useBankSummary();
+  const { status: billingStatus } = useBillingStatus();
   const { width: windowWidth } = useWindowDimensions();
   const breakpoint = breakpointForWidth(windowWidth);
-  // The top row decides from its own (container) width, not the window: the
+  // The layout decides from its own (container) width, not the window: the
   // sidebar eats 248px, so a 1440 window gives a ~1110 container. From
-  // LAYOUT.wideMin it is three columns with "Következő lépések" as the third.
+  // LAYOUT.wideMin the KPIs share one row and the lower part has a side column.
   const { width: rowWidth, onLayout: onRowLayout } = useMeasuredWidth();
   const threeColumns = rowWidth >= LAYOUT.wideMin;
   const supportEmail = getSupportEmail();
@@ -61,6 +68,7 @@ export default function DashboardScreen() {
     navFailedCount: summary.navFailedCount,
     overdueCount: summary.overdueCount,
     draftCount,
+    bankReviewCount,
   });
 
   function openList(status: InvoiceStatus | "all" | NextActionTarget) {
@@ -145,11 +153,27 @@ export default function DashboardScreen() {
       overdueCount={summary.overdueCount}
       overdueTotal={summary.overdueTotal}
       draftCount={draftCount}
+      bankReviewCount={bankReviewCount}
       loading={loading}
       onSelect={openList}
       onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
+      onOpenBank={() => router.push(routes.bankReview)}
     />
   );
+
+  const recent = (
+    <RecentInvoices
+      invoices={summary.recentInvoices}
+      loading={loading}
+      onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
+      onOpenAll={() => router.push(routes.invoices)}
+      onDelete={handleDeleteInvoice}
+      onNewInvoice={() => router.push(routes.newInvoice)}
+      error={!!error}
+      onRetry={() => void refresh()}
+    />
+  );
+  const usage = <UsageCard status={billingStatus} onOpen={() => router.push(routes.settingsSubscription)} />;
 
   return (
     <ScreenLayout
@@ -174,22 +198,18 @@ export default function DashboardScreen() {
       }
     >
       <VStack space="lg">
+        {/* Renders nothing unless ASSISTANT_ENABLED + the allow-list include this user. */}
+        <AssistantBar />
+        <QuickActions onOpen={(href) => router.push(href)} />
         <Box onLayout={onRowLayout} className="w-full" testID="dashboard-top-row">
           {threeColumns ? (
-            // Container >= 1100: Kintlévőség | received + VAT | next steps.
-            // The next-steps cards stack inside their (narrow) column. Columns are
-            // top-aligned (not stretched) so each keeps its natural height.
-            <HStack className="items-start gap-4" testID="dashboard-grid">
+            // Container >= 1100: Kintlévőség | received | VAT, all the same height.
+            <HStack className="items-stretch gap-4" testID="dashboard-grid">
               <Box className="min-w-0" style={{ flex: 1.4 }} testID="dashboard-col-outstanding">
                 {hero}
               </Box>
-              <VStack className="min-w-0 gap-4" style={{ flex: 1 }} testID="dashboard-col-stats">
-                {receivedCard}
-                {vatCard}
-              </VStack>
-              <Box className="min-w-0" style={{ flex: 1.15 }} testID="dashboard-col-next-steps">
-                {nextActions}
-              </Box>
+              <Box className="min-w-0 flex-1 flex-row">{receivedCard}</Box>
+              <Box className="min-w-0 flex-1 flex-row">{vatCard}</Box>
             </HStack>
           ) : breakpoint === "wide" ? (
             // < 1100 container on a wide window: hero 1.55fr beside the two
@@ -215,15 +235,25 @@ export default function DashboardScreen() {
           )}
         </Box>
 
-        {threeColumns ? null : nextActions}
-
-        <RecentInvoices
-          invoices={summary.recentInvoices}
-          loading={loading}
-          onOpenInvoice={(id) => router.push(routes.invoiceDetail(id))}
-          onOpenAll={() => router.push(routes.invoices)}
-          onDelete={handleDeleteInvoice}
-        />
+        {threeColumns ? (
+          // Recent invoices take the room; next steps and the usage card sit beside them.
+          <HStack className="items-start gap-4" testID="dashboard-lower">
+            <Box className="min-w-0" style={{ flex: 2 }} testID="dashboard-col-recent">
+              {recent}
+            </Box>
+            {/* pt-2.5: the recent-invoices title row is 40 px tall (its link), this one is not: titles line up. */}
+            <VStack className="min-w-0 gap-4 pt-2.5" style={{ flex: 1 }} testID="dashboard-col-side">
+              {nextActions}
+              {usage}
+            </VStack>
+          </HStack>
+        ) : (
+          <>
+            {nextActions}
+            {recent}
+            {usage}
+          </>
+        )}
 
         {isM2mDemoCardVisible() ? <M2mDemoCard /> : null}
       </VStack>

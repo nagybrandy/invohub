@@ -7,6 +7,8 @@ import { db } from "@/db";
 import { schema } from "@/db/schema";
 import { authUserAdditionalFields } from "@/lib/auth-user-fields";
 import { resolveSignupRole } from "@/lib/auth-signup-role";
+import { APIError } from "better-auth/api";
+import { acceptTermsOnSignup, stripTermsFromUpdate } from "@/lib/auth-terms";
 import { getAuthTrustedOrigins } from "@/lib/auth-trusted-origins";
 import {
   blockUserHardDelete,
@@ -56,9 +58,18 @@ export const auth = betterAuth({
         // so a signup payload can never set role:"admin", even though the
         // picker on the signup screen now works again.
         before: async (user) => {
+          // No account without ÁSZF acceptance (lib/auth-terms.ts); the stored
+          // time is the server's, never the client's.
+          const terms = acceptTermsOnSignup(user as typeof user & { termsAcceptedAt?: unknown });
+          if (!terms.ok) {
+            throw new APIError("BAD_REQUEST", { message: "Accept the terms to register.", code: terms.code });
+          }
           const resolved = resolveSignupRole((user as { signupRole?: unknown }).signupRole);
-          return { data: { ...user, role: resolved, signupRole: resolved } };
+          return { data: { ...terms.data, role: resolved, signupRole: resolved } };
         },
+      },
+      update: {
+        before: async (update) => ({ data: stripTermsFromUpdate(update as Record<string, unknown>) }),
       },
       // Backstop for any adapter-level user delete (plugins, callbacks).
       delete: {

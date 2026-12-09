@@ -222,4 +222,24 @@ describe("LandingHeader (phone)", () => {
     expect(JSON.stringify(tree.toJSON())).toContain("landing.goToDashboard");
     tree.unmount();
   });
+
+  it("shows a pricing link on desktop and in the mobile menu when a handler is given", async () => {
+    const onOpenPricing = jest.fn();
+    const desktop = await render({ isDesktop: true, onOpenPricing });
+    await press(desktop, "landing-nav-pricing");
+    expect(onOpenPricing).toHaveBeenCalledTimes(1);
+    desktop.unmount();
+    const mobile = await render({ isDesktop: false, onOpenPricing });
+    await press(mobile, "landing-menu-toggle");
+    await press(mobile, "landing-mobile-pricing");
+    expect(onOpenPricing).toHaveBeenCalledTimes(2);
+    expect(hasTestId(mobile, "landing-mobile-menu")).toBe(false);
+    mobile.unmount();
+  });
+
+  it("omits the pricing link without a handler", async () => {
+    const tree = await render({ isDesktop: true });
+    expect(hasTestId(tree, "landing-nav-pricing")).toBe(false);
+    tree.unmount();
+  });
 });

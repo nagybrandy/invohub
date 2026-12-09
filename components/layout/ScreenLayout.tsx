@@ -21,9 +21,9 @@ type ScreenLayoutProps = {
 };
 
 const WIDTH_CLASS: Record<NonNullable<ScreenLayoutProps["width"]>, string> = {
-  content: "max-w-[1160px]",
-  settings: "max-w-[1120px]",
-  composer: "max-w-[1240px]",
+  content: "max-w-[1320px]",
+  settings: "max-w-[1280px]",
+  composer: "max-w-[1400px]",
   form: "max-w-[720px]",
   full: "max-w-none",
 };
@@ -39,7 +39,9 @@ export function ScreenLayout({
     <VStack
       testID="screen-layout-content"
       space="md"
-      className={`w-full flex-1 mx-auto ${WIDTH_CLASS[width]} pt-4 tab:pt-6`}
+      // Left-aligned next to the sidebar (owner 2026-12-05: the centred column left
+      // too wide a left margin on large screens), with wider caps.
+      className={`w-full flex-1 ${WIDTH_CLASS[width]} pt-4 tab:pt-6`}
     >
       {header ? <Box className="px-4 tab:px-6">{header}</Box> : null}
       <Box className="flex-1 px-4 pb-8 tab:px-6">{children}</Box>

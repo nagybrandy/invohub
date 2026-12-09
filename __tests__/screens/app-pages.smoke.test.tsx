@@ -3,6 +3,8 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
+// Toast/reanimated are covered in components/invoices/PostIssuePartnerNotice.test.tsx.
+jest.mock("@/components/invoices/PostIssuePartnerNotice", () => ({ PostIssuePartnerNotice: () => null }));
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({ id: "inv-test-1" })),
@@ -329,6 +331,7 @@ const SCREENS: Array<{ label: string; loader: () => { default: React.ComponentTy
   { label: "data export", loader: () => require("@/app/(app)/export/index") },
   { label: "settings access", loader: () => require("@/app/(app)/settings/access") },
   { label: "settings billing", loader: () => require("@/app/(app)/settings/billing") },
+  { label: "settings subscription", loader: () => require("@/app/(app)/settings/subscription") },
   { label: "settings templates", loader: () => require("@/app/(app)/settings/templates") },
   { label: "settings reminders", loader: () => require("@/app/(app)/settings/reminders") },
   { label: "settings api keys", loader: () => require("@/app/(app)/settings/api-keys") },
