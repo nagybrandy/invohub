@@ -34,6 +34,9 @@ const mockTx = { insert: jest.fn(), select: jest.fn() };
 jest.mock("@/db/transaction", () => ({
   runInTransaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(mockTx)),
 }));
+jest.mock("@/lib/receipts/numbers", () => ({
+  allocateReceiptNumber: jest.fn().mockResolvedValue("NYG-2026-007"),
+}));
 jest.mock("@/lib/billing/enforce", () => ({
   assertCanIssueDocument: jest.fn().mockResolvedValue(undefined),
 }));
@@ -42,6 +45,7 @@ import { track } from "@/lib/analytics/track";
 import { db } from "@/db";
 import { runInTransaction } from "@/db/transaction";
 import { assertCanIssueDocument } from "@/lib/billing/enforce";
+import { allocateReceiptNumber } from "@/lib/receipts/numbers";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import {
   calculateLineItemTotals,
@@ -259,10 +263,10 @@ describe("createReceipt", () => {
       else process.env.BILLING_ENFORCEMENT_ENABLED = ENV_FLAG;
     });
 
-    it("with enforcement off: still asks (a no-op) and writes through the plain client, no transaction", async () => {
+    it("with enforcement off: still asks (a no-op), inside the numbering transaction", async () => {
       await createReceipt("u1", { totalAmount: 5000 });
-      expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt", expect.anything());
-      expect(runInTransaction).not.toHaveBeenCalled();
+      expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "receipt", expect.objectContaining({ tx: mockTx }));
+      expect(runInTransaction).toHaveBeenCalledTimes(1);
     });
 
     it("records receipt_issued after the write, with no amount", async () => {
@@ -291,6 +295,24 @@ describe("createReceipt", () => {
       await createReceipt("u1", { totalAmount: 5000 }, { documentType: "storno", referencedDocumentId: "rcpt-0" });
       expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "storno", expect.objectContaining({ tx: mockTx, referencedDocumentId: "rcpt-0" }));
     });
+  });
+
+  it("allocates the number inside the same transaction that inserts the receipt", async () => {
+    const values = jest.fn(() => ({ returning: jest.fn().mockResolvedValue([{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-007", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]) }));
+    mockDb.insert.mockReturnValue({ values });
+    await createReceipt("u1", { totalAmount: 5000 });
+    expect(runInTransaction).toHaveBeenCalledTimes(1);
+    expect(allocateReceiptNumber).toHaveBeenCalledWith("u1", expect.any(Date), mockTx);
+    expect(mockTx.insert).toHaveBeenCalled();
+    expect((values.mock.calls[0] as unknown as [Record<string, unknown>])[0].receiptNumber).toBe("NYG-2026-007");
+  });
+
+  it("does not allocate a sequence number when the caller supplies one", async () => {
+    const values = jest.fn(() => ({ returning: jest.fn().mockResolvedValue([{ id: "receipt-id-1", userId: "u1", receiptNumber: "SAJAT-1", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]) }));
+    mockDb.insert.mockReturnValue({ values });
+    await createReceipt("u1", { totalAmount: 5000, receiptNumber: "SAJAT-1" });
+    expect(allocateReceiptNumber).not.toHaveBeenCalled();
+    expect((values.mock.calls[0] as unknown as [Record<string, unknown>])[0].receiptNumber).toBe("SAJAT-1");
   });
 
   it("creates receipt with generated number", async () => {

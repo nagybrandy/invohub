@@ -22,6 +22,7 @@ describe("routes", () => {
     expect(routes.settingsBilling).toBe("/settings/billing");
     expect(routes.settingsAccess).toBe("/settings/access");
     expect(routes.settingsSubscription).toBe("/settings/subscription");
+    expect(routes.settingsSubscriptionPlans("yearly")).toEqual({ pathname: "/settings/subscription", params: { interval: "yearly" } });
     expect(routes.invite).toBe("/invite");
     expect(routes.receipts).toBe("/receipts");
     expect(routes.dataExport).toBe("/export");

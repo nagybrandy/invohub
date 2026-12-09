@@ -18,7 +18,7 @@ import {
   type PaidPlanId,
   type PlanId,
 } from "@/lib/billing/plans";
-import { isBillingConfigured } from "@/lib/billing/stripe-client";
+import { isWebhookConfigured } from "@/lib/billing/stripe-client";
 
 type Env = Record<string, string | undefined>;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +70,9 @@ export function deriveBillingView(account: BillingAccount, options: DeriveOption
     state = "free";
   }
 
-  const configured = isBillingConfigured(env);
+  // Without the webhook secret a payment would never activate the plan, so a
+  // half-configured Stripe (key but no webhook secret) counts as not configured.
+  const configured = isWebhookConfigured(env);
   const purchasable = {} as BillingStatus["purchasable"];
   for (const p of ["alap", "pro", "uzlet"] as const) {
     purchasable[p] = {} as Record<BillingInterval, boolean>;

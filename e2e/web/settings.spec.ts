@@ -57,11 +57,11 @@ authTest.describe("Settings hub — desktop (authenticated, 1440x900)", () => {
     await authExpect(nav.getByTestId("settings-nav-company")).toHaveAttribute("aria-current", "page");
   });
 
-  authTest("Nyelv és megjelenés offers both languages and three themes", async ({ page }) => {
+  authTest("Nyelv és megjelenés offers the app languages and three themes", async ({ page }) => {
     await gotoApp(page, "/settings/appearance");
     const pane = page.getByTestId("settings-appearance");
     await authExpect(pane.getByText("Nyelv", { exact: true })).toBeVisible();
-    await authExpect(page.getByTestId("appearance-language").locator("option")).toHaveText(["Magyar", "English"]);
+    await authExpect(page.getByTestId("appearance-language").locator("option")).toHaveText(["Magyar", "English", "العربية", "فارسی", "Español", "Русский"]);
     for (const value of ["light", "dark", "system"]) {
       await authExpect(page.getByTestId(`theme-cards-${value}`)).toBeVisible();
     }
