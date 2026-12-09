@@ -73,6 +73,20 @@ test.describe("Authentication flow", () => {
       ).toBeVisible();
     });
 
+    test("asks for ÁSZF acceptance with links to the terms and privacy notice", async ({ page }) => {
+      const box = page.getByRole("checkbox");
+      await expect(box).toBeVisible();
+      await expect(box).not.toBeChecked();
+      await expect(page.getByText("ÁSZF", { exact: true })).toBeVisible();
+      await expect(page.getByText("Adatkezelési tájékoztató", { exact: true })).toBeVisible();
+      await page.getByPlaceholder("te@pelda.hu").fill("anna@example.hu");
+      await page.locator('input[type="password"]').fill("secret-pass-123");
+      await page.getByRole("button", { name: "Regisztráció", exact: true }).last().click();
+      await expect(page.getByText("A regisztrációhoz fogadd el az ÁSZF-et.")).toBeVisible();
+      await box.click();
+      await expect(box).toBeChecked();
+    });
+
     test("shows link back to sign-in", async ({ page }) => {
       await expect(
         page.getByText("Már van fiókod? Jelentkezz be")
