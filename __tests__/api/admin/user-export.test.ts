@@ -1,4 +1,8 @@
 // __tests__/api/admin/user-export.test.ts
+jest.mock("@/lib/admin/step-up", () => {
+  const { requireAdminAccess } = jest.requireActual("@/lib/api/permissions");
+  return { requireAdminWithStepUp: jest.fn(async (s: never) => requireAdminAccess(s)) };
+});
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () => Response.json({ error: "Unauthorized" }, { status: 401 }),
