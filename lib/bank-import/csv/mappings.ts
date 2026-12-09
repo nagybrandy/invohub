@@ -45,6 +45,12 @@ export type CsvMapping = {
   defaultCurrency?: string;
   /** Keep only rows whose column equals the value (case-insensitive). */
   rowFilter?: { column: string; equals: string };
+  /**
+   * For exports that have no header row: 0-based column indexes per field.
+   * Used only when the first row does not contain the booking date and amount
+   * headers; then every row is treated as data.
+   */
+  positional?: { [K in keyof CsvColumns]?: number[] };
 };
 
 export function normalizeHeader(h: string): string {
@@ -68,7 +74,7 @@ const HU_GENERIC: CsvColumns = {
   endToEndId: ["EndToEndId", "Végpontok közötti azonosító"],
 };
 
-function huBank(bank: BankId, label: string): CsvMapping {
+function huBank(bank: BankId, label: string, extra: Partial<CsvMapping> = {}): CsvMapping {
   return {
     bank,
     label,
@@ -77,12 +83,43 @@ function huBank(bank: BankId, label: string): CsvMapping {
     columns: HU_GENERIC,
     decimalSeparator: ",",
     defaultCurrency: "HUF",
+    ...extra,
   };
 }
 
+/** Prepends bank-specific aliases to the generic ones. */
+function withAliases(extra: Partial<CsvColumns>): CsvColumns {
+  const out: CsvColumns = { ...HU_GENERIC };
+  for (const [k, v] of Object.entries(extra) as [keyof CsvColumns, string[]][]) {
+    out[k] = [...v, ...(HU_GENERIC[k] ?? [])];
+  }
+  return out;
+}
+
 export const BANK_MAPPINGS: Record<BankId, CsvMapping> = {
-  otp: huBank("otp", "OTP Bank"),
-  kh: huBank("kh", "K&H Bank"),
+  // OTP "hagyományos CSV": no header row, `;`, YYYYMMDD dates. Column roles
+  // from the Firefly III community import config (docs/bank-csv-samples.md).
+  // A file that does have headers still goes through the generic aliases.
+  otp: huBank("otp", "OTP Bank", {
+    positional: {
+      amount: [2],
+      currency: [3],
+      bookingDate: [4],
+      valueDate: [5],
+      counterpartyAccount: [7],
+      counterpartyName: [8],
+      remittance: [9],
+    },
+  }),
+  // K&H e-bank CSV: tab-separated, YYYY.MM.DD. Header names from the
+  // open-source K&H processor "whatsthedamage" (docs/bank-csv-samples.md).
+  // "Könyvelési számla" is the user's own account, so it is not mapped.
+  kh: huBank("kh", "K&H Bank", {
+    columns: withAliases({
+      counterpartyName: ["Partner elnevezése"],
+      currency: ["Összeg devizaneme"],
+    }),
+  }),
   mbh: huBank("mbh", "MBH Bank"),
   erste: huBank("erste", "Erste Bank"),
   raiffeisen: huBank("raiffeisen", "Raiffeisen Bank"),

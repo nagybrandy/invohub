@@ -89,7 +89,8 @@ authTest.describe("Főoldal (authenticated, read-only)", () => {
     await gotoApp(page, "/dashboard");
     const open = page.getByTestId("next-step-overdue-open");
     await authExpect(
-      open.or(page.getByTestId("next-actions-all-clear")).or(page.getByTestId("next-step-drafts"))
+      // Overdue and drafts can both be shown at once: any one of them is enough.
+      open.or(page.getByTestId("next-actions-all-clear")).or(page.getByTestId("next-step-drafts")).first()
     ).toBeVisible();
     authTest.skip((await open.count()) === 0, "The test account has no overdue invoices right now.");
 
