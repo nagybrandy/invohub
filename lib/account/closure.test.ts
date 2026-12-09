@@ -53,6 +53,12 @@ function build() {
 }
 
 describe("buildClosureStatements", () => {
+  it("unlinks the person's analytics events (user_id -> null) instead of keeping them identifiable", () => {
+    const stmt = build().find(({ sql }) => /^update "app_event"/i.test(sql));
+    expect(stmt?.sql).toMatch(/set "user_id" = \$\d+/i);
+    expect(stmt?.params).toEqual(expect.arrayContaining([null, "u1"]));
+  });
+
   it("never deletes the user row", () => {
     for (const { sql } of build()) {
       expect(sql).not.toMatch(/^delete from "user"/i);
