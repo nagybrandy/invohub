@@ -1,5 +1,5 @@
 === InvoHub for WooCommerce ===
-Contributors: invohub
+Contributors: brandy1207
 Tags: invoice, woocommerce, hungary, nav, szamla
 Requires at least: 6.5
 Tested up to: 7.2
