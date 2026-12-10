@@ -79,7 +79,7 @@ authTest.describe("Receipt form (authenticated, read-only)", () => {
     await authExpect(page.getByText("Ügyfél neve")).toHaveCount(0);
   });
 
-  authTest("payment methods and currencies are offered; no language picker (nyugta is Hungarian-only)", async ({ page }) => {
+  authTest("payment methods are offered; no language picker (nyugta is Hungarian-only); receipts are HUF only", async ({ page }) => {
     await gotoApp(page, "/receipts/new");
     await authExpect(page.getByTestId("receipt-payment-method").locator("option")).toHaveText([
       "Készpénz",
@@ -89,9 +89,9 @@ authTest.describe("Receipt form (authenticated, read-only)", () => {
     ]);
     // A nyugta is always Hungarian (Áfa tv. 178. § (4)), so the form has no language picker.
     await authExpect(page.getByTestId("receipt-language")).toHaveCount(0);
-    for (const code of ["HUF", "EUR", "USD", "GBP"]) {
-      await authExpect(page.getByTestId(`receipt-currency-${code}`)).toBeVisible();
-    }
+    // NAV nyugtaadat-szolgáltatás: no exchange rate is recorded on a receipt,
+    // so only HUF can be issued — no currency picker.
+    await authExpect(page.getByTestId("receipt-currency-EUR")).toHaveCount(0);
   });
 
   authTest("Részletes mode has a line item grid and totals; Egyszerű mode swaps it for one amount", async ({

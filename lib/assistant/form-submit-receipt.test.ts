@@ -54,9 +54,9 @@ const lineValues: ReceiptFormValues = {
   currency: "HUF",
   clientName: " Nagy Péter ",
 };
-const totalValues: ReceiptFormValues = { mode: "total", lineItems: [{ description: "ignored", quantity: 1, unit: "db", unitPrice: 1, vatRate: 27 }], totalAmount: 6350, paymentMethod: "cash", currency: "EUR" };
+const totalValues: ReceiptFormValues = { mode: "total", lineItems: [{ description: "ignored", quantity: 1, unit: "db", unitPrice: 1, vatRate: 27 }], totalAmount: 6350, paymentMethod: "cash", currency: "HUF" };
 const receiptCard = (): FormCardData => ({ type: "form", kind: "receipt", formId: "rf-1", values: { mode: "total", lineItems: [], totalAmount: null, paymentMethod: "cash", currency: "HUF" }, missing: ["totalAmount"], options: { currencies: ["HUF", "EUR"] } });
-const confirm: ConfirmCardData = { type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2099-12-08T10:00:00.000Z", summary: { gross: 6350, currency: "EUR", willSubmitToNav: false } };
+const confirm: ConfirmCardData = { type: "confirm", pendingId: "p1", action: "receipt", expiresAt: "2099-12-08T10:00:00.000Z", summary: { gross: 6350, currency: "HUF", willSubmitToNav: false } };
 
 const conv = (messages: any[]) => ({ id: "conv-1", title: null, pending: {}, messages: messages.map((m) => ({ createdAt: new Date(), content: "", ...m })) });
 const withForm = () => conv([{ role: "assistant", ui: { cards: [receiptCard()] } }]);
@@ -77,7 +77,7 @@ describe("submitAssistantForm: receipt", () => {
     expect(out).toMatchObject({ ok: true, duplicate: false, notice: "formReceiptReady", cards: [confirm] });
     expect(mockCreateReceipt).not.toHaveBeenCalled();
     const [input, ctx] = mockExecute.mock.calls[0];
-    expect(input).toEqual({ currency: "EUR", paymentMethod: "cash", totalAmount: 6350 });
+    expect(input).toEqual({ currency: "HUF", paymentMethod: "cash", totalAmount: 6350 });
     expect(ctx).toMatchObject({ userId: "acc-1", conversationId: "conv-1", role: "entrepreneur" });
   });
 
