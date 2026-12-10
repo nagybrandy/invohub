@@ -220,8 +220,13 @@ describe("settings subpages", () => {
 
 describe("webshop navigation", () => {
   it("adds the review list as a sub-entry of Számlák", () => {
-    expect(INVOICES_SUBNAV.map((i) => i.href)).toEqual([routes.invoicesWebshopReview]);
+    expect(INVOICES_SUBNAV.map((i) => i.href)).toEqual([routes.invoicesWebshopReview, routes.invoicesIncoming]);
     expect(INVOICES_SUBNAV[0].labelKey).toBe("webshop.review.navLabel");
+  });
+
+  it("adds incoming (supplier) invoices as a sub-entry of Számlák, keeping Számlák lit", () => {
+    expect(INVOICES_SUBNAV[1].labelKey).toBe("invoices.incoming.navLabel");
+    expect(isNavActive("/invoices/incoming", routes.invoices as string)).toBe(true);
   });
 
   it("the review list keeps Számlák lit in the sidebar", () => {
