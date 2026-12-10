@@ -1,5 +1,5 @@
 {
-  "id": "8064affb-b66f-47c2-8a4e-713121ddbaa3",
+  "id": "89da5269-d849-4f56-ad37-a301608096b2",
   "prevId": "3649a084-3f2b-4beb-ae88-9dac16178b4c",
   "version": "7",
   "dialect": "postgresql",
@@ -4509,6 +4509,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "charges_enabled": {
           "name": "charges_enabled",
           "type": "boolean",
@@ -6469,22 +6475,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webshop_connection_shopify_shop_uq": {
-          "name": "webshop_connection_shopify_shop_uq",
-          "columns": [
-            {
-              "expression": "shop_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"webshop_connection\".\"platform\" = 'shopify' AND \"webshop_connection\".\"status\" <> 'disabled'",
           "concurrently": false,
           "method": "btree",
           "with": {}

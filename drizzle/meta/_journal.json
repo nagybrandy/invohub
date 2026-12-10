@@ -243,8 +243,15 @@
     {
       "idx": 34,
       "version": "7",
-      "when": 1796916036572,
-      "tag": "0034_shopify-shop-unique",
+      "when": 1796915038275,
+      "tag": "0034_online-payment-barion",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796916468123,
+      "tag": "0035_shopify-shop-unique",
       "breakpoints": true
     }
   ]
