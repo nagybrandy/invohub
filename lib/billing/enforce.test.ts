@@ -1,7 +1,7 @@
 jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/billing/store", () => ({ getBillingAccount: jest.fn(), referencedDocumentIssued: jest.fn() }));
 
-import { assertCanIssueDocument, PlanLimitReachedError } from "@/lib/billing/enforce";
+import { assertCanIssueDocument, assertCanUseFeature, PlanFeatureNotIncludedError, PlanLimitReachedError } from "@/lib/billing/enforce";
 import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
 
 const getAcct = getBillingAccount as jest.Mock;
@@ -74,6 +74,48 @@ describe("assertCanIssueDocument", () => {
     it("fails open when the account row is missing", async () => {
       getAcct.mockResolvedValue(null);
       await expect(assertCanIssueDocument("u1", "invoice")).resolves.toBeUndefined();
+    });
+  });
+});
+
+describe("assertCanUseFeature", () => {
+  const paidAcct = (plan: string) => ({ createdAt: new Date("2026-12-05"), subscription: { plan, status: "active" }, documentsThisMonth: 0 });
+
+  it("does nothing, and never touches the database, while enforcement is off", async () => {
+    await expect(assertCanUseFeature("u1", "api")).resolves.toBeUndefined();
+    await expect(assertCanUseFeature("u1", "bankMatching")).resolves.toBeUndefined();
+    expect(getAcct).not.toHaveBeenCalled();
+  });
+
+  describe("enforcement on", () => {
+    beforeEach(() => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      process.env.BILLING_GRANDFATHER_UNTIL = "2026-12-01";
+    });
+
+    it("throws PlanFeatureNotIncludedError (402, planFeatureNotIncluded) when the plan lacks the feature", async () => {
+      getAcct.mockResolvedValue(freeAcct(0));
+      const err = await assertCanUseFeature("u1", "api").catch((e) => e);
+      expect(err).toBeInstanceOf(PlanFeatureNotIncludedError);
+      expect(err).toMatchObject({ code: "planFeatureNotIncluded", status: 402, feature: "api" });
+      getAcct.mockResolvedValue(paidAcct("alap"));
+      await expect(assertCanUseFeature("u1", "bankMatching")).rejects.toMatchObject({ feature: "bankMatching" });
+    });
+
+    it("allows a plan that includes the feature", async () => {
+      getAcct.mockResolvedValue(paidAcct("pro"));
+      await expect(assertCanUseFeature("u1", "api")).resolves.toBeUndefined();
+      await expect(assertCanUseFeature("u1", "bankMatching")).resolves.toBeUndefined();
+    });
+
+    it("allows grandfathered (beta) accounts", async () => {
+      getAcct.mockResolvedValue({ ...freeAcct(0), createdAt: new Date("2026-11-01") });
+      await expect(assertCanUseFeature("u1", "api")).resolves.toBeUndefined();
+    });
+
+    it("fails open when the account row is missing", async () => {
+      getAcct.mockResolvedValue(null);
+      await expect(assertCanUseFeature("u1", "api")).resolves.toBeUndefined();
     });
   });
 });

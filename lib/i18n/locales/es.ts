@@ -2126,6 +2126,10 @@ export default {
       reviewCta: "Conciliar {{count}} pagos",
     },
     error: {
+      planFeature: {
+        title: "Tu plan no incluye la conciliación bancaria",
+        body: "Para subir extractos necesitas un plan con conciliación bancaria. Mejora tu plan en la página Suscripción. Puedes seguir revisando los movimientos subidos antes. No se ha guardado nada.",
+      },
       unknownFormat: {
         title: "No reconocemos este archivo",
         body: "{{file}} no es camt.053 (XML) ni un CSV que conozcamos. Elige la exportación XML o CSV en tu banco. No se guardó nada.",
@@ -3333,6 +3337,10 @@ export default {
     },
   },
   subscription: {
+    featureNotIncluded: {
+      api: "Tu plan actual no incluye acceso a la API. Mejora tu plan en la página Suscripción.",
+      bankMatching: "Tu plan actual no incluye la conciliación de extractos bancarios. Mejora tu plan en la página Suscripción.",
+    },
     plans: {
       free: "Gratuito",
       alap: "Básico",

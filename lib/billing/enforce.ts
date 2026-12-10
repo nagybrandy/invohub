@@ -2,8 +2,8 @@
 // Server-side plan-limit check used at the issue/finalize choke points
 // (upsertInvoice, createReceipt). With BILLING_ENFORCEMENT_ENABLED off it is a
 // no-op that never touches the database, so behaviour is exactly as before.
-import { billingEnforcementEnabled, canIssueDocument } from "@/lib/billing/entitlements";
-import { PlanLimitReachedError } from "@/lib/billing/errors";
+import { billingEnforcementEnabled, canIssueDocument, canUse } from "@/lib/billing/entitlements";
+import { PlanFeatureNotIncludedError, PlanLimitReachedError, type PlanFeature } from "@/lib/billing/errors";
 import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
 
 type Tx = Parameters<typeof getBillingAccount>[2];
@@ -32,4 +32,16 @@ export async function assertCanIssueDocument(userId: string, documentType: strin
   if (!decision.allowed) throw new PlanLimitReachedError(decision.limit);
 }
 
-export { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
+/**
+ * Refuses (PlanFeatureNotIncludedError, 402) when the account's plan does not
+ * include the feature. No-op without a database call while enforcement is
+ * off; fails open when the account row is missing, like the document check.
+ */
+export async function assertCanUseFeature(userId: string, feature: PlanFeature): Promise<void> {
+  if (!billingEnforcementEnabled()) return;
+  const account = await getBillingAccount(userId);
+  if (!account) return;
+  if (!canUse(account, feature)) throw new PlanFeatureNotIncludedError(feature);
+}
+
+export { PlanFeatureNotIncludedError, PlanLimitReachedError, planFeatureResponse, planLimitResponse } from "@/lib/billing/errors";
