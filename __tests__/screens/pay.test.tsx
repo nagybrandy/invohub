@@ -33,6 +33,7 @@ const view = {
   amountDue: 12700,
   language: "hu",
   state: "payable",
+  providers: ["stripe"],
 };
 const fetchMock = jest.fn();
 (global as unknown as { fetch: typeof fetchMock }).fetch = fetchMock;
@@ -63,8 +64,29 @@ describe("PublicPayScreen", () => {
       find("pay-button").props.onPress();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(fetchMock).toHaveBeenLastCalledWith("/api/pay", expect.objectContaining({ method: "POST", body: JSON.stringify({ token: TOKEN }) }));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/pay", expect.objectContaining({ method: "POST", body: JSON.stringify({ token: TOKEN, provider: "stripe" }) }));
     expect(redirect).toHaveBeenCalledWith("https://checkout.stripe.test/x");
+  });
+
+  it("offers Barion next to Stripe and starts the chosen provider", async () => {
+    fetchMock
+      .mockImplementationOnce(() => respond(200, { invoice: { ...view, providers: ["stripe", "barion"] } }))
+      .mockImplementationOnce(() => respond(200, { url: "https://secure.test.barion.com/Pay?id=p" }));
+    const { find, redirect } = await render();
+    await act(async () => {
+      find("pay-button-barion").props.onPress();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/pay", expect.objectContaining({ body: JSON.stringify({ token: TOKEN, provider: "barion" }) }));
+    expect(redirect).toHaveBeenCalledWith("https://secure.test.barion.com/Pay?id=p");
+  });
+
+  it("passes the Barion return flag to the API so it re-checks the payment", async () => {
+    mockParams = { token: TOKEN, result: "barion" };
+    fetchMock.mockImplementationOnce(() => respond(200, { invoice: { ...view, state: "paid", amountDue: 0 } }));
+    const { has } = await render();
+    expect(fetchMock).toHaveBeenCalledWith(`/api/pay?token=${TOKEN}&result=barion`);
+    expect(has("pay-success")).toBe(true);
   });
 
   it("shows an error when checkout cannot start", async () => {
