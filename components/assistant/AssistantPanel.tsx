@@ -250,7 +250,7 @@ export function AssistantPanel({ assistant, onNavigate, logoUris, composer }: As
   }
 
   const empty = messages.length === 0 && !sending;
-  const warnTone = error === "rate_limited" || error === "token_budget" || error === "conversation_gone";
+  const warnTone = error === "rate_limited" || error === "token_budget" || error === "planQuotaReached" || error === "conversation_gone";
   const canRetry = error === "generic";
 
   return (

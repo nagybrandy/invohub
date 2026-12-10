@@ -22,7 +22,7 @@ jest.mock("@/db", () => {
 });
 
 import { track } from "@/lib/analytics/track";
-import { appendMessages, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
+import { appendMessages, countAiMessagesThisMonth, createConversation, loadHistory, logAction, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
 
 beforeEach(() => {
   mockRows.length = 0;
@@ -102,6 +102,20 @@ describe("assistant store", () => {
   it("recordUsage writes one ledger row per turn for the account", async () => {
     await recordUsage("acc-1", { promptTokens: 7, completionTokens: 3 });
     expect(mockInsertValues.mock.calls[0][0]).toMatchObject({ userId: "acc-1", tokens: 10 });
+  });
+
+  it("recordUsage books a typed turn as a message and an auto-continue as an event", async () => {
+    await recordUsage("acc-1", { promptTokens: 1, completionTokens: 1 });
+    await recordUsage("acc-1", { promptTokens: 1, completionTokens: 1 }, "event");
+    expect(mockInsertValues.mock.calls[0][0]).toMatchObject({ kind: "message" });
+    expect(mockInsertValues.mock.calls[1][0]).toMatchObject({ kind: "event" });
+  });
+
+  it("countAiMessagesThisMonth counts message turns on the usage ledger (deleting a chat cannot reset it)", async () => {
+    mockFromTables.length = 0;
+    mockRows.push([{ n: "7" }]);
+    expect(await countAiMessagesThisMonth("acc-1")).toBe(7);
+    expect(mockFromTables).toEqual(["assistant_usage"]);
   });
 
   it("recordUsage skips an empty turn", async () => {

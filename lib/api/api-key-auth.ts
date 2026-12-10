@@ -2,7 +2,9 @@
 // Authenticates external API requests via public + secret key pair.
 import { authenticateApiKey, type ApiKeyRecord } from "@/lib/api-keys/service";
 import { parseApiKeyCredentials } from "@/lib/api-keys/credentials";
-import { keyAllows, type ApiKeyScope } from "@/lib/api-keys/scopes";
+import { isWebshopKeyScopes, keyAllows, type ApiKeyScope } from "@/lib/api-keys/scopes";
+import { assertCanUseFeature } from "@/lib/billing/enforce";
+import { PlanFeatureNotIncludedError, planFeatureResponse } from "@/lib/billing/errors";
 import { recordWebshopAuthFailure } from "@/lib/webshop/auth-failure";
 import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 
@@ -87,6 +89,17 @@ export async function requireApiKeyForV1(
         { status: 403 }
       ),
     };
+  }
+
+  // Plan entitlement: a full-access key needs a plan with API access.
+  // Webshop-only keys are governed by the webshop limit instead.
+  if (!isWebshopKeyScopes(auth.apiKey.scopes ?? null)) {
+    try {
+      await assertCanUseFeature(auth.userId, "api");
+    } catch (error) {
+      if (error instanceof PlanFeatureNotIncludedError) return { ok: false, response: planFeatureResponse(error) };
+      throw error;
+    }
   }
 
   const result = await checkRateLimitShared(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);

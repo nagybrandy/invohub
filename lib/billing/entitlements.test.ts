@@ -1,6 +1,7 @@
 import {
   billingEnforcementEnabled,
   canIssueDocument,
+  canAddQuota,
   canUse,
   getPlan,
   type BillingAccount,
@@ -78,6 +79,27 @@ describe("canIssueDocument", () => {
   it("treats everyone as unlimited while BILLING_GRANDFATHER_UNTIL is unset", () => {
     const env = { BILLING_ENFORCEMENT_ENABLED: "true" };
     expect(canIssueDocument(free(9999), "invoice", { env, now: NOW }).allowed).toBe(true);
+  });
+});
+
+describe("canAddQuota", () => {
+  it("is always true when enforcement is off", () => {
+    expect(canAddQuota(acct(), "users", 99, { env: {}, now: NOW })).toBe(true);
+  });
+  it("allows below the plan's count and refuses at it", () => {
+    expect(canAddQuota(acct(), "users", 0, opts)).toBe(true);
+    expect(canAddQuota(acct(), "users", 1, opts)).toBe(false);
+    expect(canAddQuota(acct({ subscription: paid({ plan: "alap" }) }), "webshopShops", 0, opts)).toBe(false);
+    expect(canAddQuota(acct({ subscription: paid() }), "webshopShops", 0, opts)).toBe(true);
+    expect(canAddQuota(acct({ subscription: paid() }), "billingAccounts", 3, opts)).toBe(false);
+  });
+  it("reads the monthly AI-message limit for aiMessages", () => {
+    expect(canAddQuota(acct(), "aiMessages", 19, opts)).toBe(true);
+    expect(canAddQuota(acct(), "aiMessages", 20, opts)).toBe(false);
+    expect(canAddQuota(acct({ subscription: paid() }), "aiMessages", 499, opts)).toBe(true);
+  });
+  it("treats a null limit as unlimited", () => {
+    expect(canAddQuota(acct({ subscription: paid({ plan: "uzlet" }) }), "users", 500, opts)).toBe(true);
   });
 });
 

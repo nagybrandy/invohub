@@ -70,4 +70,4 @@ Barion. The money must go to the issuing user, not to InvoHub.
    `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `checkout.session.expired`.
 3. Put its signing secret in Vercel as `STRIPE_CONNECT_WEBHOOK_SECRET`.
-4. Deploy + apply migration `0032_online-payments` (additive).
+4. Deploy + apply migration `0033_online-payments` (additive).

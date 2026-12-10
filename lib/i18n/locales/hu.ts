@@ -664,6 +664,7 @@ export default {
       open: "Megnyitás a szerkesztőben",
     },
     errors: {
+      planQuotaReached: "Elfogyott a csomagod havi AI-üzenetkerete. Válts nagyobb csomagra az Előfizetés oldalon, vagy várj a következő hónapig.",
       generic: "Most nem tudok válaszolni. Próbáld újra egy kicsit később.",
       rate_limited: "Túl sok kérés. Várj egy kicsit.",
       token_budget: "Mára elfogytak az asszisztens napi keretei.",
@@ -2070,6 +2071,10 @@ export default {
       reviewCta: "{{count}} befizetés párosítása",
     },
     error: {
+      planFeature: {
+        title: "A csomagod nem tartalmazza a bankkivonat-párosítást",
+        body: "Kivonatot feltölteni Pro vagy nagyobb csomaggal lehet. Válts csomagot az Előfizetés oldalon. A korábban feltöltött tételeket továbbra is átnézheted. Semmit nem mentettünk el.",
+      },
       unknownFormat: {
         title: "Ezt a fájlt nem ismerjük fel",
         body: "A(z) {{file}} nem camt.053 (XML) és nem általunk ismert CSV. A netbankban válaszd az XML vagy a CSV exportot. Semmit nem mentettünk el.",
@@ -3325,6 +3330,15 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "A csomagod legfeljebb {{limit}} felhasználót enged (a függő meghívókkal együtt). Válts nagyobb csomagra az Előfizetés oldalon.",
+      billingAccounts: "A csomagod legfeljebb {{limit}} számlázófiókot enged. Válts nagyobb csomagra az Előfizetés oldalon.",
+      webshopShops: "A csomagod legfeljebb {{limit}} webshop összekötését engedi. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
+    featureNotIncluded: {
+      api: "A jelenlegi csomagod nem tartalmazza az API-hozzáférést. Válts nagyobb csomagra az Előfizetés oldalon.",
+      bankMatching: "A jelenlegi csomagod nem tartalmazza a bankkivonat-párosítást. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
     plans: { free: "Ingyenes", alap: "Alap", pro: "Pro", uzlet: "Üzlet", beta: "Béta-hozzáférés" },
     current: { title: "Jelenlegi csomag" },
     chip: {
@@ -3377,6 +3391,7 @@ export default {
       plans: "Csomagok",
     },
     usage: {
+      aiMessages: "AI-üzenetek",
       title: "Felhasználás ebben a hónapban",
       documents: "Bizonylatok",
       documentsHint: "Számla, díjbekérő, előlegszámla és nyugta együtt.",

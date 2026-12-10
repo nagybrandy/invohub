@@ -1,4 +1,5 @@
 // lib/api/api-key-auth.test.ts
+jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/api-keys/service", () => ({
   authenticateApiKey: jest.fn(),
 }));

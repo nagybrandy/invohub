@@ -1,4 +1,5 @@
 // __tests__/api/webshop/connections-api.test.ts
+jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   sessionRole: (s: { scope?: { role?: string } } | null) => s?.scope?.role ?? "owner",

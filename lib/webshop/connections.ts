@@ -3,7 +3,7 @@
 // (key shown once), rotate key, disconnect. The secret is generated and
 // hashed by lib/api-keys/service.ts; it is returned from create/rotate only
 // and is never stored in plain text, logged, or part of the list view.
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { runInTransaction } from "@/db/transaction";
 import { apiKey, webshopConnection, webshopOrderLink } from "@/db/schema";
@@ -184,4 +184,13 @@ export async function disableConnection(userId: string, id: string): Promise<boo
     .set({ status: "disabled", apiKeyId: null, updatedAt: new Date() })
     .where(and(eq(webshopConnection.id, id), eq(webshopConnection.userId, userId)));
   return true;
+}
+
+/** The account's live (not disconnected) webshop connections, for the plan's webshop limit. */
+export async function countConnections(userId: string): Promise<number> {
+  const [row] = (await db
+    .select({ n: count() })
+    .from(webshopConnection)
+    .where(and(eq(webshopConnection.userId, userId), ne(webshopConnection.status, "disabled")))) as { n: number }[];
+  return Number(row?.n ?? 0);
 }

@@ -1,6 +1,6 @@
 {
-  "id": "65c86c89-157b-4f87-92e6-4b2d66be3e0f",
-  "prevId": "f154eac2-e793-4971-90ca-63e348e5986a",
+  "id": "3649a084-3f2b-4beb-ae88-9dac16178b4c",
+  "prevId": "8a0152ed-7540-40b9-a6ec-5e8e157148d7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1211,6 +1211,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -4502,12 +4508,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "secret": {
-          "name": "secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "charges_enabled": {
           "name": "charges_enabled",

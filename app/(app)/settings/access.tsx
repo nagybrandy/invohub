@@ -2,6 +2,7 @@
 // Számlázófiókok és hozzáférés: switch between billing accounts, create a new
 // one, and — for the account you are in — invite an accountant or colleague,
 // change roles, withdraw access. The logout row closes the page.
+import { planQuotaError } from "@/lib/billing/feature-error";
 import * as React from "react";
 import { Platform } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -69,6 +70,11 @@ export default function AccessSettingsScreen() {
   }, [loading, loadAccess, active?.id]);
 
   const fail = (e: unknown) => {
+    const quota = planQuotaError(e);
+    if (quota) {
+      setMessage({ kind: "error", text: t(quota.key, { limit: quota.limit }) });
+      return;
+    }
     const code = e instanceof ApiError ? e.code : undefined;
     setMessage({ kind: "error", text: code ? t(`accounts.errors.${code}`, { defaultValue: t("accounts.failed") }) : t("accounts.failed") });
   };
