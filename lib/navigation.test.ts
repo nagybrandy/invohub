@@ -41,6 +41,10 @@ describe("routes", () => {
     expect(routes.recurringMissed("t1")).toEqual({ pathname: "/invoices/recurring", params: { missed: "t1" } });
   });
 
+  it("puts incoming (supplier) invoices under Számlák", () => {
+    expect(routes.invoicesIncoming).toBe("/invoices/incoming");
+  });
+
   it("has the video help centre", () => {
     expect(routes.help).toBe("/help");
   });

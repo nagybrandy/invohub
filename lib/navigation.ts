@@ -42,6 +42,8 @@ export const routes = {
     (options?.focus
       ? `/invoices/${id}/edit?focus=${encodeURIComponent(options.focus)}`
       : `/invoices/${id}/edit`) as Href,
+  /** Bejövő számlák: supplier invoices synced from NAV (under Számlák). */
+  invoicesIncoming: "/invoices/incoming" as Href,
   /** Súgó / Videótár: searchable how-to videos (placeholders until recorded). */
   help: "/help" as Href,
   /** Banki kivonat: statement import + transactions list (under Számlák). */

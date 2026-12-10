@@ -3,6 +3,7 @@
 // Everything is derived server-side (GET /api/billing/status); this screen
 // never re-implements entitlement rules and never calls Stripe endpoints that
 // could answer 503 (no keys -> "Hamarosan" chips instead of buttons).
+import { FEATURE_STATUS, type FeatureStatus } from "@/lib/features/status";
 import * as React from "react";
 import { Platform } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -84,6 +85,7 @@ export default function SubscriptionSettingsScreen() {
   };
 
   const docs = status?.usage.documents;
+  const aiMessages = status?.usage.aiMessages;
   const pct = docs && docs.limit ? docs.used / docs.limit : 0;
   const caption = (() => {
     if (!status || !docs) return undefined;
@@ -130,6 +132,16 @@ export default function SubscriptionSettingsScreen() {
                 limit={docs.limit}
                 enforced={status.enforcement}
                 caption={`${t("subscription.usage.documentsHint")} ${t("subscription.usage.stornoHint")}`}
+              />
+            ) : null}
+            {/* AI messages only once the assistant is a shipped feature (lib/features/status.ts). */}
+            {aiMessages && (FEATURE_STATUS.aiAssistant as FeatureStatus) === "live" ? (
+              <UsageMeter
+                testID="usage-ai-messages"
+                label={t("subscription.usage.aiMessages")}
+                used={aiMessages.used}
+                limit={aiMessages.limit}
+                enforced={status.enforcement}
               />
             ) : null}
             {caption ? <Text testID="usage-nudge" className={type.body}>{caption}</Text> : null}

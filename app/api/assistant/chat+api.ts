@@ -22,7 +22,9 @@ import {
 import { getLiveAttachment } from "@/lib/assistant/attachments";
 import { MAX_AUTO_CONTINUES, countTrailingEvents, resolveConfirmEvent } from "@/lib/assistant/confirm-event";
 import { runAssistant, type RunAttachment } from "@/lib/assistant/run";
-import { appendMessages, createConversation, loadHistory, logAction, recentUserMessages, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
+import { appendMessages, countAiMessagesThisMonth, createConversation, loadHistory, logAction, recentUserMessages, recordUsage, tokensUsedToday } from "@/lib/assistant/store";
+import { assertQuotaAvailable } from "@/lib/billing/enforce";
+import { PlanQuotaReachedError, planQuotaResponse } from "@/lib/billing/errors";
 import { deriveConversationTitle } from "@/lib/assistant/title";
 
 const MAX_MESSAGE_CHARS = 4000;
@@ -43,10 +45,12 @@ async function finishTurn(
   conversationId: string,
   result: Awaited<ReturnType<typeof runAssistant>>,
   title: string | undefined,
+  kind: "message" | "event" = "message",
 ): Promise<Response> {
   try {
     // The budget ledger is separate from the messages: deleting a chat must not reset it.
-    await recordUsage(userId, result.usage);
+    if (kind === "event") await recordUsage(userId, result.usage, "event");
+    else await recordUsage(userId, result.usage);
   } catch (error) {
     console.error("[POST /api/assistant/chat] usage ledger failed", error);
   }
@@ -127,7 +131,7 @@ async function continueAfterConfirm(
       conversationId,
       tokenBudget: assistantDailyTokenBudget() - usedToday,
     }, { logAction });
-    return await finishTurn(userId, conversationId, result, undefined);
+    return await finishTurn(userId, conversationId, result, undefined, "event");
   } catch (error) {
     console.error("[POST /api/assistant/chat event]", error);
     return jsonResponse({ error: "The assistant is unavailable right now.", code: "assistant_unavailable" }, 502);
@@ -188,6 +192,14 @@ export async function POST(request: Request) {
       return jsonResponse({ error: "Invalid attachment.", code: "invalid_attachment" }, 400);
     }
     attachmentIds = body.attachmentIds as string[];
+  }
+
+  // The plan's monthly AI messages (typed turns only; automatic continues are free).
+  try {
+    await assertQuotaAvailable(userId, "aiMessages", () => countAiMessagesThisMonth(userId));
+  } catch (error) {
+    if (error instanceof PlanQuotaReachedError) return planQuotaResponse(error);
+    throw error;
   }
 
   try {

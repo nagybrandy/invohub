@@ -458,7 +458,7 @@ export default function InvoiceListScreen() {
             <Button
               key={entry.labelKey}
               variant="secondary"
-              testID="invoice-list-webshop-review"
+              testID={entry.href === routes.invoicesIncoming ? "invoice-list-incoming" : "invoice-list-webshop-review"}
               onPress={() => router.push(entry.href)}
             >
               <ButtonText>{t(entry.labelKey)}</ButtonText>

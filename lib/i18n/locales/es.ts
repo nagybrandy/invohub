@@ -714,6 +714,7 @@ export default {
       open: "Abrir en el editor",
     },
     errors: {
+      planQuotaReached: "Se han agotado los mensajes de IA mensuales de tu plan. Mejora tu plan en la página Suscripción o espera al próximo mes.",
       generic: "No puedo responder ahora. Inténtalo de nuevo en un momento.",
       rate_limited: "Demasiadas solicitudes. Espera un momento.",
       token_budget: "Se agotó el límite diario del asistente.",
@@ -925,6 +926,28 @@ export default {
     reopen: "Preferencias de cookies",
   },
   invoices: {
+    incoming: {
+      navLabel: "Facturas recibidas",
+      title: "Facturas recibidas",
+      lead: "Facturas emitidas a tu nombre, desde NAV Online Számla (con tu propio usuario técnico de NAV).",
+      sync: "Obtener de NAV",
+      syncing: "Obteniendo…",
+      synced: "Han llegado {{count}} facturas recibidas nuevas.",
+      loadFailed: "No se pudieron cargar las facturas recibidas.",
+      emptyTitle: "Aún no hay facturas recibidas",
+      emptyDescription: "Pulsa «Obtener de NAV» para traer las facturas de los últimos 35 días.",
+      rowMeta: "{{number}} · NIF: {{taxNumber}} · emitida: {{issued}}",
+      due: "Vencimiento: {{date}}",
+      openNavSettings: "Abrir ajustes de NAV",
+      footnote: "Los datos proceden de NAV y son orientativos; no constituyen asesoramiento contable ni fiscal.",
+      errors: {
+        navDemoMode: "El modo demo no tiene facturas recibidas. Cambia la conexión NAV a prueba o producción.",
+        navOwnCredentialsRequired: "Necesitas tu propio usuario técnico de NAV. Añádelo en los ajustes de NAV.",
+        navCredentials: "El acceso a NAV está incompleto o no se puede usar. Revisa los ajustes de NAV.",
+        navUnavailable: "NAV no está disponible ahora. Inténtalo más tarde.",
+        generic: "No se pudo obtener.",
+      },
+    },
     title: "Facturas",
     empty: "Aún no hay facturas",
     searchPlaceholder: "Buscar por cliente, número de factura o NIF (adószám)",
@@ -2127,6 +2150,10 @@ export default {
       reviewCta: "Conciliar {{count}} pagos",
     },
     error: {
+      planFeature: {
+        title: "Tu plan no incluye la conciliación bancaria",
+        body: "Para subir extractos necesitas un plan con conciliación bancaria. Mejora tu plan en la página Suscripción. Puedes seguir revisando los movimientos subidos antes. No se ha guardado nada.",
+      },
       unknownFormat: {
         title: "No reconocemos este archivo",
         body: "{{file}} no es camt.053 (XML) ni un CSV que conozcamos. Elige la exportación XML o CSV en tu banco. No se guardó nada.",
@@ -3343,6 +3370,15 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "Tu plan permite como máximo {{limit}} usuarios (invitaciones pendientes incluidas). Mejora tu plan en la página Suscripción.",
+      billingAccounts: "Tu plan permite como máximo {{limit}} cuentas de facturación. Mejora tu plan en la página Suscripción.",
+      webshopShops: "Tu plan permite como máximo {{limit}} tiendas conectadas. Mejora tu plan en la página Suscripción.",
+    },
+    featureNotIncluded: {
+      api: "Tu plan actual no incluye acceso a la API. Mejora tu plan en la página Suscripción.",
+      bankMatching: "Tu plan actual no incluye la conciliación de extractos bancarios. Mejora tu plan en la página Suscripción.",
+    },
     plans: {
       free: "Gratuito",
       alap: "Básico",
@@ -3407,6 +3443,7 @@ export default {
       plans: "Planes",
     },
     usage: {
+      aiMessages: "Mensajes de IA",
       title: "Uso de este mes",
       documents: "Documentos",
       documentsHint: "Facturas, proformas, facturas de anticipo y recibos en conjunto.",

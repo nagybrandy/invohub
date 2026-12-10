@@ -8,6 +8,7 @@ import { NAV_API_BASE_URL, type NavEnvironment } from "@/lib/nav/environment";
 import {
   buildManageInvoiceRequestXml,
   buildQueryInvoiceDataRequestXml,
+  buildQueryInvoiceDigestRequestXml,
   buildQueryTaxpayerRequestXml,
   buildQueryTransactionStatusRequestXml,
   buildTokenExchangeRequestXml,
@@ -25,6 +26,7 @@ import type {
 } from "@/lib/nav/types";
 import { extractAllTags, extractBlock, extractTag } from "@/lib/nav/xml-utils";
 import { parseTransactionStatusMessages } from "@/lib/nav/status-messages";
+import { parseInvoiceDigestResponse } from "@/lib/nav/invoice-digest";
 
 function requireCredentials(credentials: NavRealCredentials | null): NavRealCredentials {
   if (!credentials) {
@@ -161,6 +163,20 @@ export function createNavRealClient(environment: Exclude<NavEnvironment, "demo">
         throw new Error("A NAV queryInvoiceData válasz nem tartalmazott invoiceData elemet.");
       }
       return { found: true, invoiceDataXml: Buffer.from(encoded, "base64").toString("utf8") };
+    },
+
+    async queryInvoiceDigest(rawCredentials, query) {
+      assertSoftwareConfigured();
+      const credentials = requireCredentials(rawCredentials);
+      const requestId = generateNavRequestId();
+      const timestamp = new Date();
+      const xml = buildQueryInvoiceDigestRequestXml(credentials, requestId, timestamp, software, query);
+      const { status, text } = await postXml(`${baseUrl}/queryInvoiceDigest`, xml);
+      assertNoResultError(text, "queryInvoiceDigest");
+      if (status >= 400) {
+        throw new Error(`NAV queryInvoiceDigest HTTP ${status}: ${text.slice(0, 300)}`);
+      }
+      return parseInvoiceDigestResponse(text);
     },
 
     async queryTaxpayer(rawCredentials, taxNumber): Promise<NavTaxpayerQueryResult> {

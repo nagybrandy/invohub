@@ -5,7 +5,9 @@
 // currently selected.
 import { jsonResponse, requireActor, unauthorizedResponse } from "@/lib/api/session";
 import { readActiveAccount } from "@/lib/workspaces/active-account";
-import { WorkspaceLimitError, createWorkspace, listAccounts } from "@/lib/workspaces/service";
+import { WorkspaceLimitError, countOwnedBillingAccounts, createWorkspace, listAccounts } from "@/lib/workspaces/service";
+import { assertQuotaAvailable } from "@/lib/billing/enforce";
+import { PlanQuotaReachedError, planQuotaResponse } from "@/lib/billing/errors";
 
 export async function GET(request: Request) {
   const session = await requireActor(request);
@@ -32,9 +34,12 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "A name of 2–120 characters is required.", code: "invalidName" }, 400);
   }
   try {
+    // The person's OWN plan decides how many billing accounts they may hold.
+    await assertQuotaAvailable(session.user.id, "billingAccounts", () => countOwnedBillingAccounts(session.user.id));
     const workspace = await createWorkspace(session.user.id, name);
     return jsonResponse({ workspace }, 201);
   } catch (error) {
+    if (error instanceof PlanQuotaReachedError) return planQuotaResponse(error);
     if (error instanceof WorkspaceLimitError) {
       return jsonResponse({ error: "Too many billing accounts.", code: "workspaceLimit" }, 409);
     }

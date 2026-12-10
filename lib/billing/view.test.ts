@@ -20,6 +20,16 @@ const sub = (over = {}) => ({
 const view = (a: BillingAccount, env: Record<string, string | undefined> = limited, extra = {}) =>
   deriveBillingView(a, { env, now: NOW, canManage: true, hasCustomer: false, ...extra });
 
+describe("deriveBillingView AI-message usage", () => {
+  it("reports the month's AI messages against the plan's limit when counted", () => {
+    expect(view(acct(), limited, { aiMessagesUsed: 4 }).usage.aiMessages).toEqual({ used: 4, limit: 20 });
+    expect(view(acct({ subscription: sub() }), limited, { aiMessagesUsed: 4 }).usage.aiMessages).toEqual({ used: 4, limit: 500 });
+  });
+  it("leaves it out when it was not counted", () => {
+    expect(view(acct()).usage.aiMessages).toBeUndefined();
+  });
+});
+
 describe("deriveBillingView states", () => {
   it("free", () => {
     const v = view(acct());

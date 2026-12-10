@@ -3,12 +3,13 @@
 // daily token tally. Every read is scoped by `userId` (the active billing
 // account), so one account can never load another's conversation.
 import { track } from "@/lib/analytics/track";
-import { and, asc, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assistantAction, assistantAttachment, assistantConversation, assistantMessage, assistantPendingAction, assistantUsage } from "@/db/schema";
 import type { ChatMessage } from "@/lib/assistant/openai-client";
 import type { ActionLogEntry } from "@/lib/assistant/run";
 import { createId } from "@/lib/id";
+import { budapestMonthRange } from "@/lib/billing/month";
 
 /**
  * Chats are kept until the user deletes them (owner decision 2026-12-05: "el legyenek mentve"):
@@ -210,10 +211,35 @@ export async function tokensUsedToday(userId: string, now: Date = new Date()): P
 }
 
 /** One ledger row per turn. Never touched by deleteConversation. */
-export async function recordUsage(userId: string, usage: { promptTokens: number; completionTokens: number }): Promise<void> {
+export async function recordUsage(
+  userId: string,
+  usage: { promptTokens: number; completionTokens: number },
+  kind: "message" | "event" = "message",
+): Promise<void> {
   const tokens = usage.promptTokens + usage.completionTokens;
   if (tokens <= 0) return;
-  await db.insert(assistantUsage).values({ id: createId(), userId, tokens });
+  await db.insert(assistantUsage).values({ id: createId(), userId, tokens, kind });
+}
+
+/**
+ * Typed AI messages of the account this Budapest calendar month, for the
+ * plan's monthly limit. Read from the usage ledger, so deleting a chat cannot
+ * reset it; automatic continues ("event") are not counted.
+ */
+export async function countAiMessagesThisMonth(userId: string, now: Date = new Date()): Promise<number> {
+  const { start, end } = budapestMonthRange(now);
+  const [row] = await db
+    .select({ n: count() })
+    .from(assistantUsage)
+    .where(
+      and(
+        eq(assistantUsage.userId, userId),
+        gte(assistantUsage.createdAt, start),
+        lt(assistantUsage.createdAt, end),
+        or(isNull(assistantUsage.kind), ne(assistantUsage.kind, "event")),
+      ),
+    );
+  return Number(row?.n ?? 0);
 }
 
 // ---------------------------------------------------------------------------

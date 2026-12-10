@@ -665,6 +665,7 @@ export default {
       open: "Megnyitás a szerkesztőben",
     },
     errors: {
+      planQuotaReached: "Elfogyott a csomagod havi AI-üzenetkerete. Válts nagyobb csomagra az Előfizetés oldalon, vagy várj a következő hónapig.",
       generic: "Most nem tudok válaszolni. Próbáld újra egy kicsit később.",
       rate_limited: "Túl sok kérés. Várj egy kicsit.",
       token_budget: "Mára elfogytak az asszisztens napi keretei.",
@@ -882,6 +883,28 @@ export default {
     evPriorityNote: "Először a számlázás, utána a többi.",
   },
   invoices: {
+    incoming: {
+      navLabel: "Bejövő számlák",
+      title: "Bejövő számlák",
+      lead: "A neked kiállított számlák a NAV Online Számla rendszeréből (a saját NAV technikai felhasználóddal).",
+      sync: "Lekérés a NAV-ból",
+      syncing: "Lekérés…",
+      synced: "{{count}} új bejövő számla érkezett.",
+      loadFailed: "A bejövő számlák nem tölthetők be.",
+      emptyTitle: "Még nincs bejövő számla",
+      emptyDescription: "Kattints a „Lekérés a NAV-ból” gombra: az elmúlt 35 nap neked kiállított számláit hozzuk le.",
+      rowMeta: "{{number}} · adószám: {{taxNumber}} · kelt: {{issued}}",
+      due: "Fizetési határidő: {{date}}",
+      openNavSettings: "NAV-beállítások megnyitása",
+      footnote: "Az adatok a NAV-tól származnak, tájékoztató jellegűek; könyvelési vagy adótanácsot nem jelentenek.",
+      errors: {
+        navDemoMode: "Demó módban nincs bejövő számla. Állítsd a NAV-kapcsolatot teszt vagy éles módra.",
+        navOwnCredentialsRequired: "Ehhez a saját NAV technikai felhasználód kell. Add meg a NAV-beállításokban.",
+        navCredentials: "A NAV-hozzáférés hiányos vagy nem használható. Ellenőrizd a NAV-beállításokat.",
+        navUnavailable: "A NAV most nem érhető el. Próbáld újra később.",
+        generic: "A lekérés nem sikerült.",
+      },
+    },
     title: "Számlák",
     empty: "Még nincsenek számlák",
     searchPlaceholder: "Keresés partner, számlaszám vagy adószám alapján",
@@ -2071,6 +2094,10 @@ export default {
       reviewCta: "{{count}} befizetés párosítása",
     },
     error: {
+      planFeature: {
+        title: "A csomagod nem tartalmazza a bankkivonat-párosítást",
+        body: "Kivonatot feltölteni Pro vagy nagyobb csomaggal lehet. Válts csomagot az Előfizetés oldalon. A korábban feltöltött tételeket továbbra is átnézheted. Semmit nem mentettünk el.",
+      },
       unknownFormat: {
         title: "Ezt a fájlt nem ismerjük fel",
         body: "A(z) {{file}} nem camt.053 (XML) és nem általunk ismert CSV. A netbankban válaszd az XML vagy a CSV exportot. Semmit nem mentettünk el.",
@@ -3328,6 +3355,15 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "A csomagod legfeljebb {{limit}} felhasználót enged (a függő meghívókkal együtt). Válts nagyobb csomagra az Előfizetés oldalon.",
+      billingAccounts: "A csomagod legfeljebb {{limit}} számlázófiókot enged. Válts nagyobb csomagra az Előfizetés oldalon.",
+      webshopShops: "A csomagod legfeljebb {{limit}} webshop összekötését engedi. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
+    featureNotIncluded: {
+      api: "A jelenlegi csomagod nem tartalmazza az API-hozzáférést. Válts nagyobb csomagra az Előfizetés oldalon.",
+      bankMatching: "A jelenlegi csomagod nem tartalmazza a bankkivonat-párosítást. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
     plans: { free: "Ingyenes", alap: "Alap", pro: "Pro", uzlet: "Üzlet", beta: "Béta-hozzáférés" },
     current: { title: "Jelenlegi csomag" },
     chip: {
@@ -3380,6 +3416,7 @@ export default {
       plans: "Csomagok",
     },
     usage: {
+      aiMessages: "AI-üzenetek",
       title: "Felhasználás ebben a hónapban",
       documents: "Bizonylatok",
       documentsHint: "Számla, díjbekérő, előlegszámla és nyugta együtt.",
