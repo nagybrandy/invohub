@@ -16,6 +16,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { formatCurrency } from "@/lib/invoices/calculations";
 import type { PublicPayView } from "@/lib/payments/online/public-view";
+import type { OnlineProvider } from "@/lib/payments/online/store";
 import { useIconColors } from "@/lib/theme/icon-colors";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -29,7 +30,7 @@ export default function PublicPayScreen({ redirect }: { redirect?: (url: string)
   const [view, setView] = React.useState<PublicPayView | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
-  const [starting, setStarting] = React.useState(false);
+  const [starting, setStarting] = React.useState<OnlineProvider | null>(null);
   const [startError, setStartError] = React.useState(false);
 
   React.useEffect(() => {
@@ -38,7 +39,10 @@ export default function PublicPayScreen({ redirect }: { redirect?: (url: string)
       setLoading(false);
       return;
     }
-    void fetch(`/api/pay?${new URLSearchParams({ token }).toString()}`)
+    const query = new URLSearchParams({ token });
+    const result = first(params.result);
+    if (result) query.set("result", result);
+    void fetch(`/api/pay?${query.toString()}`)
       .then(async (res) => {
         const body = (await res.json()) as { invoice?: PublicPayView };
         if (!res.ok || !body.invoice) throw new Error("notFound");
@@ -46,26 +50,27 @@ export default function PublicPayScreen({ redirect }: { redirect?: (url: string)
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const lng = view?.language === "en" ? "en" : "hu";
   const tr = (key: string) => t(key, { lng });
 
-  async function pay() {
-    setStarting(true);
+  async function pay(provider: OnlineProvider) {
+    setStarting(provider);
     setStartError(false);
     try {
       const res = await fetch("/api/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token, provider }),
       });
       const body = (await res.json()) as { url?: string };
       if (!res.ok || !body.url) throw new Error("start");
       (redirect ?? ((url: string) => window.location.assign(url)))(body.url);
     } catch {
       setStartError(true);
-      setStarting(false);
+      setStarting(null);
     }
   }
 
@@ -120,10 +125,19 @@ export default function PublicPayScreen({ redirect }: { redirect?: (url: string)
                   </HStack>
                 ) : view.state === "payable" ? (
                   <VStack className="gap-3">
-                    <Button testID="pay-button" size="lg" disabled={starting} onPress={() => void pay()}>
-                      {starting ? <ButtonSpinner /> : null}
-                      <ButtonText>{tr("onlinePayment.page.payButton")}</ButtonText>
-                    </Button>
+                    {view.providers.map((provider) => (
+                      <Button
+                        key={provider}
+                        testID={provider === "stripe" ? "pay-button" : "pay-button-barion"}
+                        size="lg"
+                        variant={provider === view.providers[0] ? "primary" : "secondary"}
+                        disabled={starting !== null}
+                        onPress={() => void pay(provider)}
+                      >
+                        {starting === provider ? <ButtonSpinner /> : null}
+                        <ButtonText>{tr(provider === "stripe" ? "onlinePayment.page.payButton" : "onlinePayment.page.payBarion")}</ButtonText>
+                      </Button>
+                    ))}
                     {startError ? (
                       <Text testID="pay-error" className="text-center text-sm text-err" accessibilityRole="alert">
                         {tr("onlinePayment.page.error")}
@@ -131,7 +145,9 @@ export default function PublicPayScreen({ redirect }: { redirect?: (url: string)
                     ) : null}
                     <HStack className="items-center justify-center gap-2">
                       <Lock size={14} color={icons.muted} />
-                      <Text className="text-xs text-muted-ink">{tr("onlinePayment.page.secureNote")}</Text>
+                      <Text className="text-xs text-muted-ink">
+                        {tr(view.providers.includes("stripe") ? "onlinePayment.page.secureNote" : "onlinePayment.page.secureNoteBarion")}
+                      </Text>
                     </HStack>
                   </VStack>
                 ) : (

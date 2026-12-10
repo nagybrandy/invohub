@@ -5,6 +5,7 @@
 import { calculateInvoiceTotals } from "@/lib/invoices/calculations";
 import type { Invoice } from "@/lib/invoices/types";
 import { onlinePayability, type OnlinePayabilityReason } from "@/lib/payments/online/eligibility";
+import type { OnlineProvider } from "@/lib/payments/online/store";
 
 export type PublicPayView = {
   sellerName: string;
@@ -21,12 +22,14 @@ export type PublicPayView = {
   /** payable: the button works; paid: nothing to do; unavailable: see reason. */
   state: "payable" | "paid" | "unavailable";
   reason?: OnlinePayabilityReason | "providerUnavailable";
+  /** Buttons to show when payable. */
+  providers: OnlineProvider[];
 };
 
 export function buildPublicPayView(
   invoice: Invoice,
   sellerName: string,
-  providerActive: boolean
+  providers: OnlineProvider[]
 ): PublicPayView {
   const pay = onlinePayability(invoice);
   const base = {
@@ -39,11 +42,12 @@ export function buildPublicPayView(
     currency: invoice.currency,
     total: calculateInvoiceTotals(invoice.lineItems).totalAmount,
     language: invoice.language === "hu" || !invoice.language ? ("hu" as const) : ("en" as const),
+    providers: [] as OnlineProvider[],
   };
   if (!pay.ok) {
     const paid = pay.reason === "paid" || pay.reason === "nothingDue";
     return { ...base, amountDue: 0, state: paid ? "paid" : "unavailable", ...(paid ? {} : { reason: pay.reason }) };
   }
-  if (!providerActive) return { ...base, amountDue: pay.amount, state: "unavailable", reason: "providerUnavailable" };
-  return { ...base, amountDue: pay.amount, state: "payable" };
+  if (providers.length === 0) return { ...base, amountDue: pay.amount, state: "unavailable", reason: "providerUnavailable" };
+  return { ...base, amountDue: pay.amount, state: "payable", providers };
 }

@@ -17,7 +17,15 @@ import { runInTransaction, type DbTransaction } from "@/db/transaction";
 import { autoSavePartnerForInvoice, type PartnerAutoSaveResult } from "@/lib/clients/auto-save";
 import { assertCanIssueDocument } from "@/lib/billing/enforce";
 import { billingEnforcementEnabled } from "@/lib/billing/entitlements";
-import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
+import {
+  EuBuyerVatNumberMissingError,
+  FulfillmentDateRequiredError,
+  InvoiceAlreadyFinalizedError,
+  LegacyVatCategoryError,
+  VatChoiceNotAllowedError,
+} from "@/lib/invoices/errors";
+import { isLegacyVatCategory } from "@/lib/invoices/vat";
+import { vatNoticesForLine } from "@/lib/invoices/vat-notices";
 import { buyerHasTaxNumber, vatChoiceProblem } from "@/lib/invoices/vat-choices";
 import { getMissingCompanyProfileFields } from "@/lib/companies/completeness";
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -52,7 +60,7 @@ import type {
 } from "@/lib/invoices/types";
 import { hasBuyerAddress, hasInvoiceNumber } from "@/lib/invoices/types";
 
-export { InvoiceAlreadyFinalizedError };
+export { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError };
 
 export type InvoiceListOptions = {
   limit?: number;
@@ -586,6 +594,30 @@ export async function upsertInvoice(
     if (existing && isIssuedAndNumbered(existing)) {
       throw new InvoiceAlreadyFinalizedError(existing.invoiceNumber);
     }
+    // A storno mirrors its (already issued) original line for line, so it may
+    // keep a legacy AHK category; NAV submission stays blocked for it exactly
+    // as for the original (buildNavInvoiceXml refuses AHK).
+    // TODO(needs-human-review): pending NAV/tax sign-off on how a legacy AHK
+    // invoice is to be cancelled/corrected.
+    const isStorno = data.documentType === "storno";
+    if (!isStorno && data.lineItems.some((line) => isLegacyVatCategory(line.vatCategory))) {
+      throw new LegacyVatCategoryError();
+    }
+    // EUFAD37/KBAET need the buyer's community VAT number (NAV #69): refuse
+    // before a number is taken. A storno/proforma is not checked here (a storno
+    // mirrors an invoice that already passed; a proforma is not reported).
+    if (
+      !isStorno &&
+      data.documentType !== "proforma" &&
+      data.lineItems.some((line) =>
+        vatNoticesForLine(line.vatCategory, {
+          taxNumber: data.clientTaxNumber,
+          euVatNumber: data.clientEuVatNumber,
+        }).includes("buyerCommunityVatMissing")
+      )
+    ) {
+      throw new EuBuyerVatNumberMissingError();
+    }
     const issuer = await assertCompanyProfileComplete(userId);
     assertVatChoicesFit(data, issuer);
     // The PDF appearance as of issuance is frozen onto the document in the
@@ -642,7 +674,9 @@ export type FinalizeInvoiceResult =
   | { ok: false; reason: "buyer_address_missing" }
   | { ok: false; reason: "fulfillment_date_required" }
   | { ok: false; reason: "company_profile_incomplete"; missingFields: string[] }
-  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number };
+  | { ok: false; reason: "vat_choice_not_allowed"; problem: VatChoiceNotAllowedError["problem"]; lineIndex: number }
+  | { ok: false; reason: "legacy_vat_category" }
+  | { ok: false; reason: "eu_buyer_vat_missing" };
 
 /**
  * Turns a draft into an issued document — the same "Véglegesítés" action
@@ -686,6 +720,12 @@ export async function finalizeInvoice(
   } catch (error) {
     if (error instanceof CompanyProfileIncompleteError) {
       return { ok: false, reason: "company_profile_incomplete", missingFields: error.missingFields };
+    }
+    if (error instanceof LegacyVatCategoryError) {
+      return { ok: false, reason: "legacy_vat_category" };
+    }
+    if (error instanceof EuBuyerVatNumberMissingError) {
+      return { ok: false, reason: "eu_buyer_vat_missing" };
     }
     // A recurring-origin draft needs a teljesítés date the user entered.
     if (error instanceof VatChoiceNotAllowedError) {

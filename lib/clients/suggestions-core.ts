@@ -8,7 +8,7 @@ import type { PaymentMethod, VatCategory, VatRate } from "@/lib/invoices/types";
 
 export const SUGGESTION_LIMIT = 8;
 const PAYMENT_METHODS: PaymentMethod[] = ["transfer", "cash", "card", "other"];
-const VAT_CATEGORIES: VatCategory[] = ["normal", "AAM", "TAM", "KBAET", "AHK", "FAD", "ATK"];
+const VAT_CATEGORIES: VatCategory[] = ["normal", "AAM", "TAM", "KBAET", "KBAUK", "AHK", "FAD", "EUFAD37", "ATK"];
 const VAT_RATES: VatRate[] = [0, 5, 18, 27];
 
 export type SuggestedPartner = {

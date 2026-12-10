@@ -2,6 +2,8 @@
 import {
   defaultVatExemptionReason,
   isExemptVatCategory,
+  isLegacyVatCategory,
+  navVatTreatmentFor,
   resolveVatExemptionReason,
   resolveVatRate,
   VAT_CATEGORIES,
@@ -69,5 +71,52 @@ describe("resolveVatExemptionReason", () => {
 describe("VAT_RATES", () => {
   it("includes the new 18% bracket alongside 0/5/27", () => {
     expect(VAT_RATES).toEqual([0, 5, 18, 27]);
+  });
+});
+
+describe("NAV exemption codes", () => {
+  it("KBAET reason matches the spec wording", () => {
+    expect(defaultVatExemptionReason("KBAET")).toMatch(/új közlekedési eszköz nélkül$/);
+  });
+  it("KBAUK and EUFAD37 exist with reasons", () => {
+    expect(VAT_CATEGORIES).toEqual(expect.arrayContaining(["KBAUK", "EUFAD37"]));
+    expect(defaultVatExemptionReason("KBAUK")).toMatch(/új közlekedési eszköz/);
+    expect(defaultVatExemptionReason("EUFAD37")).toBe("Fordított adózás");
+  });
+  it("AHK is legacy: not offered, still exempt with a reason (old drafts do not crash)", () => {
+    expect(VAT_CATEGORIES).not.toContain("AHK");
+    expect(isLegacyVatCategory("AHK")).toBe(true);
+    expect(isLegacyVatCategory("KBAET")).toBe(false);
+    expect(isExemptVatCategory("AHK")).toBe(true);
+    expect(resolveVatRate("AHK", 27)).toBe(0);
+    expect(defaultVatExemptionReason("AHK")).toBeTruthy();
+  });
+  it("maps categories to valid NAV cases", () => {
+    expect(navVatTreatmentFor("KBAUK")).toEqual({ kind: "exemption", case: "KBAUK" });
+    expect(navVatTreatmentFor("EUFAD37")).toEqual({ kind: "outOfScope", case: "EUFAD37" });
+    expect(navVatTreatmentFor("ATK")).toEqual({ kind: "outOfScope", case: "ATK" });
+    expect(navVatTreatmentFor("FAD")).toEqual({ kind: "domesticReverseCharge" });
+    expect(navVatTreatmentFor("AHK")).toEqual({ kind: "unsupported" });
+  });
+});
+
+describe("EUFAD37 reverse-charge text per invoice language (Art. 226(11a))", () => {
+  it.each([
+    [undefined, "Fordított adózás"],
+    ["hu", "Fordított adózás"],
+    ["en", "Fordított adózás / Reverse charge"],
+    ["de", "Fordított adózás / Steuerschuldnerschaft des Leistungsempfängers"],
+    ["fr", "Fordított adózás / Autoliquidation"],
+    ["es", "Fordított adózás / Inversión del sujeto pasivo"],
+  ])("language %s -> %s", (language, expected) => {
+    expect(resolveVatExemptionReason("EUFAD37", undefined, language)).toBe(expected);
+  });
+
+  it("an explicit reason still wins", () => {
+    expect(resolveVatExemptionReason("EUFAD37", "Custom", "en")).toBe("Custom");
+  });
+
+  it("does not change other categories", () => {
+    expect(resolveVatExemptionReason("AAM", undefined, "en")).toBe("Alanyi adómentes");
   });
 });

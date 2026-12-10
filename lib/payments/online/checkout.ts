@@ -1,5 +1,6 @@
 // lib/payments/online/checkout.ts
-// Public pay page -> Stripe Checkout on the issuer's connected account.
+// Public pay page -> Stripe Checkout on the issuer's connected account
+// (Barion: lib/payments/online/barion-checkout.ts).
 // The amount is always computed here from the stored invoice (outstanding
 // balance); nothing the browser sends can change it.
 import { getCompanyByUserId } from "@/lib/companies/service";
@@ -12,7 +13,9 @@ import {
   findRecentPendingPayment,
   getPaymentAccount,
   insertOnlinePayment,
+  type OnlineProvider,
 } from "@/lib/payments/online/store";
+import { isBarionConfigured, isBarionCurrency } from "@/lib/payments/online/barion";
 import type { ConnectStripeLike } from "@/lib/payments/online/stripe";
 import { buildPayPageUrl, isWellFormedPayToken } from "@/lib/payments/online/token";
 
@@ -20,28 +23,44 @@ import { buildPayPageUrl, isWellFormedPayToken } from "@/lib/payments/online/tok
 const SESSION_TTL_S = 30 * 60;
 const REUSE_WINDOW_MS = 25 * 60 * 1000;
 
-type Loaded = { userId: string; invoice: Invoice; sellerName: string; accountId: string | null; providerActive: boolean };
+type AccountRow = NonNullable<Awaited<ReturnType<typeof getPaymentAccount>>>;
+export type Loaded = {
+  userId: string;
+  invoice: Invoice;
+  sellerName: string;
+  accountId: string | null;
+  barion: AccountRow | null;
+  /** Providers that can take this invoice's payment right now. */
+  providers: OnlineProvider[];
+};
 
-async function loadByToken(token: string, configured: boolean): Promise<Loaded | null> {
+export async function loadByToken(token: string, configured: boolean): Promise<Loaded | null> {
   if (!isWellFormedPayToken(token)) return null;
   const ref = await findInvoiceByPayToken(token);
   if (!ref) return null;
   const invoice = await getInvoiceById(ref.userId, ref.id);
   if (!invoice) return null;
-  const [company, account] = await Promise.all([getCompanyByUserId(ref.userId), getPaymentAccount(ref.userId, "stripe")]);
-  const providerActive = configured && Boolean(account?.chargesEnabled && account.enabled);
+  const [company, stripeRow, barionRow] = await Promise.all([
+    getCompanyByUserId(ref.userId),
+    getPaymentAccount(ref.userId, "stripe"),
+    getPaymentAccount(ref.userId, "barion"),
+  ]);
+  const providers: OnlineProvider[] = [];
+  if (configured && stripeRow?.chargesEnabled && stripeRow.enabled) providers.push("stripe");
+  if (isBarionConfigured() && barionRow?.enabled && barionRow.secret && isBarionCurrency(invoice.currency || "HUF")) providers.push("barion");
   return {
     userId: ref.userId,
     invoice,
     sellerName: company?.name ?? "",
-    accountId: account?.externalAccountId ?? null,
-    providerActive,
+    accountId: stripeRow?.externalAccountId ?? null,
+    barion: barionRow ?? null,
+    providers,
   };
 }
 
 export async function getPublicPayView(token: string, configured: boolean): Promise<PublicPayView | null> {
   const loaded = await loadByToken(token, configured);
-  return loaded ? buildPublicPayView(loaded.invoice, loaded.sellerName, loaded.providerActive) : null;
+  return loaded ? buildPublicPayView(loaded.invoice, loaded.sellerName, loaded.providers) : null;
 }
 
 export type StartCheckoutResult =
@@ -56,11 +75,11 @@ export async function startInvoiceCheckout(
   const loaded = await loadByToken(input.token, input.configured);
   if (!loaded) return { ok: false, status: 404, code: "notFound" };
   const pay = onlinePayability(loaded.invoice);
-  if (!pay.ok || !loaded.providerActive || !loaded.accountId) return { ok: false, status: 409, code: "notPayable" };
+  if (!pay.ok || !loaded.providers.includes("stripe") || !loaded.accountId) return { ok: false, status: 409, code: "notPayable" };
   const { invoice, accountId } = loaded;
 
   // Re-use a still-open checkout for the same amount (double click, back button).
-  const recent = await findRecentPendingPayment(invoice.id, new Date(now.getTime() - REUSE_WINDOW_MS));
+  const recent = await findRecentPendingPayment(invoice.id, new Date(now.getTime() - REUSE_WINDOW_MS), "stripe");
   if (recent && recent.externalAccountId === accountId && Number(recent.amount) === pay.amount && recent.currency === pay.currency) {
     const existing = await stripe.checkout.sessions.retrieve(recent.externalId, {}, { stripeAccount: accountId });
     if (existing?.status === "open" && typeof existing.url === "string") return { ok: true, url: existing.url };

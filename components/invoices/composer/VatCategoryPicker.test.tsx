@@ -50,10 +50,12 @@ describe("VatCategoryPicker", () => {
     const values = render().select.options.map((o) => o.value);
     for (const rate of VAT_RATES) expect(values).toContain(`normal:${rate}`);
     for (const a of TAM_ACTIVITIES) expect(values).toContain(`TAM:${a.id}`);
-    for (const c of ["KBAET", "AHK", "FAD", "ATK"]) expect(values).toContain(c);
+    for (const c of ["KBAET", "KBAUK", "FAD", "EUFAD37", "ATK"]) expect(values).toContain(c);
     expect(values).not.toContain("AAM");
     expect(values).not.toContain("TAM");
-    expect(values).toHaveLength(VAT_RATES.length + TAM_ACTIVITIES.length + 4);
+    // Retired AHK is never offered for a new choice (NAV has no such vatExemption case).
+    expect(values).not.toContain("AHK");
+    expect(values).toHaveLength(VAT_RATES.length + TAM_ACTIVITIES.length + 5);
   });
 
   it("hides reverse charge (FAD) when the buyer has no tax number", () => {
@@ -74,6 +76,11 @@ describe("VatCategoryPicker", () => {
     expect(select.options.slice(0, 4).map((o) => o.label)).toEqual(["27%", "18%", "5%", "0%"]);
     expect(select.options.find((o) => o.value === "FAD")?.label).toBe("invoices.vat.category.FAD");
     expect(select.options.find((o) => o.value === "TAM:education")?.label).toBe("invoices.vat.tamActivity.education");
+  });
+
+  it("offers the retired AHK only while a stored line still carries it (so it displays), never otherwise", () => {
+    expect(render().select.options.map((o) => o.value)).not.toContain("AHK");
+    expect(render({ category: "AHK", rate: 0 }).select.options.map((o) => o.value)).toContain("AHK");
   });
 
   it("keeps the closed field short: the rate for a taxed line, the code for a special one", () => {
