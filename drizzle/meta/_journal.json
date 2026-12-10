@@ -239,6 +239,13 @@
       "when": 1796914940472,
       "tag": "0033_online-payments",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796915038275,
+      "tag": "0034_online-payment-barion",
+      "breakpoints": true
     }
   ]
 }

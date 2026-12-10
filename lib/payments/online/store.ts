@@ -8,7 +8,7 @@ import { runInTransaction } from "@/db/transaction";
 import { lockInvoicesForUpdate, markInvoicePaidLocked } from "@/lib/invoices/service";
 import { createId } from "@/lib/id";
 
-export type OnlineProvider = "stripe";
+export type OnlineProvider = "stripe" | "barion";
 export type OnlinePaymentAccountRow = typeof onlinePaymentAccount.$inferSelect;
 export type OnlinePaymentRow = typeof onlinePayment.$inferSelect;
 
@@ -32,7 +32,7 @@ export async function savePaymentAccount(
   userId: string,
   provider: OnlineProvider,
   externalAccountId: string,
-  patch: Partial<Pick<OnlinePaymentAccountRow, "chargesEnabled" | "detailsSubmitted" | "enabled">> = {}
+  patch: Partial<Pick<OnlinePaymentAccountRow, "chargesEnabled" | "detailsSubmitted" | "enabled" | "secret">> = {}
 ): Promise<void> {
   const now = new Date();
   await db
@@ -83,21 +83,52 @@ export async function getInvoicePayToken(userId: string, invoiceId: string): Pro
 }
 
 /** Most recent pending checkout of this invoice started after `since` (re-used instead of opening a second one). */
-export async function findRecentPendingPayment(invoiceId: string, since: Date): Promise<OnlinePaymentRow | null> {
+export async function findRecentPendingPayment(invoiceId: string, since: Date, provider: OnlineProvider = "stripe"): Promise<OnlinePaymentRow | null> {
   const [row] = await db
     .select()
     .from(onlinePayment)
-    .where(and(eq(onlinePayment.invoiceId, invoiceId), eq(onlinePayment.status, "pending"), gte(onlinePayment.createdAt, since)))
+    .where(
+      and(
+        eq(onlinePayment.invoiceId, invoiceId),
+        eq(onlinePayment.provider, provider),
+        eq(onlinePayment.status, "pending"),
+        gte(onlinePayment.createdAt, since)
+      )
+    )
     .orderBy(desc(onlinePayment.createdAt))
     .limit(1);
   return row ?? null;
 }
 
-export async function insertOnlinePayment(row: Omit<OnlinePaymentRow, "id" | "status" | "paidAt" | "createdAt" | "updatedAt">): Promise<void> {
+/** Pending checkouts of one provider for an invoice started after `since` (the return-from-gateway re-check). */
+export async function listPendingPayments(invoiceId: string, provider: OnlineProvider, since: Date): Promise<OnlinePaymentRow[]> {
+  return db
+    .select()
+    .from(onlinePayment)
+    .where(
+      and(
+        eq(onlinePayment.invoiceId, invoiceId),
+        eq(onlinePayment.provider, provider),
+        eq(onlinePayment.status, "pending"),
+        gte(onlinePayment.createdAt, since)
+      )
+    )
+    .orderBy(desc(onlinePayment.createdAt))
+    .limit(5);
+}
+
+/** Removes a provider connection (Barion disconnect). */
+export async function deletePaymentAccount(userId: string, provider: OnlineProvider): Promise<void> {
+  await db.delete(onlinePaymentAccount).where(and(eq(onlinePaymentAccount.userId, userId), eq(onlinePaymentAccount.provider, provider)));
+}
+
+export async function insertOnlinePayment(
+  row: Omit<OnlinePaymentRow, "id" | "status" | "paidAt" | "createdAt" | "updatedAt"> & { id?: string }
+): Promise<void> {
   const now = new Date();
   await db
     .insert(onlinePayment)
-    .values({ ...row, id: createId(), status: "pending", createdAt: now, updatedAt: now })
+    .values({ ...row, id: row.id ?? createId(), status: "pending", createdAt: now, updatedAt: now })
     .onConflictDoNothing({ target: [onlinePayment.provider, onlinePayment.externalId] });
 }
 
