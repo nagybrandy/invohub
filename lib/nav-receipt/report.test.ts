@@ -23,6 +23,11 @@ const testReport: DailyReceiptReport = {
   numberOfModifyingDocument: 0,
 };
 
+jest.mock("@/lib/nav-receipt/issuing-software", () => ({
+  ensureIssuingSoftware: jest.fn().mockResolvedValue({ ok: true, created: false }),
+}));
+const { ensureIssuingSoftware } = require("@/lib/nav-receipt/issuing-software");
+
 const mockFetch = jest.fn();
 global.fetch = mockFetch as any;
 
@@ -83,5 +88,25 @@ describe("submitReceiptDataReport", () => {
     expect(result.error).toContain("Bad data");
     // auth + one create call — no retry of the failed create call.
     expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers the issuing software name before the report, with the same token", async () => {
+    mockAuthSuccess();
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve("<CreateReceiptResponse><id>12345678_20260712_3</id></CreateReceiptResponse>"),
+    });
+    await submitReceiptDataReport(testReport, testCredentials, "test");
+    expect(ensureIssuingSoftware).toHaveBeenCalledWith("InvoHub", "12345678", "test-token", "test");
+  });
+
+  it("does not send the report when the software name cannot be registered", async () => {
+    mockAuthSuccess();
+    (ensureIssuingSoftware as jest.Mock).mockResolvedValueOnce({ ok: false, error: "ERROR Invalid name" });
+    const result = await submitReceiptDataReport(testReport, testCredentials, "test");
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Invalid name");
+    expect(mockFetch).toHaveBeenCalledTimes(1); // auth only
   });
 });

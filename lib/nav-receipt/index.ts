@@ -32,6 +32,7 @@ export {
   NAV_RECEIPT_ENVIRONMENTS,
   parseNavReceiptEnvironment,
 } from "./environment";
+export { clearIssuingSoftwareCache, ensureIssuingSoftware } from "./issuing-software";
 export { parseNavReceiptResponse } from "./response";
 export type { NavReceiptResponse } from "./response";
 export { submitReceiptDataReport } from "./report";
