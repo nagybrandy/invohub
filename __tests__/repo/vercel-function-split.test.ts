@@ -7,14 +7,14 @@ import { minimatch } from "minimatch";
 // unzipped on 2026-12-10, over Vercel's 250 MB limit. So the routes are split
 // across two functions: api/index-b serves the directories below, api/index
 // serves everything else. vercel.json must agree with this list in three places.
-const { SPLIT_API_DIRS } = require("../../scripts/lib/prebuilt-deploy.cjs");
+const { SPLIT_API_DIRS, MAIN_API_DIRS } = require("../../scripts/lib/prebuilt-deploy.cjs");
 
 const root = path.join(__dirname, "..", "..");
 const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
 const main = vercel.functions["api/index.ts"];
 const split = vercel.functions["api/index-b.ts"];
 const match = (file: string, pattern: string) => minimatch(file, pattern, { dot: true });
-const shipsMain = (file: string) => match(file, main.includeFiles) && !match(file, main.excludeFiles);
+const shipsMain = (file: string) => match(file, main.includeFiles);
 const shipsSplit = (file: string) => match(file, split.includeFiles);
 
 function routeTo(url: string): string | undefined {
@@ -28,6 +28,24 @@ function routeTo(url: string): string | undefined {
 describe("API routes split across two Vercel functions", () => {
   it("names the split directories", () => {
     expect(SPLIT_API_DIRS).toEqual(["admin", "assistant", "bank", "nav", "v1", "webshop", "workspaces"]);
+  });
+
+  it("every app/api folder ships with exactly one function", () => {
+    const dirs = fs
+      .readdirSync(path.join(root, "app", "api"), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    expect([...MAIN_API_DIRS, ...SPLIT_API_DIRS].sort()).toEqual(dirs);
+    for (const dir of dirs) {
+      const file = `dist/server/_expo/functions/api/${dir}/x+api.js`;
+      expect([dir, shipsMain(file)]).toEqual([dir, !SPLIT_API_DIRS.includes(dir)]);
+      expect([dir, shipsSplit(file)]).toEqual([dir, SPLIT_API_DIRS.includes(dir)]);
+    }
+  });
+
+  it("api/index uses no excludeFiles (the prebuilt build ignores it)", () => {
+    expect(main.excludeFiles).toBeUndefined();
   });
 
   it("api/index-b.ts re-exports the same handler", () => {
@@ -48,6 +66,7 @@ describe("API routes split across two Vercel functions", () => {
     ["/api/health", "dist/server/_expo/functions/api/health+api.js"],
     ["/api/cron/recurring-invoices", "dist/server/_expo/functions/api/cron/recurring-invoices+api.js"],
     ["/api/admin-like", "dist/server/_expo/functions/api/admin-like+api.js"],
+    ["/sitemap.xml", "dist/server/_expo/functions/sitemap.xml+api.js"],
   ])("%s stays on api/index", (url, file) => {
     expect(routeTo(url)).toBe("/api/index");
     expect(shipsMain(file)).toBe(true);

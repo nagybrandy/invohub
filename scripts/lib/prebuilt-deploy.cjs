@@ -12,8 +12,11 @@ const LINUX_RESVG = "@resvg/resvg-js-linux-x64-gnu";
 
 // API route directories served by the second function (api/index-b): one
 // function with all 134 route bundles was 279.8 MB unzipped on 2026-12-10.
-// Keep in step with vercel.json (excludeFiles, includeFiles, rewrites).
+// Each function lists its own route folders in vercel.json includeFiles
+// (excludeFiles is ignored by the prebuilt build). Keep in step with
+// vercel.json; a test fails when an app/api folder is in neither list.
 const SPLIT_API_DIRS = ["admin", "assistant", "bank", "nav", "v1", "webshop", "workspaces"];
+const MAIN_API_DIRS = ["account", "analytics", "api-keys", "auth", "billing", "clients", "company", "cron", "dashboard", "dev", "email-templates", "exchange-rates", "import", "invoices", "m2m", "notifications", "partners", "products", "receipts", "reminders", "stripe"];
 // Built function directories `vercel build` writes; each is checked before upload.
 const FUNCTION_DIRS = ["api/index.func", "api/index-b.func"];
 
@@ -103,6 +106,7 @@ module.exports = {
   FUNCTION_SIZE_LIMIT_BYTES,
   LINUX_RESVG,
   SPLIT_API_DIRS,
+  MAIN_API_DIRS,
   FUNCTION_DIRS,
   prebuiltBuildEnv,
   withProjectSettings,
