@@ -1,7 +1,7 @@
 jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/billing/store", () => ({ getBillingAccount: jest.fn(), referencedDocumentIssued: jest.fn() }));
 
-import { assertCanIssueDocument, assertCanUseFeature, PlanFeatureNotIncludedError, PlanLimitReachedError } from "@/lib/billing/enforce";
+import { assertCanIssueDocument, assertCanUseFeature, assertQuotaAvailable, PlanFeatureNotIncludedError, PlanLimitReachedError, PlanQuotaReachedError } from "@/lib/billing/enforce";
 import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
 
 const getAcct = getBillingAccount as jest.Mock;
@@ -116,6 +116,48 @@ describe("assertCanUseFeature", () => {
     it("fails open when the account row is missing", async () => {
       getAcct.mockResolvedValue(null);
       await expect(assertCanUseFeature("u1", "api")).resolves.toBeUndefined();
+    });
+  });
+});
+
+describe("assertQuotaAvailable", () => {
+  const count = jest.fn();
+  const paidAcct = (plan: string) => ({ createdAt: new Date("2026-12-05"), subscription: { plan, status: "active" }, documentsThisMonth: 0 });
+
+  it("does nothing, and counts nothing, while enforcement is off", async () => {
+    await expect(assertQuotaAvailable("acc1", "users", count)).resolves.toBeUndefined();
+    expect(getAcct).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  describe("enforcement on", () => {
+    beforeEach(() => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+      process.env.BILLING_GRANDFATHER_UNTIL = "2026-12-01";
+    });
+
+    it("throws PlanQuotaReachedError (402, planQuotaReached) at the plan's count", async () => {
+      getAcct.mockResolvedValue(freeAcct(0));
+      count.mockResolvedValue(1);
+      const err = await assertQuotaAvailable("acc1", "users", count).catch((e) => e);
+      expect(err).toBeInstanceOf(PlanQuotaReachedError);
+      expect(err).toMatchObject({ code: "planQuotaReached", status: 402, quota: "users", limit: 1 });
+      expect(getAcct).toHaveBeenCalledWith("acc1");
+    });
+
+    it("allows below the count, and never counts on an unlimited plan", async () => {
+      getAcct.mockResolvedValue(paidAcct("pro"));
+      count.mockResolvedValue(2);
+      await expect(assertQuotaAvailable("acc1", "billingAccounts", count)).resolves.toBeUndefined();
+      count.mockClear();
+      getAcct.mockResolvedValue(paidAcct("uzlet"));
+      await expect(assertQuotaAvailable("acc1", "users", count)).resolves.toBeUndefined();
+      expect(count).not.toHaveBeenCalled();
+    });
+
+    it("fails open when the account row is missing", async () => {
+      getAcct.mockResolvedValue(null);
+      await expect(assertQuotaAvailable("acc1", "webshopShops", count)).resolves.toBeUndefined();
     });
   });
 });

@@ -2,8 +2,8 @@
 // Server-side plan-limit check used at the issue/finalize choke points
 // (upsertInvoice, createReceipt). With BILLING_ENFORCEMENT_ENABLED off it is a
 // no-op that never touches the database, so behaviour is exactly as before.
-import { billingEnforcementEnabled, canIssueDocument, canUse } from "@/lib/billing/entitlements";
-import { PlanFeatureNotIncludedError, PlanLimitReachedError, type PlanFeature } from "@/lib/billing/errors";
+import { billingEnforcementEnabled, canAddQuota, canIssueDocument, canUse, getPlan } from "@/lib/billing/entitlements";
+import { PlanFeatureNotIncludedError, PlanLimitReachedError, PlanQuotaReachedError, type PlanFeature, type PlanQuota } from "@/lib/billing/errors";
 import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
 
 type Tx = Parameters<typeof getBillingAccount>[2];
@@ -44,4 +44,25 @@ export async function assertCanUseFeature(userId: string, feature: PlanFeature):
   if (!canUse(account, feature)) throw new PlanFeatureNotIncludedError(feature);
 }
 
-export { PlanFeatureNotIncludedError, PlanLimitReachedError, planFeatureResponse, planLimitResponse } from "@/lib/billing/errors";
+/**
+ * Refuses (PlanQuotaReachedError, 402) when adding one more of `quota` would
+ * exceed the plan of `accountId`. `countUsed` runs only when there is a finite
+ * limit to compare with; nothing is read while enforcement is off.
+ */
+export async function assertQuotaAvailable(accountId: string, quota: PlanQuota, countUsed: () => Promise<number>): Promise<void> {
+  if (!billingEnforcementEnabled()) return;
+  const account = await getBillingAccount(accountId);
+  if (!account) return;
+  const limit = getPlan(account).limits[quota];
+  if (limit === null) return;
+  if (!canAddQuota(account, quota, await countUsed())) throw new PlanQuotaReachedError(quota, limit);
+}
+
+export {
+  PlanFeatureNotIncludedError,
+  PlanLimitReachedError,
+  PlanQuotaReachedError,
+  planFeatureResponse,
+  planLimitResponse,
+  planQuotaResponse,
+} from "@/lib/billing/errors";

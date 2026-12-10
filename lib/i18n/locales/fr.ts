@@ -3042,6 +3042,11 @@ export default {
     signOut: "Se déconnecter",
   },
   subscription: {
+    quotaReached: {
+      users: "Votre formule autorise au maximum {{limit}} utilisateurs (invitations en attente comprises). Changez de formule sur la page Abonnement.",
+      billingAccounts: "Votre formule autorise au maximum {{limit}} comptes de facturation. Changez de formule sur la page Abonnement.",
+      webshopShops: "Votre formule autorise au maximum {{limit}} boutiques connectées. Changez de formule sur la page Abonnement.",
+    },
     featureNotIncluded: {
       api: "Votre formule actuelle n'inclut pas l'accès API. Passez à une formule supérieure sur la page Abonnement.",
       bankMatching: "Votre formule actuelle n'inclut pas le rapprochement des relevés bancaires. Passez à une formule supérieure sur la page Abonnement.",

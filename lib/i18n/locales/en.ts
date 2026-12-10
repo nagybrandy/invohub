@@ -3323,6 +3323,11 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "Your plan allows at most {{limit}} users (pending invitations included). Upgrade on the Subscription page.",
+      billingAccounts: "Your plan allows at most {{limit}} billing accounts. Upgrade on the Subscription page.",
+      webshopShops: "Your plan allows at most {{limit}} connected webshops. Upgrade on the Subscription page.",
+    },
     featureNotIncluded: {
       api: "Your current plan does not include API access. Upgrade on the Subscription page.",
       bankMatching: "Your current plan does not include bank statement matching. Upgrade on the Subscription page.",

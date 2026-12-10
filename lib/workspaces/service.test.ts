@@ -45,6 +45,8 @@ import {
   acceptInvite,
   changeMemberRole,
   createInvite,
+  countAccountSeats,
+  countOwnedBillingAccounts,
   createWorkspace,
   getAccountRole,
   leaveAccount,
@@ -281,5 +283,22 @@ describe("acceptInvite", () => {
   it("refuses to invite a person into their own account", async () => {
     mockQ.select = [[invite({ accountUserId: "p2" })]];
     expect(await acceptInvite("tok", person, NOW)).toEqual({ ok: false, reason: "invalidRole" });
+  });
+});
+
+describe("seat and billing-account counters (plan limits)", () => {
+  it("counts a person account's owner, its members and its live invitations", async () => {
+    mockQ.select.push([{ kind: "person" }], [{ n: 2 }], [{ expiresAt: new Date(Date.now() + 86_400_000) }, { expiresAt: new Date(Date.now() - 1000) }]);
+    expect(await countAccountSeats("acc1")).toBe(4); // owner + 2 members + 1 live invite
+  });
+
+  it("does not add an extra owner seat for a workspace (its owner has an access row)", async () => {
+    mockQ.select.push([{ kind: "workspace" }], [{ n: 3 }], []);
+    expect(await countAccountSeats("ws1")).toBe(3);
+  });
+
+  it("counts the person's own account plus the workspaces they own", async () => {
+    mockQ.select.push([{ id: "w1" }, { id: "w2" }]);
+    expect(await countOwnedBillingAccounts("p1")).toBe(3);
   });
 });

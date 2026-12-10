@@ -3322,6 +3322,11 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "A csomagod legfeljebb {{limit}} felhasználót enged (a függő meghívókkal együtt). Válts nagyobb csomagra az Előfizetés oldalon.",
+      billingAccounts: "A csomagod legfeljebb {{limit}} számlázófiókot enged. Válts nagyobb csomagra az Előfizetés oldalon.",
+      webshopShops: "A csomagod legfeljebb {{limit}} webshop összekötését engedi. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
     featureNotIncluded: {
       api: "A jelenlegi csomagod nem tartalmazza az API-hozzáférést. Válts nagyobb csomagra az Előfizetés oldalon.",
       bankMatching: "A jelenlegi csomagod nem tartalmazza a bankkivonat-párosítást. Válts nagyobb csomagra az Előfizetés oldalon.",
