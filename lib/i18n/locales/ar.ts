@@ -1744,6 +1744,7 @@ export default {
     quantity: "الكمية",
     vatRate: "نسبة الضريبة",
     vatRatePercent: "ضريبة {{rate}}%",
+    vatTam: "TAM (معفى حسب النشاط)",
     lineTotalLabel: "إجمالي البند",
     verify: {
       title: "التحقق من الإيصال",

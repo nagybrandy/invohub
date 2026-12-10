@@ -156,12 +156,13 @@ export default function NewReceiptScreen() {
       } else {
         body.lineItems = lineItems
           .filter((item) => item.description.trim())
-          .map(({ description, quantity, unitPrice, vatRate, unit }) => ({
+          .map(({ description, quantity, unitPrice, vatRate, unit, vatCategory }) => ({
             description,
             quantity,
             unitPrice,
             vatRate,
             unit,
+            ...(vatCategory ? { vatCategory } : {}),
           }));
       }
 

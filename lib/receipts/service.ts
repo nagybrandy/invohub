@@ -11,7 +11,9 @@ import { getCompanyByUserId } from "@/lib/companies/service";
 import { createId, createSecureToken } from "@/lib/id";
 import {
   calculateLineItemTotals,
+  RECEIPT_VAT_CATEGORIES,
   type ReceiptLineItemCalcInput,
+  type ReceiptVatCategory,
   type VatBreakdownEntry,
 } from "@/lib/receipts/calculations";
 import { allocateReceiptNumber } from "@/lib/receipts/numbers";
@@ -50,6 +52,8 @@ export type ReceiptLineItemRecord = {
   unitPrice: number;
   vatRate: number;
   unit: string;
+  /** "TAM" = tárgyi adómentes; null = a plain rate line. */
+  vatCategory: ReceiptVatCategory | null;
   sortOrder: number;
 };
 
@@ -104,6 +108,7 @@ function mapRow(
       unitPrice: Number(li.unitPrice),
       vatRate: li.vatRate,
       unit: li.unit ?? "db",
+      vatCategory: li.vatCategory === "TAM" ? "TAM" : null,
       sortOrder: li.sortOrder,
     })),
     issuedAt: row.issuedAt.toISOString(),
@@ -145,6 +150,12 @@ export function validateReceiptInput(input: Partial<ReceiptInput>): string | nul
       if (!item.description?.trim()) return "Line item description is required.";
       if (item.quantity <= 0) return "Line item quantity must be positive.";
       if (item.unitPrice < 0) return "Line item unit price cannot be negative.";
+      if (item.vatCategory !== undefined && item.vatCategory !== null) {
+        if (!(RECEIPT_VAT_CATEGORIES as readonly string[]).includes(item.vatCategory)) {
+          return `Line item vatCategory must be one of ${RECEIPT_VAT_CATEGORIES.join(", ")}.`;
+        }
+        if (item.vatCategory === "TAM" && item.vatRate !== 0) return "A TAM (tárgyi adómentes) line must be 0%.";
+      }
     }
   }
   return null;
@@ -282,6 +293,7 @@ export async function createReceipt(
           unitPrice: String(li.unitPrice),
           vatRate: li.vatRate,
           unit: li.unit ?? "db",
+          vatCategory: li.vatCategory ?? null,
           sortOrder: idx,
           createdAt: now,
           updatedAt: now,
@@ -549,6 +561,7 @@ export async function stornoReceipt(
                   unitPrice: String(li.unitPrice),
                   vatRate: li.vatRate,
                   unit: li.unit,
+                  vatCategory: li.vatCategory,
                   sortOrder: idx,
                   createdAt: now,
                   updatedAt: now,

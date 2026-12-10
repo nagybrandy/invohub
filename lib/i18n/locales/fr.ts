@@ -1632,6 +1632,7 @@ export default {
     quantity: "Qté",
     vatRate: "Taux de TVA",
     vatRatePercent: "TVA {{rate}} %",
+    vatTam: "TAM (exonéré par nature)",
     lineTotalLabel: "Total de la ligne",
     columnStatus: "Statut",
     status: {

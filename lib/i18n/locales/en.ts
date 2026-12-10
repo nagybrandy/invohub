@@ -1738,6 +1738,7 @@ export default {
     quantity: "Qty",
     vatRate: "VAT rate",
     vatRatePercent: "{{rate}}% VAT",
+    vatTam: "TAM (VAT-exempt by activity)",
     lineTotalLabel: "Line total",
     verify: {
       title: "Receipt verification",

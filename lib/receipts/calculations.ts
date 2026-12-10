@@ -5,7 +5,13 @@ export type ReceiptLineItemCalcInput = {
   unitPrice: number;
   vatRate: number;
   unit?: string;
+  /** "TAM" = tárgyi adómentes (always 0%); omitted = a plain rate line. */
+  vatCategory?: ReceiptVatCategory;
 };
+
+/** Receipt line categories beyond a plain VAT rate. */
+export const RECEIPT_VAT_CATEGORIES = ["TAM"] as const;
+export type ReceiptVatCategory = (typeof RECEIPT_VAT_CATEGORIES)[number];
 
 export type VatBreakdownEntry = {
   vatRate: number;

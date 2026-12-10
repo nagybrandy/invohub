@@ -1688,6 +1688,7 @@ export default {
     quantity: "تعداد",
     vatRate: "نرخ مالیات",
     vatRatePercent: "مالیات {{rate}}٪",
+    vatTam: "TAM (معاف از مالیات بر اساس فعالیت)",
     lineTotalLabel: "جمع ردیف",
     verify: {
       title: "تأیید رسید",

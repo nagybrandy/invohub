@@ -610,6 +610,8 @@ export const receiptLineItem = pgTable(
       .default("0"),
     vatRate: integer("vat_rate").notNull().default(27),
     unit: text("unit").default("db"),
+    /** "TAM" (tárgyi adómentes, reported to NAV as "Egyéb"); null = plain rate line. */
+    vatCategory: text("vat_category"),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

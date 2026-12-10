@@ -168,6 +168,24 @@ describe("buildDailyReceiptReports", () => {
     expect(blocked).toEqual([{ currency: "HUF", reason: "missing_vat_rate", receiptCount: 2 }]);
   });
 
+  it("reports a TAM line under Egyéb and a plain 0% line under 0%", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      {
+        receiptNumber: "NYG-1",
+        currency: "HUF",
+        lineItems: [
+          { vatRate: 0, quantity: 1, unitPrice: 8000, vatCategory: "TAM" },
+          { vatRate: 0, quantity: 1, unitPrice: 1000 },
+        ],
+      },
+    ];
+    const { reports } = buildDailyReceiptReports(receipts, baseOpts);
+    expect(reports[0].vatCategoryItems).toEqual([
+      { vat: "Egyéb", saleDocument: 8000, modifyingDocument: 0 },
+      { vat: "0%", saleDocument: 1000, modifyingDocument: 0 },
+    ]);
+  });
+
   // Each receipt's gross per rate is rounded on its own (the receipt shows a
   // rounded total), so a simple-mode receipt stored as net 3937.01 @ 27%
   // reports exactly its typed 5000, even many times over.
@@ -180,3 +198,4 @@ describe("buildDailyReceiptReports", () => {
     expect(reports[0].total).toBe(100000);
   });
 });
+

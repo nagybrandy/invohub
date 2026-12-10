@@ -1702,6 +1702,7 @@ export default {
     quantity: "Cant.",
     vatRate: "Tipo de IVA",
     vatRatePercent: "IVA del {{rate}} %",
+    vatTam: "TAM (exento por actividad)",
     lineTotalLabel: "Total de la línea",
     verify: {
       title: "Verificación del recibo",

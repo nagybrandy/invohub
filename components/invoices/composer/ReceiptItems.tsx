@@ -41,7 +41,19 @@ export type ReceiptItem = {
   unitPrice: number;
   vatRate: number;
   unit?: string;
+  /** "TAM" = tárgyi adómentes (0%, reported to NAV as "Egyéb"). */
+  vatCategory?: "TAM";
 };
+
+/** VAT select value of a line: "TAM" for a tárgyi adómentes line, else its rate. */
+export function receiptVatSelectValue(item: Pick<ReceiptItem, "vatRate" | "vatCategory">): string {
+  return item.vatCategory === "TAM" ? "TAM" : String(item.vatRate);
+}
+
+/** The line patch a VAT select value means. */
+export function receiptVatPatch(value: string): Pick<ReceiptItem, "vatRate" | "vatCategory"> {
+  return value === "TAM" ? { vatRate: 0, vatCategory: "TAM" } : { vatRate: Number(value), vatCategory: undefined };
+}
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
@@ -89,8 +101,11 @@ function ReceiptItemRow({
   const vatOptions = React.useMemo(() => {
     const rates: number[] = [...HU_VAT_RATES];
     if (!rates.includes(item.vatRate)) rates.unshift(item.vatRate);
-    return rates.map((rate) => ({ value: String(rate), label: `${rate}%` }));
-  }, [item.vatRate]);
+    return [
+      ...rates.map((rate) => ({ value: String(rate), label: `${rate}%` })),
+      { value: "TAM", label: t("receipts.vatTam") },
+    ];
+  }, [item.vatRate, t]);
 
   const description = (
     <Input className={CELL}>
@@ -144,11 +159,11 @@ function ReceiptItemRow({
 
   const vat = (
     <ItemSelect
-      value={String(item.vatRate)}
+      value={receiptVatSelectValue(item)}
       options={vatOptions}
       accessibilityLabel={t("receipts.vatRate")}
       testID={`receipt-item-${index}-vat`}
-      onChange={(next) => onChange({ vatRate: Number(next) })}
+      onChange={(next) => onChange(receiptVatPatch(next))}
     />
   );
 
