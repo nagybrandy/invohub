@@ -4,7 +4,14 @@ import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
-import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
+import {
+  EuBuyerVatNumberMissingError,
+  FulfillmentDateRequiredError,
+  InvoiceAlreadyFinalizedError,
+  LegacyVatCategoryError,
+  VatChoiceNotAllowedError,
+  vatChoiceErrorBody,
+} from "@/lib/invoices/errors";
 import { AdvanceDeductionError, advanceDeductionErrorResponse } from "@/lib/invoices/advance-guard";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
@@ -176,6 +183,12 @@ export async function POST(request: Request) {
         },
         422
       );
+    }
+    if (error instanceof EuBuyerVatNumberMissingError) {
+      return jsonResponse({ error: error.message, code: error.code }, 422);
+    }
+    if (error instanceof LegacyVatCategoryError) {
+      return jsonResponse({ error: error.message, code: error.code }, 422);
     }
     if (error instanceof VatChoiceNotAllowedError) {
       return jsonResponse(vatChoiceErrorBody(error), 422);

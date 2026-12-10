@@ -28,12 +28,15 @@ export function LineItemEditor({
   currency,
   onChange,
   companyVatExempt = false,
+  language,
 }: {
   lineItems: InvoiceLineItem[];
   currency: InvoiceCurrency;
   onChange: (items: InvoiceLineItem[]) => void;
   /** Company is alanyi adómentes — new rows default to AAM/0% instead of normal/27%. */
   companyVatExempt?: boolean;
+  /** Invoice language, for the localized reverse-charge text preview. */
+  language?: string;
 }) {
   const { t } = useTranslation();
   const icons = useIconColors();
@@ -81,7 +84,7 @@ export function LineItemEditor({
     <VStack space="md">
       {lineItems.map((item, index) => {
         const isExempt = item.vatCategory !== "normal";
-        const reasonPreview = resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason);
+        const reasonPreview = resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, language);
 
         return (
           <VStack

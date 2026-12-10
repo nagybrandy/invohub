@@ -23,7 +23,7 @@
 //    split out. The schema's cim_tipus has no country element.
 //  - adoertek/afaertekossz are in HUF (the XSD's own adoertek annotation);
 //    every other amount stays in the invoice currency, named in <penznem>.
-//  - Exempt / reverse-charge lines (AAM, TAM, KBAET, AHK, FAD, ATK) carry no
+//  - Exempt / reverse-charge lines (AAM, TAM, KBAET, KBAUK, AHK, FAD, EUFAD37, ATK) carry no
 //    line <adokulcs>; their <afarovat> row uses adokulcs 0 (required there).
 //  - Missing unit → "db", matching lib/nav/invoice-xml.ts.
 //  - The EV-specific seller fields are not emitted: InvoHub's company
@@ -114,7 +114,7 @@ function optionalEl(tag: string, content: string | null): string {
 
 // --- mapping ----------------------------------------------------------------
 
-const EXEMPT_CATEGORIES: ReadonlySet<VatCategory> = new Set(["AAM", "TAM", "KBAET", "AHK"]);
+const EXEMPT_CATEGORIES: ReadonlySet<VatCategory> = new Set(["AAM", "TAM", "KBAET", "KBAUK", "AHK"]);
 
 const PAYMENT_METHOD_HU: Record<PaymentMethod, string> = {
   transfer: "átutalás",
@@ -205,7 +205,7 @@ function lineXml(line: InvoiceLineItem, invoice: Invoice, rate: number): string 
 
 function zaradekokXml(invoice: Invoice): string {
   const categories = new Set(invoice.lineItems.map((line) => line.vatCategory));
-  const reverseCharge = categories.has("FAD");
+  const reverseCharge = categories.has("FAD") || categories.has("EUFAD37");
   const exempt = Array.from(categories).some((category) => EXEMPT_CATEGORIES.has(category));
   if (!reverseCharge && !exempt) return "";
   // Sequence order per zaradekok_tipus: … onszamla, ford_ado, adoment_hiv …

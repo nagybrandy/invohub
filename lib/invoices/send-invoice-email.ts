@@ -12,8 +12,10 @@ import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculati
 import { invoicePdfFilename } from "@/lib/invoices/generate-pdf";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
 import {
+  EuBuyerVatNumberMissingError,
   FulfillmentDateRequiredError,
   InvoiceAlreadyFinalizedError,
+  LegacyVatCategoryError,
   VatChoiceNotAllowedError,
   vatChoiceErrorBody,
 } from "@/lib/invoices/errors";
@@ -100,6 +102,20 @@ export async function sendInvoiceNotificationEmail(
           error: "Company profile is incomplete.",
           code: "companyProfileIncomplete",
           missingFields: error.missingFields,
+        };
+      }
+      if (error instanceof EuBuyerVatNumberMissingError) {
+        return {
+          ok: false,
+          error: "EUFAD37/KBAET lines require the buyer's EU VAT number.",
+          code: "euBuyerVatNumberMissing",
+        };
+      }
+      if (error instanceof LegacyVatCategoryError) {
+        return {
+          ok: false,
+          error: "A line uses the retired AHK VAT category.",
+          code: "legacyVatCategory",
         };
       }
       if (error instanceof VatChoiceNotAllowedError) {
