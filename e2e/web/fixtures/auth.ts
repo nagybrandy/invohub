@@ -34,6 +34,23 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  */
 const READ_ONLY_POSTS = [/^\/api\/invoices\/preview\/(layout|pdf)$/];
 
+/**
+ * Fire-and-forget beacons the app sends on every page (the cookieless analytics
+ * view beacon). They would write to the DB, so they are answered with 204 here
+ * instead of reaching the server, and do not fail the test.
+ */
+const STUBBED_BEACONS = [/^\/api\/analytics\/view$/];
+
+export function isStubbedBeacon(method: string, url: string): boolean {
+  if (method.toUpperCase() !== "POST") return false;
+  try {
+    const pathname = new URL(url).pathname;
+    return STUBBED_BEACONS.some((re) => re.test(pathname));
+  } catch {
+    return false;
+  }
+}
+
 /** Only the auth endpoints (sign-in, session refresh, sign-out) and read-only previews may be sent. */
 export function isAllowedRequest(method: string, url: string): boolean {
   if (SAFE_METHODS.has(method.toUpperCase())) return true;
@@ -61,6 +78,7 @@ export const test = base.extend<{ writeGuard: string[] }, { workerStorageState: 
         (route) => {
           const request = route.request();
           if (isAllowedRequest(request.method(), request.url())) return route.fallback();
+          if (isStubbedBeacon(request.method(), request.url())) return route.fulfill({ status: 204 });
           blocked.push(`${request.method()} ${request.url()}`);
           return route.abort("blockedbyclient");
         }
