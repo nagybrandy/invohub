@@ -40,7 +40,7 @@ export function planFeatureResponse(error: PlanFeatureNotIncludedError): Respons
 }
 
 /** Counted plan limits (users, billing accounts, webshops). */
-export type PlanQuota = "users" | "billingAccounts" | "webshopShops";
+export type PlanQuota = "users" | "billingAccounts" | "webshopShops" | "aiMessages";
 
 /** 402: adding one more would exceed the plan's count. Only raised while enforcement is on. */
 export class PlanQuotaReachedError extends Error {

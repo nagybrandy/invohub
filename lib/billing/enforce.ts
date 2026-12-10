@@ -2,7 +2,7 @@
 // Server-side plan-limit check used at the issue/finalize choke points
 // (upsertInvoice, createReceipt). With BILLING_ENFORCEMENT_ENABLED off it is a
 // no-op that never touches the database, so behaviour is exactly as before.
-import { billingEnforcementEnabled, canAddQuota, canIssueDocument, canUse, getPlan } from "@/lib/billing/entitlements";
+import { billingEnforcementEnabled, canAddQuota, canIssueDocument, canUse, getPlan, quotaLimit } from "@/lib/billing/entitlements";
 import { PlanFeatureNotIncludedError, PlanLimitReachedError, PlanQuotaReachedError, type PlanFeature, type PlanQuota } from "@/lib/billing/errors";
 import { getBillingAccount, referencedDocumentIssued } from "@/lib/billing/store";
 
@@ -53,7 +53,7 @@ export async function assertQuotaAvailable(accountId: string, quota: PlanQuota, 
   if (!billingEnforcementEnabled()) return;
   const account = await getBillingAccount(accountId);
   if (!account) return;
-  const limit = getPlan(account).limits[quota];
+  const limit = quotaLimit(getPlan(account), quota);
   if (limit === null) return;
   if (!canAddQuota(account, quota, await countUsed())) throw new PlanQuotaReachedError(quota, limit);
 }

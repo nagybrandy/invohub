@@ -666,6 +666,7 @@ export default {
       open: "Im Editor öffnen",
     },
     errors: {
+      planQuotaReached: "Die monatlichen KI-Nachrichten Ihres Tarifs sind aufgebraucht. Wechseln Sie auf der Abonnement-Seite oder warten Sie bis zum nächsten Monat.",
       generic: "Ich kann gerade nicht antworten. Bitte versuchen Sie es gleich noch einmal.",
       rate_limited: "Zu viele Anfragen. Bitte warten Sie einen Moment.",
       token_budget: "Das Tageskontingent des Assistenten ist aufgebraucht.",
@@ -3078,6 +3079,7 @@ export default {
       plans: "Tarife",
     },
     usage: {
+      aiMessages: "KI-Nachrichten",
       title: "Nutzung in diesem Monat",
       documents: "Dokumente",
       documentsHint: "Rechnungen, Proformas, Anzahlungsrechnungen und Quittungen zusammen.",

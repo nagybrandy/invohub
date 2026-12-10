@@ -40,7 +40,19 @@ export type IssueDecision = { allowed: true } | { allowed: false; code: typeof P
 
 export type Feature = "api" | "bankMatching";
 /** Counted plan limits (how many may exist at once). */
-export type Quota = "users" | "billingAccounts" | "webshopShops";
+export type Quota = "users" | "billingAccounts" | "webshopShops" | "aiMessages";
+
+const QUOTA_LIMIT: Record<Quota, "users" | "billingAccounts" | "webshopShops" | "aiMessagesPerMonth"> = {
+  users: "users",
+  billingAccounts: "billingAccounts",
+  webshopShops: "webshopShops",
+  aiMessages: "aiMessagesPerMonth",
+};
+
+/** The plan's count for a quota (null = unlimited). */
+export function quotaLimit(plan: Plan, quota: Quota): number | null {
+  return plan.limits[QUOTA_LIMIT[quota]];
+}
 
 export const billingEnforcementEnabled = (env: Env = process.env): boolean =>
   env.BILLING_ENFORCEMENT_ENABLED?.trim().toLowerCase() === "true";
@@ -108,6 +120,6 @@ export function canUse(account: BillingAccount, feature: Feature, options: Entit
 /** May one more of `quota` be added when `used` already exist? Unlimited (null) and enforcement off always allow. */
 export function canAddQuota(account: BillingAccount, quota: Quota, used: number, options: EntitlementOptions = {}): boolean {
   if (!billingEnforcementEnabled(options.env ?? process.env)) return true;
-  const limit = getPlan(account, options).limits[quota];
+  const limit = quotaLimit(getPlan(account, options), quota);
   return limit === null || used < limit;
 }
