@@ -1518,10 +1518,20 @@ export const subscriptionInvoiceJob = pgTable(
     stripeInvoiceId: text("stripe_invoice_id").notNull().unique(),
     amountPaid: integer("amount_paid").notNull(),
     currency: text("currency").notNull().default("huf"),
+    /** pending | processing | issued | needs_review | failed | skipped (lib/billing/subscription-invoice.ts). */
     status: text("status").notNull().default("pending"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    /** The operator account that issues the invoice (SUBSCRIPTION_INVOICE_ISSUER_USER_ID at issue time). */
+    issuerUserId: text("issuer_user_id"),
+    /** The issued (or in-progress draft) invoice in the issuer's account — set as soon as the draft exists. */
+    invoiceId: text("invoice_id"),
+    /** Why the job is waiting (needs_review/failed/skipped reason code or error text). */
+    lastError: text("last_error"),
+    attempts: integer("attempts").notNull().default(0),
+    updatedAt: timestamp("updated_at"),
+    issuedAt: timestamp("issued_at"),
   },
-  (table) => [index("subscription_invoice_job_user_idx").on(table.userId)]
+  (table) => [index("subscription_invoice_job_user_idx").on(table.userId), index("subscription_invoice_job_status_idx").on(table.status)]
 );
 
 /**
