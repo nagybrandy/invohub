@@ -38,8 +38,8 @@ export type CompanyInput = BillingSettings & {
   /**
    * The registered NAV eRECEIPT issuing-software *name* sent in
    * CreateReceiptRequest/issuingSoftware/name (lib/nav-receipt/) — despite
-   * the column name, this holds a display name, not an id. Set manually via
-   * the NAV-registered-software one-time operator step (docs/nav-test-setup.md).
+   * the column name, this holds a display name, not an id. Registered with
+   * NAV automatically before the first report (lib/nav-receipt/issuing-software.ts).
    */
   navReceiptSoftwareId?: string;
   /** Alanyi adómentes (VAT-exempt sole trader) — new invoice lines default to AAM/0% VAT. */

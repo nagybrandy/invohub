@@ -185,5 +185,17 @@ describe("buildDailyReceiptReports", () => {
       { vat: "0%", saleDocument: 1000, modifyingDocument: 0 },
     ]);
   });
+
+  // Each receipt's gross per rate is rounded on its own (the receipt shows a
+  // rounded total), so a simple-mode receipt stored as net 3937.01 @ 27%
+  // reports exactly its typed 5000, even many times over.
+  it("rounds each receipt's gross per category before summing", () => {
+    const receipts: DailyReportReceiptInput[] = Array.from({ length: 20 }, (_, i) =>
+      receipt(`NYG-${i + 1}`, "HUF", [{ vatRate: 27, quantity: 1, unitPrice: 3937.01 }])
+    );
+    const { reports } = buildDailyReceiptReports(receipts, baseOpts);
+    expect(reports[0].vatCategoryItems[0].saleDocument).toBe(100000);
+    expect(reports[0].total).toBe(100000);
+  });
 });
 

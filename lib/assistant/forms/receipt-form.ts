@@ -6,7 +6,7 @@
 // VAT rates are exactly VAT_RATES (lib/invoices/vat.ts), prices are NET, a total is
 // GROSS. No AAM/TAM/FAD here. No DB, no React.
 import type { ReceiptFormCardData, ReceiptFormLine, ReceiptFormValues } from "@/lib/assistant/cards";
-import { FORM_CURRENCIES, type FormError } from "@/lib/assistant/forms/invoice-form";
+import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import { createId } from "@/lib/id";
 import { PAYMENT_METHODS } from "@/lib/invoices/payment-status";
@@ -68,6 +68,8 @@ export function validateReceiptForm(values: ReceiptFormValues): FormError[] {
   }
   if (!(PAYMENT_METHODS as string[]).includes(values.paymentMethod)) out.push({ path: "paymentMethod", code: "notAllowed" });
   if (!isCurrencyCode(values.currency)) out.push({ path: "currency", code: "invalid" });
+  // HUF only: the NAV daily receipt report has no exchange rate for a receipt.
+  else if (values.currency !== "HUF") out.push({ path: "currency", code: "notAllowed" });
   if ((values.clientName ?? "").trim().length > 100) out.push({ path: "clientName", code: "tooLong" });
   return out;
 }
@@ -95,7 +97,8 @@ export type ReceiptFormPrefill = {
 /** The form card for a receipt that has neither a total nor items. `missing` = the error paths (focus order). */
 export function buildReceiptForm(input: ReceiptFormPrefill): ReceiptFormCardData {
   const hasLines = !!input.lineItems && input.lineItems.length > 0;
-  const currency = input.currency ?? "HUF";
+  // Receipts are HUF only (see validateReceiptForm), whatever the model asked for.
+  const currency = "HUF";
   const clientName = input.clientName?.trim();
   const values: ReceiptFormValues = {
     mode: hasLines ? "lines" : "total",
@@ -105,9 +108,7 @@ export function buildReceiptForm(input: ReceiptFormPrefill): ReceiptFormCardData
     currency,
     ...(clientName ? { clientName } : {}),
   };
-  const currencies = [...FORM_CURRENCIES];
-  if (!currencies.includes(currency)) currencies.push(currency);
-  return { type: "form", kind: "receipt", formId: createId(), values, missing: validateReceiptForm(values).map((e) => e.path), options: { currencies } };
+  return { type: "form", kind: "receipt", formId: createId(), values, missing: validateReceiptForm(values).map((e) => e.path), options: { currencies: ["HUF"] } };
 }
 
 // ---------------------------------------------------------------------------

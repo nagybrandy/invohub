@@ -44,7 +44,8 @@ describe("validateReceiptForm", () => {
   it("payment method, currency and buyer name", () => {
     expect(codes({ ...total, paymentMethod: "crypto" as never })).toEqual(["paymentMethod:notAllowed"]);
     expect(codes({ ...total, currency: "eur" })).toEqual(["currency:invalid"]);
-    expect(codes({ ...total, currency: "CHF" })).toEqual([]);
+    // Receipts are HUF only (NAV daily report has no exchange rate for them).
+    expect(codes({ ...total, currency: "CHF" })).toEqual(["currency:notAllowed"]);
     expect(codes({ ...total, clientName: "x".repeat(101) })).toEqual(["clientName:tooLong"]);
     expect(codes({ ...total, clientName: "Nagy Péter" })).toEqual([]);
   });
@@ -78,15 +79,15 @@ describe("receiptFormGross / receiptSummary", () => {
 describe("buildReceiptForm", () => {
   it("defaults to a total receipt, cash, HUF; the missing path is the total", () => {
     const f = buildReceiptForm({});
-    expect(f).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], options: { currencies: expect.arrayContaining(["HUF", "EUR"]) } });
+    expect(f).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], options: { currencies: ["HUF"] } });
     expect(f.values).toMatchObject({ mode: "total", totalAmount: null, paymentMethod: "cash", currency: "HUF", lineItems: [] });
     expect(f.formId).toEqual(expect.any(String));
   });
 
-  it("prefills what the model gave and keeps an unusual currency selectable", () => {
+  it("prefills what the model gave; a foreign currency becomes HUF (receipts are HUF only)", () => {
     const f = buildReceiptForm({ clientName: " Nagy Péter ", currency: "CHF", paymentMethod: "card" });
-    expect(f.values).toMatchObject({ clientName: "Nagy Péter", currency: "CHF", paymentMethod: "card" });
-    expect(f.options.currencies).toContain("CHF");
+    expect(f.values).toMatchObject({ clientName: "Nagy Péter", currency: "HUF", paymentMethod: "card" });
+    expect(f.options.currencies).toEqual(["HUF"]);
   });
 
   it("given items it opens in lines mode with those rows", () => {

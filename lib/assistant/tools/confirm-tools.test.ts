@@ -294,7 +294,7 @@ describe("create_receipt", () => {
   it("without a total or items it shows the receipt form, prefilled; the model only learns that a form is shown", async () => {
     const out = (await t("create_receipt").execute({ clientName: "Nagy Péter", currency: "EUR", paymentMethod: "card" }, ctx)) as any;
     expect(out).toMatchObject({ status: "needs_info", form: "shown", hint: expect.stringContaining("ONE short sentence") });
-    expect(out.card).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], values: { mode: "total", clientName: "Nagy Péter", currency: "EUR", paymentMethod: "card" } });
+    expect(out.card).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], values: { mode: "total", clientName: "Nagy Péter", currency: "HUF", paymentMethod: "card" } });
     expect(out.missing).toBeUndefined();
     expect(mockCreatePending).not.toHaveBeenCalled();
     expect(mockCreateReceipt).not.toHaveBeenCalled();

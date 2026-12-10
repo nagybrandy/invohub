@@ -1192,6 +1192,7 @@ export default {
     },
     fields: {
       documentLanguage: "زبان سند",
+      documentLanguageHint: "عبارات حقوقی (مانند مالیات معکوس، معافیت) ابتدا به مجاری و سپس به زبان سند چاپ می‌شوند. متن پیش‌نویس — نیاز به بررسی مالیاتی دارد. رسیدها (nyugta) همیشه به مجاری هستند.",
       partnerNameOrTax: "نام یا شماره مالیاتی شریک",
       savedPartners: "شرکای ذخیره‌شده",
       country: "کشور",

@@ -1145,6 +1145,7 @@ export default {
     },
     fields: {
       documentLanguage: "Dokumentsprache",
+      documentLanguageHint: "Rechtliche Hinweise (z. B. Reverse Charge, Steuerbefreiung) werden zuerst auf Ungarisch, dann in der Dokumentsprache gedruckt. Entwurfsformulierung – steuerliche Prüfung erforderlich. Quittungen (nyugta) sind immer ungarisch.",
       partnerNameOrTax: "Name oder Steuernummer des Partners",
       savedPartners: "Gespeicherte Partner",
       country: "Land",
