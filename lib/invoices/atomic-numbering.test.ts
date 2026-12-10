@@ -53,6 +53,10 @@ function mockFindInvoice(store: Map<string, Row>, where: unknown): Row | undefin
 }
 
 /** Read-only committed-state client standing in for `db` (neon-http). */
+// Recurring-origin lookup (lib/recurring/origin.ts) is covered in the recurring
+// tests; these suites model ordinary drafts only unless a test says otherwise.
+jest.mock("@/lib/recurring/origin", () => ({ getRecurringOrigin: jest.fn().mockResolvedValue(null) }));
+
 jest.mock("@/db", () => ({
   db: {
     select: jest.fn(() => ({
@@ -189,6 +193,11 @@ jest.mock("@/db/transaction", () => ({
   }),
 }));
 
+// Partner auto-save runs after COMMIT in its own transaction; covered elsewhere.
+jest.mock("@/lib/clients/auto-save", () => ({
+  autoSavePartnerForInvoice: jest.fn().mockResolvedValue({ action: "skipped", reason: "no_name" }),
+}));
+
 jest.mock("@/lib/companies/service", () => ({
   getCompanyByUserId: jest.fn(),
 }));
@@ -197,11 +206,21 @@ jest.mock("@/lib/invoices/pdf-template/service", () => ({
   getPdfTemplate: jest.fn(),
 }));
 
+jest.mock("@/lib/billing/enforce", () => ({
+  assertCanIssueDocument: jest.fn(),
+  PlanLimitReachedError: class PlanLimitReachedError extends Error {
+    readonly code = "planLimitReached";
+    readonly status = 402;
+  },
+}));
+
+import { track } from "@/lib/analytics/track";
 import { db } from "@/db";
 import { invoice as invoiceTable } from "@/db/schema";
 import { runInTransaction } from "@/db/transaction";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { getPdfTemplate } from "@/lib/invoices/pdf-template/service";
+import { assertCanIssueDocument, PlanLimitReachedError } from "@/lib/billing/enforce";
 import { mapInvoiceToDb, mapLineItemToDb } from "@/lib/invoices/mappers";
 import {
   CompanyProfileIncompleteError,
@@ -279,6 +298,89 @@ beforeEach(() => {
   mockBeforeFail = null;
   mockGetCompany.mockResolvedValue(COMPLETE_COMPANY as never);
   mockGetPdfTemplate.mockResolvedValue({ ...LIVE_TEMPLATE });
+});
+
+describe("upsertInvoice — analytics", () => {
+  it("records invoice_issued once a document is numbered, with no content", async () => {
+    await upsertInvoice("user-1", draft({ status: "unpaid", documentType: "invoice" }));
+    expect(track).toHaveBeenCalledWith(
+      "invoice_issued",
+      { userId: "user-1", entityId: "inv-1" },
+      expect.objectContaining({ type: "invoice" }),
+    );
+  });
+
+  it("records nothing when issuance was refused", async () => {
+    (assertCanIssueDocument as jest.Mock).mockRejectedValueOnce(new Error("limit"));
+    await expect(upsertInvoice("user-1", draft({ status: "unpaid" }))).rejects.toThrow();
+    expect(track).not.toHaveBeenCalled();
+  });
+});
+
+describe("upsertInvoice — plan limit", () => {
+  const mockAssert = assertCanIssueDocument as jest.MockedFunction<typeof assertCanIssueDocument>;
+  const ENV_FLAG = process.env.BILLING_ENFORCEMENT_ENABLED;
+  afterEach(() => {
+    if (ENV_FLAG === undefined) delete process.env.BILLING_ENFORCEMENT_ENABLED;
+    else process.env.BILLING_ENFORCEMENT_ENABLED = ENV_FLAG;
+  });
+
+  it("checks the plan INSIDE the numbering transaction, on the tx handle", async () => {
+    mockAssert.mockImplementationOnce(async () => {
+      // the check must run after the transaction opened (so it can lock + count atomically)
+      expect(mockRunInTransaction).toHaveBeenCalledTimes(1);
+    });
+    await upsertInvoice("user-1", draft({ status: "unpaid", documentType: "invoice" }));
+    expect(mockAssert).toHaveBeenCalledWith("user-1", "invoice", expect.objectContaining({ tx: expect.anything() }));
+  });
+
+  it("stamps the server-side issuedAt on a numbered finalize", async () => {
+    await upsertInvoice("user-1", draft({ status: "unpaid" }));
+    expect((mockCommitted.invoices.get("inv-1") as { issuedAt?: unknown }).issuedAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses a finalize over the limit: no number taken, nothing written", async () => {
+    mockAssert.mockRejectedValueOnce(new (PlanLimitReachedError as unknown as new () => Error)());
+    await expect(upsertInvoice("user-1", draft({ status: "unpaid" }))).rejects.toMatchObject({ code: "planLimitReached", status: 402 });
+    expect(mockCommitted.invoices.size).toBe(0);
+    expect(mockCommitted.sequences.size).toBe(0);
+  });
+
+  it("passes the referenced original so storno/helyesbitő exemption is verified, not trusted", async () => {
+    await upsertInvoice("user-1", draft({ status: "unpaid", documentType: "storno", originalInvoiceId: "orig-1" }));
+    expect(mockAssert).toHaveBeenLastCalledWith("user-1", "storno", expect.objectContaining({ referencedDocumentId: "orig-1" }));
+    await upsertInvoice("user-1", draft({ id: "inv-2", status: "unpaid", documentType: "modify", modifiesInvoiceId: "orig-2" }));
+    expect(mockAssert).toHaveBeenLastCalledWith("user-1", "modify", expect.objectContaining({ referencedDocumentId: "orig-2" }));
+  });
+
+  describe("a client-supplied number is still a new issuance (bypass closed)", () => {
+    beforeEach(() => {
+      process.env.BILLING_ENFORCEMENT_ENABLED = "true";
+    });
+
+    it("is checked in a transaction and stamped issuedAt, without burning a sequence number", async () => {
+      await upsertInvoice("user-1", draft({ status: "unpaid", invoiceNumber: "CUSTOM-1" }));
+      expect(mockAssert).toHaveBeenCalledWith("user-1", "invoice", expect.objectContaining({ tx: expect.anything() }));
+      const row = mockCommitted.invoices.get("inv-1") as { invoiceNumber: string; issuedAt?: unknown };
+      expect(row.invoiceNumber).toBe("CUSTOM-1");
+      expect(row.issuedAt).toBeInstanceOf(Date);
+      expect(mockCommitted.sequences.size).toBe(0);
+    });
+
+    it("is refused over the limit and writes nothing", async () => {
+      mockAssert.mockRejectedValueOnce(new (PlanLimitReachedError as unknown as new () => Error)());
+      await expect(upsertInvoice("user-1", draft({ status: "unpaid", invoiceNumber: "CUSTOM-1" }))).rejects.toMatchObject({ code: "planLimitReached" });
+      expect(mockCommitted.invoices.size).toBe(0);
+    });
+
+    it("does not re-check an already issued document that is merely re-saved (e.g. marked paid)", async () => {
+      const issued = draft({ status: "unpaid", invoiceNumber: "INV-2026-00001" });
+      seedCommitted(issued);
+      mockAssert.mockClear();
+      await expect(upsertInvoice("user-1", { ...issued, status: "paid" })).rejects.toThrow(); // plain db path in this fake; the point is no limit check
+      expect(mockAssert).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("upsertInvoice — appearance snapshot at issue time", () => {

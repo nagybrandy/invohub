@@ -35,6 +35,12 @@ jest.mock("@/components/navigation/NewCreateButton", () => ({
   },
 }));
 
+let mockHost: { available: boolean } | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+beforeEach(() => {
+  mockHost = null;
+});
+
 function render(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}) {
   const handlers = {
     onToggleCollapsed: jest.fn(),
@@ -84,6 +90,9 @@ describe("AppSidebar", () => {
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
     const rail = render({ collapsed: true });
     expect(rail.row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.expandSidebar");
+    // aria-expanded reaches the DOM (react-native-web does not derive it)
+    expect(row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(true);
+    expect(rail.row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(false);
     expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-invo" })).toHaveLength(0);
     expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
   });
@@ -124,6 +133,18 @@ describe("AppSidebar", () => {
     const at = keys.map((k) => json.indexOf(`"${k}"`));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it("adds AI-beszélgetések, with the AI mark, as the last menu row only when the assistant is on", () => {
+    expect(JSON.stringify(render().tree.toJSON())).not.toContain("nav.assistantChats");
+    mockHost = { available: true };
+    const { tree, row, onNavigate } = render();
+    const json = JSON.stringify(tree.toJSON());
+    expect(json.indexOf('"nav.bulkUpload"')).toBeLessThan(json.indexOf('"nav.assistantChats"'));
+    expect(json.indexOf('"nav.assistantChats"')).toBeLessThan(json.indexOf("sidebar-footer"));
+    expect(json).toContain("ai-mark-icon");
+    act(() => row("sidebar-nav-assistantChats").props.onPress());
+    expect(onNavigate).toHaveBeenCalledWith("/assistant");
   });
 
   it("lists the real secondary rows (no Importálás unless enabled, Admin only for admins)", () => {

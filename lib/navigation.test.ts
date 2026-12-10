@@ -2,6 +2,10 @@
 import { routes } from "@/lib/navigation";
 
 describe("routes", () => {
+  it("has the AI-beszélgetések full page", () => {
+    expect(routes.assistant).toBe("/assistant");
+  });
+
   it("builds invoice detail path", () => {
     expect(routes.invoiceDetail("abc")).toBe("/invoices/abc");
   });
@@ -21,20 +25,49 @@ describe("routes", () => {
     expect(routes.settingsCompany).toBe("/settings/company");
     expect(routes.settingsBilling).toBe("/settings/billing");
     expect(routes.settingsAccess).toBe("/settings/access");
+    expect(routes.settingsSubscription).toBe("/settings/subscription");
+    expect(routes.settingsSubscriptionPlans("yearly")).toEqual({ pathname: "/settings/subscription", params: { interval: "yearly" } });
     expect(routes.invite).toBe("/invite");
     expect(routes.receipts).toBe("/receipts");
     expect(routes.dataExport).toBe("/export");
     expect(routes.bulkUpload).toBe("/bulk");
     expect(routes.admin).toBe("/admin");
+    expect(routes.adminAnalytics).toBe("/admin/analytics");
+    expect(routes.adminUserActivity("u1")).toEqual({ pathname: "/admin/users/[id]", params: { id: "u1" } });
+  });
+
+  it("builds the recurring-invoices routes under Számlák", () => {
+    expect(routes.recurringInvoices).toBe("/invoices/recurring");
+    expect(routes.recurringMissed("t1")).toEqual({ pathname: "/invoices/recurring", params: { missed: "t1" } });
+  });
+
+  it("puts incoming (supplier) invoices under Számlák", () => {
+    expect(routes.invoicesIncoming).toBe("/invoices/incoming");
+  });
+
+  it("builds the bank statement routes under Számlák", () => {
+    expect(routes.bankStatement).toBe("/invoices/bank");
+    expect(routes.bankReview).toBe("/invoices/bank/review");
+    expect(routes.bankTransaction("t1")).toBe("/invoices/bank/t1");
   });
 
   it("exposes the settings routes the redesign adds (appearance, NAV)", () => {
     expect(routes.settingsAppearance).toBe("/settings/appearance");
     expect(routes.settingsNav).toBe("/settings/nav");
+    expect(routes.settingsData).toBe("/settings/data");
     expect(routes.settingsApiKeys).toBe("/settings/api-keys");
+    expect(routes.settingsAccount).toBe("/settings/account");
+  });
+
+  it("exposes the webshop routes (settings + invoices review list)", () => {
+    expect(routes.settingsWebshop).toBe("/settings/webshop");
+    expect(routes.settingsPayments).toBe("/settings/payments");
+    expect(routes.invoicesWebshopReview).toBe("/invoices/webshop");
   });
 
   it("exposes every required public legal route", () => {
+    expect(routes.pricing).toBe("/arak");
+    expect(routes.register).toEqual({ pathname: "/login", params: { mode: "signup" } });
     expect(routes.terms).toBe("/aszf");
     expect(routes.privacy).toBe("/adatkezeles");
     expect(routes.cookies).toBe("/cookie-tajekoztato");

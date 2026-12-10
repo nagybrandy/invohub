@@ -2,10 +2,13 @@
 // Phone top bar (SPEC §5.3, tokens.md §6.11): the account button on the left
 // (opens the account menu as a bottom sheet), a search icon and the bell on
 // the right. Tapping the search icon turns the whole bar into a full-width
-// search field with a close button. No logo, no title.
+// search field with a close button. No logo, no title. When the assistant is on, the AI-mark
+// button sits right of the bell (owner request 2026-12-09, same as desktop): it opens the
+// shared assistant by the resume rule, with a dot while a conversation is in progress.
 import * as React from "react";
 import { Search } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { AssistantLauncherButton } from "@/components/assistant/AssistantLauncherButton";
 import { GlobalSearchField } from "@/components/navigation/GlobalSearchField";
 import { NotificationBell } from "@/components/navigation/NotificationBell";
 import { Box } from "@/components/ui/box";
@@ -55,6 +58,7 @@ export function MobileAppHeader({
             expanded={notificationsOpen}
             testID="mobile-notification-bell"
           />
+          <AssistantLauncherButton testID="mobile-assistant-launcher" />
         </>
       )}
     </Box>

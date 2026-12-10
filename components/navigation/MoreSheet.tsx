@@ -7,7 +7,9 @@ import { LogOut } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { SheetRow } from "@/components/navigation/SheetRow";
 import { Sheet } from "@/components/ui/sheet";
-import { getMobileMoreNav } from "@/lib/app-navigation";
+import { useAssistantHost } from "@/components/assistant/AssistantHost";
+import { AiMarkIcon } from "@/components/brand/AiMark";
+import { ASSISTANT_NAV, getMobileMoreNav } from "@/lib/app-navigation";
 import type { AppRoute } from "@/lib/navigation";
 
 export type MoreSheetProps = {
@@ -21,7 +23,9 @@ export type MoreSheetProps = {
 
 export function MoreSheet({ open, onClose, role, onNavigate, onSignOut }: MoreSheetProps) {
   const { t } = useTranslation();
-  const items = getMobileMoreNav(role);
+  const assistantOn = useAssistantHost()?.available === true;
+  // "AI-beszélgetések" first when the assistant is on (owner request 2026-12-09).
+  const items = assistantOn ? [ASSISTANT_NAV, ...getMobileMoreNav(role)] : getMobileMoreNav(role);
 
   return (
     <Sheet open={open} onClose={onClose} title={t("shell.tabs.moreSheetTitle")} presentation="sheet" testID="more-sheet">
@@ -30,7 +34,7 @@ export function MoreSheet({ open, onClose, role, onNavigate, onSignOut }: MoreSh
           key={item.href as string}
           testID={`more-sheet-${item.labelKey.replace("nav.", "")}`}
           label={t(item.labelKey)}
-          icon={item.icon}
+          icon={item.href === ASSISTANT_NAV.href ? AiMarkIcon : item.icon}
           onPress={() => {
             onClose();
             onNavigate(item.href);

@@ -1,11 +1,16 @@
 // app/api/nav/incoming+api.ts
-// Sync and list incoming invoices from NAV.
-import { eq } from "drizzle-orm";
+// Incoming (supplier) invoices.
+//   GET               -> the account's stored incoming invoices, newest first.
+//   GET ?sync=true    -> legacy fixed demo stub, dev/seed environments only.
+//   POST { days? }    -> real sync from NAV (queryInvoiceDigest INBOUND) with the
+//                        company's own NAV technical user; 409 { code } when the
+//                        account cannot sync, 502 navUnavailable when NAV fails.
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { incomingInvoice } from "@/db/schema";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { isDevSeedAllowed } from "@/lib/dev/seed-guard";
-import { syncIncomingInvoices } from "@/lib/nav/incoming-sync";
+import { IncomingSyncError, syncIncomingFromNav, syncIncomingInvoices } from "@/lib/nav/incoming-sync";
 
 export async function GET(request: Request) {
   const session = await requireSession(request);
@@ -31,4 +36,25 @@ export async function GET(request: Request) {
     .where(eq(incomingInvoice.userId, session.user.id));
 
   return jsonResponse({ invoices });
+}
+
+async function listIncoming(userId: string) {
+  return db.select().from(incomingInvoice).where(eq(incomingInvoice.userId, userId)).orderBy(desc(incomingInvoice.issueDate));
+}
+
+export async function POST(request: Request) {
+  const session = await requireSession(request);
+  if (!session) return unauthorizedResponse();
+
+  const body = (await request.json().catch(() => ({}))) as { days?: unknown };
+  const days = typeof body?.days === "number" && Number.isFinite(body.days) ? body.days : undefined;
+  try {
+    const { synced, scanned } = await syncIncomingFromNav(session.user.id, { days });
+    return jsonResponse({ synced, scanned, invoices: await listIncoming(session.user.id) });
+  } catch (error) {
+    if (error instanceof IncomingSyncError) return jsonResponse({ error: error.message, code: error.code }, 409);
+    // NAV/network failures: logged without credentials, never echoed to the client.
+    console.error("[POST /api/nav/incoming]", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
+    return jsonResponse({ error: "NAV is not reachable right now.", code: "navUnavailable" }, 502);
+  }
 }

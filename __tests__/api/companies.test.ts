@@ -236,4 +236,16 @@ describe("companies API", () => {
       spy.mockRestore();
     });
   });
+
+  it("POST ignores logoUrl: the logo is only set through /api/company/logo (validated)", async () => {
+    mockSession.mockResolvedValue({ user: { id: "user-1" } } as never);
+    mockUpsert.mockResolvedValue({ id: "c1", userId: "user-1", name: "X", navEnvironment: "test", createdAt: "", updatedAt: "" } as never);
+    await POST(
+      new Request("http://localhost/api/companies", {
+        method: "POST",
+        body: JSON.stringify({ name: "X", logoUrl: "http://169.254.169.254/x" }),
+      })
+    );
+    expect(mockUpsert.mock.calls[0]![1]).not.toHaveProperty("logoUrl");
+  });
 });

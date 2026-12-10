@@ -13,33 +13,45 @@ import { Platform, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { formatDateOnly } from "@/lib/dates/format";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
+import { Sheet } from "@/components/ui/sheet";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/Breadcrumb";
 import { ComposerBottomBar } from "@/components/invoices/composer/ComposerBottomBar";
 import { ComposerPage } from "@/components/invoices/composer/ComposerPage";
+import { ComposerPdfView } from "@/components/invoices/composer/ComposerPdfView";
+import { ComposerViewSwitch } from "@/components/invoices/composer/ComposerViewSwitch";
 import { DispatchCard } from "@/components/invoices/composer/DispatchCard";
 import { MoreSettingsCard } from "@/components/invoices/composer/MoreSettingsCard";
 import { StepDatesPayment } from "@/components/invoices/composer/StepDatesPayment";
 import { StepLineItems } from "@/components/invoices/composer/StepLineItems";
 import { StepPartner } from "@/components/invoices/composer/StepPartner";
 import { StepReview } from "@/components/invoices/composer/StepReview";
+import { composerRegions, type RegionId } from "@/components/invoices/composer/composer-regions";
+import { useComposerView } from "@/components/invoices/composer/useComposerView";
 import {
+  todayIso,
   useInvoiceComposer,
   type UseInvoiceComposerOptions,
 } from "@/components/invoices/composer/useInvoiceComposer";
 import type { DocumentType } from "@/components/invoices/DocumentTypeTabs";
 import { InvoicePdfPreview } from "@/components/invoices/InvoicePdfPreview";
+import { PlanLimitNotice, UsageChip } from "@/components/billing/PlanLimitNotice";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useBillingStatus } from "@/hooks/useBillingStatus";
 import { apiFetch, ApiError } from "@/lib/api/client";
+import { composerLimit } from "@/lib/billing/composer-limit";
 import type { Invoice } from "@/lib/invoices/types";
 import { routes } from "@/lib/navigation";
 import { confirmAsync } from "@/lib/ui/confirm";
+import { buyerHasTaxNumber } from "@/lib/invoices/vat-choices";
 import { type } from "@/lib/ui/type";
 
 const DOCUMENT_TYPES: { value: Exclude<DocumentType, "receipt">; i18nKey: string }[] = [
@@ -68,12 +80,84 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     savedAt,
     saveError,
     save,
+    planLimitHit,
+    dismissPlanLimit,
     recentInvoices,
     focusField,
     clearFocusField,
   } = composer;
 
   const [finalizeMenuOpen, setFinalizeMenuOpen] = React.useState(false);
+
+  // The composer body: the PDF view (default) or the table view. One stored
+  // value per user (company.defaultComposerView), shared with Settings.
+  const { view, setView, ready: viewReady } = useComposerView({
+    company: composer.company,
+    loading: composer.companyLoading,
+    save: composer.saveCompany,
+  });
+  const [exactPdfOpen, setExactPdfOpen] = React.useState(false);
+  const [openRequest, setOpenRequest] = React.useState<{ id: RegionId; nonce: number } | null>(null);
+  // True after a failed Kiállítás / Piszkozat: missing regions turn from
+  // "missing" to the stronger "error" state (spec §2.4).
+  const [attempted, setAttempted] = React.useState(false);
+  const aam = composer.company?.vatExempt === true;
+  const regions = React.useMemo(
+    () =>
+      composerRegions({
+        mode: composer.mode,
+        documentType: composer.documentType,
+        today: todayIso(),
+        attempted,
+        issueDate: composer.issueDate,
+        fulfillmentDate: composer.fulfillmentDate,
+        fulfillmentRequired: composer.fulfillmentRequired,
+        dueDate: composer.dueDate,
+        paymentMethod: composer.paymentMethod,
+        currency: composer.currency,
+        language: composer.language,
+        exchangeRate: composer.exchangeRate,
+        clientName: composer.clientName,
+        clientZip: composer.clientZip,
+        clientCity: composer.clientCity,
+        clientAddress: composer.clientAddress,
+        clientEmail: composer.clientEmail,
+        emailOnSend: composer.emailOnSend,
+        lineItems: composer.lineItems,
+        notes: composer.notes,
+        company: composer.company,
+        companyProfileIncomplete: composer.companyProfileIncomplete,
+      }),
+    [
+      attempted,
+      composer.mode,
+      composer.documentType,
+      composer.issueDate,
+      composer.fulfillmentDate,
+      composer.fulfillmentRequired,
+      composer.dueDate,
+      composer.paymentMethod,
+      composer.currency,
+      composer.language,
+      composer.exchangeRate,
+      composer.clientName,
+      composer.clientZip,
+      composer.clientCity,
+      composer.clientAddress,
+      composer.clientEmail,
+      composer.emailOnSend,
+      composer.lineItems,
+      composer.notes,
+      composer.company,
+      composer.companyProfileIncomplete,
+    ]
+  );
+  // Monthly plan limit (subscription spec E1-E3). Storno/helyesbítő are exempt:
+  // composerLimit never blocks those types.
+  const { status: billingStatus } = useBillingStatus();
+  const limit = composerLimit(billingStatus, invoice?.documentType === "modify" || invoice?.documentType === "storno" ? invoice.documentType : documentType);
+  const issueBlocked = limit.blocked;
+  const openPlans = () => router.push(routes.settingsSubscription);
 
   // INV-1: a real "you'll lose this" warning instead of a fake auto-save —
   // web only, no native equivalent for tab-close.
@@ -100,7 +184,11 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
   async function handleSave(action: "draft" | "finalize" | "finalizeAndSend") {
     setFinalizeMenuOpen(false);
     const saved = await save(action);
-    if (!saved) return;
+    if (!saved) {
+      setAttempted(true);
+      return;
+    }
+    setAttempted(false);
     if (action === "draft") {
       setToastMessage(t("invoices.success.draftSaved"));
     } else if (mode === "edit") {
@@ -118,6 +206,9 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
   // (composer-logic.ts's resolveStatusForAction("draft", …)), so it never
   // triggers number assignment and never needs this gate.
   const finalizeBlockedByProfile = companyProfileIncomplete;
+  // A draft generated by a recurring schedule cannot be issued before the user
+  // entered its teljesítés date (the server refuses it too).
+  const fulfillmentBlocked = composer.fulfillmentRequired;
 
   // A finalized invoice never gets its form back — the ONLY way to change
   // it is sztornó (full reversal) or helyesbítő (correction draft), the
@@ -289,9 +380,30 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
 
   // The first blocking message goes in the bottom bar too, so a failed save
   // is never silent when the offending field has scrolled out of view.
+  const missingCount = regions.missingForIssue.length;
+  const pdfView = view === "pdf";
   const firstError =
-    errors.partner || errors.dueDate || errors.buyerAddress || errors.lineItems || saveError || undefined;
+    pdfView && attempted && missingCount > 0
+      ? t("composer.todo.fixCount", { count: missingCount })
+      : errors.partner || errors.dueDate || errors.fulfillmentDate || errors.buyerAddress || errors.lineItems || saveError || undefined;
+  const summary = pdfView ? (
+    missingCount > 0 ? (
+      <Pressable
+        onPress={() => setOpenRequest((prev) => ({ id: regions.missingForIssue[0], nonce: (prev?.nonce ?? 0) + 1 }))}
+        accessibilityRole="button"
+        className="min-h-11 justify-center self-start"
+        testID="composer-missing-chip"
+      >
+        <Text className="text-[13px] font-semibold text-[#8C1D18]">{t("composer.todo.missingCount", { count: missingCount })}</Text>
+      </Pressable>
+    ) : (
+      <Text className="text-[13px] font-semibold text-ok" testID="composer-missing-chip">
+        {t("composer.todo.allDone")}
+      </Text>
+    )
+  ) : undefined;
 
+  const limitNotice = <PlanLimitNotice limit={limit} onCompare={openPlans} />;
   const notices = finalizeBlockedByProfile ? (
     <Box
       className="mb-2 rounded-card border border-err-line bg-err-wash px-4 py-3"
@@ -313,35 +425,76 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
     </Box>
   ) : null;
 
+  const recurringNotice = composer.recurringOrigin ? (
+    <Box className="mb-2 rounded-card border border-line bg-wash2 px-4 py-3" testID="composer-recurring-banner">
+      <VStack space="xs">
+        <Text className="text-sm text-ink">
+          {t("recurring.draftBanner")} ({t("recurring.draftBannerPeriod", { date: formatDateOnly(composer.recurringOrigin.periodDate) })})
+        </Text>
+        {composer.recurringIssueDates?.shifted ? (
+          <Text className="text-[13px] text-muted-ink" testID="composer-recurring-dates-note">
+            {t("recurring.issueDatesNote", {
+              issueDate: formatDateOnly(composer.recurringIssueDates.issueDate),
+              dueDate: formatDateOnly(composer.recurringIssueDates.dueDate),
+            })}
+          </Text>
+        ) : null}
+      </VStack>
+    </Box>
+  ) : null;
+
   return (
     <ComposerPage
       breadcrumb={breadcrumbItems}
       title={title}
       actions={<HelpLink />}
-      status={dirtyIndicator}
-      overlay={toastOverlay}
-      notices={notices}
-      renderPreview={({ onClose, height }) => (
-        <InvoicePdfPreview
-          source={{ kind: "draft", invoice: draftInvoice }}
-          filename="piszkozat-elonezet.pdf"
-          height={height}
-          testID="composer-live-preview"
-          headerAction={
-            <Button variant="tertiary" size="sm" onPress={onClose} testID="composer-preview-close">
-              <ButtonText>{t("composer.previewClose")}</ButtonText>
-            </Button>
-          }
-        />
-      )}
+      status={
+        <>
+          {dirtyIndicator}
+          <UsageChip limit={limit} onPress={openPlans} />
+        </>
+      }
+      notices={
+        <>
+          {limitNotice}
+          {recurringNotice}
+          {notices}
+        </>
+      }
+      headerActions={viewReady ? <ComposerViewSwitch view={view} onChange={setView} /> : null}
+      // PDF view: the paper replaces the side preview; the exact PDF opens on
+      // demand from the stage toolbar ("Pontos PDF megnyitása").
+      renderPreview={
+        pdfView
+          ? undefined
+          : ({ onClose, height }) => (
+              <InvoicePdfPreview
+                source={{ kind: "draft", invoice: draftInvoice }}
+                filename="piszkozat-elonezet.pdf"
+                height={height}
+                testID="composer-live-preview"
+                headerAction={
+                  <HStack className="items-center gap-2">
+                    <Button variant="secondary" size="sm" onPress={() => setView("pdf")} testID="composer-preview-edit-here">
+                      <ButtonText>{t("composer.pdf.editHere")}</ButtonText>
+                    </Button>
+                    <Button variant="tertiary" size="sm" onPress={onClose} testID="composer-preview-close">
+                      <ButtonText>{t("composer.previewClose")}</ButtonText>
+                    </Button>
+                  </HStack>
+                }
+              />
+            )
+      }
       bottomBar={
         <ComposerBottomBar
-          net={totals.subtotal}
+          net={aam ? undefined : totals.subtotal}
           gross={totals.totalAmount}
           currency={currency}
           netLabel={t("invoices.totals.netTotal")}
           grossLabel={t("invoices.totals.grossTotal")}
           error={firstError}
+          summary={summary}
         >
           <Button
             variant="secondary"
@@ -364,7 +517,9 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 size="form"
                 className="rounded-r-none phone:flex-1"
                 onPress={() => void handleSave("finalize")}
-                disabled={saving || finalizeBlockedByProfile}
+                disabled={saving || finalizeBlockedByProfile || fulfillmentBlocked || issueBlocked}
+                accessibilityHint={issueBlocked ? t("subscription.composer.issueDisabled") : undefined}
+                aria-describedby={issueBlocked ? "composer-issue-disabled-reason" : undefined}
                 testID="composer-action-finalize"
               >
                 <ButtonText>{t("invoices.actions.finalize")}</ButtonText>
@@ -373,7 +528,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 size="form"
                 className="rounded-l-none border-l border-white/30 px-3"
                 onPress={() => setFinalizeMenuOpen((v) => !v)}
-                disabled={saving || finalizeBlockedByProfile}
+                disabled={saving || finalizeBlockedByProfile || fulfillmentBlocked || issueBlocked}
                 accessibilityLabel={t("invoices.actions.finalizeOptions")}
                 aria-expanded={finalizeMenuOpen}
                 testID="composer-finalize-menu-trigger"
@@ -381,7 +536,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
                 {finalizeMenuOpen ? <ChevronUp size={16} color="white" /> : <ChevronDown size={16} color="white" />}
               </Button>
             </HStack>
-            {finalizeMenuOpen && !finalizeBlockedByProfile ? (
+            {finalizeMenuOpen && !finalizeBlockedByProfile && !fulfillmentBlocked && !issueBlocked ? (
               <Box className="absolute bottom-[50px] right-0 z-30 w-56 rounded-menu border border-line-strong bg-surface p-1.5 shadow-menu">
                 <Pressable
                   onPress={() => void handleSave("finalizeAndSend")}
@@ -394,47 +549,103 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
               </Box>
             ) : null}
           </Box>
+          {issueBlocked ? (
+            <Text className="text-xs text-muted-ink" testID="composer-issue-disabled-reason" nativeID="composer-issue-disabled-reason">
+              {t("subscription.composer.issueDisabled")}
+            </Text>
+          ) : null}
         </ComposerBottomBar>
       }
+      overlay={
+        <>
+          {toastOverlay}
+          <ConfirmDialog
+            open={planLimitHit !== null}
+            testID="composer-plan-limit-dialog"
+            title={t("subscription.composer.dialog.title")}
+            message={t("subscription.composer.dialog.body", { limit: planLimitHit?.limit ?? limit.limit ?? "" })}
+            confirmLabel={t("subscription.action.compare")}
+            cancelLabel={t("subscription.composer.dialog.back")}
+            onConfirm={() => {
+              dismissPlanLimit();
+              openPlans();
+            }}
+            onCancel={dismissPlanLimit}
+          />
+        </>
+      }
     >
-      <Box className="pb-1" testID="composer-type-switch">
-        <SegmentedControl
-          fullWidth
-          outlined
-          value={documentType === "receipt" ? "invoice" : documentType}
-          onChange={(value) => setDocumentType(value as DocumentType)}
-          accessibilityLabel={title}
-          options={DOCUMENT_TYPES.map((dt) => ({
-            value: dt.value,
-            label: t(dt.i18nKey),
-            disabled: documentTabsDisabled,
-            testID: `composer-type-${dt.value}`,
-          }))}
-          testID="composer-type-control"
-        />
-      </Box>
+      {!viewReady ? null : pdfView ? (
+        <>
+          <ComposerPdfView composer={composer} regions={regions} openRequest={openRequest} onOpenExactPdf={() => setExactPdfOpen(true)} />
+          <Sheet
+            open={exactPdfOpen}
+            onClose={() => setExactPdfOpen(false)}
+            presentation="auto"
+            maxWidth={640}
+            topOffset={96}
+            title={t("composer.pdf.openExactPdf")}
+            testID="composer-exact-pdf-sheet"
+          >
+            {exactPdfOpen ? (
+              <InvoicePdfPreview
+                source={{ kind: "draft", invoice: draftInvoice }}
+                filename="piszkozat-elonezet.pdf"
+                height={560}
+                testID="composer-exact-pdf"
+              />
+            ) : null}
+          </Sheet>
+        </>
+      ) : (
+        <>
+          <Box className="pb-1" testID="composer-type-switch">
+            <SegmentedControl
+              fullWidth
+              outlined
+              value={documentType === "receipt" ? "invoice" : documentType}
+              onChange={(value) => setDocumentType(value as DocumentType)}
+              accessibilityLabel={title}
+              options={DOCUMENT_TYPES.map((dt) => ({
+                value: dt.value,
+                label: t(dt.i18nKey),
+                disabled: documentTabsDisabled,
+                testID: `composer-type-${dt.value}`,
+              }))}
+              testID="composer-type-control"
+            />
+          </Box>
 
-      <StepPartner {...composer} copyInvoices={mode === "create" ? recentInvoices : undefined} />
-      <StepDatesPayment {...composer} />
-      <StepLineItems
-        lineItems={composer.lineItems}
-        currency={composer.currency}
-        products={composer.products}
-        onUpdate={composer.updateLineItem}
-        onAdd={composer.addLineItem}
-        onAddFromProduct={composer.addLineItemFromProduct}
-        onRemove={composer.removeLineItem}
-        isModification={invoice?.documentType === "modify"}
-        error={errors.lineItems}
-        focusField={focusField}
-        onFocusHandled={clearFocusField}
-        t={t}
-      />
+          <StepPartner {...composer} copyInvoices={mode === "create" ? recentInvoices : undefined} />
+          <StepDatesPayment {...composer} />
+          <StepLineItems
+            lineItems={composer.lineItems}
+            currency={composer.currency}
+            products={composer.products}
+            onUpdate={composer.updateLineItem}
+            onAdd={composer.addLineItem}
+            onAddFromProduct={composer.addLineItemFromProduct}
+            onRemove={composer.removeLineItem}
+            previousItemCount={composer.previousItems.length}
+            onLoadPreviousItems={composer.loadPreviousItems}
+            openAdvances={composer.openAdvances}
+            onAddAdvances={composer.addAdvanceDeductions}
+            dense
+            aam={aam}
+            buyerHasTaxNumber={buyerHasTaxNumber({ taxNumber: composer.clientTaxNumber })}
+            isModification={invoice?.documentType === "modify"}
+            error={errors.lineItems}
+            focusField={focusField}
+            onFocusHandled={clearFocusField}
+            t={t}
+          />
 
-      <Box className="gap-4 border-t border-line pt-[22px]">
-        <DispatchCard {...composer} />
-        <MoreSettingsCard {...composer} />
-      </Box>
+          <Box className="gap-4 border-t border-line pt-[22px]">
+            <DispatchCard {...composer} />
+            <MoreSettingsCard {...composer} />
+          </Box>
+        </>
+      )}
     </ComposerPage>
   );
 }

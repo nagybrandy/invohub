@@ -1,9 +1,19 @@
 // __tests__/api/reminders/run.test.ts
+jest.mock("@/lib/monitoring/cron-alert", () => ({ alertCronFailures: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("@/lib/api/session", () => ({
   requireSession: jest.fn(),
   unauthorizedResponse: () =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   jsonResponse: (data: unknown, status = 200) => Response.json(data, { status }),
+}));
+
+jest.mock("@/lib/partners/audit", () => ({
+  AUDIT_RETENTION_DAYS: 90,
+  purgePartnerAudit: jest.fn().mockResolvedValue(0),
+}));
+
+jest.mock("@/lib/analytics/retention", () => ({
+  runAnalyticsRetention: jest.fn().mockResolvedValue({ purged: 0 }),
 }));
 
 jest.mock("@/lib/reminders/process", () => ({

@@ -25,6 +25,9 @@ export async function POST(
     if (result.reason === "proforma") {
       return jsonResponse({ code: "proformaNotStornoable" }, 400);
     }
+    if (result.reason === "advance_deducted") {
+      return jsonResponse({ code: "advanceDeducted" }, 409);
+    }
     return jsonResponse({ error: "Invoice is already cancelled." }, 400);
   }
 

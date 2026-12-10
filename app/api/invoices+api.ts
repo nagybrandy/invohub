@@ -3,7 +3,9 @@
 import { isDocumentLanguage } from "@/lib/companies/billing-settings";
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
+import { AdvanceDeductionError, advanceDeductionErrorResponse } from "@/lib/invoices/advance-guard";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { normalizeFulfillmentDateInput } from "@/lib/invoices/fulfillment-date";
 import { createId } from "@/lib/id";
@@ -164,12 +166,26 @@ export async function POST(request: Request) {
     const nav = await autoSubmitToNavOnFinalize(session.user.id, before, saved);
     return jsonResponse({ invoice: saved, nav }, 201);
   } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
     if (error instanceof CompanyProfileIncompleteError) {
       return jsonResponse(
         {
           error: "Company profile is incomplete.",
           code: "companyProfileIncomplete",
           missingFields: error.missingFields,
+        },
+        422
+      );
+    }
+    if (error instanceof VatChoiceNotAllowedError) {
+      return jsonResponse(vatChoiceErrorBody(error), 422);
+    }
+    if (error instanceof FulfillmentDateRequiredError) {
+      // A recurring-origin draft needs a teljesítés date the user entered.
+      return jsonResponse(
+        {
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
         },
         422
       );
@@ -184,6 +200,10 @@ export async function POST(request: Request) {
         },
         409
       );
+    }
+    if (error instanceof AdvanceDeductionError) {
+      const { status, body } = advanceDeductionErrorResponse(error);
+      return jsonResponse(body, status);
     }
     throw error;
   }

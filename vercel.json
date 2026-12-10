@@ -7,10 +7,17 @@
   },
   "functions": {
     "api/index.ts": {
-      "includeFiles": "dist/**, assets/pdfkit-data/**, node_modules/pdfkit/**"
+      "includeFiles": "{dist/server/_expo/**,dist/server/**/*.html,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}"
+    },
+    "api/index-b.ts": {
+      "includeFiles": "{dist/server-b/**,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**}"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(admin|assistant|bank|nav|v1|webshop|workspaces)/(.*)",
+      "destination": "/api/index-b"
+    },
     {
       "source": "/(.*)",
       "destination": "/api/index"
@@ -24,6 +31,14 @@
     {
       "path": "/api/cron/nav-receipt-report",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/recurring-invoices",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/company-directory-backfill",
+      "schedule": "30 3 * * *"
     }
   ]
 }

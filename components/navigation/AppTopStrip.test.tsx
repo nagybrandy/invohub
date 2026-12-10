@@ -1,5 +1,5 @@
 // components/navigation/AppTopStrip.test.tsx
-// The 56px desktop top bar holds the search field and the bell, nothing else.
+// The 56px desktop top bar: the search field, the bell and, right of the bell, the AI button.
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { AppTopStrip } from "@/components/navigation/AppTopStrip";
@@ -21,6 +21,14 @@ jest.mock("@/components/navigation/NotificationBell", () => ({
   },
 }));
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
+let mockHost: Record<string, unknown> | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+jest.mock("@/components/assistant/AssistantLauncherButton", () => ({
+  AssistantLauncherButton: () => {
+    const { Text } = require("@/__tests__/mocks/gluestack-ui");
+    return mockHost?.available ? <Text testID="stub-ai-button">ai</Text> : null;
+  },
+}));
 
 function render(props: Partial<React.ComponentProps<typeof AppTopStrip>> = {}) {
   const onOpenNotifications = jest.fn();
@@ -30,6 +38,10 @@ function render(props: Partial<React.ComponentProps<typeof AppTopStrip>> = {}) {
   });
   return { tree, onOpenNotifications };
 }
+
+beforeEach(() => {
+  mockHost = null;
+});
 
 describe("AppTopStrip", () => {
   it("is 56px high on the surface colour with a line underneath", () => {
@@ -67,5 +79,20 @@ describe("AppTopStrip", () => {
 
   it("passes the open state to the bell", () => {
     expect(JSON.stringify(render({ notificationsOpen: true }).tree.toJSON())).toContain("6:true");
+  });
+
+  describe("AI button", () => {
+    it("sits right of the bell, and there is no AI prompt field", () => {
+      mockHost = { available: true };
+      const { tree } = render();
+      const kids = (tree.toJSON() as { children: { props: { testID?: string } }[] }).children;
+      expect(kids.map((k) => k.props.testID)).toEqual(["stub-search", "stub-bell", "stub-ai-button"]);
+      expect(JSON.stringify(tree.toJSON())).not.toContain("assistant-topbar");
+    });
+
+    it("is absent when the assistant is off", () => {
+      mockHost = { available: false };
+      expect(render().tree.root.findAllByProps({ testID: "stub-ai-button" })).toHaveLength(0);
+    });
   });
 });

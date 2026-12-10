@@ -1,5 +1,6 @@
 // app/_layout.tsx
 // Root layout: GluestackUIProvider, navigation theme, fonts, and top-level stack routes.
+import { useViewTracking } from "@/lib/analytics/use-view-tracking";
 import "react-native-gesture-handler";
 import "../global.css";
 import "@/lib/i18n";
@@ -51,6 +52,8 @@ export default function RootLayout() {
   // Web declares Stack Sans in global.css and is always "loaded"; native loads
   // the static cuts and holds the splash screen until they are ready.
   const fontsReady = useAppFonts();
+  // Cookieless view counting + Vercel Speed Insights (plan 2026-12-09 §3.2).
+  useViewTracking();
 
   React.useEffect(() => {
     void hydrateAppLanguage();
@@ -71,6 +74,7 @@ export default function RootLayout() {
           <Stack.Screen name="forgot-password" />
           <Stack.Screen name="reset-password" />
           <Stack.Screen name="receipts/view" />
+          <Stack.Screen name="pay" />
           <Stack.Screen name="aszf" />
           <Stack.Screen name="adatkezeles" />
           <Stack.Screen name="cookie-tajekoztato" />

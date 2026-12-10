@@ -140,6 +140,7 @@ export default function Landing() {
         onLogin={() => router.push(routes.login)}
         onPrimaryAction={primaryAction}
         onOpenBlog={openBlog}
+        onOpenPricing={() => router.push(routes.pricing)}
       />
       <LandingHero
         isDesktop={isDesktop}

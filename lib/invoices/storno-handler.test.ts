@@ -4,6 +4,8 @@ jest.mock("@/lib/invoices/service", () => ({
   createStornoInvoice: jest.fn(),
 }));
 
+jest.mock("@/lib/invoices/advance-store", () => ({ findDeductedAdvanceIds: jest.fn() }));
+
 const mockAutoSubmit = jest.fn();
 jest.mock("@/lib/nav/auto-submit", () => ({
   autoSubmitToNavOnFinalize: (...args: unknown[]) => mockAutoSubmit(...args),
@@ -11,10 +13,43 @@ jest.mock("@/lib/nav/auto-submit", () => ({
 
 import { performStorno } from "@/lib/invoices/storno-handler";
 import { createStornoInvoice, getInvoiceById } from "@/lib/invoices/service";
+import { findDeductedAdvanceIds } from "@/lib/invoices/advance-store";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockGet = getInvoiceById as jest.MockedFunction<typeof getInvoiceById>;
 const mockCreateStorno = createStornoInvoice as jest.MockedFunction<typeof createStornoInvoice>;
+
+const mockDeducted = findDeductedAdvanceIds as jest.MockedFunction<typeof findDeductedAdvanceIds>;
+
+describe("performStorno — advance deducted by a final invoice", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDeducted.mockResolvedValue(new Set());
+  });
+
+  it("refuses to storno an advance while a live final invoice deducts it", async () => {
+    mockGet.mockResolvedValue(makeInvoice({ id: "adv-1", documentType: "advance", status: "paid" }));
+    mockDeducted.mockResolvedValue(new Set(["adv-1"]));
+    expect(await performStorno("user-1", "adv-1")).toEqual({ ok: false, reason: "advance_deducted" });
+    expect(mockDeducted).toHaveBeenCalledWith("user-1", ["adv-1"]);
+    expect(mockCreateStorno).not.toHaveBeenCalled();
+  });
+
+  it("allows it once the final invoice was stornoed (store reports no live deduction)", async () => {
+    mockGet.mockResolvedValue(makeInvoice({ id: "adv-1", documentType: "advance", status: "paid" }));
+    mockCreateStorno.mockResolvedValue(makeInvoice({ id: "s1", documentType: "storno" }));
+    mockAutoSubmit.mockResolvedValue(null);
+    expect((await performStorno("user-1", "adv-1")).ok).toBe(true);
+  });
+
+  it("does not even query for an ordinary invoice", async () => {
+    mockGet.mockResolvedValue(makeInvoice({ documentType: "invoice", status: "unpaid" }));
+    mockCreateStorno.mockResolvedValue(makeInvoice({ id: "s1", documentType: "storno" }));
+    mockAutoSubmit.mockResolvedValue(null);
+    await performStorno("user-1", "inv-1");
+    expect(mockDeducted).not.toHaveBeenCalled();
+  });
+});
 
 describe("performStorno", () => {
   beforeEach(() => jest.clearAllMocks());

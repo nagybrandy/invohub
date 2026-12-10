@@ -57,3 +57,4 @@ e2e/web/fixtures/.auth/
 
 # Single-file design prototype (generated)
 dist-design/
+/.cache/

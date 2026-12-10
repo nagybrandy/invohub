@@ -14,10 +14,7 @@ jest.mock("react-i18next", () => ({
 }));
 
 jest.mock("@/lib/i18n/language", () => ({
-  APP_LANGUAGES: [
-    { code: "hu", label: "Magyar", shortLabel: "HU" },
-    { code: "en", label: "English", shortLabel: "EN" },
-  ],
+  ...jest.requireActual("@/lib/i18n/language"),
   setAppLanguage: jest.fn(() => Promise.resolve()),
 }));
 
@@ -72,6 +69,24 @@ describe("LanguageSwitcher", () => {
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain("Magyar");
     expect(json).toContain("English");
+  });
+
+  it("lists all eight languages by native name", async () => {
+    const tree = await render();
+    await act(async () => {
+      field(tree).props.onPress();
+    });
+    for (const code of ["hu", "en", "de", "fr", "ar", "fa", "es", "ru"]) {
+      expect(tree.root.findByProps({ testID: `language-switcher-option-${code}` })).toBeTruthy();
+    }
+    const json = JSON.stringify(tree.toJSON());
+    for (const name of ["Deutsch", "Français", "العربية", "فارسی", "Español", "Русский"]) expect(json).toContain(name);
+  });
+
+  it("shows the active ru language, not Hungarian", async () => {
+    mockLanguage.current = "ru";
+    const tree = await render();
+    expect(JSON.stringify(tree.toJSON())).toContain("Русский");
   });
 
   it("switches to English when English is chosen", async () => {

@@ -3,9 +3,11 @@
 // connect an external system, so the page opens with a "skip it if you do not
 // know what this is" note.
 import { HelpLink } from "@/components/help/HelpLink";
+import { planFeatureErrorKey } from "@/lib/billing/feature-error";
 import * as React from "react";
 import { ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
+import { uiLatinDigitsLocale } from "@/lib/i18n/intl-locale";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
 import { Input, InputField } from "@/components/ui/input";
@@ -27,7 +29,7 @@ import { useIconColors } from "@/lib/theme/icon-colors";
 import { type } from "@/lib/ui/type";
 
 export default function ApiKeysSettingsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const icons = useIconColors();
   const keys = settingsItemKeys("apiKeys");
   const { keys: apiKeys, loading, error, create, revoke } = useApiKeys();
@@ -47,7 +49,8 @@ export default function ApiKeysSettingsScreen() {
       const created = await create(name.trim() || t("settings.apiKeysScreen.defaultKeyName"));
       setCreatedKey(created);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : t("settings.apiKeysScreen.createFailed"));
+      const planKey = planFeatureErrorKey(e);
+      setMessage(planKey ? t(planKey) : e instanceof Error ? e.message : t("settings.apiKeysScreen.createFailed"));
     } finally {
       setCreating(false);
     }
@@ -183,7 +186,7 @@ export default function ApiKeysSettingsScreen() {
               <Text className={type.meta}>{t("settings.apiKeysScreen.secretHiddenNote")}</Text>
               <Text className={type.meta}>
                 {key.lastUsedAt
-                  ? t("settings.apiKeysScreen.lastUsed", { date: new Date(key.lastUsedAt).toLocaleString() })
+                  ? t("settings.apiKeysScreen.lastUsed", { date: new Date(key.lastUsedAt).toLocaleString(uiLatinDigitsLocale(i18n.language)) })
                   : t("settings.apiKeysScreen.neverUsed")}
               </Text>
             </Box>

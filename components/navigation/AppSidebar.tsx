@@ -15,8 +15,11 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BrandLogo } from "@/components/marketing/BrandLogo";
+import { useAssistantHost } from "@/components/assistant/AssistantHost";
+import { AiMarkIconOnDark } from "@/components/brand/AiMark";
 import { NewCreateButton } from "@/components/navigation/NewCreateButton";
 import {
+  ASSISTANT_NAV,
   getSidebarSecondaryNav,
   isNavActive,
   SIDEBAR_PRIMARY_NAV,
@@ -39,7 +42,8 @@ function SidebarNavRow({
 }) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const Icon = item.icon;
+  // "AI-beszélgetések" wears the AI mark, like every assistant entry point.
+  const Icon = item.href === ASSISTANT_NAV.href ? AiMarkIconOnDark : item.icon;
   const label = t(item.labelKey);
   const row = (
     <Pressable
@@ -100,7 +104,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const secondaryNav = getSidebarSecondaryNav(role);
+  const secondaryNav = getSidebarSecondaryNav(role, undefined, useAssistantHost()?.available === true);
   const width = collapsed ? LAYOUT.sidebarCollapsed : LAYOUT.sidebarWidth;
 
   const logo = (
@@ -123,6 +127,8 @@ export function AppSidebar({
       accessibilityRole="button"
       accessibilityLabel={t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")}
       accessibilityState={{ expanded: !collapsed }}
+      // react-native-web does not derive aria-expanded from the state.
+      aria-expanded={!collapsed}
       className="h-9 w-9 items-center justify-center rounded-control data-[hover=true]:bg-white/[0.11]"
     >
       <PanelLeft size={18} color={icons.onNavy} />

@@ -25,7 +25,6 @@ import { parseBulkFile } from "@/lib/bulk/parse";
 import { runBulk, type BulkRunOutcome } from "@/lib/bulk/run";
 import { BULK_TEMPLATE_FILENAME, bulkTemplateCsv } from "@/lib/bulk/template";
 import { validateBulkRows, type BulkRowResult } from "@/lib/bulk/validate";
-import type { Client } from "@/lib/clients/service";
 import type { Invoice } from "@/lib/invoices/types";
 import { routes } from "@/lib/navigation";
 import { confirmAsync } from "@/lib/ui/confirm";
@@ -40,7 +39,7 @@ function todayIso(): string {
 export default function BulkUploadScreen() {
   const { t } = useTranslation();
   const { company } = useCompany();
-  const { clients, refresh: refreshClients } = useClients();
+  const { refresh: refreshClients } = useClients();
 
   const [fileName, setFileName] = React.useState<string | null>(null);
   const [results, setResults] = React.useState<BulkRowResult[]>([]);
@@ -108,8 +107,6 @@ export default function BulkUploadScreen() {
         checked,
         { issueNow },
         {
-          existingClients: clients,
-          createClient: async (input) => (await apiFetch<{ client: Client }>("/api/clients", { method: "POST", body: JSON.stringify(input) })).client,
           createInvoice: async (invoice) => (await apiFetch<{ invoice: Invoice }>("/api/invoices", { method: "POST", body: JSON.stringify(invoice) })).invoice,
           createReceipt: async (body) => (await apiFetch<{ receipt: { receiptNumber: string } }>("/api/receipts", { method: "POST", body: JSON.stringify(body) })).receipt,
         },

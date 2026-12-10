@@ -1,11 +1,17 @@
 // e2e/web/invoices.spec.ts
-// Invoice management E2E tests — the 3-step composer shared by new and edit
-// (docs/design/app-ux-spec-2026-09-14.md §2). Fixture/save-branch/validation
-// details are covered at the unit level (composer-logic.test.ts,
-// useInvoiceComposer.test.tsx, PartnerPicker.test.tsx); this file checks the
-// real rendered flow end to end.
-import { test, expect } from "@playwright/test";
-import { test as authTest, hasE2ECredentials } from "./fixtures/auth";
+// Invoice list, detail and composer E2E tests against the 2026-11 redesign
+// (docs/design/redesign-2026-11/SPEC.md §6 lists, §8 compose). Fixture/save-branch/
+// validation details live in unit tests (composer-logic.test.ts,
+// useInvoiceComposer.test.tsx, PartnerPicker.test.tsx); this file checks the real
+// rendered screens.
+//
+// Signed-in specs are READ-ONLY: the test account is on the production database,
+// so nothing is saved, issued, sent or deleted. The composer is looked at and
+// filled locally but "Piszkozat mentése" / "Kiállítás" are never pressed, the
+// list's CSV export and delete are never triggered, and the write guard in
+// fixtures/auth.ts fails any test that attempts a non-GET request.
+import { test, expect, type Page } from "@playwright/test";
+import { test as authTest, expect as authExpect, gotoApp, hasE2ECredentials } from "./fixtures/auth";
 
 test.describe("Invoice management", () => {
   test.describe("Auth guard", () => {
@@ -27,366 +33,262 @@ test.describe("Invoice management", () => {
   });
 });
 
-authTest.describe("Invoice composer — desktop 1440×900 (authenticated)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
+const SKIP_REASON =
+  "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs.";
 
+// The selected status tab carries a 2px primary underline (the radio's aria-checked
+// is not exposed in the DOM by react-native-web).
+const selectedTabMarker = (page: Page, key: string) =>
+  page.getByTestId(`status-tab-${key}`).locator(".border-primary");
+
+authTest.describe("Számlák list — desktop 1440×900 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
   authTest.use({ viewport: { width: 1440, height: 900 } });
 
-  // Owner decision 2026-10-21: the dates/payment block and the buyer details
-  // are visible from the start (no collapsed toggle); the earlier "one input
-  // only" rule (INV-1) is replaced by "nothing lies, nothing is hidden".
-  authTest("the dates and payment block is visible from the start; no fake auto-save text (INV-1)", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
+  authTest("a KPI strip, status tabs, search, period select and the table are shown", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    await authExpect(page.getByRole("heading", { name: "Számlák" })).toBeVisible();
+    await authExpect(page.getByTestId("invoice-list-new")).toBeVisible();
 
-    await expect(page.getByText("Új bizonylat kiállítása")).toBeVisible();
-    await expect(page.getByPlaceholder("Partner neve vagy adószáma")).toBeVisible();
-    await expect(page.getByText("Dátumok és fizetés")).toBeVisible();
+    const kpi = page.getByTestId("kpi-strip");
+    for (const [key, label] of [
+      ["outstanding", "Kintlévőség"],
+      ["overdue", "Lejárt"],
+      ["paid", "Fizetve"],
+      ["vat", "ÁFA"],
+    ] as const) {
+      await authExpect(kpi.getByTestId(`kpi-strip-${key}`).getByText(label, { exact: true })).toBeVisible();
+    }
 
-    await expect(page.getByTestId("composer-bottom-finalize")).toBeVisible();
-
-    // INV-1: no lying "auto-saved" text before anything has actually saved.
-    await expect(page.getByText("Automatikusan mentve piszkozatként")).toHaveCount(0);
+    await authExpect(page.getByTestId("invoice-list-search")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-list-period")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-list-export")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-list-table")).toBeVisible();
   });
 
-  authTest("a gross unit price is backed out to net, and the dates block is open (owner spec 2026-10-21)", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Teljesítés dátuma").first()).toBeVisible();
-    await page.getByTestId("unit-price-mode-gross").click();
-    const price = page.getByTestId("lineItem-0-unitPrice");
-    await price.fill("25000");
-    // 25 000 brutto at 27% = 19 685.04 net — the user never does the maths.
-    await expect(page.getByText(/25[\s,.\u00a0]?000/).first()).toBeVisible();
-    await page.getByTestId("unit-price-mode-net").click();
-    await expect(price).toHaveValue("19685.03937");
-  });
-
-  authTest("shows translated labels (no raw keys), a per-line remark and the document language", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("A bizonylat nyelve")).toBeVisible();
-    await expect(page.getByTestId("lineItem-0-comment")).toBeVisible();
-    await expect(page.getByText("Egységár megadása:")).toBeVisible();
-    // A missing translation renders its dotted key — none may be on the screen.
-    await expect(page.getByText(/\b(invoices|billing|settings|receipts)\.[a-zA-Z]+\.[a-zA-Z.]+/)).toHaveCount(0);
-  });
-
-  authTest("a new receipt has no customer-name field and a system-assigned number", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("A nyugta sorszámát a rendszer adja ki")).toBeVisible();
-    await expect(page.getByText("Ügyfél neve")).toHaveCount(0);
-  });
-
-  authTest("selecting a saved partner never arms e-mail sending (INV-2)", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    const search = page.getByPlaceholder("Partner neve vagy adószáma");
-    await search.click();
-    await search.fill("Tech");
-    await page.getByText("Tech Solutions Kft.").first().click();
-
-    await page.getByText("Ellenőrzés & küldés").click();
-    const emailSwitch = page.getByRole("switch").first();
-    await expect(emailSwitch).toHaveAttribute("aria-checked", "false");
-  });
-
-  authTest("submitting with an empty partner name shows the error at the field, not at the page bottom (INV-3, INV-4)", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByRole("button", { name: "Piszkozat mentése" }).click();
-    await expect(page.getByText("Az ügyfél neve kötelező.")).toBeVisible();
-
-    const errorBox = page.getByText("Az ügyfél neve kötelező.");
-    const searchBox = page.getByPlaceholder("Partner neve vagy adószáma");
-    const errorPos = await errorBox.boundingBox();
-    const fieldPos = await searchBox.boundingBox();
-    expect(errorPos).toBeTruthy();
-    expect(fieldPos).toBeTruthy();
-    // The error sits right under the field (a few hundred px, not ~1200px away).
-    expect(Math.abs((errorPos!.y ?? 0) - (fieldPos!.y ?? 0))).toBeLessThan(150);
-  });
-
-  authTest("the right-hand summary updates live and always shows a VAT row (INV-13)", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByPlaceholder("Partner neve vagy adószáma").fill("Teszt Ügyfél Kft.");
-    await page.getByText("Tételek").click();
-
-    await page.getByPlaceholder("Termék vagy szolgáltatás").fill("Tanácsadás");
-    const unitPriceInputs = page.locator('input[inputmode="decimal"], input[type="text"]');
-    // Fill the unit price cell (second numeric-ish input in the first row).
-    await page.locator("text=Összesítő").scrollIntoViewIfNeeded();
-
-    await expect(page.getByText("Összesítő")).toBeVisible();
-    await expect(page.getByText("Nettó összesen")).toBeVisible();
-    await expect(page.getByText("Bruttó összesen")).toBeVisible();
-  });
-
-  authTest("VAT picker shows 2 options by default, 5 more behind 'Speciális adózás' (INV-7)", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-    await page.getByText("Tételek").click();
-
-    await expect(page.getByText("Adóköteles")).toBeVisible();
-    await expect(page.getByText("AAM").first()).toBeVisible();
-    await expect(page.getByText("Fordított adózás")).toHaveCount(0);
-
-    await page.getByText("Speciális adózás").click();
-    await expect(page.getByText(/FAD/)).toBeVisible();
-  });
-
-  authTest("the 'Nyugta' tab is gone from the document-type tabs", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Számla", { exact: true })).toBeVisible();
-    await expect(page.getByText("Díjbekérő")).toBeVisible();
-    await expect(page.getByText("Előlegszámla")).toBeVisible();
-    await expect(page.getByText("Nyugta")).toHaveCount(0);
-  });
-
-  authTest("no form field is wider than 720px", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    const width = await page.getByPlaceholder("Partner neve vagy adószáma").evaluate(
-      (el) => el.getBoundingClientRect().width
-    );
-    expect(width).toBeLessThanOrEqual(720);
-  });
-
-  authTest("saving a draft shows a toast and a real 'Piszkozat mentve' time, and stays on the screen", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByPlaceholder("Partner neve vagy adószáma").fill("E2E Teszt Kft.");
-    await page.getByText("Tételek").click();
-    await page.getByPlaceholder("Termék vagy szolgáltatás").fill("E2E tétel");
-
-    await page.getByRole("button", { name: "Piszkozat mentése" }).click();
-    await expect(page.getByText("Piszkozat elmentve.")).toBeVisible();
-    await expect(page.getByText(/Piszkozat mentve \d{2}:\d{2}-kor/)).toBeVisible();
-    // Draft save never navigates away.
-    await expect(page).toHaveURL(/\/invoices\/new/);
-  });
-});
-
-authTest.describe("Invoice composer — mobile 375×812 (authenticated)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
-
-  authTest.use({ viewport: { width: 375, height: 812 } });
-
-  authTest("the floating footer stays under 120px, leaving the form visible (M1, INV-19)", async ({
-    page,
-  }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByPlaceholder("Partner neve vagy adószáma")).toBeVisible();
-    await expect(page.getByText("Bruttó összesen", { exact: false })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tovább" })).toBeVisible();
-  });
-});
-
-// Desktop-first checks for the /invoices LIST screen (L1-L9): a real table
-// instead of a phone-card-list stretched to 1400px, sortable due-date
-// column, per-status filter counts, and no bare trash icon in the row.
-authTest.describe("Invoice list (desktop table)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
-
-  authTest("renders a table with Sorszám/Partner/Kelt/Fizetési határidő/Státusz/NAV/Bruttó headers", async ({
-    page,
-  }) => {
-    await page.goto("/invoices");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByTestId("invoice-list-table")).toBeVisible();
-    for (const header of [
-      "Sorszám",
-      "Partner",
-      "Kelt",
-      "Fizetési határidő",
-      "Státusz",
-      "NAV",
-      "Bruttó",
-    ]) {
-      await expect(page.getByText(header, { exact: true }).first()).toBeVisible();
+  authTest("the table has the redesigned columns", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    const header = page.getByTestId("list-table-header");
+    await authExpect(header).toBeVisible();
+    for (const column of ["Sorszám", "Partner", "Kelt", "Fizetési határidő", "Státusz", "NAV", "Bruttó összeg"]) {
+      await authExpect(header.getByText(column, { exact: true })).toBeVisible();
     }
   });
 
-  authTest("filter chips show a count and the selected chip is high-contrast", async ({
-    page,
-  }) => {
-    await page.goto("/invoices");
-    await page.waitForLoadState("networkidle");
-
-    const allChip = page.getByTestId("invoice-filter-all");
-    await expect(allChip).toBeVisible();
-    await expect(allChip).toHaveClass(/bg-primary/);
-
-    const draftChip = page.getByTestId("invoice-filter-draft");
-    await expect(draftChip).toBeVisible();
-    await draftChip.click();
-    await expect(draftChip).toHaveClass(/bg-primary/);
-    await expect(allChip).not.toHaveClass(/bg-primary/);
+  authTest("status tabs show counts and switch the list; Egyéb is information only", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    const tabs = page.getByTestId("status-tabs");
+    await authExpect(selectedTabMarker(page, "all")).toHaveCount(1);
+    for (const label of ["Piszkozat", "Fizetésre vár", "Fizetetlen", "Lejárt", "Fizetve"]) {
+      await authExpect(tabs.getByRole("radio", { name: label })).toBeVisible();
+    }
+    await tabs.getByRole("radio", { name: "Piszkozat" }).click();
+    await authExpect(selectedTabMarker(page, "draft")).toHaveCount(1);
+    await authExpect(selectedTabMarker(page, "all")).toHaveCount(0);
   });
 
-  authTest("Kelt/Bruttó headers sort and show a direction indicator", async ({ page }) => {
-    await page.goto("/invoices");
-    await page.waitForLoadState("networkidle");
-
-    const grossHeader = page.getByTestId("invoice-table-sort-gross");
-    await expect(grossHeader).toBeVisible();
-    await grossHeader.click();
-    await expect(page.getByTestId("invoice-list-table")).toBeVisible();
+  authTest("a KPI cell that is a shortcut selects its status tab", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    await page.getByTestId("kpi-strip-overdue").click();
+    await authExpect(selectedTabMarker(page, "overdue")).toHaveCount(1);
   });
 
-  authTest("no bare trash icon in a row — delete lives in the row's ⋯ menu", async ({
-    page,
-  }) => {
-    await page.goto("/invoices");
-    await page.waitForLoadState("networkidle");
+  authTest("the list opens pre-filtered from a ?status= link (as the Főoldal links do)", async ({ page }) => {
+    await gotoApp(page, "/invoices?status=overdue");
+    await authExpect(selectedTabMarker(page, "overdue")).toHaveCount(1);
+  });
 
-    const rows = page.getByTestId("data-table-row");
-    const rowCount = await rows.count();
-    if (rowCount === 0) return; // nothing to assert against with no invoices yet
+  authTest("the Bruttó header sorts without breaking the table", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    await page.getByTestId("invoice-table-sort-gross").click();
+    await authExpect(page.getByTestId("invoice-list-table")).toBeVisible();
+  });
 
+  authTest("a row's ⋯ menu is the only place Törlés lives, and opening it deletes nothing", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    const rows = page.getByTestId("invoice-list-row");
+    await authExpect(rows.first().or(page.getByTestId("state-view-empty"))).toBeVisible();
+    authTest.skip((await rows.count()) === 0, "The test account has no invoices.");
+
+    await authExpect(page.getByRole("button", { name: /^Törlés$/ })).toHaveCount(0);
     await page.getByTestId("overflow-menu-trigger").first().click();
-    await expect(page.getByText("Törlés").last()).toBeVisible();
+    await authExpect(page.getByTestId("overflow-menu-content")).toContainText("Törlés");
+    await page.keyboard.press("Escape");
+  });
+
+  authTest("searching for a partner narrows the list locally via the API (GET only)", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    await page.getByTestId("invoice-list-search").fill("zzzz-no-such-partner");
+    await authExpect(page.getByTestId("state-view-empty")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-list-clear-filters")).toBeVisible();
   });
 });
 
-// The invoice DETAIL screen (D1-D3, D6, INV-11): a money header, a status
-// timeline above the preview, exactly one solid action, and a collapsed
-// danger zone instead of 11 identical outline buttons.
-authTest.describe("Invoice detail (money header + timeline + danger zone)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
+authTest.describe("Számlák list — phone 375×812 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
+  authTest.use({ viewport: { width: 375, height: 812 } });
 
-  authTest("shows the money header, timeline, single preview and danger zone", async ({
-    page,
-  }) => {
-    await page.goto("/invoices");
-    await page.waitForLoadState("networkidle");
-
-    const firstRow = page.getByTestId("data-table-row").first();
-    if ((await firstRow.count()) === 0) return; // no invoices to open
-
-    await firstRow.click();
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByTestId("invoice-money-header-gross")).toBeVisible();
-    await expect(page.getByTestId("invoice-timeline")).toBeVisible();
-    await expect(page.getByTestId("danger-zone-toggle")).toBeVisible();
-
-    // The old HTML|PDF tab pair is gone — a single preview + a
-    // "PDF letöltése" download button instead.
-    await expect(page.getByTestId("invoice-preview-download-pdf")).toBeVisible();
+  authTest("cards replace the table and a Szűrés és rendezés button replaces the tabs", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    await authExpect(page.getByTestId("invoice-list-filter-button")).toBeVisible();
+    await authExpect(page.getByTestId("status-tabs")).toHaveCount(0);
+    await authExpect(page.getByTestId("invoice-card-press").first().or(page.getByTestId("state-view-empty"))).toBeVisible();
   });
 
-  authTest("the data export downloads a filtered CSV", async ({ page }) => {
-    await page.goto("/export");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Adatexport").first()).toBeVisible();
+  authTest("the filter sheet opens with Alkalmaz and Visszaállítás and closes without saving anything", async ({
+    page,
+  }) => {
+    await gotoApp(page, "/invoices");
+    await page.getByTestId("invoice-list-filter-button").click();
+    const sheet = page.getByTestId("invoice-filter-sheet");
+    await authExpect(sheet).toBeVisible();
+    await authExpect(sheet.getByTestId("invoice-filter-apply")).toBeVisible();
+    await authExpect(sheet.getByTestId("invoice-filter-reset")).toBeVisible();
+    await sheet.getByTestId("invoice-filter-apply").click();
+    await authExpect(sheet).toBeHidden();
+  });
+});
 
+// The invoice DETAIL screen: a money header, a status timeline, one preview and
+// a collapsed danger zone. Opening it and the danger zone is read-only.
+authTest.describe("Invoice detail (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
+  authTest.use({ viewport: { width: 1440, height: 900 } });
+
+  authTest("shows the money header, timeline, PDF download and a collapsed danger zone", async ({ page }) => {
+    await gotoApp(page, "/invoices");
+    const row = page.getByTestId("invoice-list-row").first();
+    await authExpect(row.or(page.getByTestId("state-view-empty"))).toBeVisible();
+    authTest.skip((await row.count()) === 0, "The test account has no invoices.");
+
+    await row.click();
+    await page.waitForURL(/\/invoices\/[^/]+$/);
+
+    await authExpect(page.getByTestId("invoice-money-header")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-timeline")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-preview-download-pdf")).toBeVisible();
+
+    const toggle = page.getByTestId("danger-zone-toggle");
+    await authExpect(toggle).toBeVisible();
+    await authExpect(page.getByTestId("danger-zone-content")).toHaveCount(0);
+    await toggle.click();
+    await authExpect(page.getByTestId("danger-zone-content")).toBeVisible();
+    await toggle.click();
+    await authExpect(page.getByTestId("danger-zone-content")).toHaveCount(0);
+  });
+});
+
+// The composer opens in the PDF view (an invoice sheet whose regions open small
+// editors). Switching to "Táblázat" is NOT exercised: it persists the account's
+// default view (POST /api/companies), which the write guard rightly refuses.
+// "Piszkozat mentése" / "Kiállítás" are only checked for presence.
+authTest.describe("Új számla composer — desktop 1440×900 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
+  authTest.use({ viewport: { width: 1440, height: 900 } });
+
+  authTest("shows the title, the PDF/Táblázat switch, the sheet and the action bar", async ({ page }) => {
+    await gotoApp(page, "/invoices/new");
+    await authExpect(page.getByRole("heading", { name: "Új bizonylat kiállítása" })).toBeVisible();
+    await authExpect(page.getByTestId("breadcrumb")).toBeVisible();
+    await authExpect(page.getByTestId("composer-view-pdf")).toBeVisible();
+    await authExpect(page.getByTestId("composer-view-table")).toBeVisible();
+    await authExpect(page.getByTestId("invoice-paper")).toBeVisible();
+    await authExpect(page.getByTestId("composer-save-draft")).toBeVisible();
+    await authExpect(page.getByTestId("composer-action-finalize")).toBeVisible();
+    // The "Nyugta" tab is gone: receipts have their own form.
+    await authExpect(page.getByText("Nyugta", { exact: true })).toHaveCount(0);
+    // No lying "auto-saved" text before anything has actually been saved.
+    await authExpect(page.getByText("Automatikusan mentve piszkozatként")).toHaveCount(0);
+  });
+
+  authTest("a new invoice says what is still missing before it can be issued", async ({ page }) => {
+    await gotoApp(page, "/invoices/new");
+    await authExpect(page.getByTestId("composer-missing-chip")).toContainText(/\d+ adat hiányzik/);
+    await authExpect(page.getByTestId("composer-todo-buyer")).toBeVisible();
+    await authExpect(page.getByText("Az ügyfél neve kötelező.")).toBeVisible();
+  });
+
+  authTest("the buyer region opens the partner picker, which lists saved partners; closing keeps nothing", async ({
+    page,
+  }) => {
+    await gotoApp(page, "/invoices/new");
+    await page.getByTestId("composer-region-buyer").click();
+    const popover = page.getByTestId("composer-editor-popover");
+    await authExpect(popover).toBeVisible();
+    const search = popover.getByTestId("composer-partner-search");
+    await authExpect(search).toBeVisible();
+    // Saved partners are suggested before anything is typed; none is picked here.
+    await authExpect(
+      page.getByTestId("composer-partner-results")
+    ).toBeVisible();
+    await popover.getByTestId("composer-editor-done").click();
+    await authExpect(popover).toBeHidden();
+  });
+
+  authTest("the dates and payment region opens its editor", async ({ page }) => {
+    await gotoApp(page, "/invoices/new");
+    await page.getByTestId("composer-region-currency").click();
+    const popover = page.getByTestId("composer-editor-popover");
+    await authExpect(popover.getByTestId("composer-terms-summary")).toBeVisible();
+    await popover.getByTestId("composer-editor-done").click();
+    await authExpect(popover).toBeHidden();
+  });
+
+  authTest("the sheet shows the issuer and the buyer blocks and no raw i18n keys", async ({ page }) => {
+    await gotoApp(page, "/invoices/new");
+    const paper = page.getByTestId("invoice-paper");
+    await authExpect(paper.getByText("KIBOCSÁTÓ")).toBeVisible();
+    // The hotspot carries its name for assistive tech; on the paper it only shows the "!" badge.
+    await authExpect(paper.getByTestId("composer-region-buyer")).toHaveAccessibleName(/Vevő/);
+    await authExpect(page.getByText(/\b(invoices|billing|settings|receipts|composer)\.[a-zA-Z]+\.[a-zA-Z.]+/)).toHaveCount(0);
+  });
+});
+
+authTest.describe("Új számla composer — phone 375×812 (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
+  authTest.use({ viewport: { width: 375, height: 812 } });
+
+  authTest("opens with the title, the view switch, what is missing and the action buttons", async ({ page }) => {
+    await gotoApp(page, "/invoices/new");
+    await authExpect(page.getByRole("heading", { name: "Új bizonylat kiállítása" })).toBeVisible();
+    await authExpect(page.getByTestId("composer-view-switch")).toBeVisible();
+    // On a phone the to-do rail is folded into the "N adat hiányzik" chip.
+    await authExpect(page.getByTestId("composer-missing-chip")).toContainText(/\d+ adat hiányzik/);
+    await authExpect(page.getByTestId("composer-save-draft")).toBeVisible();
+    await authExpect(page.getByTestId("composer-action-finalize")).toBeVisible();
+  });
+});
+
+authTest.describe("Adatexport and Tömeges feltöltés (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
+
+  authTest("the export page shows datasets and filters and a row count, and offers the download", async ({ page }) => {
+    await gotoApp(page, "/export");
+    await authExpect(page.getByRole("heading", { name: "Adatexport" })).toBeVisible();
+    for (const dataset of ["invoices", "receipts", "clients", "products"]) {
+      await authExpect(page.getByTestId(`export-dataset-${dataset}`)).toBeVisible();
+    }
     await page.getByTestId("export-dataset-clients").click();
-    await expect(page.getByText(/\d+ sor lesz a fájlban/)).toBeVisible();
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByTestId("export-download").click(),
-    ]);
-    expect(download.suggestedFilename()).toMatch(/^partnerek-osszes-\d{4}-\d{2}-\d{2}\.csv$/);
-
+    await authExpect(page.getByText(/\d+ sor lesz a fájlban/)).toBeVisible();
+    // The download button is present; it is not pressed (nothing to verify beyond that here).
+    await authExpect(page.getByTestId("export-download")).toBeVisible();
     await page.getByTestId("export-dataset-invoices").click();
     await page.getByTestId("export-status-paid").click();
-    await expect(page.getByText(/\d+ sor lesz a fájlban/)).toBeVisible();
-  });
-});
-
-authTest.describe("Billing settings and reminders (authenticated)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
-
-  authTest("the billing settings page loads, and the reminders page shows words, not keys", async ({ page }) => {
-    await page.goto("/settings/billing");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Számla-előtag").first()).toBeVisible();
-    await expect(page.getByTestId("billing-prefix-input")).toBeVisible();
-
-    await page.goto("/settings/reminders");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Ütemezés mentése")).toBeVisible();
-    await expect(page.getByText(/\breminders\.[a-zA-Z]+/)).toHaveCount(0);
+    await authExpect(page.getByText(/\d+ sor lesz a fájlban/)).toBeVisible();
   });
 
   authTest("the bulk upload validates a file and previews it without creating anything", async ({ page }) => {
-    await page.goto("/bulk");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Tömeges feltöltés").first()).toBeVisible();
+    await gotoApp(page, "/bulk");
+    await authExpect(page.getByRole("heading", { name: "Tömeges feltöltés" })).toBeVisible();
 
     const header = "type;partner_name;partner_zip;partner_city;partner_address;description;unit_price;vat_rate";
     const csv = [header, "invoice;Minta Kft.;1051;Budapest;Nádor u. 1.;Havi díj;10000;27", "invoice;;;;;;abc;20"].join("\r\n");
     await page.getByTestId("bulk-file").setInputFiles({ name: "feltoltes.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
 
-    await expect(page.getByText(/2 sor: 1 rendben, 1 hibás/)).toBeVisible();
-    await expect(page.getByText(/partner_name: kötelező mező/)).toBeVisible();
-    await expect(page.getByText(/vat_rate: 27, 18, 5, 0/)).toBeVisible();
-    await expect(page.getByTestId("bulk-create")).toBeEnabled();
-  });
-
-  authTest("USD can be chosen and the MNB rate is filled in automatically", async ({ page }) => {
-    await page.goto("/invoices/new");
-    await page.waitForLoadState("networkidle");
-    await page.getByTestId("composer-currency-USD").click();
-    await expect(page.getByText(/MNB/).first()).toBeVisible({ timeout: 20000 });
-    // The "more currencies" list offers the others the MNB publishes.
-    await page.getByTestId("composer-currency-more").click();
-    await expect(page.getByTestId("composer-currency-CHF")).toBeVisible();
-  });
-
-  authTest("the account switcher is in the top strip and the access page offers invitations", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByTestId("account-switcher-button")).toBeVisible();
-    // Working in your own account shows no "you are in someone else's account" banner.
-    await expect(page.getByTestId("foreign-account-banner")).toHaveCount(0);
-
-    await page.goto("/settings/access");
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Számlázófiókok és hozzáférés").first()).toBeVisible();
-    await expect(page.getByTestId("account-new-name")).toBeVisible();
-    await expect(page.getByTestId("invite-email")).toBeVisible();
-    await expect(page.getByText(/\baccounts\.[a-zA-Z]+/)).toHaveCount(0); // no raw translation keys
+    await authExpect(page.getByText(/2 sor: 1 rendben, 1 hibás/)).toBeVisible();
+    await authExpect(page.getByText(/partner_name: kötelező mező/)).toBeVisible();
+    await authExpect(page.getByText(/vat_rate: 27, 18, 5, 0/)).toBeVisible();
+    // The create button is shown but NOT pressed: it would write to production.
+    await authExpect(page.getByTestId("bulk-create")).toBeEnabled();
   });
 });

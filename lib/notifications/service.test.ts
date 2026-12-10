@@ -16,6 +16,7 @@ import { invoice, navSubmission, notification } from "@/db/schema";
 import {
   backfillLegacyNotificationText,
   createNotification,
+  createNotificationOnce,
   getUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
@@ -103,6 +104,25 @@ describe("createNotification", () => {
     expect(result.id).toBe("notif-1");
     expect(result.body).toBe("World");
     expect(result.createdAt).toBe("2026-07-01T12:00:00.000Z");
+  });
+});
+
+describe("createNotificationOnce", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDb.insert.mockReturnValue({ values: jest.fn().mockReturnValue({ returning: jest.fn().mockResolvedValue([sampleRow]) }) });
+  });
+  const input = { type: "system" as const, title: "T", referenceKey: "dup-sub:sub_2" };
+
+  it("creates the notification when none with that reference key exists", async () => {
+    makeSelectQueue([[]]);
+    expect(await createNotificationOnce("user-1", input)).toBe(true);
+    expect(mockDb.insert).toHaveBeenCalled();
+  });
+  it("does nothing when it already exists (a webhook retry must not notify twice)", async () => {
+    makeSelectQueue([[sampleRow]]);
+    expect(await createNotificationOnce("user-1", input)).toBe(false);
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 });
 
@@ -367,5 +387,23 @@ describe("backfillLegacyNotificationText", () => {
     expect(first).toBe(0);
     expect(second).toBe(0);
     expect(mockDb.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("createNotificationOnce", () => {
+  const input = { type: "system" as const, title: "t", href: "/invoices/i1", referenceKey: "webshop-refund:l1:r1" };
+  beforeEach(() => jest.clearAllMocks());
+
+  it("creates the notification when the reference key is new", async () => {
+    makeSelectQueue([[]]);
+    mockDb.insert.mockReturnValue({ values: jest.fn().mockReturnValue({ returning: jest.fn().mockResolvedValue([sampleRow]) }) });
+    expect(await createNotificationOnce("user-1", input)).toBe(true);
+    expect(mockDb.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing when the reference key already exists", async () => {
+    makeSelectQueue([[{ id: "n1" }]]);
+    expect(await createNotificationOnce("user-1", input)).toBe(false);
+    expect(mockDb.insert).not.toHaveBeenCalled();
   });
 });

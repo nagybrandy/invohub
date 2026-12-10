@@ -3,6 +3,8 @@
 import TestRenderer, { act } from "react-test-renderer";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
+// Toast/reanimated are covered in components/invoices/PostIssuePartnerNotice.test.tsx.
+jest.mock("@/components/invoices/PostIssuePartnerNotice", () => ({ PostIssuePartnerNotice: () => null }));
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({ id: "inv-test-1" })),
@@ -76,6 +78,18 @@ jest.mock("@/lib/api/client", () => {
           },
         ],
       };
+    }
+    if (path.includes("/api/admin/analytics")) {
+      return {
+        kpis: { activeUsers30d: 2, navErrorRate30d: 0.25 },
+        trends: { signup: [{ day: "2026-12-09", count: 1 }] },
+        usage: [{ name: "login", platform: "web", count: 3 }],
+        funnel90d: [{ step: "signup", users: 2 }, { step: "invoice_issued", users: 1 }],
+        accessLog: [{ adminId: "a", targetUserId: "u", createdAt: "2026-12-09T08:00:00Z" }],
+      };
+    }
+    if (path.includes("/api/admin/users/") && path.endsWith("/activity")) {
+      return { events: [{ id: "e1", name: "login", platform: "web", details: "", createdAt: "2026-12-09T08:00:00Z" }] };
     }
     if (path.includes("/api/admin")) {
       return {
@@ -329,11 +343,14 @@ const SCREENS: Array<{ label: string; loader: () => { default: React.ComponentTy
   { label: "data export", loader: () => require("@/app/(app)/export/index") },
   { label: "settings access", loader: () => require("@/app/(app)/settings/access") },
   { label: "settings billing", loader: () => require("@/app/(app)/settings/billing") },
+  { label: "settings subscription", loader: () => require("@/app/(app)/settings/subscription") },
   { label: "settings templates", loader: () => require("@/app/(app)/settings/templates") },
   { label: "settings reminders", loader: () => require("@/app/(app)/settings/reminders") },
   { label: "settings api keys", loader: () => require("@/app/(app)/settings/api-keys") },
   { label: "settings pdf", loader: () => require("@/app/(app)/settings/pdf") },
   { label: "admin", loader: () => require("@/app/(app)/admin/index") },
+  { label: "admin analytics", loader: () => require("@/app/(app)/admin/analytics") },
+  { label: "admin user activity", loader: () => require("@/app/(app)/admin/users/[id]") },
 ];
 
 function renderScreen(Screen: React.ComponentType) {

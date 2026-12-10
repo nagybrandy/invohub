@@ -4,7 +4,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { ScrollView } from "react-native";
-import { API_ENDPOINTS } from "@/lib/developers/api-reference";
+import { API_ENDPOINTS, PUBLIC_API_ENDPOINTS } from "@/lib/developers/api-reference";
 import hu from "@/lib/i18n/locales/hu";
 import en from "@/lib/i18n/locales/en";
 
@@ -60,7 +60,7 @@ const json = (tree: TestRenderer.ReactTestRenderer) => JSON.stringify(tree.toJSO
 describe("DeveloperDocsScreen", () => {
   it("renders a card for every documented endpoint", () => {
     const tree = render("hu");
-    for (const endpoint of API_ENDPOINTS) {
+    for (const endpoint of PUBLIC_API_ENDPOINTS) {
       expect(tree.root.findAllByProps({ testID: `developers-endpoint-${endpoint.id}` }).length).toBeGreaterThan(0);
     }
     expect(tree.root.findAllByProps({ testID: "developers-page" }).length).toBeGreaterThan(0);
@@ -74,7 +74,7 @@ describe("DeveloperDocsScreen", () => {
     expect(text).toContain("demó vagy teszt mód");
     expect(text).toContain("A demó mód szimuláció: semmit nem küld a NAV-nak.");
     expect(text).not.toMatch(/[Dd]raft(ot|ból|nál|os)/);
-    expect(text).toContain("https://app.invohub.hu/api/v1/...");
+    expect(text).toContain("https://www.invohub.hu/api/v1/...");
   });
 
   it("shows the English copy when the language is English", () => {
@@ -89,7 +89,7 @@ describe("DeveloperDocsScreen", () => {
   it("renders every code block in a horizontal ScrollView", () => {
     const tree = render("hu");
     const scrollers = tree.root.findAllByType(ScrollView);
-    expect(scrollers.length).toBeGreaterThanOrEqual(API_ENDPOINTS.length);
+    expect(scrollers.length).toBeGreaterThanOrEqual(PUBLIC_API_ENDPOINTS.length);
     for (const scroller of scrollers) {
       expect(scroller.props.horizontal).toBe(true);
     }
@@ -102,6 +102,31 @@ describe("DeveloperDocsScreen", () => {
     for (const id of ["section-auth", "section-errors", "section-rateLimits", "section-endpoints", "group-invoices", "group-clients", "group-products", "group-exchangeRates"]) {
       expect(tree.root.findAllByProps({ testID: `developers-toc-${id}` }).length).toBeGreaterThan(0);
     }
+  });
+
+  it("shows no detail of coming_soon endpoints, in either language", () => {
+    const hidden = API_ENDPOINTS.filter((e) => e.status === "coming_soon");
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const language of ["hu", "en"] as const) {
+      const tree = render(language);
+      const text = json(tree);
+      for (const e of hidden) {
+        expect(tree.root.findAllByProps({ testID: `developers-endpoint-${e.id}` })).toHaveLength(0);
+        expect(text).not.toContain(e.path);
+        expect(text).not.toContain(e.path.split("{id}")[0]);
+        expect(text).not.toContain(e.summary.hu);
+        expect(text).not.toContain(e.summary.en);
+      }
+      expect(text).not.toContain("/webshop");
+      expect(text).not.toContain("webshop:");
+      expect(text).not.toContain("taxpayer-lookup");
+    }
+  });
+
+  it("documents the 403 insufficientScope error for restricted keys", () => {
+    expect(json(render("hu"))).toContain("insufficientScope");
+    expect(json(render("en"))).toContain("insufficientScope");
+    expect(json(render("en"))).not.toContain("narrower permissions cannot be set");
   });
 
   it("makes no future-feature claims", () => {

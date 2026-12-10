@@ -40,6 +40,11 @@ jest.mock("@/lib/email/sender", () => ({
   resolveSenderIdentity: jest.fn(),
 }));
 
+const mockPayLink = jest.fn(async () => "");
+jest.mock("@/lib/payments/online/pay-link", () => ({
+  payLinkForEmail: (...args: unknown[]) => mockPayLink(...(args as [])),
+}));
+
 const mockAutoSubmit = jest.fn();
 jest.mock("@/lib/nav/auto-submit", () => ({
   autoSubmitToNavOnFinalize: (...args: unknown[]) => mockAutoSubmit(...args),
@@ -52,7 +57,8 @@ import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
 import { sendInvoiceNotificationEmail } from "@/lib/invoices/send-invoice-email";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
-import { InvoiceAlreadyFinalizedError } from "@/lib/invoices/errors";
+import { PlanLimitReachedError } from "@/lib/billing/errors";
+import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockGetInvoice = getInvoiceById as jest.MockedFunction<typeof getInvoiceById>;
@@ -96,6 +102,19 @@ describe("sendInvoiceNotificationEmail", () => {
     expect(mockAutoSubmit).not.toHaveBeenCalled();
   });
 
+  it("returns a planLimitReached failure (not a throw) when finalizing a draft hits the plan limit", async () => {
+    const invoice = makeInvoice({ status: "draft", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new PlanLimitReachedError(15));
+
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("planLimitReached");
+    expect(mockBuildPdf).not.toHaveBeenCalled();
+  });
+
   it("returns a companyProfileIncomplete failure instead of throwing when finalizing a draft fails", async () => {
     const invoice = makeInvoice({ status: "draft", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
     mockGetInvoice.mockResolvedValue(invoice);
@@ -108,6 +127,30 @@ describe("sendInvoiceNotificationEmail", () => {
     expect(result.code).toBe("companyProfileIncomplete");
     expect(result.missingFields).toEqual(["taxNumber", "address"]);
     expect(mockBuildPdf).not.toHaveBeenCalled();
+  });
+
+  it("returns fulfillment_date_required (no email, no NAV) for a recurring-origin draft without a teljesítés date", async () => {
+    const invoice = makeInvoice({ status: "draft", invoiceNumber: "", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new FulfillmentDateRequiredError());
+
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(result).toMatchObject({ ok: false, code: "fulfillment_date_required" });
+    expect(mockBuildPdf).not.toHaveBeenCalled();
+    expect(mockAutoSubmit).not.toHaveBeenCalled();
+  });
+
+  it("returns a vat_choice_not_allowed failure (no email, no NAV) when a line's VAT treatment does not fit", async () => {
+    const invoice = makeInvoice({ status: "draft", invoiceNumber: "", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new VatChoiceNotAllowedError("aamNotExempt", 0));
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+    expect(result).toMatchObject({ ok: false, code: "vat_choice_not_allowed", problem: "aamNotExempt", lineIndex: 0 });
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockAutoSubmit).not.toHaveBeenCalled();
   });
 
   it("returns an invoiceFinalized failure (no email, no NAV) when a concurrent request finalized the draft first", async () => {
@@ -182,6 +225,33 @@ describe("sendInvoiceNotificationEmail", () => {
     );
     // The already-fetched company profile is reused, not re-queried.
     expect(mockResolveSender).toHaveBeenCalledWith("user-1", expect.objectContaining({ name: "Demo Kft." }));
+  });
+
+  it("puts the online pay link of the issued invoice into the e-mail", async () => {
+    const invoice = makeInvoice({ status: "unpaid", invoiceNumber: "INV-2026-009" });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockGetTemplate.mockResolvedValue({
+      id: "tpl-1",
+      userId: "user-1",
+      type: "invoice_notification",
+      subject: "Invoice {{invoiceNumber}}",
+      bodyHtml: '<p>{{clientName}}</p><p><a href="{{paymentLink}}">Pay now</a></p>',
+      bodyText: "{{clientName}}\nPay: {{paymentLink}}",
+      createdAt: "",
+      updatedAt: "",
+    });
+    mockBuildPdf.mockResolvedValue({ pdf: Buffer.from("%PDF"), invoiceNumber: invoice.invoiceNumber });
+    mockGetCompany.mockResolvedValue({ id: "c1", userId: "user-1", name: "Demo Kft.", createdAt: "", updatedAt: "" });
+    mockSendEmail.mockResolvedValue({ ok: true });
+    mockPayLink.mockResolvedValueOnce("https://app.invohub.hu/pay?token=tok" as never);
+
+    await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(mockPayLink).toHaveBeenCalledWith("user-1", invoice);
+    const sent = mockSendEmail.mock.calls[0][0];
+    expect(sent.html).toContain('href="https://app.invohub.hu/pay?token=tok"');
+    expect(sent.text).toContain("Pay: https://app.invohub.hu/pay?token=tok");
   });
 
   it("returns code templateNotFound (never a raw English message alone) when there's no email template", async () => {
