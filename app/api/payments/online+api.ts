@@ -5,6 +5,7 @@
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
 import { appBaseUrl, canChangeBilling, forbiddenResponse } from "@/lib/billing/route-helpers";
 import { getCompanyByUserId } from "@/lib/companies/service";
+import { getBarionStatus } from "@/lib/payments/online/barion-account";
 import { getOnlinePaymentStatus, setOnlinePaymentEnabled, startStripeOnboarding } from "@/lib/payments/online/connect";
 import { getConnectStripe, isOnlinePaymentConfigured, onlinePaymentNotConfiguredResponse } from "@/lib/payments/online/stripe";
 
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
       configured,
       stripe: configured ? getConnectStripe() : null,
     });
-    return jsonResponse({ status, canManage: canChangeBilling(session) });
+    const barion = await getBarionStatus(session.user.id);
+    return jsonResponse({ status, barion, canManage: canChangeBilling(session) });
   } catch (error) {
     console.error("[GET /api/payments/online]", error);
     return jsonResponse({ error: "Could not load the online payment status." }, 502);
