@@ -10,6 +10,13 @@ const PROD_AUTH_BASE_URL = "https://invohub.vercel.app";
 const FUNCTION_SIZE_LIMIT_BYTES = 250 * 1024 * 1024;
 const LINUX_RESVG = "@resvg/resvg-js-linux-x64-gnu";
 
+// API route directories served by the second function (api/index-b): one
+// function with all 134 route bundles was 279.8 MB unzipped on 2026-12-10.
+// Keep in step with vercel.json (excludeFiles, includeFiles, rewrites).
+const SPLIT_API_DIRS = ["admin", "assistant", "bank", "nav", "v1", "webshop", "workspaces"];
+// Built function directories `vercel build` writes; each is checked before upload.
+const FUNCTION_DIRS = ["api/index.func", "api/index-b.func"];
+
 /**
  * Environment for the local production build. Drops every EXPO_PUBLIC_* from
  * the caller and disables .env loading, so dev-only flags in the developer's
@@ -95,6 +102,8 @@ module.exports = {
   PROD_AUTH_BASE_URL,
   FUNCTION_SIZE_LIMIT_BYTES,
   LINUX_RESVG,
+  SPLIT_API_DIRS,
+  FUNCTION_DIRS,
   prebuiltBuildEnv,
   withProjectSettings,
   linuxResvgSpec,

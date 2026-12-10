@@ -7,10 +7,18 @@
   },
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{dist/server/_expo/**,dist/server/**/*.html,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}"
+      "includeFiles": "{dist/server/_expo/**,dist/server/**/*.html,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**,dist/client/**}",
+      "excludeFiles": "dist/server/_expo/functions/api/{admin,assistant,bank,nav,v1,webshop,workspaces}/**"
+    },
+    "api/index-b.ts": {
+      "includeFiles": "{dist/server/_expo/routes.json,dist/server/_expo/functions/api/{admin,assistant,bank,nav,v1,webshop,workspaces}/**,dist/server/**/*.html,dist/server/assets/**,dist/server/vendor/node_modules/@resvg/**}"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(admin|assistant|bank|nav|v1|webshop|workspaces)/(.*)",
+      "destination": "/api/index-b"
+    },
     {
       "source": "/(.*)",
       "destination": "/api/index"
