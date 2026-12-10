@@ -1683,6 +1683,8 @@ export default {
     navModeProduction: "Рабочий",
     navProductionHint: "Рабочий режим: автоматическая отправка квитанций в NAV пока не поддерживается, поэтому эта квитанция в NAV не отправляется.",
     navMissingExchangeRate: "Квитанция не в HUF ({{currency}}): курс не указан, поэтому она исключена из ежедневного отчёта NAV.",
+    navMissingVatRate:
+      "Квитанция только с общей суммой, без ставки НДС: ежедневный отчёт NAV требует суммы по ставкам, поэтому этот день не отправлен.",
     status: {
       cancelled: "Аннулирован",
       storno: "Сторнирующий чек (sztornó)",
@@ -1721,6 +1723,8 @@ export default {
       verified: "Квитанция подтверждена",
       receiptNumber: "№ квитанции",
       issuer: "Выставитель",
+      issuerAddress: "Адрес",
+      issuerTaxNumber: "Налоговый номер",
       customer: "Клиент",
       amount: "Сумма",
     },

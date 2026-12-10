@@ -18,6 +18,18 @@ describe("buildAuthTokenXml", () => {
     );
   });
 
+  // Spec v1.3 §5.1 / XSD v1.1.1: context lives in the NTCA common/service
+  // namespace and auth/requestVersion/headerVersion in common/authservice —
+  // the unprefixed (receipt-namespace) shape fails XSD validation.
+  it("puts context in common/service and auth fields in common/authservice", () => {
+    const xml = buildAuthTokenXml(testCredentials);
+    expect(xml).toContain('xmlns:srv="http://schemas.nav.gov.hu/NTCA/2.0/common/service"');
+    expect(xml).toContain('xmlns:auth="http://schemas.nav.gov.hu/NTCA/2.0/common/authservice"');
+    expect(xml).toMatch(/<srv:context>\s*<srv:requestId>[^<]+<\/srv:requestId>\s*<srv:timestamp>[^<]+<\/srv:timestamp>\s*<\/srv:context>/);
+    expect(xml).toMatch(/<auth:auth>[\s\S]*<\/auth:auth>\s*<auth:requestVersion>1\.0<\/auth:requestVersion>\s*<auth:headerVersion>1\.0<\/auth:headerVersion>/);
+    expect(xml).not.toMatch(/<(context|auth|login|requestVersion)>/);
+  });
+
   it("never emits the invented TokenExchangeRequest root anywhere in lib/nav-receipt/", () => {
     const xml = buildAuthTokenXml(testCredentials);
     expect(xml).not.toContain("TokenExchangeRequest");
@@ -25,10 +37,10 @@ describe("buildAuthTokenXml", () => {
 
   it("orders top-level children context, auth, requestVersion, headerVersion", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const contextIdx = xml.indexOf("<context>");
-    const authIdx = xml.indexOf("<auth>");
-    const requestVersionIdx = xml.indexOf("<requestVersion>");
-    const headerVersionIdx = xml.indexOf("<headerVersion>");
+    const contextIdx = xml.indexOf("<srv:context>");
+    const authIdx = xml.indexOf("<auth:auth>");
+    const requestVersionIdx = xml.indexOf("<auth:requestVersion>");
+    const headerVersionIdx = xml.indexOf("<auth:headerVersion>");
 
     expect(contextIdx).toBeGreaterThan(-1);
     expect(authIdx).toBeGreaterThan(contextIdx);
@@ -38,10 +50,10 @@ describe("buildAuthTokenXml", () => {
 
   it("orders auth children login, passwordHash, taxNumber, requestSignature", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const loginIdx = xml.indexOf("<login>");
-    const passwordHashIdx = xml.indexOf("<passwordHash");
-    const taxNumberIdx = xml.indexOf("<taxNumber>");
-    const requestSignatureIdx = xml.indexOf("<requestSignature");
+    const loginIdx = xml.indexOf("<auth:login>");
+    const passwordHashIdx = xml.indexOf("<auth:passwordHash");
+    const taxNumberIdx = xml.indexOf("<auth:taxNumber>");
+    const requestSignatureIdx = xml.indexOf("<auth:requestSignature");
 
     expect(loginIdx).toBeGreaterThan(-1);
     expect(passwordHashIdx).toBeGreaterThan(loginIdx);
@@ -51,28 +63,28 @@ describe("buildAuthTokenXml", () => {
 
   it("hashes the password as 128 uppercase SHA-512 hex chars with cryptoType", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const match = xml.match(/<passwordHash cryptoType="SHA-512">([^<]+)</);
+    const match = xml.match(/<auth:passwordHash cryptoType="SHA-512">([^<]+)</);
     expect(match).not.toBeNull();
     expect(match![1]).toMatch(/^[A-F0-9]{128}$/);
   });
 
   it("signs the request as 128 uppercase SHA3-512 hex chars with cryptoType", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const match = xml.match(/<requestSignature cryptoType="SHA3-512">([^<]+)</);
+    const match = xml.match(/<auth:requestSignature cryptoType="SHA3-512">([^<]+)</);
     expect(match).not.toBeNull();
     expect(match![1]).toMatch(/^[A-F0-9]{128}$/);
   });
 
   it("emits a context/requestId matching the legacy requestId pattern", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const match = xml.match(/<context>\s*<requestId>([^<]+)</);
+    const match = xml.match(/<srv:context>\s*<srv:requestId>([^<]+)</);
     expect(match).not.toBeNull();
     expect(match![1]).toMatch(/^[+A-Za-z0-9_]{1,30}$/);
   });
 
   it("normalizes the auth taxNumber to the 8-digit TaxpayerIdType shape", () => {
     const xml = buildAuthTokenXml(testCredentials);
-    const match = xml.match(/<taxNumber>([^<]+)</);
+    const match = xml.match(/<auth:taxNumber>([^<]+)</);
     expect(match).not.toBeNull();
     expect(match![1]).toMatch(/^[0-9]{8}$/);
   });
@@ -95,6 +107,13 @@ const hufReport: DailyReceiptReport = {
 };
 
 describe("buildCreateReceiptXml", () => {
+  it("puts context (requestId, timestamp) in the NTCA common/service namespace (spec v1.3 §5.2)", () => {
+    const xml = buildCreateReceiptXml(hufReport);
+    expect(xml).toContain('xmlns:srv="http://schemas.nav.gov.hu/NTCA/2.0/common/service"');
+    expect(xml).toMatch(/<srv:context>\s*<srv:requestId>[^<]+<\/srv:requestId>\s*<srv:timestamp>[^<]+<\/srv:timestamp>\s*<\/srv:context>/);
+    expect(xml).not.toContain("<context>");
+  });
+
   it("emits the root element as CreateReceiptRequest", () => {
     const xml = buildCreateReceiptXml(hufReport);
     expect(xml).toContain("<CreateReceiptRequest");
@@ -103,7 +122,7 @@ describe("buildCreateReceiptXml", () => {
   it("orders top-level children in the exact XSD sequence", () => {
     const xml = buildCreateReceiptXml(hufReport);
     const order = [
-      "<context>",
+      "<srv:context>",
       "<taxPayerId>",
       "<issuingSoftware>",
       "<applicableDate>",

@@ -118,4 +118,53 @@ describe("buildDailyReceiptReports", () => {
     expect(Number.isInteger(category.saleDocument * 100)).toBe(true);
     expect(Number.isInteger(reports[0].total * 100)).toBe(true);
   });
+
+  it("uses the numerically lowest receipt number as serialNumber past 999", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      receipt("NYG-2026-1000", "HUF", [{ vatRate: 27, quantity: 1, unitPrice: 100 }]),
+      receipt("NYG-2026-999", "HUF", [{ vatRate: 27, quantity: 1, unitPrice: 100 }]),
+    ];
+    const { reports } = buildDailyReceiptReports(receipts, baseOpts);
+    expect(reports[0].serialNumber).toBe("NYG-2026-999");
+  });
+
+  // "Simple" (total-only) receipts are stored with no line items, only a
+  // gross totalAmount. They must still reach the daily report — NAV wants
+  // every receipt's gross amount, per tax rate (Áfa tv. 11. melléklet B).
+  it("reports a total-only receipt of an AAM company under Alanyi adómentes", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      { receiptNumber: "NYG-1", currency: "HUF", lineItems: [], totalAmount: 5000 },
+      receipt("NYG-2", "HUF", [{ vatRate: 0, quantity: 1, unitPrice: 1000 }]),
+    ];
+    const { reports, blocked } = buildDailyReceiptReports(receipts, { ...baseOpts, vatExempt: true });
+    expect(blocked).toEqual([]);
+    expect(reports[0].vatCategoryItems).toEqual([
+      { vat: "Alanyi adómentes", saleDocument: 6000, modifyingDocument: 0 },
+    ]);
+    expect(reports[0].total).toBe(6000);
+    expect(reports[0].numberOfSaleDocument).toBe(2);
+  });
+
+  it("reports the sztornó of a total-only AAM receipt as a negative modifying amount", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      { receiptNumber: "NYG-1", currency: "HUF", lineItems: [], totalAmount: 5000 },
+      { receiptNumber: "NYG-2", currency: "HUF", lineItems: [], totalAmount: -5000, stornoOfReceiptId: "r1" },
+    ];
+    const { reports } = buildDailyReceiptReports(receipts, { ...baseOpts, vatExempt: true });
+    expect(reports[0].vatCategoryItems).toEqual([
+      { vat: "Alanyi adómentes", saleDocument: 5000, modifyingDocument: -5000 },
+    ]);
+    expect(reports[0].total).toBe(0);
+    expect(reports[0].numberOfModifyingDocument).toBe(1);
+  });
+
+  it("refuses (blocks) a HUF day holding a total-only receipt of a VAT-registered company — its tax rate is unknown", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      { receiptNumber: "NYG-1", currency: "HUF", lineItems: [], totalAmount: 5000 },
+      receipt("NYG-2", "HUF", [{ vatRate: 27, quantity: 1, unitPrice: 1000 }]),
+    ];
+    const { reports, blocked } = buildDailyReceiptReports(receipts, baseOpts);
+    expect(reports).toEqual([]);
+    expect(blocked).toEqual([{ currency: "HUF", reason: "missing_vat_rate", receiptCount: 2 }]);
+  });
 });

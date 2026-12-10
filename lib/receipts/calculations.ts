@@ -50,3 +50,12 @@ export function calculateLineItemTotals(items: ReceiptLineItemCalcInput[]) {
     vatBreakdown: Array.from(byRate.values()),
   };
 }
+
+/**
+ * VAT rate a new receipt line starts at. An alanyi adómentes (AAM) sole
+ * trader charges no VAT, so their lines start at 0% (reported to NAV under
+ * "Alanyi adómentes"); everyone else starts at the 27% general rate.
+ */
+export function defaultReceiptVatRate(company: { vatExempt?: boolean } | null | undefined): number {
+  return company?.vatExempt ? 0 : 27;
+}

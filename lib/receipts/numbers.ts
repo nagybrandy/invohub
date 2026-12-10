@@ -94,3 +94,13 @@ export async function allocateReceiptNumber(
   }
   return formatReceiptNumber(year, row.lastNumber);
 }
+
+/**
+ * Sort order of receipt numbers within a series: digit runs compare as
+ * numbers, so NYG-2026-999 comes before NYG-2026-1000 (a plain string sort
+ * puts "1000" first once the 3-digit padding runs out). Used wherever the
+ * NAV daily report needs the day's first receipt number (serialNumber).
+ */
+export function compareReceiptNumbers(a: string, b: string): number {
+  return a.localeCompare(b, "en", { numeric: true });
+}

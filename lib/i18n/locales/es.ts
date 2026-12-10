@@ -1669,6 +1669,8 @@ export default {
     navModeProduction: "Real",
     navProductionHint: "Modo real: el informe automático de recibos a NAV aún no está soportado, por lo que este recibo no se envía a NAV.",
     navMissingExchangeRate: "Recibo no en HUF ({{currency}}): no hay tipo de cambio registrado, por lo que se excluyó del informe diario de datos de NAV.",
+    navMissingVatRate:
+      "Recibo solo con importe total, sin tipo de IVA: el informe diario a NAV exige importes por tipo impositivo, por lo que este día no se envió.",
     status: {
       cancelled: "Anulado",
       storno: "Recibo de anulación (sztornó)",
@@ -1707,6 +1709,8 @@ export default {
       verified: "Recibo verificado",
       receiptNumber: "N.º de recibo",
       issuer: "Emisor",
+      issuerAddress: "Dirección",
+      issuerTaxNumber: "Número fiscal",
       customer: "Cliente",
       amount: "Importe",
     },

@@ -1711,6 +1711,8 @@ export default {
     navModeProduction: "الإنتاج",
     navProductionHint: "الوضع الحي: الإبلاغ التلقائي عن الإيصالات إلى NAV غير مدعوم بعد، لذا لا يُرسل هذا الإيصال إلى NAV.",
     navMissingExchangeRate: "إيصال بغير HUF ({{currency}}): لا يوجد سعر صرف مسجّل، لذا استُبعد من تقرير بيانات NAV اليومي.",
+    navMissingVatRate:
+      "إيصال بالمبلغ الإجمالي دون نسبة ضريبة: يتطلب تقرير NAV اليومي المبالغ حسب نسبة الضريبة، لذا لم يُرسل هذا اليوم.",
     status: {
       cancelled: "ملغى",
       storno: "إيصال إلغاء (sztornó)",
@@ -1749,6 +1751,8 @@ export default {
       verified: "إيصال موثَّق",
       receiptNumber: "رقم الإيصال",
       issuer: "المُصدِر",
+      issuerAddress: "العنوان",
+      issuerTaxNumber: "الرقم الضريبي",
       customer: "العميل",
       amount: "المبلغ",
     },

@@ -1655,6 +1655,8 @@ export default {
     navModeProduction: "تولید",
     navProductionHint: "حالت زنده: گزارش خودکار رسید به NAV هنوز پشتیبانی نمی‌شود، بنابراین این رسید به NAV ارسال نمی‌شود.",
     navMissingExchangeRate: "رسید غیر HUF ({{currency}}): نرخ تبدیل ثبت نشده، پس از گزارش روزانه داده‌های NAV کنار گذاشته شد.",
+    navMissingVatRate:
+      "رسید فقط با مبلغ کل و بدون نرخ مالیات: گزارش روزانه NAV مبالغ را به تفکیک نرخ مالیات می‌خواهد، پس این روز ارسال نشد.",
     status: {
       cancelled: "لغو شده",
       storno: "رسید ابطال (sztornó)",
@@ -1693,6 +1695,8 @@ export default {
       verified: "رسید تأییدشده",
       receiptNumber: "شماره رسید",
       issuer: "صادرکننده",
+      issuerAddress: "نشانی",
+      issuerTaxNumber: "شماره مالیاتی",
       customer: "مشتری",
       amount: "مبلغ",
     },

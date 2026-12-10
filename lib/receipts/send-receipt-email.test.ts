@@ -121,4 +121,22 @@ describe("sendReceiptEmail", () => {
     const emailCall = sendEmail.mock.calls[0][0];
     expect(emailCall.subject).toContain("InvoHub");
   });
+
+  it("shows the issuer's tax number and address on the receipt (Áfa tv. 173. § (1) c))", async () => {
+    getReceiptById.mockResolvedValue(sampleReceipt);
+    getCompanyByUserId.mockResolvedValue({
+      name: "Acme Kft.",
+      taxNumber: "12345678-1-42",
+      zipCode: "1051",
+      city: "Budapest",
+      address: "Fő utca 1.",
+    });
+    sendEmail.mockResolvedValue({ ok: true });
+
+    await sendReceiptEmail("u1", "r1", "test@example.com");
+
+    const html: string = sendEmail.mock.calls[0][0].html;
+    expect(html).toContain("12345678-1-42");
+    expect(html).toContain("1051 Budapest, Fő utca 1.");
+  });
 });

@@ -1703,6 +1703,8 @@ export default {
     navProductionHint: "Éles mód: a nyugták NAV-nak való automatikus beküldése még nem támogatott, a nyugta nem kerül be a NAV rendszerébe.",
     navMissingExchangeRate:
       "Nem HUF ({{currency}}) nyugta: nincs rögzített árfolyam, ezért kimaradt a napi NAV-adatszolgáltatásból.",
+    navMissingVatRate:
+      "Összeg alapú nyugta áfakulcs nélkül: a napi NAV-adatszolgáltatás adómértékenként kéri az összegeket, ezért ez a nap nem lett beküldve. Rögzítsd a nap nyugtáit tételesen (áfakulccsal), vagy add be a napot kézzel a Pénztárgép Portálon.",
     status: {
       cancelled: "Sztornózva",
       storno: "Sztornó nyugta",
@@ -1742,6 +1744,8 @@ export default {
       verified: "Ellenőrzött nyugta",
       receiptNumber: "Nyugtaszám",
       issuer: "Kibocsátó",
+      issuerAddress: "Cím",
+      issuerTaxNumber: "Adószám",
       customer: "Vevő",
       amount: "Összeg",
     },
