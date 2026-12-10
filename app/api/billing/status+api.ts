@@ -6,6 +6,7 @@ import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/se
 import { canChangeBilling } from "@/lib/billing/route-helpers";
 import { getBillingAccount, getSubscriptionByUser } from "@/lib/billing/store";
 import { deriveBillingView } from "@/lib/billing/view";
+import { countAiMessagesThisMonth } from "@/lib/assistant/store";
 
 export async function GET(request: Request) {
   const session = await requireSession(request);
@@ -15,7 +16,9 @@ export async function GET(request: Request) {
   const [account, row] = await Promise.all([getBillingAccount(userId), getSubscriptionByUser(userId)]);
   if (!account) return jsonResponse({ error: "Account not found.", code: "accountNotFound" }, 404);
 
-  const view = deriveBillingView(account, { canManage: canChangeBilling(session), hasCustomer: Boolean(row?.stripeCustomerId) });
+  // Best effort: the usage line is informational and must never break the screen.
+  const aiMessagesUsed = await countAiMessagesThisMonth(userId).catch(() => undefined);
+  const view = deriveBillingView(account, { canManage: canChangeBilling(session), hasCustomer: Boolean(row?.stripeCustomerId), aiMessagesUsed });
   const res = jsonResponse(view);
   res.headers.set("Cache-Control", "no-store");
   return res;

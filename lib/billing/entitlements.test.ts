@@ -93,6 +93,11 @@ describe("canAddQuota", () => {
     expect(canAddQuota(acct({ subscription: paid() }), "webshopShops", 0, opts)).toBe(true);
     expect(canAddQuota(acct({ subscription: paid() }), "billingAccounts", 3, opts)).toBe(false);
   });
+  it("reads the monthly AI-message limit for aiMessages", () => {
+    expect(canAddQuota(acct(), "aiMessages", 19, opts)).toBe(true);
+    expect(canAddQuota(acct(), "aiMessages", 20, opts)).toBe(false);
+    expect(canAddQuota(acct({ subscription: paid() }), "aiMessages", 499, opts)).toBe(true);
+  });
   it("treats a null limit as unlimited", () => {
     expect(canAddQuota(acct({ subscription: paid({ plan: "uzlet" }) }), "users", 500, opts)).toBe(true);
   });

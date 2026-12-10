@@ -104,7 +104,7 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   assistant_conversation: ["id", "userId", "actorId", "title", "titleSource", "createdAt", "updatedAt", "expiresAt"],
   assistant_message: ["id", "conversationId", "role", "content", "toolCalls", "promptTokens", "completionTokens", "ui", "createdAt"],
   assistant_pending_action: ["id", "conversationId", "userId", "tool", "input", "contentHash", "status", "expiresAt", "createdAt", "resolvedAt"],
-  assistant_usage: ["id", "userId", "tokens", "createdAt"],
+  assistant_usage: ["id", "userId", "tokens", "kind", "createdAt"],
   bank_match: ["id", "userId", "transactionId", "invoiceId", "confidence", "score", "decision", "decidedByUserId", "decidedAt", "appliedAmount", "appliedCurrency", "kind", "reasons", "matcherVersion", "prevInvoiceStatus", "prevPaidAmount", "prevPaidAt", "prevPaymentMethod", "undoneAt", "undoneByUserId", "createdAt"],
   bank_match_event: ["id", "userId", "transactionId", "matchId", "invoiceId", "action", "actor", "actorUserId", "detail", "createdAt"],
   bank_statement_import: ["id", "userId", "format", "bank", "fileName", "totalCount", "newCount", "duplicateCount", "createdAt"],

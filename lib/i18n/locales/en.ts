@@ -664,6 +664,7 @@ export default {
       open: "Open in the editor",
     },
     errors: {
+      planQuotaReached: "Your plan's monthly AI messages are used up. Upgrade on the Subscription page or wait until next month.",
       generic: "I can't answer right now. Please try again in a moment.",
       rate_limited: "Too many requests. Please wait a moment.",
       token_budget: "The assistant's daily allowance has been used up.",
@@ -3384,6 +3385,7 @@ export default {
       plans: "Plans",
     },
     usage: {
+      aiMessages: "AI messages",
       title: "Usage this month",
       documents: "Documents",
       documentsHint: "Invoices, pro formas, advance invoices and receipts together.",

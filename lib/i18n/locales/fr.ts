@@ -671,6 +671,7 @@ export default {
       open: "Ouvrir dans l'éditeur",
     },
     errors: {
+      planQuotaReached: "Les messages IA mensuels de votre formule sont épuisés. Changez de formule sur la page Abonnement ou attendez le mois prochain.",
       generic: "Je ne peux pas répondre pour le moment. Veuillez réessayer dans un instant.",
       rate_limited: "Trop de demandes. Veuillez patienter un instant.",
       token_budget: "Le quota quotidien de l'assistant est épuisé.",
@@ -3103,6 +3104,7 @@ export default {
       plans: "Formules",
     },
     usage: {
+      aiMessages: "Messages IA",
       title: "Utilisation ce mois-ci",
       documents: "Documents",
       documentsHint: "Factures, pro forma, factures d'acompte et reçus confondus.",

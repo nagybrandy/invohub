@@ -664,6 +664,7 @@ export default {
       open: "Megnyitás a szerkesztőben",
     },
     errors: {
+      planQuotaReached: "Elfogyott a csomagod havi AI-üzenetkerete. Válts nagyobb csomagra az Előfizetés oldalon, vagy várj a következő hónapig.",
       generic: "Most nem tudok válaszolni. Próbáld újra egy kicsit később.",
       rate_limited: "Túl sok kérés. Várj egy kicsit.",
       token_budget: "Mára elfogytak az asszisztens napi keretei.",
@@ -3383,6 +3384,7 @@ export default {
       plans: "Csomagok",
     },
     usage: {
+      aiMessages: "AI-üzenetek",
       title: "Felhasználás ebben a hónapban",
       documents: "Bizonylatok",
       documentsHint: "Számla, díjbekérő, előlegszámla és nyugta együtt.",

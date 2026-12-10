@@ -713,6 +713,7 @@ export default {
       open: "Abrir en el editor",
     },
     errors: {
+      planQuotaReached: "Se han agotado los mensajes de IA mensuales de tu plan. Mejora tu plan en la página Suscripción o espera al próximo mes.",
       generic: "No puedo responder ahora. Inténtalo de nuevo en un momento.",
       rate_limited: "Demasiadas solicitudes. Espera un momento.",
       token_budget: "Se agotó el límite diario del asistente.",
@@ -3410,6 +3411,7 @@ export default {
       plans: "Planes",
     },
     usage: {
+      aiMessages: "Mensajes de IA",
       title: "Uso de este mes",
       documents: "Documentos",
       documentsHint: "Facturas, proformas, facturas de anticipo y recibos en conjunto.",

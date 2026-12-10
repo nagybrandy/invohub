@@ -49,7 +49,14 @@ export type BillingStatus = {
   limitReached: boolean;
 };
 
-export type DeriveOptions = { env?: Env; now?: Date; canManage: boolean; hasCustomer: boolean };
+export type DeriveOptions = {
+  env?: Env;
+  now?: Date;
+  canManage: boolean;
+  hasCustomer: boolean;
+  /** Typed AI messages this month (lib/assistant/store countAiMessagesThisMonth); omitted when not counted. */
+  aiMessagesUsed?: number;
+};
 
 export function deriveBillingView(account: BillingAccount, options: DeriveOptions): BillingStatus {
   const env = options.env ?? process.env;
@@ -98,7 +105,10 @@ export function deriveBillingView(account: BillingAccount, options: DeriveOption
     currentPeriodEnd: sub?.currentPeriodEnd ? sub.currentPeriodEnd.toISOString() : null,
     graceEndsAt: state === "pastDueGrace" ? graceEndsAt : null,
     grandfatherEndsAt: null, // TODO(owner question 3): no end date exists in the backend yet.
-    usage: { documents: { used, limit } },
+    usage: {
+      documents: { used, limit },
+      ...(options.aiMessagesUsed === undefined ? {} : { aiMessages: { used: options.aiMessagesUsed, limit: plan.limits.aiMessagesPerMonth } }),
+    },
     periodResetsAt: budapestMonthRange(now).end.toISOString(),
     limitReached: enforcement && limit !== null && used >= limit,
   };
