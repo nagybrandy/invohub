@@ -13,7 +13,7 @@ import { compareReceiptNumbers } from "@/lib/receipts/numbers";
 export type DailyReportReceiptInput = {
   receiptNumber: string;
   currency: string;
-  lineItems: { vatRate: number; quantity: number; unitPrice: number }[];
+  lineItems: { vatRate: number; quantity: number; unitPrice: number; vatCategory?: string | null }[];
   /**
    * Gross total as stored on the receipt. Only read for a total-only
    * ("simple") receipt, which has no line items — negative on its sztornó.
@@ -96,7 +96,10 @@ export function buildDailyReceiptReports(
       }
       for (const item of receipt.lineItems) {
         const gross = item.quantity * item.unitPrice * (1 + item.vatRate / 100);
-        const category = toNavVatCategory(item.vatRate, { vatExempt: opts.vatExempt });
+        const category = toNavVatCategory(item.vatRate, {
+          vatExempt: opts.vatExempt,
+          tam: item.vatCategory === "TAM",
+        });
         totals.set(category, round2((totals.get(category) ?? 0) + gross));
         // Both columns are always present per category, even when one is 0.
         if (!saleTotals.has(category)) saleTotals.set(category, 0);

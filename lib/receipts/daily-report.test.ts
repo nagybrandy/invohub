@@ -167,4 +167,23 @@ describe("buildDailyReceiptReports", () => {
     expect(reports).toEqual([]);
     expect(blocked).toEqual([{ currency: "HUF", reason: "missing_vat_rate", receiptCount: 2 }]);
   });
+
+  it("reports a TAM line under Egyéb and a plain 0% line under 0%", () => {
+    const receipts: DailyReportReceiptInput[] = [
+      {
+        receiptNumber: "NYG-1",
+        currency: "HUF",
+        lineItems: [
+          { vatRate: 0, quantity: 1, unitPrice: 8000, vatCategory: "TAM" },
+          { vatRate: 0, quantity: 1, unitPrice: 1000 },
+        ],
+      },
+    ];
+    const { reports } = buildDailyReceiptReports(receipts, baseOpts);
+    expect(reports[0].vatCategoryItems).toEqual([
+      { vat: "Egyéb", saleDocument: 8000, modifyingDocument: 0 },
+      { vat: "0%", saleDocument: 1000, modifyingDocument: 0 },
+    ]);
+  });
 });
+

@@ -37,3 +37,15 @@ describe("toNavVatCategory", () => {
     }
   });
 });
+
+describe("tárgyi adómentes (TAM)", () => {
+  // NAV GYIK (Nyugtaadat-szolgáltatás) 10.: TAM sales go under "Egyéb".
+  it("maps a TAM line to Egyéb, not 0%", () => {
+    expect(toNavVatCategory(0, { tam: true })).toBe("Egyéb");
+  });
+
+  it("an AAM company still reports everything as Alanyi adómentes", () => {
+    expect(toNavVatCategory(0, { tam: true, vatExempt: true })).toBe("Alanyi adómentes");
+  });
+});
+

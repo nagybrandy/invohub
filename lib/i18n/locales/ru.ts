@@ -1714,6 +1714,7 @@ export default {
     quantity: "Кол-во",
     vatRate: "Ставка НДС",
     vatRatePercent: "НДС {{rate}}%",
+    vatTam: "TAM (освобождено по виду деятельности)",
     lineTotalLabel: "Итого по позиции",
     verify: {
       title: "Проверка квитанции",

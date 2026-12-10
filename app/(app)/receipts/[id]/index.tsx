@@ -218,7 +218,7 @@ export default function ReceiptDetailScreen() {
                   <VStack>
                     <Text size="sm" className="font-medium">{li.description}</Text>
                     <Text size="xs" className="text-muted-ink">
-                      {li.quantity} × {formatCurrency(li.unitPrice, receipt.currency)} ({li.vatRate}% VAT)
+                      {li.quantity} × {formatCurrency(li.unitPrice, receipt.currency)} ({li.vatCategory === "TAM" ? t("receipts.vatTam") : `${li.vatRate}% VAT`})
                     </Text>
                   </VStack>
                   <Text size="sm" className="font-medium">

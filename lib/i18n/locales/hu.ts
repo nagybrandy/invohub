@@ -1735,6 +1735,7 @@ export default {
     quantity: "Mennyiség",
     vatRate: "ÁFA kulcs",
     vatRatePercent: "{{rate}}% ÁFA",
+    vatTam: "TAM (tárgyi adómentes)",
     lineTotalLabel: "Tétel összesen",
     verify: {
       title: "Nyugta ellenőrzése",

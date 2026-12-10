@@ -83,6 +83,13 @@ function selectChain(rows: unknown[]) {
 }
 
 describe("validateReceiptInput", () => {
+  it("accepts a TAM line only at 0%", () => {
+    const line = { description: "Magánóra", quantity: 1, unitPrice: 8000 };
+    expect(validateReceiptInput({ lineItems: [{ ...line, vatRate: 0, vatCategory: "TAM" }] })).toBeNull();
+    expect(validateReceiptInput({ lineItems: [{ ...line, vatRate: 27, vatCategory: "TAM" }] })).toContain("TAM");
+    expect(validateReceiptInput({ lineItems: [{ ...line, vatRate: 0, vatCategory: "KBAET" as never }] })).toContain("vatCategory");
+  });
+
   it("rejects when no totalAmount and no lineItems", () => {
     expect(validateReceiptInput({})).toContain("totalAmount or lineItems");
   });

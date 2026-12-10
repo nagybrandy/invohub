@@ -1616,6 +1616,7 @@ export default {
     quantity: "Menge",
     vatRate: "USt-Satz",
     vatRatePercent: "{{rate}}% USt",
+    vatTam: "TAM (sachlich steuerbefreit)",
     lineTotalLabel: "Zeilensumme",
     columnStatus: "Status",
     status: {

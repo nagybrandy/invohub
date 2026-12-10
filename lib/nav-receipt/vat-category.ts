@@ -31,8 +31,11 @@ const RATE_TO_CATEGORY: Record<number, NavVatCategory> = {
 /**
  * OQ-2 (plan §8, unresolved): a 0%-VAT line from a *non*-AAM company maps to
  * the "0%" category here, not the catch-all — confirm with human sign-off.
+ * A tárgyi adómentes (TAM) line goes to "Egyéb" (NAV GYIK 10.). An AAM
+ * company reports everything as "Alanyi adómentes".
  */
-export function toNavVatCategory(vatRate: number, opts?: { vatExempt?: boolean }): NavVatCategory {
+export function toNavVatCategory(vatRate: number, opts?: { vatExempt?: boolean; tam?: boolean }): NavVatCategory {
   if (opts?.vatExempt) return NAV_VAT_CATEGORIES.aam;
+  if (opts?.tam) return NAV_VAT_CATEGORIES.other;
   return RATE_TO_CATEGORY[vatRate] ?? NAV_VAT_CATEGORIES.other;
 }

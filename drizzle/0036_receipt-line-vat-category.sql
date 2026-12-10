@@ -1,0 +1,1 @@
+ALTER TABLE "receipt_line_item" ADD COLUMN "vat_category" text;
