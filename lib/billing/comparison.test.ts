@@ -35,8 +35,9 @@ describe("comparisonRows", () => {
     for (const key of ["users", "accounts", "webshop"]) expect(unitOf(key).every((u) => u === "none")).toBe(true);
   });
   it("coming-soon rows carry no per-plan cells", () => {
+    const soon = comparisonRows(PLANS, { ...FEATURE_STATUS, bankMatching: "comingSoon", aiAssistant: "comingSoon", webshop: "comingSoon" });
     for (const key of ["bankMatching", "aiAssistant", "webshop"]) {
-      const row = rows.find((r) => r.key === key)!;
+      const row = soon.find((r) => r.key === key)!;
       expect(row.kind).toBe("comingSoon");
       expect(row).not.toHaveProperty("cells");
     }

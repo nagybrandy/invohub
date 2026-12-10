@@ -1301,6 +1301,7 @@ export default {
       lineItemRequired: "Legalább egy tételt adj meg.",
       vatReverseChargeNeedsTaxNumber: "Fordított adózás csak magyar adószámos vevőnek választható. Add meg a vevő adószámát, vagy válassz más ÁFA-kezelést.",
       vatAamNotExempt: "AAM csak alanyi adómentes cégnél választható. Válassz áfakulcsot vagy más adózási módot.",
+      vatSellerExemptCannotChargeVat: "Alanyi adómentes cégként nem számolhatsz fel áfát. Válaszd az AAM-et.",
       vatChoiceNotAllowed: "Egy tétel ÁFA-kezelése nem illik az eladóhoz vagy a vevőhöz (AAM, fordított adózás vagy tárgyi adómentesség). Javítsd a tételt, majd próbáld újra.",
       vatTamNeedsActivity: "Tárgyi adómentes tételnél válaszd ki a tevékenységet, hogy a számlára a jogszabályhely kerüljön.",
       clientEmailRequired: "Email küldéshez add meg a partner e-mail címét.",

@@ -257,8 +257,15 @@
     {
       "idx": 36,
       "version": "7",
-      "when": 1796919530739,
-      "tag": "0036_receipt-line-vat-category",
+      "when": 1796918829816,
+      "tag": "0036_subscription-invoice-issuing",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796920208811,
+      "tag": "0037_receipt-line-vat-category",
       "breakpoints": true
     }
   ]

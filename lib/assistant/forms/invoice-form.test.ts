@@ -41,7 +41,8 @@ describe("parseFormNumber", () => {
 
 describe("vat options and mapping", () => {
   it("offers rates, AAM, TAM and FAD from one constant", () => {
-    expect(FORM_VAT_OPTIONS).toEqual(["27", "18", "5", "0", "AAM", "TAM", "FAD"]);
+    // "0" dropped (audit 2026-12-08 #4): a bare 0% line has no legal basis in the form.
+    expect(FORM_VAT_OPTIONS).toEqual(["27", "18", "5", "AAM", "TAM", "FAD"]);
   });
   it("maps a rate to a normal line and a special code to its category at 0%", () => {
     expect(vatCodeToLine("27")).toEqual({ vatRate: 27, vatCategory: "normal" });
@@ -50,7 +51,7 @@ describe("vat options and mapping", () => {
     expect(vatCodeToLine("FAD")).toEqual({ vatRate: 0, vatCategory: "FAD" });
   });
   it("offers AAM only to a VAT-exempt company (owner rule, 2026-12-07)", () => {
-    expect(ctx.vat).toEqual(["27", "18", "5", "0", "TAM", "FAD"]);
+    expect(ctx.vat).toEqual(["27", "18", "5", "TAM", "FAD"]);
     expect(codes(values({ lineItems: [{ ...row, vat: "AAM" }] }))).toContain("lineItems[0].vat:notAllowed");
   });
   it("maps TAM with its activity to the legal-reference reason", () => {

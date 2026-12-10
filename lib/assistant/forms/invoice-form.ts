@@ -12,8 +12,11 @@ import { buyerHasTaxNumber, isTamActivityId, tamExemptionReason, type TamActivit
  * The VAT options the form offers, in display order. Owner confirmed (2026-12-07,
  * spec §8 q3): TAM and FAD (fordított adózás) stay in the list next to the rates
  * and AAM. This is the ONE place to trim it; everything else derives from it.
+ * "0" was dropped (VAT audit 2026-12-08 #4, owner approved 2026-12-10): a bare
+ * 0% line carries no legal basis; a zero-VAT line must pick a treatment
+ * (TAM with its activity, FAD, ...) that maps to a NAV exemption reason.
  */
-export const FORM_VAT_OPTIONS: VatCode[] = ["27", "18", "5", "0", "AAM", "TAM", "FAD"];
+export const FORM_VAT_OPTIONS: VatCode[] = ["27", "18", "5", "AAM", "TAM", "FAD"];
 export const FORM_CURRENCIES = ["HUF", "EUR", "USD", "GBP"];
 export const FORM_UNITS = ["db", "óra", "nap", "hó", "km", "kg"];
 export const INVOICE_FORM_MAX_LINES = 30;

@@ -83,7 +83,8 @@ export const ACCOUNT_EXPORT_DECISIONS: Record<string, ExportDecision> = {
   assistant_action: { decision: "include", exportKey: "assistantActions" },
   subscription: { decision: "include", exportKey: "subscription" },
   stripe_event: { decision: "exclude", reason: "Global webhook dedupe ledger, not user-scoped." },
-  subscription_invoice_job: { decision: "include", exportKey: "subscriptionInvoiceJobs" },
+  // The operator's internal ids and error text are not the user's data.
+  subscription_invoice_job: { decision: "include", exportKey: "subscriptionInvoiceJobs", omit: ["issuerUserId", "invoiceId", "lastError"] },
   recurring_invoice_template: { decision: "include", exportKey: "recurringInvoiceTemplates" },
   recurring_invoice_run: { decision: "include", exportKey: "recurringInvoiceRuns" },
   ops_alert: { decision: "exclude", reason: "Operator alert dedupe, not user data." },
@@ -131,7 +132,7 @@ export const ACCOUNT_EXPORT_REVIEWED_COLUMNS: Record<string, readonly string[]> 
   receipt: ["id", "userId", "companyId", "receiptNumber", "clientName", "totalAmount", "currency", "paymentMethod", "language", "qrToken", "navSubmitted", "issuedAt", "stornoOfReceiptId", "cancelledAt", "cancelledByReceiptId", "createdAt", "updatedAt"],
   receipt_line_item: ["id", "receiptId", "description", "quantity", "unitPrice", "vatRate", "unit", "vatCategory", "sortOrder", "createdAt", "updatedAt"],
   subscription: ["id", "userId", "stripeCustomerId", "stripeSubscriptionId", "plan", "interval", "status", "currentPeriodEnd", "cancelAtPeriodEnd", "pastDueSince", "createdAt", "updatedAt"],
-  subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt"],
+  subscription_invoice_job: ["id", "userId", "stripeInvoiceId", "amountPaid", "currency", "status", "createdAt", "issuerUserId", "invoiceId", "lastError", "attempts", "updatedAt", "issuedAt"],
   recurring_invoice_template: ["id", "userId", "companyId", "clientId", "clientName", "sourceInvoiceId", "documentType", "currency", "language", "paymentMethod", "paymentTermDays", "notes", "lineItems", "netTotal", "grossTotal", "frequency", "startDate", "endDate", "maxOccurrences", "occurrencesCreated", "nextRunDate", "status", "pausedReason", "lastRunAt", "createdAt", "updatedAt"],
   recurring_invoice_run: ["id", "templateId", "userId", "periodDate", "status", "invoiceId", "createdAt"],
   user: ["id", "name", "email", "emailVerified", "image", "role", "signupRole", "closedAt", "retentionUntil", "aiConsentAt", "termsAcceptedAt", "analyticsOptOutAt", "kind", "createdAt", "updatedAt"],

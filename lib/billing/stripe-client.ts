@@ -20,6 +20,7 @@ export type StripeLike = {
     retrieve(id: string): Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
     list(params: Record<string, unknown>): Promise<{ data: Array<{ id: string; status: string }> }>;
   }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  invoices?: { retrieve(id: string): Promise<Record<string, any>> }; // eslint-disable-line @typescript-eslint/no-explicit-any
   webhooks: { constructEvent(payload: string, signature: string, secret: string): unknown };
 };
 
