@@ -33,6 +33,12 @@ describe("useWebshopConnections", () => {
     expect(ref.current?.loading).toBe(false);
   });
 
+  it("exposes whether Shopify can be connected (off unless the server says so)", async () => {
+    expect((await renderHook()).current?.shopifyConnect).toBe(false);
+    mockApiFetch.mockResolvedValue({ connections: [], canManage: true, shopifyConnect: true });
+    expect((await renderHook()).current?.shopifyConnect).toBe(true);
+  });
+
   it("defaults to read-only when the server does not grant management", async () => {
     mockApiFetch.mockResolvedValue({ connections: [], canManage: false });
     const ref = await renderHook();

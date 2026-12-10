@@ -5,7 +5,7 @@
 //             -> exchange code -> register webhooks -> link the shop
 // Every outcome is a redirect back to the webshop settings screen with a
 // result code, never an error page with details.
-import { isValidShopDomain, verifyOAuthCallback } from "@/lib/shopify/verify";
+import { normalizeShopifyDomain, verifyOAuthCallback } from "@/lib/shopify/verify";
 import { createState, verifyState } from "@/lib/shopify/state";
 import { authorizeUrl, ShopifyOAuthError } from "@/lib/shopify/oauth";
 import { appBaseUrl, type ShopifyConfig } from "@/lib/shopify/config";
@@ -32,8 +32,8 @@ export type Viewer = { userId: string; canManage: boolean } | null;
 export function startInstall(cfg: ShopifyConfig | null, shopParam: string | null, viewer: Viewer, nowMs: number): string {
   const base = cfg?.appBaseUrl ?? appBaseUrl(process.env);
   if (!cfg) return settingsUrl(base, { shopify: "notConfigured" });
-  const shop = shopParam?.trim().toLowerCase() ?? "";
-  if (!isValidShopDomain(shop)) return settingsUrl(base, { shopify: "invalidShop" });
+  const shop = normalizeShopifyDomain(shopParam);
+  if (!shop) return settingsUrl(base, { shopify: "invalidShop" });
   // Not signed in (e.g. install started from Shopify): the settings screen
   // shows the shop and a Connect button once the person has logged in.
   if (!viewer) return settingsUrl(base, { shopifyShop: shop });

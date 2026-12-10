@@ -20,3 +20,12 @@ export function shopifyConfig(env: Record<string, string | undefined> = process.
   if (!clientId || !clientSecret) return null;
   return { clientId, clientSecret, appBaseUrl: appBaseUrl(env) };
 }
+
+/**
+ * Whether the settings screen offers "Connect Shopify". Off until the owner
+ * turns it on (SHOPIFY_CONNECT_ENABLED=1): before the app has public
+ * distribution on Shopify, only the owner's own dev stores can install it.
+ */
+export function shopifyConnectEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.SHOPIFY_CONNECT_ENABLED?.trim() === "1" && shopifyConfig(env) !== null;
+}

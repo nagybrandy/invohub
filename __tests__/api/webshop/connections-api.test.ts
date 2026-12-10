@@ -59,6 +59,20 @@ describe("GET /api/webshop/connections", () => {
     expect(body.connections).toEqual([{ id: "c1" }]);
     expect(body.canManage).toBe(role === "owner" || role === "admin");
   });
+
+  it("offers Shopify only when the switch and both credentials are set", async () => {
+    as("owner");
+    mockList.mockResolvedValue([]);
+    const saved = { ...process.env };
+    try {
+      delete process.env.SHOPIFY_CONNECT_ENABLED;
+      expect((await (await GET(req("GET"))).json()).shopifyConnect).toBe(false);
+      Object.assign(process.env, { SHOPIFY_CONNECT_ENABLED: "1", SHOPIFY_CLIENT_ID: "id", SHOPIFY_CLIENT_SECRET: "secret" });
+      expect((await (await GET(req("GET"))).json()).shopifyConnect).toBe(true);
+    } finally {
+      process.env = saved;
+    }
+  });
 });
 
 describe("POST /api/webshop/connections", () => {

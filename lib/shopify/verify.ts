@@ -54,3 +54,20 @@ export function verifyOAuthCallback(query: URLSearchParams, secret: string, nowM
   if (!isValidShopDomain(shop)) return { ok: false, reason: "badShop" };
   return { ok: true, shop: shop.toLowerCase(), code, state };
 }
+
+/**
+ * What a person types or pastes -> "<name>.myshopify.com", or null.
+ * Accepts "name", "name.myshopify.com", "https://name.myshopify.com/..." and
+ * the admin URL "https://admin.shopify.com/store/name/...". A custom domain
+ * (mybolt.hu) cannot be resolved here: Shopify needs the myshopify.com name.
+ */
+export function normalizeShopifyDomain(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  let s = raw.trim().toLowerCase();
+  if (!s || s.length > 300) return null;
+  const admin = s.match(/^(?:https?:\/\/)?admin\.shopify\.com\/store\/([a-z0-9][a-z0-9-]*)/);
+  if (admin) s = admin[1];
+  s = s.replace(/^https?:\/\//, "").replace(/[/?#].*$/, "");
+  if (/^[a-z0-9][a-z0-9-]*$/.test(s)) s = `${s}.myshopify.com`;
+  return isValidShopDomain(s) ? s : null;
+}
