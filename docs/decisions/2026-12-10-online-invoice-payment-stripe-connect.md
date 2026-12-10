@@ -35,9 +35,27 @@ Barion. The money must go to the issuing user, not to InvoHub.
 - Feature is **off** unless both `STRIPE_SECRET_KEY` and
   `STRIPE_CONNECT_WEBHOOK_SECRET` are set.
 
+## Barion (second provider, PR 2)
+
+- Each issuer connects **their own Barion shop**: secret POSKey + their Barion
+  wallet e-mail (Payee). The POSKey is encrypted at rest with
+  `lib/payments/credentials.ts` (`PAYMENT_CREDENTIALS_KEY`, AAD bound to
+  user + provider), never returned by any API and omitted from the data export.
+- Pay page shows one button per active provider. Barion: `POST
+  /v2/Payment/Start` (POSKey in `x-pos-key`), redirect to the Smart Gateway.
+  HUF is charged in whole forints (`barionAmount`); the invoice records the
+  outstanding amount, so a sub-forint rounding never leaves it partially paid.
+- Barion's callback (`/api/pay/barion-callback`) and the customer's return
+  (`/pay?…&result=barion`) only *trigger* a check: the state is re-read with
+  `GET /v4/Payment/{id}/PaymentState` using the issuer's POSKey and settled
+  only on `Succeeded` with the expected total and currency.
+- API shapes taken from Barion's official client (barion/barion-web-php);
+  docs.barion.com and the Barion API are not reachable from the build
+  environment, so it needs a sandbox click-through.
+- Sandbox by default (`BARION_API_BASE` / `BARION_WEB_BASE` unset).
+
 ## Not in this slice
 
-- Barion as a second provider (separate PR).
 - Pay link / QR printed on the PDF.
 - Refunds from InvoHub (issuers refund in their own Stripe dashboard;
   InvoHub does not reverse the recorded payment automatically).

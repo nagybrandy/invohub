@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Customer;
 
+defined( 'ABSPATH' ) || exit;
+
 class InvoiceAccess {
 
 	/**

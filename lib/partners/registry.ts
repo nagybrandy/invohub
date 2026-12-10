@@ -1,10 +1,11 @@
 // lib/partners/registry.ts
 // Optional name-search provider for the "Cégadatbázis" group. NAV has NO name
-// search, and Hungarian registry data is only available through a keyed
-// provider, so this is a seam: OpenCorporates switches on when
-// OPENCORPORATES_API_TOKEN is set; without it the group is served by the
-// company_directory alone. Registry hits carry a name and address but NOT the
+// search, so this is a seam: OpenCorporates when OPENCORPORATES_API_TOKEN is
+// set, else the free GLEIF search (lib/company/gleif.ts) when
+// COMPANY_NAME_SEARCH_PROVIDER=gleif; without either the group is served by
+// the company_directory alone. Registry hits carry a name and address but NOT the
 // adószám (the cégjegyzékszám is a different number), so the user completes it.
+import { resolveNameSearchProvider, searchGleif } from "@/lib/company/gleif";
 import type { RegistryRow } from "@/lib/partners/search";
 
 const MAX_RESULTS = 8;
@@ -44,16 +45,30 @@ export function parseOpenCorporatesResults(payload: unknown): RegistryRow[] {
   return out.slice(0, MAX_RESULTS);
 }
 
-type Fetcher = (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
 export async function searchRegistryByName(
   query: string,
   deps: { env?: Record<string, string | undefined>; fetcher?: Fetcher } = {}
 ): Promise<RegistryRow[]> {
-  const token = (deps.env ?? process.env).OPENCORPORATES_API_TOKEN;
-  if (!token) return [];
+  const env = deps.env ?? process.env;
+  const provider = resolveNameSearchProvider(env);
+  if (!provider) return [];
   try {
-    const fetcher: Fetcher = deps.fetcher ?? ((url) => fetch(url));
+    const fetcher: Fetcher = deps.fetcher ?? ((url, init) => fetch(url, init));
+    if (provider === "gleif") {
+      const hits = await searchGleif(query, { fetcher, pageSize: MAX_RESULTS });
+      return hits.map((h) => ({
+        key: `registry:gleif:${h.lei}`,
+        name: h.name,
+        taxNumber: "" as const,
+        zipCode: h.zipCode,
+        city: h.city,
+        address: h.address,
+        country: h.country,
+      }));
+    }
+    const token = env.OPENCORPORATES_API_TOKEN!;
     const url =
       "https://api.opencorporates.com/v0.4/companies/search" +
       `?q=${encodeURIComponent(query)}&jurisdiction_code=hu&inactive=false&per_page=${MAX_RESULTS}` +

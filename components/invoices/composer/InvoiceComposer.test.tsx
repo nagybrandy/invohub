@@ -17,6 +17,7 @@ jest.mock("expo-router", () => ({
     push: (...args: unknown[]) => mockPush(...args),
     replace: (...args: unknown[]) => mockReplace(...args),
   },
+  usePathname: () => "/invoices/new",
 }));
 
 jest.mock("react-i18next", () => ({
@@ -335,6 +336,11 @@ describe("InvoiceComposer — one scrolling page", () => {
       .findAll((n) => typeof n.props?.children === "string")
       .map((n) => n.props.children as string);
   }
+
+  it("offers the contextual help link to the számla video on /invoices/new", async () => {
+    const tree = await renderComposer({ mode: "create" });
+    expect(findByTestID(tree, "help-link").length).toBeGreaterThan(0);
+  });
 
   it.each([true, false])("renders every section on one page, with no stepper (desktop=%s)", async (desktop) => {
     mockUseIsDesktop.mockReturnValue(desktop);

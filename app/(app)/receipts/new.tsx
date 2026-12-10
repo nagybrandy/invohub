@@ -1,4 +1,5 @@
 // app/(app)/receipts/new.tsx
+import { HelpLink } from "@/components/help/HelpLink";
 import { CurrencyPicker } from "@/components/settings/CurrencyPicker";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import * as React from "react";
@@ -224,6 +225,7 @@ export default function NewReceiptScreen() {
         { label: t("receipts.new") },
       ]}
       title={t("composer.newReceiptTitle")}
+      actions={<HelpLink />}
       bottomBar={
         <ComposerBottomBar
           net={detailed ? totals.netTotal : undefined}

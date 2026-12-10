@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Api\Client;
 use InvoHub\WooCommerce\Api\Result;
 use InvoHub\WooCommerce\Log\Logger;

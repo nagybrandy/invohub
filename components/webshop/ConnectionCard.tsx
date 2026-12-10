@@ -29,6 +29,8 @@ export function ConnectionCard({ connection, canManage, onRotate, onDisconnect }
   const { t, i18n } = useTranslation();
   const tone = STATUS_TONE[connection.displayStatus];
   const disabled = connection.displayStatus === "disabled";
+  // Shopify connections have no InvoHub key: nothing to replace.
+  const isShopify = connection.platform === "shopify";
   const lastOrder = connection.lastOrderAt
     ? t("webshop.card.lastOrder", { date: new Date(connection.lastOrderAt).toLocaleDateString(i18n.language) })
     : t("webshop.card.noOrderYet");
@@ -67,20 +69,22 @@ export function ConnectionCard({ connection, canManage, onRotate, onDisconnect }
           </Text>
         ) : null}
         <Box className="rounded-pill bg-neutral-wash px-[9px] py-[2px]">
-          <Text className="text-xs text-muted-ink">{t("webshop.card.scope")}</Text>
+          <Text className="text-xs text-muted-ink">{t(isShopify ? "webshop.shopify.cardScope" : "webshop.card.scope")}</Text>
         </Box>
       </Box>
 
       {canManage && !disabled ? (
         <Box className="flex-row flex-wrap gap-2">
-          <Button
-            testID={`webshop-rotate-${connection.id}`}
-            variant="secondary"
-            className="min-h-[44px]"
-            onPress={() => onRotate(connection)}
-          >
-            <ButtonText>{t("webshop.card.rotate")}</ButtonText>
-          </Button>
+          {isShopify ? null : (
+            <Button
+              testID={`webshop-rotate-${connection.id}`}
+              variant="secondary"
+              className="min-h-[44px]"
+              onPress={() => onRotate(connection)}
+            >
+              <ButtonText>{t("webshop.card.rotate")}</ButtonText>
+            </Button>
+          )}
           <Button
             testID={`webshop-disconnect-${connection.id}`}
             variant="danger"

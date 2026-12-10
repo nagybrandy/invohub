@@ -214,6 +214,22 @@ describe("buildTaxAuditExportXml — line items and VAT", () => {
     expect(extractTag(extractBlock(xml, "zaradekok")!, "ford_ado")).toBe("true");
   });
 
+  it("KBAUK is flagged as adómentes", () => {
+    const xml = buildOk(
+      input([makeInvoice({ ...normal, lineItems: [makeLineItem({ vatCategory: "KBAUK", vatRate: 0 })] })])
+    );
+    expect(extractTag(extractBlock(xml, "zaradekok")!, "adoment_hiv")).toBe("true");
+  });
+
+  it("EUFAD37 (intra-EU B2B service) sets ford_ado, not adoment_hiv", () => {
+    const xml = buildOk(
+      input([makeInvoice({ ...normal, lineItems: [makeLineItem({ vatCategory: "EUFAD37", vatRate: 0 })] })])
+    );
+    const zaradekok = extractBlock(xml, "zaradekok")!;
+    expect(extractTag(zaradekok, "ford_ado")).toBe("true");
+    expect(extractTag(zaradekok, "adoment_hiv")).toBeNull();
+  });
+
   it("omits <zaradekok> entirely for a plain taxed invoice", () => {
     expect(buildOk(input([normal]))).not.toContain("<zaradekok>");
   });

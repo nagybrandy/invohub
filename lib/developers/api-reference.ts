@@ -239,8 +239,8 @@ const INVOICE_WRITE_PARAMS: ApiParam[] = [
     type: "array",
     required: true,
     description: {
-      hu: "Legalább egy tétel: `description` (string), `quantity` (number), `unitPrice` (number) kötelező; `vatRate` (0, 5, 18 vagy 27; alapértelmezés 27), `vatCategory` (`normal`, `AAM`, `TAM`, `KBAET`, `AHK`, `FAD`, `ATK`), `vatExemptionReason` (string), `unit` (string) opcionális. Nem `normal` ÁFA-kategóriánál az ÁFA-kulcs 0. Ha nem adsz meg `vatCategory`-t, `AAM` a cégprofil alanyi adómentessége esetén, különben `normal`.",
-      en: "At least one line: `description` (string), `quantity` (number), `unitPrice` (number) are required; `vatRate` (0, 5, 18 or 27; default 27), `vatCategory` (`normal`, `AAM`, `TAM`, `KBAET`, `AHK`, `FAD`, `ATK`), `vatExemptionReason` (string), `unit` (string) are optional. For any category other than `normal` the VAT rate is 0. Without `vatCategory` the default is `AAM` when the company profile is VAT-exempt, otherwise `normal`.",
+      hu: "Legalább egy tétel: `description` (string), `quantity` (number), `unitPrice` (number) kötelező; `vatRate` (0, 5, 18 vagy 27; alapértelmezés 27), `vatCategory` (`normal`, `AAM`, `TAM`, `KBAET`, `KBAUK`, `FAD`, `EUFAD37`, `ATK`), `vatExemptionReason` (string), `unit` (string) opcionális. Nem `normal` ÁFA-kategóriánál az ÁFA-kulcs 0. Ha nem adsz meg `vatCategory`-t, `AAM` a cégprofil alanyi adómentessége esetén, különben `normal`.",
+      en: "At least one line: `description` (string), `quantity` (number), `unitPrice` (number) are required; `vatRate` (0, 5, 18 or 27; default 27), `vatCategory` (`normal`, `AAM`, `TAM`, `KBAET`, `KBAUK`, `FAD`, `EUFAD37`, `ATK`), `vatExemptionReason` (string), `unit` (string) are optional. For any category other than `normal` the VAT rate is 0. Without `vatCategory` the default is `AAM` when the company profile is VAT-exempt, otherwise `normal`.",
     },
   },
   { name: "clientTaxNumber", location: "body", type: "string", required: false, description: { hu: "Vevő adószáma.", en: "Buyer tax number." } },

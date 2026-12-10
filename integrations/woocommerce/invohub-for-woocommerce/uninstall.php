@@ -25,7 +25,7 @@ foreach ( array(
 }
 
 $invohub_wc_table = $wpdb->prefix . 'invohub_log';
-$wpdb->query( "DROP TABLE IF EXISTS {$invohub_wc_table}" ); // phpcs:ignore WordPress.DB
+$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $invohub_wc_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
 
 wp_clear_scheduled_hook( 'invohub_wc_prune_log' );
 if ( function_exists( 'as_unschedule_all_actions' ) ) {

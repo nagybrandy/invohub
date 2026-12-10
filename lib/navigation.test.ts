@@ -118,3 +118,25 @@ describe("password reset routes", () => {
     expect(routes.resetPassword).toBe("/reset-password");
   });
 });
+
+describe("help centre routes", () => {
+  it("exposes the help landing page", () => {
+    expect(routes.help).toBe("/help");
+  });
+
+  it("builds a video route, optionally with a timestamp and a query", () => {
+    expect(routes.helpVideo("sztorno-szamla")).toBe("/help/sztorno-szamla");
+    expect(routes.helpVideo("sztorno-szamla", { t: 95 })).toEqual({
+      pathname: "/help/[slug]",
+      params: { slug: "sztorno-szamla", t: "95" },
+    });
+    expect(routes.helpVideo("devizas-szamla", { t: 55, q: "árfolyam" })).toEqual({
+      pathname: "/help/[slug]",
+      params: { slug: "devizas-szamla", t: "55", q: "árfolyam" },
+    });
+  });
+
+  it("builds a search route", () => {
+    expect(routes.helpSearch("sztorno")).toEqual({ pathname: "/help", params: { q: "sztorno" } });
+  });
+});

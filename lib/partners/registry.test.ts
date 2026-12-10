@@ -62,4 +62,30 @@ describe("searchRegistryByName", () => {
     const notOk = jest.fn().mockResolvedValue({ ok: false, json: async () => ({}) });
     expect(await searchRegistryByName("telekom", { env: { OPENCORPORATES_API_TOKEN: "t" }, fetcher: notOk })).toEqual([]);
   });
+
+  it("with COMPANY_NAME_SEARCH_PROVIDER=gleif it searches GLEIF and returns registry rows without an adószám", async () => {
+    const payload = {
+      data: [
+        {
+          id: "L1",
+          attributes: {
+            lei: "L1",
+            entity: {
+              legalName: { name: "BONO-MEDICAL KFT" },
+              legalAddress: { addressLines: ["Hangyás utca 22"], city: "Debrecen", country: "HU", postalCode: "4032" },
+              registeredAs: "09-09-035558",
+              category: "GENERAL",
+              status: "ACTIVE",
+            },
+          },
+        },
+      ],
+    };
+    const fetcher = jest.fn().mockResolvedValue({ ok: true, json: async () => payload });
+    const res = await searchRegistryByName("bono", { env: { COMPANY_NAME_SEARCH_PROVIDER: "gleif" }, fetcher });
+    expect(fetcher.mock.calls[0][0]).toContain("https://api.gleif.org/");
+    expect(res).toEqual([
+      { key: "registry:gleif:L1", name: "BONO-MEDICAL KFT", taxNumber: "", zipCode: "4032", city: "Debrecen", address: "Hangyás utca 22", country: "HU" },
+    ]);
+  });
 });

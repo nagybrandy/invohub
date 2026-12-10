@@ -7,6 +7,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   invoiceNotFound: 404,
   companyProfileIncomplete: 422,
   buyerAddressMissing: 422,
+  legacyVatCategory: 422,
+  euBuyerVatNumberMissing: 422,
   noRecipient: 422,
   // A recurring-origin draft needs a hand-entered teljesítés date to be issued.
   fulfillment_date_required: 422,

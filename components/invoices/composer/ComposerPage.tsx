@@ -22,6 +22,8 @@ import { type } from "@/lib/ui/type";
 export type ComposerPageProps = {
   breadcrumb: BreadcrumbItem[];
   title: string;
+  /** Extra header buttons (the contextual help "?" link), left of the status. */
+  actions?: React.ReactNode;
   /** Small status text left of the preview button (unsaved / saved at). Hidden on phones. */
   status?: React.ReactNode;
   /**
@@ -46,6 +48,7 @@ export type ComposerPageProps = {
 export function ComposerPage({
   breadcrumb,
   title,
+  actions,
   status,
   headerActions,
   renderPreview,
@@ -95,6 +98,7 @@ export function ComposerPage({
                 {title}
               </Heading>
               <HStack className="items-center gap-3">
+                {actions}
                 {status && !phone ? <Box>{status}</Box> : null}
                 {headerActions}
                 {hasPreview ? (

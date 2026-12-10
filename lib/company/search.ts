@@ -6,16 +6,17 @@
 //      lookupCompanyByTaxNumber: authoritative name + address, free, and the
 //      only source that yields the adószám an invoice needs.
 //   2. A typed name → an external company registry. NAV has NO name search,
-//      and Hungarian registry data (e-cegjegyzék, Opten, Céginformáció, …) is
-//      only available through a keyed provider, so this is a seam: the
-//      OpenCorporates provider below switches on when OPENCORPORATES_API_TOKEN
-//      is set; without a provider the name search simply returns nothing and
-//      the UI keeps offering saved partners + adószám lookup. Registry hits
-//      carry a name and address but (OpenCorporates) NOT the adószám — the
-//      cégjegyzékszám is a different number — so the user completes that.
+//      so this is a seam: OpenCorporates when OPENCORPORATES_API_TOKEN is set,
+//      else the free GLEIF search (lib/company/gleif.ts) when
+//      COMPANY_NAME_SEARCH_PROVIDER=gleif; without a provider the name search
+//      returns nothing and the UI keeps offering saved partners + adószám
+//      lookup. Registry hits carry a name and address but usually NOT the
+//      adószám — the cégjegyzékszám is a different number — so the user
+//      completes that.
 import type { Company } from "@/lib/companies/service";
 import type { CompanyLookupResult } from "@/lib/company/lookup";
 import { lookupCompanyCached } from "@/lib/company/lookup-server";
+import { resolveNameSearchProvider, searchGleif } from "@/lib/company/gleif";
 
 export type CompanySearchResult = CompanyLookupResult & {
   /** Where the hit came from — "nav" is authoritative for adószám + address. */
@@ -27,7 +28,7 @@ export type CompanySearchResult = CompanyLookupResult & {
 export type CompanySearchResponse = {
   results: CompanySearchResult[];
   /** "none" when no name-search provider is configured (only adószám lookup works). */
-  provider: "nav-only" | "opencorporates";
+  provider: "nav-only" | "opencorporates" | "gleif";
 };
 
 const MIN_NAME_QUERY = 3;
@@ -75,7 +76,7 @@ export function parseOpenCorporatesResults(payload: unknown): CompanySearchResul
   return out.slice(0, MAX_RESULTS);
 }
 
-type Fetcher = (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
 async function searchOpenCorporates(query: string, token: string, fetcher: Fetcher): Promise<CompanySearchResult[]> {
   const url =
@@ -96,7 +97,8 @@ export async function searchHungarianCompanies(
   const env = deps.env ?? process.env;
   const lookup = deps.lookup ?? lookupCompanyCached;
   const token = env.OPENCORPORATES_API_TOKEN;
-  const provider: CompanySearchResponse["provider"] = token ? "opencorporates" : "nav-only";
+  const nameProvider = resolveNameSearchProvider(env);
+  const provider: CompanySearchResponse["provider"] = nameProvider ?? "nav-only";
 
   if (looksLikeTaxNumber(q)) {
     const hit = await lookup(q, company);
@@ -105,11 +107,15 @@ export async function searchHungarianCompanies(
     return { results: [], provider };
   }
 
-  if (q.length < MIN_NAME_QUERY || !token) return { results: [], provider };
+  if (q.length < MIN_NAME_QUERY || !nameProvider) return { results: [], provider };
 
   try {
-    const fetcher: Fetcher = deps.fetcher ?? ((url) => fetch(url));
-    return { results: await searchOpenCorporates(q, token, fetcher), provider };
+    const fetcher: Fetcher = deps.fetcher ?? ((url, init) => fetch(url, init));
+    if (nameProvider === "gleif") {
+      const hits = await searchGleif(q, { fetcher, pageSize: MAX_RESULTS });
+      return { results: hits.map(({ lei: _lei, ...hit }) => ({ ...hit, source: "registry" as const })), provider };
+    }
+    return { results: await searchOpenCorporates(q, token!, fetcher), provider };
   } catch {
     // A flaky third party must never break invoicing — behave as "no hits".
     return { results: [], provider };

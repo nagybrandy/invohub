@@ -38,23 +38,23 @@ describe("SIDEBAR_PRIMARY_NAV", () => {
 
 describe("SIDEBAR_SECONDARY_NAV / getSidebarSecondaryNav", () => {
   it("carries Importálás below the divider for every role", () => {
-    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
   });
 
   it("does not include admin for a non-admin role", () => {
     const items = getSidebarSecondaryNav("entrepreneur", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(items.map((i) => i.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
   });
 
   it("appends the admin panel below the divider for admins", () => {
     const items = getSidebarSecondaryNav("admin", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.admin]);
+    expect(items.map((i) => i.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.admin]);
   });
 
   it("hides Importálás unless the deploy turned it on — which is the default", () => {
-    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
-    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.admin]);
-    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
+    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
+    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.admin]);
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.help, routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
   });
 });
 
@@ -96,6 +96,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
       routes.dataExport,
       routes.bulkUpload,
       routes.import,
+      routes.help,
       routes.settings,
     ]);
   });
@@ -114,6 +115,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
       routes.emailEditor,
       routes.dataExport,
       routes.bulkUpload,
+      routes.help,
       routes.settings,
     ]);
   });
@@ -311,6 +313,18 @@ describe("getBreadcrumb", () => {
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();
+  });
+});
+
+describe("help centre navigation", () => {
+  it("titles /help and its video pages with nav.help", () => {
+    expect(getPageTitleLabelKey("/help")).toBe("nav.help");
+    expect(getPageTitleLabelKey("/help/sztorno-szamla")).toBe("nav.help");
+  });
+
+  it("marks the Súgó sidebar item active on video pages", () => {
+    expect(isNavActive("/help/sztorno-szamla", "/help")).toBe(true);
+    expect(isNavActive("/helpful", "/help")).toBe(false);
   });
 });
 

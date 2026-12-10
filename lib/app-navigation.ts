@@ -2,6 +2,7 @@
 // Shared nav structure: desktop sidebar, mobile tabs + "Továbbiak" sheet, and feature hubs.
 import type { LucideIcon } from "lucide-react-native";
 import {
+  CircleHelp,
   Inbox,
   Download,
   Layers,
@@ -69,6 +70,7 @@ export const SIDEBAR_PRIMARY_NAV: AppNavItem[] = [
 
 /** Desktop sidebar — secondary items below the divider (Importálás, Admin). */
 export const SIDEBAR_SECONDARY_NAV: AppNavItem[] = [
+  { href: routes.help, labelKey: "nav.help", icon: CircleHelp },
   { href: routes.bankStatement, labelKey: "nav.bank", icon: Landmark },
   { href: routes.emailEditor, labelKey: "nav.emailEditor", icon: MailOpen },
   { href: routes.dataExport, labelKey: "nav.dataExport", icon: Download },
@@ -137,6 +139,7 @@ export const MOBILE_MORE_NAV: AppNavItem[] = [
   { href: routes.dataExport, labelKey: "nav.dataExport", icon: Download },
   { href: routes.bulkUpload, labelKey: "nav.bulkUpload", icon: Layers },
   { href: routes.import, labelKey: "nav.import", icon: Upload },
+  { href: routes.help, labelKey: "nav.help", icon: CircleHelp },
   { href: routes.settings, labelKey: "nav.settings", icon: Settings },
 ];
 
