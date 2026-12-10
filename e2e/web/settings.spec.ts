@@ -61,7 +61,7 @@ authTest.describe("Settings hub — desktop (authenticated, 1440x900)", () => {
     await gotoApp(page, "/settings/appearance");
     const pane = page.getByTestId("settings-appearance");
     await authExpect(pane.getByText("Nyelv", { exact: true })).toBeVisible();
-    await authExpect(page.getByTestId("appearance-language").locator("option")).toHaveText(["Magyar", "English", "العربية", "فارسی", "Español", "Русский"]);
+    await authExpect(page.getByTestId("appearance-language").locator("option")).toHaveText(["Magyar", "English", "Deutsch", "Français", "العربية", "فارسی", "Español", "Русский"]);
     for (const value of ["light", "dark", "system"]) {
       await authExpect(page.getByTestId(`theme-cards-${value}`)).toBeVisible();
     }
