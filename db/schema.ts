@@ -1608,8 +1608,14 @@ export const onlinePaymentAccount = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** stripe | barion */
     provider: text("provider").notNull(),
-    /** Stripe connected account id (acct_...). */
+    /** Stripe: connected account id (acct_...). Barion: the shop owner's Barion wallet e-mail (Payee). */
     externalAccountId: text("external_account_id").notNull(),
+    /**
+     * Barion only: the shop's secret POSKey, encrypted with
+     * lib/payments/credentials.ts (AAD bound to user + provider). Never
+     * returned by any API. Null for Stripe (the platform key is used there).
+     */
+    secret: text("secret"),
     /** Provider says the account can take card payments now. */
     chargesEnabled: boolean("charges_enabled").notNull().default(false),
     detailsSubmitted: boolean("details_submitted").notNull().default(false),
