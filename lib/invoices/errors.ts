@@ -5,6 +5,7 @@
 // lib/companies/service) so route tests can import the class directly
 // without needing to requireActual the DB-touching module (tests must
 // never require a live Postgres connection — see AGENTS.md §9 / CLAUDE.md).
+import type { VatChoiceProblem } from "@/lib/invoices/vat-choices";
 
 /**
  * Thrown by createInvoiceFromPayload when a non-draft create is requested
@@ -66,7 +67,7 @@ export class FulfillmentDateRequiredError extends Error {
 export class VatChoiceNotAllowedError extends Error {
   readonly code = "vat_choice_not_allowed" as const;
   constructor(
-    readonly problem: "aamNotExempt" | "reverseChargeNeedsTaxNumber" | "tamNeedsActivity",
+    readonly problem: VatChoiceProblem,
     readonly lineIndex: number
   ) {
     super(`Line ${lineIndex + 1}: the VAT treatment is not allowed for this seller/buyer (${problem}).`);

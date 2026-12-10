@@ -1244,6 +1244,7 @@ export default {
       lineItemRequired: "Add at least one line item.",
       vatReverseChargeNeedsTaxNumber: "Reverse charge is only available for a buyer with a Hungarian tax number. Enter the buyer's Hungarian tax number or choose another VAT treatment.",
       vatAamNotExempt: "AAM is only available to a subjectively VAT-exempt company. Choose a VAT rate or another treatment.",
+      vatSellerExemptCannotChargeVat: "A subjectively VAT-exempt (AAM) company cannot charge VAT. Choose AAM.",
       vatChoiceNotAllowed: "A line's VAT treatment does not fit the seller or buyer (AAM, reverse charge or exempt activity). Fix the line and try again.",
       vatTamNeedsActivity: "Choose the exempt activity of a TAM line so the invoice cites its legal reference.",
       clientEmailRequired: "Add the partner email address to send the document.",
