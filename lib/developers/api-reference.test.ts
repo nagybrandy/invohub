@@ -113,6 +113,18 @@ describe("developer API reference", () => {
     expect(buildCurlSnippet(get)).not.toContain("-d ");
   });
 
+  it("documents the current vatCategory codes (no retired AHK, with KBAUK and EUFAD37)", () => {
+    const lineItems = API_ENDPOINTS.flatMap((e) => e.params ?? []).filter((p) => p.name === "lineItems");
+    expect(lineItems.length).toBeGreaterThan(0);
+    for (const p of lineItems) {
+      for (const text of [p.description.hu, p.description.en]) {
+        expect(text).not.toContain("`AHK`");
+        expect(text).toContain("`KBAUK`");
+        expect(text).toContain("`EUFAD37`");
+      }
+    }
+  });
+
   it("marks Idempotency-Key support exactly on the routes that use withIdempotency", () => {
     for (const e of API_ENDPOINTS) {
       const source = fs.readFileSync(path.join(process.cwd(), routeFileForPath(e.path)), "utf8");

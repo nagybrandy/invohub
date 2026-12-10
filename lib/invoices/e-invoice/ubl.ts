@@ -73,8 +73,8 @@ const VATEX_CODE: Partial<Record<CategoryCode, string>> = {
  * InvoHub VAT category → EN 16931 category.
  *  normal 5/18/27 → S, normal 0 → Z
  *  AAM, TAM       → E  (exempt; reason text required, no EU VATEX code fits AAM)
- *  FAD            → AE (domestic reverse charge)
- *  KBAET, AHK     → K  (intra-community exempt supply)
+ *  FAD, EUFAD37   → AE (reverse charge: domestic 142. §, intra-EU B2B service 37. §)
+ *  KBAET, KBAUK, AHK → K (intra-community exempt supply; KBAUK = new means of transport)
  *  ATK            → O  (outside the scope of VAT)
  */
 function categoryOf(line: InvoiceLineItem): CategoryCode {
@@ -85,8 +85,10 @@ function categoryOf(line: InvoiceLineItem): CategoryCode {
     case "TAM":
       return "E";
     case "FAD":
+    case "EUFAD37":
       return "AE";
     case "KBAET":
+    case "KBAUK":
     case "AHK":
       return "K";
     case "ATK":
