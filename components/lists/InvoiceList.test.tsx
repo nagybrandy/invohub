@@ -86,8 +86,8 @@ describe("InvoiceList table", () => {
   it("shows 'N nap múlva' for an open invoice that is not due yet", () => {
     const tree = render({ invoices: [makeInvoice({ status: "sent", dueDate: "2026-09-20" })] });
     const node = tree.root.findByProps({ testID: "invoice-row-due-in-label" });
-    expect(JSON.stringify(node.props.children)).toContain("lists.dueIn");
-    expect(JSON.stringify(node.props.children)).toContain("6");
+    // A plural key: i18next needs `count`, or the raw key "lists.dueIn" is shown.
+    expect(JSON.stringify(node.props.children)).toContain('lists.dueIn:{\\"count\\":6}');
   });
 
   it("does not show a due line for a paid invoice", () => {
@@ -199,5 +199,23 @@ describe("InvoiceList states", () => {
   it("renders a loading state when loading with no invoices yet", () => {
     const tree = render({ invoices: [], loading: true });
     expect(tree.root.findByProps({ testID: "state-view-loading" })).toBeTruthy();
+  });
+});
+
+describe("InvoiceList partner cell and row menu", () => {
+  it("truncates a long partner name inside its column instead of drawing over Kelt", () => {
+    const tree = render({ invoices: [makeInvoice({ clientName: "Nagy Bendegúz Kereskedelmi és Szolgáltató Kft." })] });
+    const partner = tree.root.findAll((n) => n.props.testID === "invoice-row-partner")[0];
+    expect(partner.props.className).toContain("truncate");
+    expect(partner.props.className).toContain("max-w-full");
+    expect(partner.props.numberOfLines).toBe(1);
+  });
+
+  it("hideRowMenu drops the '...' column", () => {
+    const menuItemsFor = () => [{ label: "Törlés", onPress: () => undefined }];
+    const withMenu = JSON.stringify(render({ invoices: [makeInvoice()], menuItemsFor }).toJSON());
+    const without = JSON.stringify(render({ invoices: [makeInvoice()], menuItemsFor, hideRowMenu: true }).toJSON());
+    expect(withMenu).toContain("invoices.list.rowMenuLabel");
+    expect(without).not.toContain("invoices.list.rowMenuLabel");
   });
 });

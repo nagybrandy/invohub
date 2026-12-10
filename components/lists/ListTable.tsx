@@ -16,8 +16,8 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { StateView } from "@/components/layout/StateView";
 import { useIconColors } from "@/lib/theme/icon-colors";
-import { LAYOUT } from "@/lib/theme/layout";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
+import { LIST_MENU_COLUMN_WIDTH, listTableMinWidth, shouldUseListCards } from "@/lib/lists/table-width";
 
 export type ListColumn<T> = {
   key: string;
@@ -26,6 +26,8 @@ export type ListColumn<T> = {
   renderHeader?: () => React.ReactNode;
   /** Fixed width in px; omit for a flexible column. */
   width?: number;
+  /** A flexible column's minimum before the list switches to cards (default FLEX_COLUMN_MIN_WIDTH). */
+  minWidth?: number;
   align?: "left" | "right" | "center";
   sortable?: boolean;
   render: (row: T) => React.ReactNode;
@@ -57,7 +59,7 @@ export type ListTableProps<T> = {
   testID?: string;
 };
 
-const MENU_COL_WIDTH = 44;
+const MENU_COL_WIDTH = LIST_MENU_COLUMN_WIDTH;
 
 function alignClass(align: ListColumn<unknown>["align"]) {
   return align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start";
@@ -77,7 +79,7 @@ function CellBox({
   const items = align === "right" ? "items-end" : align === "center" ? "items-center" : "items-start";
   return (
     <Box
-      className={`${width ? "shrink-0" : "min-w-0 flex-1"} px-2.5 ${items} ${className}`}
+      className={`${width ? "shrink-0" : "min-w-0 flex-1 overflow-hidden"} px-2.5 ${items} ${className}`}
       style={width ? { width } : undefined}
     >
       {children}
@@ -176,7 +178,7 @@ export function ListTable<T>({
     ? false
     : layout
       ? layout === "cards"
-      : (measured ? width : window.width) <= LAYOUT.listCardsMax;
+      : shouldUseListCards(measured ? width : window.width, listTableMinWidth(columns, !!rowMenu));
 
   return (
     <Box testID={testID} onLayout={onLayout} className={frame}>

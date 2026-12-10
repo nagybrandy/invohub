@@ -20,17 +20,11 @@ import { formatDateOnly } from "@/lib/dates/format";
 import { hasInvoiceNumber, type Invoice } from "@/lib/invoices/types";
 import { isOverdue } from "@/lib/invoices/status-visuals";
 import { dueLabel } from "@/lib/lists/due-label";
+import { INVOICE_LIST_COLUMN_WIDTHS } from "@/lib/lists/table-width";
 import type { InvoiceListSort, InvoiceSortKey } from "@/lib/lists/invoice-sort";
 import type { InvoiceStatus } from "@/lib/invoices/types";
 
-export const INVOICE_LIST_COLUMN_WIDTHS = {
-  serial: 156,
-  issued: 112,
-  due: 132,
-  status: 124,
-  nav: 56,
-  gross: 148,
-} as const;
+export { INVOICE_LIST_COLUMN_WIDTHS } from "@/lib/lists/table-width";
 
 export type InvoiceStatusFilterProps = {
   value: InvoiceStatus | "all";
@@ -54,6 +48,8 @@ export type InvoiceListProps = {
   footer?: React.ReactNode;
   attachedToTabs?: boolean;
   layout?: "table" | "cards";
+  /** No "..." column (Főoldal: the recent list has no row actions). */
+  hideRowMenu?: boolean;
 };
 
 /** "Piszkozat" (faint) for an unnumbered draft, the number otherwise. */
@@ -98,7 +94,7 @@ export function InvoiceDueCell({ invoice, now }: { invoice: Invoice; now: Date }
             ? t("invoices.list.overdueBy", { days: label.days })
             : label.days === 0
               ? t("lists.dueToday")
-              : t("lists.dueIn", { days: label.days })}
+              : t("lists.dueIn", { count: label.days })}
         </Text>
       ) : null}
     </Box>
@@ -124,6 +120,7 @@ export function InvoiceList({
   footer,
   attachedToTabs,
   layout,
+  hideRowMenu = false,
 }: InvoiceListProps) {
   const { t } = useTranslation();
   const w = INVOICE_LIST_COLUMN_WIDTHS;
@@ -139,7 +136,7 @@ export function InvoiceList({
       key: "partner",
       header: t("invoices.list.columnPartner"),
       render: (invoice) => (
-        <Text numberOfLines={1} className="whitespace-nowrap text-sm text-ink">
+        <Text testID="invoice-row-partner" numberOfLines={1} className="max-w-full truncate text-sm text-ink">
           {invoice.clientName}
         </Text>
       ),
@@ -221,7 +218,7 @@ export function InvoiceList({
             ) : null}
           </>
         }
-        menu={menu(invoice)}
+        menu={hideRowMenu ? undefined : menu(invoice)}
         onPress={onRowPress ? () => onRowPress(invoice) : undefined}
       />
     );
@@ -237,7 +234,7 @@ export function InvoiceList({
       keyExtractor={(invoice) => invoice.id}
       renderCard={renderCard}
       onRowPress={onRowPress}
-      rowMenu={menu}
+      rowMenu={hideRowMenu ? undefined : menu}
       sort={sort}
       onSortChange={onSortChange ? (key) => onSortChange(key as InvoiceSortKey) : undefined}
       loading={loading}
