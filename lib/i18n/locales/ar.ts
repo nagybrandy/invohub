@@ -3,6 +3,7 @@
 // App UI and the public landing page; legal, blog and developer-docs sections fall back to English.
 export default {
   nav: {
+    help: "المساعدة",
     dashboard: "الرئيسية",
     assistantChats: "محادثات الذكاء الاصطناعي",
     invoices: "الفواتير",
@@ -3146,6 +3147,15 @@ export default {
     notIncluded: "غير مشمول",
     tableLabel: "مقارنة الخطط",
     limitsNote: "خلال الفترة التجريبية حدود الخطط إرشادية ولا تُطبَّق.",
+  },
+  help: {
+    title: "مكتبة الفيديو",
+    lead: "أدلة قصيرة لأهم الميزات. الفيديوهات قادمة قريبًا؛ وحتى ذلك الحين تساعدك الخطوات والنص.",
+    searchPlaceholder: "البحث في المساعدة",
+    noResults: "لا توجد نتائج.",
+    videoSoon: "الفيديو قادم قريبًا",
+    stepsTitle: "الخطوات",
+    transcriptTitle: "النص",
   },
   notifications: {
     banner: {

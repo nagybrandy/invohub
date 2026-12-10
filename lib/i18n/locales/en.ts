@@ -1,6 +1,7 @@
 // lib/i18n/locales/en.ts
 export default {
   nav: {
+    help: "Help",
     dashboard: "Home",
     assistantChats: "AI chats",
     invoices: "Invoices",
@@ -3110,6 +3111,15 @@ export default {
     ctaTitle: "Try organized invoicing",
     ctaDescription:
       "Create an account and explore the InvoHub workflows available today.",
+  },
+  help: {
+    title: "Video library",
+    lead: "Short guides to the most important features. The videos are coming soon; until then the steps and the transcript help.",
+    searchPlaceholder: "Search help",
+    noResults: "No results.",
+    videoSoon: "The video is coming soon",
+    stepsTitle: "Steps",
+    transcriptTitle: "Transcript",
   },
   notifications: {
     banner: {

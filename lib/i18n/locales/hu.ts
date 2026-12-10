@@ -1,6 +1,7 @@
 // lib/i18n/locales/hu.ts
 export default {
   nav: {
+    help: "Súgó",
     dashboard: "Főoldal",
     assistantChats: "AI-beszélgetések",
     invoices: "Számlák",
@@ -3108,6 +3109,15 @@ export default {
     ctaTitle: "Próbáld ki a rendezett számlázást",
     ctaDescription:
       "Hozz létre fiókot, és nézd meg az InvoHub jelenleg elérhető munkafolyamatait.",
+  },
+  help: {
+    title: "Videótár",
+    lead: "Rövid útmutatók a legfontosabb funkciókhoz. A videók hamarosan érkeznek, addig a lépések és a leírás segít.",
+    searchPlaceholder: "Keresés a súgóban",
+    noResults: "Nincs találat.",
+    videoSoon: "A videó hamarosan elkészül",
+    stepsTitle: "Lépések",
+    transcriptTitle: "Leírás",
   },
   notifications: {
     banner: {

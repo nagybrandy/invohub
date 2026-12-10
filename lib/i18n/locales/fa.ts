@@ -3,6 +3,7 @@
 // App UI and the public landing page; legal, blog and developer-docs sections fall back to English.
 export default {
   nav: {
+    help: "راهنما",
     dashboard: "خانه",
     assistantChats: "گفتگوهای هوش مصنوعی",
     invoices: "فاکتورها",
@@ -3050,6 +3051,15 @@ export default {
     notIncluded: "شامل نیست",
     tableLabel: "مقایسه طرح‌ها",
     limitsNote: "در دوره آزمایشی محدودیت‌های طرح صرفاً اطلاعاتی است و اعمال نمی‌شود.",
+  },
+  help: {
+    title: "ویدئوها",
+    lead: "راهنماهای کوتاه برای مهم‌ترین قابلیت‌ها. ویدئوها به‌زودی می‌آیند؛ تا آن زمان مراحل و متن کمک می‌کنند.",
+    searchPlaceholder: "جستجو در راهنما",
+    noResults: "نتیجه‌ای یافت نشد.",
+    videoSoon: "ویدئو به‌زودی آماده می‌شود",
+    stepsTitle: "مراحل",
+    transcriptTitle: "متن",
   },
   notifications: {
     banner: {

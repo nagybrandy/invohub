@@ -3,6 +3,7 @@
 // App UI and the public landing page; developer docs, blog and legal copy fall back to English.
 export default {
   nav: {
+    help: "Hilfe",
     dashboard: "Start",
     invoices: "Rechnungen",
     newInvoice: "Neue Rechnung",
@@ -2939,6 +2940,15 @@ export default {
     notIncluded: "Nicht enthalten",
     tableLabel: "Tarifvergleich",
     limitsNote: "Während der Beta sind die Tariflimits informativ und werden nicht durchgesetzt.",
+  },
+  help: {
+    title: "Videothek",
+    lead: "Kurze Anleitungen zu den wichtigsten Funktionen. Die Videos folgen in Kürze, bis dahin helfen die Schritte und das Transkript.",
+    searchPlaceholder: "Hilfe durchsuchen",
+    noResults: "Keine Treffer.",
+    videoSoon: "Das Video folgt in Kürze",
+    stepsTitle: "Schritte",
+    transcriptTitle: "Transkript",
   },
   notifications: {
     banner: {

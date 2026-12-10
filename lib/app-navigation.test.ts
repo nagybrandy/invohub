@@ -38,23 +38,23 @@ describe("SIDEBAR_PRIMARY_NAV", () => {
 
 describe("SIDEBAR_SECONDARY_NAV / getSidebarSecondaryNav", () => {
   it("carries Importálás below the divider for every role", () => {
-    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.help]);
   });
 
   it("does not include admin for a non-admin role", () => {
     const items = getSidebarSecondaryNav("entrepreneur", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.help]);
   });
 
   it("appends the admin panel below the divider for admins", () => {
     const items = getSidebarSecondaryNav("admin", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.admin]);
+    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.help, routes.admin]);
   });
 
   it("hides Importálás unless the deploy turned it on — which is the default", () => {
-    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
-    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.admin]);
-    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
+    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.help]);
+    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.help, routes.admin]);
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.help]);
   });
 });
 
@@ -96,6 +96,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
       routes.dataExport,
       routes.bulkUpload,
       routes.import,
+      routes.help,
       routes.settings,
     ]);
   });
@@ -114,6 +115,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
       routes.emailEditor,
       routes.dataExport,
       routes.bulkUpload,
+      routes.help,
       routes.settings,
     ]);
   });

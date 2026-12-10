@@ -3,6 +3,7 @@
 // App UI and the public landing page; legal, blog and developer-docs sections fall back to English.
 export default {
   nav: {
+    help: "Справка",
     dashboard: "Главная",
     assistantChats: "ИИ-чаты",
     invoices: "Счета",
@@ -3098,6 +3099,15 @@ export default {
     notIncluded: "Не включено",
     tableLabel: "Сравнение тарифов",
     limitsNote: "В период беты лимиты тарифов носят информационный характер и не применяются.",
+  },
+  help: {
+    title: "Видеотека",
+    lead: "Короткие инструкции по самым важным функциям. Видео скоро появятся, а пока помогут шаги и текст.",
+    searchPlaceholder: "Поиск по справке",
+    noResults: "Ничего не найдено.",
+    videoSoon: "Видео скоро появится",
+    stepsTitle: "Шаги",
+    transcriptTitle: "Текст",
   },
   notifications: {
     banner: {

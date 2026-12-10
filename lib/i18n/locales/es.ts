@@ -3,6 +3,7 @@
 // App UI and the public landing page; legal, blog and developer-docs sections fall back to English.
 export default {
   nav: {
+    help: "Ayuda",
     dashboard: "Inicio",
     assistantChats: "Chats de IA",
     invoices: "Facturas",
@@ -3074,6 +3075,15 @@ export default {
     notIncluded: "No incluido",
     tableLabel: "Comparación de planes",
     limitsNote: "Durante la beta, los límites de los planes son informativos y no se aplican.",
+  },
+  help: {
+    title: "Videoteca",
+    lead: "Guías breves de las funciones más importantes. Los vídeos llegarán pronto; mientras tanto, te ayudan los pasos y la transcripción.",
+    searchPlaceholder: "Buscar en la ayuda",
+    noResults: "Sin resultados.",
+    videoSoon: "El vídeo llegará pronto",
+    stepsTitle: "Pasos",
+    transcriptTitle: "Transcripción",
   },
   notifications: {
     banner: {

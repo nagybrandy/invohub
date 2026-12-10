@@ -41,6 +41,10 @@ describe("routes", () => {
     expect(routes.recurringMissed("t1")).toEqual({ pathname: "/invoices/recurring", params: { missed: "t1" } });
   });
 
+  it("has the video help centre", () => {
+    expect(routes.help).toBe("/help");
+  });
+
   it("builds the bank statement routes under Számlák", () => {
     expect(routes.bankStatement).toBe("/invoices/bank");
     expect(routes.bankReview).toBe("/invoices/bank/review");
