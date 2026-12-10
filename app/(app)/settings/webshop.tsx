@@ -3,8 +3,12 @@
 // flow (key shown exactly once), connection cards, rotate and disconnect.
 // Owner/admin manage; accountant and viewer see the list read-only (the API
 // enforces the same rule - the buttons are only hidden here).
+// Shopify (W5) connects through Shopify's own approval page (OAuth), not a
+// key: the row appears only when the server offers it (shopifyConnect).
 import { planQuotaError } from "@/lib/billing/feature-error";
 import * as React from "react";
+import { Linking, Platform } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
 import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
@@ -19,18 +23,48 @@ import { OneTimeKey } from "@/components/webshop/OneTimeKey";
 import { useWebshopConnections } from "@/hooks/useWebshopConnections";
 import { ApiError } from "@/lib/api/client";
 import { settingsItemKeys } from "@/lib/settings-navigation";
+import { getAuthBaseUrl } from "@/lib/auth-url";
+import { normalizeShopifyDomain } from "@/lib/shopify/verify";
 import { WEBSHOP_PLATFORMS } from "@/lib/webshop/platforms";
 import type { ConnectionView } from "@/lib/webshop/connections";
 import { type } from "@/lib/ui/type";
 
 const POLL_MS = 5000;
 
+const SHOPIFY_RESULTS = [
+  "connected",
+  "notConfigured",
+  "invalidShop",
+  "forbidden",
+  "invalidRequest",
+  "accountMismatch",
+  "shopTaken",
+  "quotaReached",
+  "tokenExchangeFailed",
+  "missingScope",
+  "webhookRegistrationFailed",
+  "internalError",
+] as const;
+
+/** Full-page hand-off to Shopify's approval screen (same-origin route, session cookie included). */
+function openShopifyInstall(shop: string) {
+  const url = `${getAuthBaseUrl()}/api/shopify/install?shop=${encodeURIComponent(shop)}`;
+  if (Platform.OS === "web" && typeof window !== "undefined") window.location.assign(url);
+  else void Linking.openURL(url);
+}
+
 type Revealed = { title: string; publicKey: string; secretKey: string; connectionId: string; showScopes: boolean };
 
 export default function WebshopSettingsScreen() {
   const { t } = useTranslation();
   const keys = settingsItemKeys("webshop");
-  const { connections, canManage, loading, error, refresh, create, rotate, disconnect } = useWebshopConnections();
+  const { connections, canManage, shopifyConnect, loading, error, refresh, create, rotate, disconnect } = useWebshopConnections();
+  const params = useLocalSearchParams<{ shopify?: string; shopifyShop?: string }>();
+  const shopifyResult = SHOPIFY_RESULTS.find((r) => r === params.shopify) ?? null;
+  const pendingShop = normalizeShopifyDomain(params.shopifyShop);
+  const [shopifyOpen, setShopifyOpen] = React.useState(pendingShop !== null);
+  const [shopifyDomain, setShopifyDomain] = React.useState(pendingShop ?? "");
+  const [shopifyError, setShopifyError] = React.useState<string | null>(null);
 
   const [connectPlatform, setConnectPlatform] = React.useState<string | null>(null);
   const [name, setName] = React.useState("");
@@ -83,6 +117,16 @@ export default function WebshopSettingsScreen() {
     } finally {
       setCreating(false);
     }
+  }
+
+  function handleShopifyContinue() {
+    const shop = normalizeShopifyDomain(shopifyDomain);
+    if (!shop) {
+      setShopifyError(t("webshop.shopify.invalidDomain"));
+      return;
+    }
+    setShopifyError(null);
+    openShopifyInstall(shop);
   }
 
   async function handleRotate() {
@@ -143,6 +187,12 @@ export default function WebshopSettingsScreen() {
         </SettingsNote>
       ) : null}
 
+      {shopifyResult ? (
+        <SettingsNote tone={shopifyResult === "connected" ? "ok" : "err"} testID={`webshop-shopify-result-${shopifyResult}`}>
+          {t(`webshop.shopify.result.${shopifyResult}`)}
+        </SettingsNote>
+      ) : null}
+
       {revealed ? (
         <OneTimeKey
           title={revealed.title}
@@ -161,7 +211,22 @@ export default function WebshopSettingsScreen() {
               <Text numberOfLines={1} className={`${type.itemTitle} min-w-0 flex-1`}>
                 {t(`webshop.platform.${p.id}`)}
               </Text>
-              {p.availability === "available" ? (
+              {p.id === "shopify" && shopifyConnect ? (
+                canManage ? (
+                  <Button
+                    testID="webshop-connect-shopify"
+                    size="form"
+                    className="min-h-[44px]"
+                    onPress={() => {
+                      setConnectPlatform(null);
+                      setShopifyError(null);
+                      setShopifyOpen(true);
+                    }}
+                  >
+                    <ButtonText>{t("webshop.settings.connectButton")}</ButtonText>
+                  </Button>
+                ) : null
+              ) : p.availability === "available" ? (
                 canManage ? (
                   <Button
                     testID={`webshop-connect-${p.id}`}
@@ -170,6 +235,7 @@ export default function WebshopSettingsScreen() {
                     onPress={() => {
                       setRevealed(null);
                       setFormError(null);
+                      setShopifyOpen(false);
                       setConnectPlatform(p.id);
                     }}
                   >
@@ -183,6 +249,37 @@ export default function WebshopSettingsScreen() {
               )}
             </Box>
           ))}
+
+          {canManage && shopifyConnect && shopifyOpen ? (
+            <Box testID="webshop-shopify-form" className="gap-3 rounded-control border border-line p-3.5">
+              <Text className={type.itemTitle}>{t("webshop.shopify.title")}</Text>
+              {pendingShop ? <Text className={type.meta}>{t("webshop.shopify.pendingShop", { shop: pendingShop })}</Text> : null}
+              <FormField label={t("webshop.shopify.domainLabel")}>
+                <Input>
+                  <InputField
+                    testID="webshop-shopify-domain"
+                    accessibilityLabel={t("webshop.shopify.domainLabel")}
+                    value={shopifyDomain}
+                    onChangeText={setShopifyDomain}
+                    placeholder={t("webshop.shopify.domainPlaceholder")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                  />
+                </Input>
+              </FormField>
+              <Text className={type.meta}>{t("webshop.shopify.hint")}</Text>
+              {shopifyError ? <Text testID="webshop-shopify-error" className="text-sm text-err">{shopifyError}</Text> : null}
+              <Box className="flex-row flex-wrap gap-2">
+                <Button testID="webshop-shopify-continue" className="min-h-[44px]" onPress={handleShopifyContinue}>
+                  <ButtonText>{t("webshop.shopify.continue")}</ButtonText>
+                </Button>
+                <Button variant="secondary" className="min-h-[44px]" onPress={() => setShopifyOpen(false)}>
+                  <ButtonText>{t("webshop.connect.cancel")}</ButtonText>
+                </Button>
+              </Box>
+            </Box>
+          ) : null}
 
           {canManage && connectPlatform ? (
             <Box testID="webshop-connect-form" className="gap-3 rounded-control border border-line p-3.5">
@@ -245,7 +342,7 @@ export default function WebshopSettingsScreen() {
       <ConfirmDialog
         open={disconnectTarget !== null}
         title={t("webshop.disconnect.title")}
-        message={t("webshop.disconnect.message")}
+        message={t(disconnectTarget?.platform === "shopify" ? "webshop.shopify.disconnectMessage" : "webshop.disconnect.message")}
         confirmLabel={t("webshop.disconnect.confirm")}
         cancelLabel={t("webshop.connect.cancel")}
         destructive

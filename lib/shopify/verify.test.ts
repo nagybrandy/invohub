@@ -1,5 +1,5 @@
 import { createHmac } from "crypto";
-import { isValidShopDomain, verifyOAuthCallback, verifyWebhookHmac } from "@/lib/shopify/verify";
+import { isValidShopDomain, normalizeShopifyDomain, verifyOAuthCallback, verifyWebhookHmac } from "@/lib/shopify/verify";
 
 const SECRET = "test-client-secret";
 
@@ -70,5 +70,20 @@ describe("verifyOAuthCallback", () => {
   it("rejects a missing code", () => {
     const { code: _c, ...rest } = base;
     expect(verifyOAuthCallback(signed(rest), SECRET, now)).toEqual({ ok: false, reason: "missingParams" });
+  });
+});
+
+describe("normalizeShopifyDomain", () => {
+  it.each([
+    ["9ywtz5-vb", "9ywtz5-vb.myshopify.com"],
+    ["  Demo-Bolt.myshopify.com ", "demo-bolt.myshopify.com"],
+    ["https://demo-bolt.myshopify.com/admin/orders", "demo-bolt.myshopify.com"],
+    ["https://admin.shopify.com/store/9ywtz5-vb/access_account", "9ywtz5-vb.myshopify.com"],
+    ["admin.shopify.com/store/demo", "demo.myshopify.com"],
+  ])("%s -> %s", (input, expected) => {
+    expect(normalizeShopifyDomain(input)).toBe(expected);
+  });
+  it.each(["mybolt.hu", "https://evil.com/x.myshopify.com", "", "a b", null, 42])("rejects %s", (input) => {
+    expect(normalizeShopifyDomain(input)).toBeNull();
   });
 });

@@ -6,12 +6,17 @@ import { countConnections, createConnection, listConnections, WebshopValidationE
 import { assertQuotaAvailable } from "@/lib/billing/enforce";
 import { PlanQuotaReachedError, planQuotaResponse } from "@/lib/billing/errors";
 import { canManageWebshopConnections } from "@/lib/webshop/permissions";
+import { shopifyConnectEnabled } from "@/lib/shopify/config";
 
 export async function GET(request: Request) {
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
   const connections = await listConnections(session.user.id);
-  return jsonResponse({ connections, canManage: canManageWebshopConnections(sessionRole(session)) });
+  return jsonResponse({
+    connections,
+    canManage: canManageWebshopConnections(sessionRole(session)),
+    shopifyConnect: shopifyConnectEnabled(),
+  });
 }
 
 export async function POST(request: Request) {

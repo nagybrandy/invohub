@@ -88,3 +88,17 @@ describe("finishInstall", () => {
     expect(d.exchangeCode).not.toHaveBeenCalled();
   });
 });
+
+describe("shopifyConnectEnabled", () => {
+  const { shopifyConnectEnabled } = jest.requireActual("@/lib/shopify/config") as typeof import("@/lib/shopify/config");
+  it("needs the switch and both credentials", () => {
+    const creds = { SHOPIFY_CLIENT_ID: "a", SHOPIFY_CLIENT_SECRET: "b" };
+    expect(shopifyConnectEnabled({ ...creds, SHOPIFY_CONNECT_ENABLED: "1" })).toBe(true);
+    expect(shopifyConnectEnabled(creds)).toBe(false);
+    expect(shopifyConnectEnabled({ SHOPIFY_CONNECT_ENABLED: "1", SHOPIFY_CLIENT_ID: "a" })).toBe(false);
+  });
+  it("accepts a pasted admin URL as the shop", () => {
+    const url = new URL(startInstall(cfg, "https://admin.shopify.com/store/demo/settings", owner, NOW));
+    expect(url.host).toBe(SHOP);
+  });
+});
