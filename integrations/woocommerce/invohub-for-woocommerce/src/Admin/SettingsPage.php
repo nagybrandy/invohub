@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Admin;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Api\Client;
 use InvoHub\WooCommerce\Log\Logger;
 use InvoHub\WooCommerce\Log\LogTable;

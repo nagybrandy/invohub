@@ -10,6 +10,8 @@
 
 namespace InvoHub\WooCommerce\Customer;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Api\Client;
 use InvoHub\WooCommerce\Settings;
 

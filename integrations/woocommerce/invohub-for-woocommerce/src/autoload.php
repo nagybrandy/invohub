@@ -5,6 +5,8 @@
  * @package InvoHub_For_WooCommerce
  */
 
+defined( 'ABSPATH' ) || exit;
+
 spl_autoload_register(
 	function ( $class ) {
 		$prefix = 'InvoHub\\WooCommerce\\';

@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Checkout;
 
+defined( 'ABSPATH' ) || exit;
+
 class LookupResponse {
 
 	const STATUSES = array( 'valid', 'invalid', 'notFound', 'unavailable', 'notConfigured' );

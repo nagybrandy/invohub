@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Admin\OrderMetaBox;
 use InvoHub\WooCommerce\Admin\SettingsPage;
 use InvoHub\WooCommerce\Checkout\CompanyFields;

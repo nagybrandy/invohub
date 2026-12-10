@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Api;
 
+defined( 'ABSPATH' ) || exit;
+
 class Result {
 
 	/** @var bool */

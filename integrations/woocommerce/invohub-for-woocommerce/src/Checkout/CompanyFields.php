@@ -9,6 +9,8 @@
 
 namespace InvoHub\WooCommerce\Checkout;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Order\TaxNumber;
 use InvoHub\WooCommerce\Settings;
 

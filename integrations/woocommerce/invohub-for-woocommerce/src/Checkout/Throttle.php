@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Checkout;
 
+defined( 'ABSPATH' ) || exit;
+
 class Throttle {
 
 	const LIMIT  = 10;
