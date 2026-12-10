@@ -6,4 +6,5 @@
 // so neither function passes Vercel's 250 MB unzipped limit (one function was
 // 279.8 MB on 2026-12-10).
 // @ts-nocheck — CommonJS entry, like api/index.ts.
-module.exports = require("./index").createHandler("server-b");
+process.env.INVOHUB_SERVER_FOLDER = "server-b";
+module.exports = require("./index").createHandler();

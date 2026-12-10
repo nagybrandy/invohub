@@ -79,13 +79,16 @@ function serveClientFile(req, res, filePath) {
 }
 
 /**
- * The handler for one Vercel function. `serverFolder` is the Expo server build
- * folder under dist: "server" for api/index, "server-b" for api/index-b (the
- * API route folders scripts/split-server-bundles.mjs moved there).
+ * The handler for one Vercel function, serving the Expo server build folder
+ * dist/<INVOHUB_SERVER_FOLDER>: "server" for api/index, "server-b" for
+ * api/index-b (the API route folders scripts/split-server-bundles.mjs moved
+ * there). The folder must come from the environment, like DIST_DIR: a
+ * function parameter made the tracer treat the path as a wildcard and pack
+ * the whole repo into both functions (470 MB each, 2026-12-10).
  */
-function createHandler(serverFolder) {
+function createHandler() {
   const expoHandler = createRequestHandler({
-    build: path.join(DIST_DIR, serverFolder),
+    build: path.join(DIST_DIR, process.env.INVOHUB_SERVER_FOLDER || "server"),
   });
 
   return async (req, res) => {
@@ -127,5 +130,5 @@ function createHandler(serverFolder) {
   };
 }
 
-module.exports = createHandler("server");
+module.exports = createHandler();
 module.exports.createHandler = createHandler;
