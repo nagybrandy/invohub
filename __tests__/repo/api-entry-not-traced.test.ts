@@ -16,6 +16,6 @@ describe("api/index.ts (Vercel function entry)", () => {
 
   it("ships the server build through includeFiles instead (see vercel-include-files.test.ts)", () => {
     const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "vercel.json"), "utf8"));
-    expect(vercel.functions["api/index.ts"].includeFiles).toContain("dist/server/_expo/routes.json");
+    expect(vercel.functions["api/index.ts"].includeFiles).toContain("dist/server/_expo/**");
   });
 });

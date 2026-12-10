@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { prebuiltBuildEnv, withProjectSettings, linuxResvgSpec, inspectFunction, functionProblems, FUNCTION_DIRS } = require(
+const { prebuiltBuildEnv, withProjectSettings, linuxResvgSpec, inspectFunction, functionProblems, FUNCTIONS } = require(
   "./lib/prebuilt-deploy.cjs",
 );
 
@@ -75,10 +75,10 @@ const buildSeconds = Math.round((Date.now() - started) / 1000);
 
 // 5. Check every function before anything is uploaded.
 const problems = [];
-for (const dir of FUNCTION_DIRS) {
-  const report = inspectFunction(path.join(root, ".vercel/output/functions", dir), root);
-  console.log(`${dir}: ${(report.bytes / 1048576).toFixed(1)} MB unzipped, ${report.files.length} files`);
-  for (const p of functionProblems(report)) problems.push(`${dir}: ${p}`);
+for (const fn of FUNCTIONS) {
+  const report = inspectFunction(path.join(root, ".vercel/output/functions", fn.dir), root);
+  console.log(`${fn.dir}: ${(report.bytes / 1048576).toFixed(1)} MB unzipped, ${report.files.length} files`);
+  for (const p of functionProblems(report, fn)) problems.push(`${fn.dir}: ${p}`);
 }
 console.log(`\nBuilt in ${buildSeconds}s`);
 if (problems.length) fail(`Not deploying:\n- ${problems.join("\n- ")}`);

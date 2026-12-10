@@ -12,13 +12,15 @@ const LINUX_RESVG = "@resvg/resvg-js-linux-x64-gnu";
 
 // API route directories served by the second function (api/index-b): one
 // function with all 134 route bundles was 279.8 MB unzipped on 2026-12-10.
-// Each function lists its own route folders in vercel.json includeFiles
-// (excludeFiles is ignored by the prebuilt build). Keep in step with
-// vercel.json; a test fails when an app/api folder is in neither list.
+// scripts/split-server-bundles.mjs moves their bundles to dist/server-b;
+// keep in step with the vercel.json rewrite to /api/index-b.
 const SPLIT_API_DIRS = ["admin", "assistant", "bank", "nav", "v1", "webshop", "workspaces"];
-const MAIN_API_DIRS = ["account", "analytics", "api-keys", "auth", "billing", "clients", "company", "cron", "dashboard", "dev", "email-templates", "exchange-rates", "import", "invoices", "m2m", "notifications", "partners", "products", "receipts", "reminders", "stripe"];
-// Built function directories `vercel build` writes; each is checked before upload.
-const FUNCTION_DIRS = ["api/index.func", "api/index-b.func"];
+// Built functions `vercel build` writes, each checked before upload, with the
+// Expo server build folder it serves and whether it renders HTML pages.
+const FUNCTIONS = [
+  { dir: "api/index.func", serverDir: "dist/server", pages: true },
+  { dir: "api/index-b.func", serverDir: "dist/server-b", pages: false },
+];
 
 /**
  * Environment for the local production build. Drops every EXPO_PUBLIC_* from
@@ -88,13 +90,14 @@ function inspectFunction(funcDir, projectRoot) {
   return { bytes, files: [...files] };
 }
 
-function functionProblems({ bytes, files }) {
+function functionProblems({ bytes, files }, { serverDir = "dist/server", pages = true } = {}) {
   const problems = [];
   if (bytes > FUNCTION_SIZE_LIMIT_BYTES) {
     problems.push(`function is ${(bytes / 1048576).toFixed(1)} MB unzipped, over Vercel's 250 MB limit`);
   }
-  if (!files.includes("dist/server/_expo/routes.json")) problems.push("dist/server/_expo/routes.json is missing");
-  if (!files.some((f) => /^dist\/server\/[^/]+\.html$/.test(f))) problems.push("no rendered dist/server/*.html pages");
+  if (!files.includes(`${serverDir}/_expo/routes.json`)) problems.push(`${serverDir}/_expo/routes.json is missing`);
+  if (!files.some((f) => f.startsWith(`${serverDir}/_expo/functions/`))) problems.push(`no API route bundles in ${serverDir}`);
+  if (pages && !files.some((f) => /^dist\/server\/[^/]+\.html$/.test(f))) problems.push("no rendered dist/server/*.html pages");
   if (!files.some((f) => f.includes(`${LINUX_RESVG}/`) && f.endsWith(".node"))) {
     problems.push(`no ${LINUX_RESVG} .node binary (SVG logos would break on Vercel's Linux runtime)`);
   }
@@ -106,8 +109,7 @@ module.exports = {
   FUNCTION_SIZE_LIMIT_BYTES,
   LINUX_RESVG,
   SPLIT_API_DIRS,
-  MAIN_API_DIRS,
-  FUNCTION_DIRS,
+  FUNCTIONS,
   prebuiltBuildEnv,
   withProjectSettings,
   linuxResvgSpec,

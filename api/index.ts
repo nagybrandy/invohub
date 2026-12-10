@@ -17,11 +17,6 @@ const {
 // (2026-12-06). Tracing them adds nothing, includeFiles already ships them.
 const DIST_DIR = path.join(__dirname, "..", process.env.INVOHUB_DIST_DIR || "dist");
 const CLIENT_DIR = path.join(DIST_DIR, "client");
-const SERVER_DIR = path.join(DIST_DIR, "server");
-
-const expoHandler = createRequestHandler({
-  build: SERVER_DIR,
-});
 
 const MIME_BY_EXT = {
   ".css": "text/css; charset=utf-8",
@@ -83,40 +78,54 @@ function serveClientFile(req, res, filePath) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-module.exports = async (req, res) => {
-  const canonicalRedirect = getDomainRedirect(
-    req.headers["x-forwarded-host"] ?? req.headers.host,
-    req.url ?? "/",
-    {
-      marketingHost: process.env.MARKETING_HOST ?? "invohub.hu",
-      appHost: process.env.APP_HOST ?? "app.invohub.hu",
-    },
-  );
+/**
+ * The handler for one Vercel function. `serverFolder` is the Expo server build
+ * folder under dist: "server" for api/index, "server-b" for api/index-b (the
+ * API route folders scripts/split-server-bundles.mjs moved there).
+ */
+function createHandler(serverFolder) {
+  const expoHandler = createRequestHandler({
+    build: path.join(DIST_DIR, serverFolder),
+  });
 
-  if (canonicalRedirect) {
-    res.statusCode = 308;
-    res.setHeader("Location", canonicalRedirect);
-    res.end();
-    return;
-  }
+  return async (req, res) => {
+    const canonicalRedirect = getDomainRedirect(
+      req.headers["x-forwarded-host"] ?? req.headers.host,
+      req.url ?? "/",
+      {
+        marketingHost: process.env.MARKETING_HOST ?? "invohub.hu",
+        appHost: process.env.APP_HOST ?? "app.invohub.hu",
+      },
+    );
 
-  if (req.method === "GET" || req.method === "HEAD") {
-    // Hand-authored marketing pages win over the app shell; fall through when absent.
-    const marketingPath = resolveMarketingHtmlPath(req.url ?? "/");
-    if (marketingPath) {
-      const marketingFile = resolveClientFile(`/${marketingPath}`);
-      if (marketingFile) {
-        serveClientFile(req, res, marketingFile);
+    if (canonicalRedirect) {
+      res.statusCode = 308;
+      res.setHeader("Location", canonicalRedirect);
+      res.end();
+      return;
+    }
+
+    if (req.method === "GET" || req.method === "HEAD") {
+      // Hand-authored marketing pages win over the app shell; fall through when absent.
+      const marketingPath = resolveMarketingHtmlPath(req.url ?? "/");
+      if (marketingPath) {
+        const marketingFile = resolveClientFile(`/${marketingPath}`);
+        if (marketingFile) {
+          serveClientFile(req, res, marketingFile);
+          return;
+        }
+      }
+
+      const filePath = resolveClientFile(req.url ?? "/");
+      if (filePath) {
+        serveClientFile(req, res, filePath);
         return;
       }
     }
 
-    const filePath = resolveClientFile(req.url ?? "/");
-    if (filePath) {
-      serveClientFile(req, res, filePath);
-      return;
-    }
-  }
+    return expoHandler(req, res);
+  };
+}
 
-  return expoHandler(req, res);
-};
+module.exports = createHandler("server");
+module.exports.createHandler = createHandler;

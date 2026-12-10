@@ -90,6 +90,7 @@ describe("inspectFunction / functionProblems", () => {
 
   const good = {
     "dist/server/_expo/routes.json": 10,
+    "dist/server/_expo/functions/api/health+api.js": 10,
     "dist/server/index.html": 10,
     "dist/server/vendor/node_modules/@resvg/resvg-js-linux-x64-gnu/resvgjs.linux-x64-gnu.node": 10,
   };
@@ -97,7 +98,7 @@ describe("inspectFunction / functionProblems", () => {
   it("passes a complete Linux-ready function", () => {
     const { root, func } = makeFunc({ "api/index.js": 5 }, good);
     const report = inspectFunction(func, root);
-    expect(report.bytes).toBe(35);
+    expect(report.bytes).toBe(45);
     expect(functionProblems(report)).toEqual([]);
   });
 
@@ -116,5 +117,19 @@ describe("inspectFunction / functionProblems", () => {
       files: Object.keys(good),
     });
     expect(problems.join("\n")).toMatch(/250 MB/);
+  });
+});
+
+describe("functionProblems for the split function (api/index-b)", () => {
+  const resvg = "dist/server/vendor/node_modules/@resvg/resvg-js-linux-x64-gnu/resvgjs.linux-x64-gnu.node";
+  it("checks its own server folder and does not require HTML pages", () => {
+    const files = ["dist/server-b/_expo/routes.json", "dist/server-b/_expo/functions/api/v1/x+api.js", resvg];
+    expect(functionProblems({ bytes: 1, files }, { serverDir: "dist/server-b", pages: false })).toEqual([]);
+  });
+  it("reports a missing manifest and missing route bundles", () => {
+    expect(functionProblems({ bytes: 1, files: [resvg] }, { serverDir: "dist/server-b", pages: false })).toEqual([
+      "dist/server-b/_expo/routes.json is missing",
+      "no API route bundles in dist/server-b",
+    ]);
   });
 });
