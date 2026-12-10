@@ -140,6 +140,7 @@ export function ConfirmCard({ card, status, result, errorCode, onConfirm, onCanc
       {s.paymentMethod ? (
         <Row label={t("assistant.confirm.paymentMethod")} value={t(`assistant.confirm.method.${s.paymentMethod}`, { defaultValue: s.paymentMethod })} />
       ) : null}
+      {s.vatRate !== undefined ? <Row label={t("assistant.form.lines.vat")} value={`${s.vatRate}%`} testID="assistant-confirm-vat" /> : null}
       {(s.lines ?? []).length > 0 ? (
         <Box testID="assistant-confirm-lines" className="gap-1">
           <Text className="text-[13px] text-muted-ink">{t("assistant.confirm.items")}</Text>

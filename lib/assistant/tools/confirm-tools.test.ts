@@ -74,7 +74,7 @@ describe("every confirm-level tool", () => {
     ["send_invoice_email", { id: "inv-1" }],
     ["storno_invoice", { id: "inv-1" }],
     ["mark_invoice_paid", { id: "inv-1" }],
-    ["create_receipt", { totalAmount: 5000 }],
+    ["create_receipt", { totalAmount: 5000, vatRate: 27 }],
   ];
 
   it.each(cases)("%s is confirm-level and has a commit + snapshot", (name) => {
@@ -294,7 +294,7 @@ describe("create_receipt", () => {
   it("without a total or items it shows the receipt form, prefilled; the model only learns that a form is shown", async () => {
     const out = (await t("create_receipt").execute({ clientName: "Nagy Péter", currency: "EUR", paymentMethod: "card" }, ctx)) as any;
     expect(out).toMatchObject({ status: "needs_info", form: "shown", hint: expect.stringContaining("ONE short sentence") });
-    expect(out.card).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount"], values: { mode: "total", clientName: "Nagy Péter", currency: "HUF", paymentMethod: "card" } });
+    expect(out.card).toMatchObject({ type: "form", kind: "receipt", missing: ["totalAmount", "vatRate"], values: { mode: "total", vatRate: null, clientName: "Nagy Péter", currency: "HUF", paymentMethod: "card" } });
     expect(out.missing).toBeUndefined();
     expect(mockCreatePending).not.toHaveBeenCalled();
     expect(mockCreateReceipt).not.toHaveBeenCalled();
@@ -306,11 +306,36 @@ describe("create_receipt", () => {
     expect(out.card).toBeUndefined();
   });
 
-  it("prepares a receipt card with the total and no NAV submission", async () => {
-    const out = (await t("create_receipt").execute({ totalAmount: 5000, paymentMethod: "cash" }, ctx)) as any;
+  it("prepares a receipt card with the total, its VAT rate and no NAV submission", async () => {
+    const out = (await t("create_receipt").execute({ totalAmount: 5000, vatRate: 27, paymentMethod: "cash" }, ctx)) as any;
     expect(out.card).toMatchObject({ action: "receipt" });
-    expect(out.card.summary).toMatchObject({ gross: 5000, currency: "HUF", willSubmitToNav: false });
+    expect(out.card.summary).toMatchObject({ gross: 5000, vatRate: 27, currency: "HUF", willSubmitToNav: false });
+    expect(mockCreatePending.mock.calls[0][0].input).toMatchObject({ totalAmount: 5000, vatRate: 27 });
     expect(mockCreateReceipt).not.toHaveBeenCalled();
+  });
+
+  // The NAV daily receipt report sums amounts per VAT rate; a VAT-registered company's
+  // total without a rate would block the whole day (missing_vat_rate).
+  it("a VAT-registered company's total without a VAT rate shows the form asking only for the rate", async () => {
+    const out = (await t("create_receipt").execute({ totalAmount: 5000 }, ctx)) as any;
+    expect(out).toMatchObject({ status: "needs_info", form: "shown" });
+    expect(out.card).toMatchObject({ kind: "receipt", missing: ["vatRate"], values: { mode: "total", totalAmount: 5000, vatRate: null } });
+    expect(mockCreatePending).not.toHaveBeenCalled();
+  });
+
+  it("an AAM company's total needs no VAT rate (reported as Alanyi adómentes); a given rate is dropped", async () => {
+    mockCompany.mockResolvedValue({ navEnvironment: "demo", vatExempt: true });
+    const out = (await t("create_receipt").execute({ totalAmount: 5000, vatRate: 27 }, ctx)) as any;
+    expect(out.card).toMatchObject({ action: "receipt" });
+    expect(out.card.summary.vatRate).toBeUndefined();
+    expect(mockCreatePending.mock.calls[0][0].input.vatRate).toBeUndefined();
+    const form = (await t("create_receipt").execute({}, ctx)) as any;
+    expect("vatRate" in form.card.values).toBe(false);
+    expect(form.card.missing).toEqual(["totalAmount"]);
+  });
+
+  it("refuses a VAT rate that is not Hungarian", () => {
+    expect(t("create_receipt").parse({ totalAmount: 5000, vatRate: 20 }).ok).toBe(false);
   });
 
   it("computes the gross from lines", async () => {

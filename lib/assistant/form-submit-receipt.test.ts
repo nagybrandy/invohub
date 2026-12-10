@@ -81,6 +81,11 @@ describe("submitAssistantForm: receipt", () => {
     expect(ctx).toMatchObject({ userId: "acc-1", conversationId: "conv-1", role: "entrepreneur" });
   });
 
+  it("a total receipt of a VAT-registered company passes its VAT rate to create_receipt", async () => {
+    await submitAssistantForm({ ...scope, formId: "rf-1", values: { ...totalValues, vatRate: 18 } });
+    expect(mockExecute.mock.calls[0][0]).toEqual({ currency: "HUF", paymentMethod: "cash", totalAmount: 6350, vatRate: 18 });
+  });
+
   it("a lines receipt maps trimmed rows (net prices, VAT rate each), drops the total and an empty unit", async () => {
     await submitAssistantForm({ ...scope, formId: "rf-1", values: lineValues });
     expect(mockExecute.mock.calls[0][0]).toEqual({

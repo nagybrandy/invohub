@@ -241,13 +241,14 @@ type ReceiptToolInput = {
   currency?: string;
   paymentMethod?: (typeof PAYMENT_METHODS)[number];
   totalAmount?: number;
+  vatRate?: number;
   lineItems?: { description: string; quantity: number; unitPrice: number; vatRate: number; unit?: string }[];
 };
 
 export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
   name: "create_receipt",
   description:
-    "Ask to ISSUE a nyugta (receipt): either a gross totalAmount, or lineItems with a VAT rate each. Never guess amounts or VAT. Call it with whatever is known: with neither a total nor items the tool answers needs_info and the user sees a form (reply with one short sentence, do not list the fields). This does NOT issue it: it shows a confirmation card.",
+    "Ask to ISSUE a nyugta (receipt): either a gross totalAmount (with its vatRate, unless the company is alanyi adómentes), or lineItems with a VAT rate each. Never guess amounts or VAT. Call it with whatever is known: with neither a total nor items the tool answers needs_info and the user sees a form (reply with one short sentence, do not list the fields). This does NOT issue it: it shows a confirmation card.",
   level: "confirm",
   parameters: {
     type: "object",
@@ -256,6 +257,7 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
       currency: { type: "string", description: "ISO code; default HUF." },
       paymentMethod: { type: "string", enum: PAYMENT_METHODS },
       totalAmount: { type: "number", description: "Gross total. Use instead of lineItems." },
+      vatRate: { type: "integer", enum: VAT_RATES, description: "VAT rate of totalAmount (ignored for an alanyi adómentes company)." },
       lineItems: {
         type: "array",
         maxItems: 30,
@@ -281,6 +283,7 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
       currency: { type: "string", pattern: /^[A-Z]{3}$/ },
       paymentMethod: { type: "enum", values: PAYMENT_METHODS },
       totalAmount: { type: "number", min: 0 },
+      vatRate: { type: "number", oneOf: VAT_RATES },
       lineItems: {
         type: "array",
         max: 30,
@@ -296,18 +299,23 @@ export const createReceiptTool: AssistantTool<ReceiptToolInput> = {
 
   async execute(input, ctx) {
     const hasLines = !!input.lineItems && input.lineItems.length > 0;
-    if (!hasLines && input.totalAmount === undefined) {
-      // The server shows a form prefilled from what is known; the model never sees its fields.
-      return { status: "needs_info", form: "shown", hint: FORM_SHOWN_HINT, card: buildReceiptForm(input) };
-    }
     if (hasLines && input.totalAmount !== undefined) {
       return { status: "invalid", message: "Give either totalAmount or lineItems, not both." };
+    }
+    // A total of a VAT-registered company needs its VAT rate: the NAV daily receipt report
+    // sums amounts per rate. An AAM company's total is "Alanyi adómentes" (no rate).
+    const company = hasLines ? null : await getCompanyByUserId(ctx.userId);
+    const askVatRate = !hasLines && !(company?.vatExempt ?? false);
+    const vatRate = askVatRate ? input.vatRate : undefined;
+    if (!hasLines && (input.totalAmount === undefined || (askVatRate && vatRate === undefined))) {
+      // The server shows a form prefilled from what is known; the model never sees its fields.
+      return { status: "needs_info", form: "shown", hint: FORM_SHOWN_HINT, card: buildReceiptForm({ ...input, vatRate }, { askVatRate }) };
     }
     const stored: ReceiptInput = {
       currency: input.currency ?? "HUF",
       ...(input.clientName ? { clientName: input.clientName } : {}),
       ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
-      ...(hasLines ? { lineItems: input.lineItems } : { totalAmount: input.totalAmount }),
+      ...(hasLines ? { lineItems: input.lineItems } : { totalAmount: input.totalAmount, ...(vatRate !== undefined ? { vatRate } : {}) }),
     };
     const error = validateReceiptInput(stored);
     if (error) return { status: "invalid", message: error };

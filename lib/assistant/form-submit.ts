@@ -579,7 +579,7 @@ function receiptToolInput(v: ReceiptFormValues) {
             ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
           })),
         }
-      : { totalAmount: v.totalAmount as number }),
+      : { totalAmount: v.totalAmount as number, ...(typeof v.vatRate === "number" ? { vatRate: v.vatRate } : {}) }),
   };
 }
 
