@@ -1,0 +1,1 @@
+ALTER TABLE "online_payment_account" ADD COLUMN "secret" text;

@@ -1,7 +1,7 @@
 // app/(app)/settings/payments.tsx
 // Online fizetés: the issuer connects their OWN Stripe account (Stripe
-// Connect, Stripe-hosted onboarding) so their customers can pay invoices by
-// card. Owner/admin manage; others see the state read-only (the API enforces
+// Connect, Stripe-hosted onboarding) and/or their own Barion shop so their
+// customers can pay invoices by card. Owner/admin manage; others see the state read-only (the API enforces
 // the same rule).
 import * as React from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -11,6 +11,7 @@ import { Button, ButtonSpinner, ButtonText } from "@/components/ui/button";
 import { HStack } from "@/components/ui/hstack";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
+import { BarionSection } from "@/components/payments/BarionSection";
 import { SettingsNote, SettingsPage, SettingsSection, SettingsSheet } from "@/components/settings/SettingsSheet";
 import { useOnlinePayment } from "@/hooks/useOnlinePayment";
 import { onlinePaymentStateKey } from "@/lib/payments/online/status-key";
@@ -21,7 +22,7 @@ export default function PaymentsSettingsScreen() {
   const { t } = useTranslation();
   const keys = settingsItemKeys("payments");
   const params = useLocalSearchParams<{ stripe?: string }>();
-  const { status, canManage, loading, error, pending, refetch, connect, setEnabled } = useOnlinePayment();
+  const { status, barion, canManage, loading, error, pending, refetch, connect, setEnabled, saveBarion, setBarionEnabled, disconnectBarion } = useOnlinePayment();
 
   // Back from Stripe onboarding (?stripe=return|refresh): re-read once, then strip the flag.
   const [returned, setReturned] = React.useState(false);
@@ -82,6 +83,17 @@ export default function PaymentsSettingsScreen() {
               <SettingsNote tone="err" testID="payments-error">{t("onlinePayment.settings.error")}</SettingsNote>
             ) : null}
           </SettingsSection>
+
+          {barion ? (
+            <BarionSection
+              barion={barion}
+              canManage={canManage}
+              busy={pending === "barion"}
+              onSave={saveBarion}
+              onToggle={(next) => void setBarionEnabled(next)}
+              onDisconnect={() => void disconnectBarion()}
+            />
+          ) : null}
 
           <SettingsSection title={t("onlinePayment.settings.feesTitle")}>
             <Text className={type.body}>{t("onlinePayment.settings.feesBody")}</Text>
