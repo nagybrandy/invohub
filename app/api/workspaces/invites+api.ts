@@ -9,7 +9,9 @@ import { buildInviteEmail } from "@/lib/workspaces/invite-email";
 import { INVITE_TTL_DAYS, isPlausibleEmail } from "@/lib/workspaces/invites";
 import { canManageAdmins, isInvitableRole } from "@/lib/workspaces/permissions";
 import { sanitizeHeaderValue } from "@/lib/email/sanitize";
-import { InviteLimitError, createInvite, listPendingInvites } from "@/lib/workspaces/service";
+import { InviteLimitError, countAccountSeats, createInvite, listPendingInvites } from "@/lib/workspaces/service";
+import { assertQuotaAvailable } from "@/lib/billing/enforce";
+import { PlanQuotaReachedError, planQuotaResponse } from "@/lib/billing/errors";
 import { db } from "@/db";
 import { company, user } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -40,6 +42,8 @@ export async function POST(request: Request) {
 
   let created;
   try {
+    // Every invited person takes a seat of the account's plan (pending invites count).
+    await assertQuotaAvailable(session.user.id, "users", () => countAccountSeats(session.user.id));
     created = await createInvite({
       accountId: session.user.id,
       email,
@@ -47,6 +51,7 @@ export async function POST(request: Request) {
       invitedBy: actor?.user.id ?? session.user.id,
     });
   } catch (error) {
+    if (error instanceof PlanQuotaReachedError) return planQuotaResponse(error);
     if (error instanceof InviteLimitError) return jsonResponse({ error: "Too many pending invitations.", code: "inviteLimit" }, 429);
     throw error;
   }

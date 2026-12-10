@@ -2,7 +2,9 @@
 // Session-authenticated: list (everyone, read-only for accountant/viewer) and
 // create (owner/admin only). The secret key is in the 201 response ONCE.
 import { jsonResponse, requireSession, sessionRole, unauthorizedResponse } from "@/lib/api/session";
-import { createConnection, listConnections, WebshopValidationError } from "@/lib/webshop/connections";
+import { countConnections, createConnection, listConnections, WebshopValidationError } from "@/lib/webshop/connections";
+import { assertQuotaAvailable } from "@/lib/billing/enforce";
+import { PlanQuotaReachedError, planQuotaResponse } from "@/lib/billing/errors";
 import { canManageWebshopConnections } from "@/lib/webshop/permissions";
 
 export async function GET(request: Request) {
@@ -21,6 +23,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   try {
+    await assertQuotaAvailable(session.user.id, "webshopShops", () => countConnections(session.user.id));
     const created = await createConnection(session.user.id, {
       platform: body.platform,
       name: body.name,
@@ -28,6 +31,7 @@ export async function POST(request: Request) {
     });
     return Response.json(created, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof PlanQuotaReachedError) return planQuotaResponse(error);
     if (error instanceof WebshopValidationError) {
       return jsonResponse({ error: "Invalid input.", code: error.code }, 400);
     }

@@ -3017,6 +3017,11 @@ export default {
     signOut: "Abmelden",
   },
   subscription: {
+    quotaReached: {
+      users: "Ihr Tarif erlaubt höchstens {{limit}} Benutzer (einschließlich offener Einladungen). Wechseln Sie auf der Abonnement-Seite.",
+      billingAccounts: "Ihr Tarif erlaubt höchstens {{limit}} Abrechnungskonten. Wechseln Sie auf der Abonnement-Seite.",
+      webshopShops: "Ihr Tarif erlaubt höchstens {{limit}} verbundene Webshops. Wechseln Sie auf der Abonnement-Seite.",
+    },
     featureNotIncluded: {
       api: "Ihr aktueller Tarif enthält keinen API-Zugang. Wechseln Sie auf der Abonnement-Seite zu einem höheren Tarif.",
       bankMatching: "Ihr aktueller Tarif enthält keinen Kontoauszugsabgleich. Wechseln Sie auf der Abonnement-Seite zu einem höheren Tarif.",

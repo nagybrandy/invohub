@@ -3337,6 +3337,11 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "Tu plan permite como máximo {{limit}} usuarios (invitaciones pendientes incluidas). Mejora tu plan en la página Suscripción.",
+      billingAccounts: "Tu plan permite como máximo {{limit}} cuentas de facturación. Mejora tu plan en la página Suscripción.",
+      webshopShops: "Tu plan permite como máximo {{limit}} tiendas conectadas. Mejora tu plan en la página Suscripción.",
+    },
     featureNotIncluded: {
       api: "Tu plan actual no incluye acceso a la API. Mejora tu plan en la página Suscripción.",
       bankMatching: "Tu plan actual no incluye la conciliación de extractos bancarios. Mejora tu plan en la página Suscripción.",

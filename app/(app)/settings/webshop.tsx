@@ -3,6 +3,7 @@
 // flow (key shown exactly once), connection cards, rotate and disconnect.
 // Owner/admin manage; accountant and viewer see the list read-only (the API
 // enforces the same rule - the buttons are only hidden here).
+import { planQuotaError } from "@/lib/billing/feature-error";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Box } from "@/components/ui/box";
@@ -69,6 +70,11 @@ export default function WebshopSettingsScreen() {
       setShopUrl("");
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
+      const quota = planQuotaError(e);
+      if (quota) {
+        setFormError(t(quota.key, { limit: quota.limit }));
+        return;
+      }
       setFormError(
         code === "invalidUrl" || code === "invalidName" || code === "invalidPlatform"
           ? t(`webshop.connect.${code}`)

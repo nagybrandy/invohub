@@ -1,7 +1,7 @@
 // lib/billing/errors.ts
 // Dependency-free billing errors, so API routes can import them without
 // pulling @/db in transitively (same pattern as lib/invoices/errors.ts).
-import { PLAN_FEATURE_NOT_INCLUDED, PLAN_LIMIT_REACHED } from "@/lib/billing/plan-codes";
+import { PLAN_FEATURE_NOT_INCLUDED, PLAN_LIMIT_REACHED, PLAN_QUOTA_REACHED } from "@/lib/billing/plan-codes";
 
 /** 402: a new document would exceed the plan's monthly limit. Storno/helyesbítő never raise this. */
 export class PlanLimitReachedError extends Error {
@@ -37,4 +37,25 @@ export class PlanFeatureNotIncludedError extends Error {
 
 export function planFeatureResponse(error: PlanFeatureNotIncludedError): Response {
   return Response.json({ error: error.message, code: error.code, feature: error.feature }, { status: 402 });
+}
+
+/** Counted plan limits (users, billing accounts, webshops). */
+export type PlanQuota = "users" | "billingAccounts" | "webshopShops";
+
+/** 402: adding one more would exceed the plan's count. Only raised while enforcement is on. */
+export class PlanQuotaReachedError extends Error {
+  readonly code = PLAN_QUOTA_REACHED;
+  readonly status = 402 as const;
+  readonly quota: PlanQuota;
+  readonly limit: number;
+  constructor(quota: PlanQuota, limit: number) {
+    super(`The current plan allows at most ${limit} (${quota}).`);
+    this.name = "PlanQuotaReachedError";
+    this.quota = quota;
+    this.limit = limit;
+  }
+}
+
+export function planQuotaResponse(error: PlanQuotaReachedError): Response {
+  return Response.json({ error: error.message, code: error.code, quota: error.quota, limit: error.limit }, { status: 402 });
 }
