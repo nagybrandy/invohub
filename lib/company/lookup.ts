@@ -21,6 +21,8 @@ export type CompanyLookupResult = {
   zipCode?: string;
   country: string;
   euVatNumber?: string;
+  /** NAV incorporation: ORGANIZATION | SELF_EMPLOYED | TAXABLE_PERSON; undefined = unknown. */
+  incorporation?: string;
 };
 
 const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
@@ -32,6 +34,7 @@ const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
     zipCode: "1052",
     country: "HU",
     euVatNumber: "HU12345678",
+    incorporation: "ORGANIZATION",
   },
   "98765432-2-43": {
     name: "Sample Zrt.",
@@ -41,6 +44,7 @@ const MOCK_COMPANIES: Record<string, CompanyLookupResult> = {
     zipCode: "1061",
     country: "HU",
     euVatNumber: "HU98765432",
+    incorporation: "ORGANIZATION",
   },
 };
 
@@ -61,6 +65,11 @@ export type LookupDeps = {
   directory?: CompanyDirectory;
   /** The platform's read-only lookup account; defaults to the NAV_LOOKUP_* environment. */
   platformCredentials?: () => NavRealCredentials | null;
+  /**
+   * Set to false when the caller must not reach NAV production (pass
+   * isNavProductionEnabled()). Defaults to true to keep existing callers.
+   */
+  allowProduction?: boolean;
 };
 
 /** Never let a broken cache break invoicing. */
@@ -121,6 +130,8 @@ export async function lookupCompanyByTaxNumber(
       if (platform) live = { credentials: platform, environment: platform.environment, own: false };
     }
 
+    if (live && live.environment === "production" && deps.allowProduction === false) live = null;
+
     if (live) {
       try {
         const result = await getNavClient(live.environment).queryTaxpayer(live.credentials, digits);
@@ -132,8 +143,11 @@ export async function lookupCompanyByTaxNumber(
           city: result.city,
           zipCode: result.zipCode,
           country: result.country ?? "HU",
+          incorporation: result.incorporation,
         };
-        if (live.environment === "production" && directory && found.name) {
+        // The directory is shared across accounts: only organizations are
+        // ever written to it - never an EV / private person (privacy).
+        if (live.environment === "production" && directory && found.name && found.incorporation === "ORGANIZATION") {
           await safely(() => directory.save(digits, found));
         }
         return found;

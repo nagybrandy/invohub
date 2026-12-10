@@ -27,6 +27,11 @@ export type SheetProps = {
   topOffset?: number;
   /** Omit the title row and close button (the caller renders its own). */
   hideHeader?: boolean;
+  /**
+   * The caller owns padding and scrolling (a pinned composer under a scrolling
+   * transcript): no body padding, no ScrollView wrapper, no footer border.
+   */
+  bare?: boolean;
   testID?: string;
 };
 

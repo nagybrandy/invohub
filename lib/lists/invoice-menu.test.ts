@@ -34,16 +34,40 @@ describe("invoiceMenuActions", () => {
     );
   });
 
+  it("offers 'Ismétlődővé teszem' right after duplicate for a normal invoice or draft with a linked partner", () => {
+    expect(invoiceMenuActions({ status: "sent", documentType: "invoice", clientId: "c1" })).toEqual([
+      "open",
+      "pdf",
+      "duplicate",
+      "makeRecurring",
+      "markPaid",
+    ]);
+    expect(invoiceMenuActions({ status: "draft", documentType: "invoice", clientId: "c1" })).toEqual([
+      "open",
+      "pdf",
+      "duplicate",
+      "makeRecurring",
+      "delete",
+    ]);
+  });
+
+  it("does not offer it without a linked partner, for cancelled documents or non-invoices", () => {
+    expect(invoiceMenuActions({ status: "sent", documentType: "invoice" })).not.toContain("makeRecurring");
+    expect(invoiceMenuActions({ status: "cancelled", documentType: "invoice", clientId: "c1" })).not.toContain("makeRecurring");
+    expect(invoiceMenuActions({ status: "sent", documentType: "proforma", clientId: "c1" })).not.toContain("makeRecurring");
+    expect(invoiceMenuActions({ status: "sent", documentType: "storno", clientId: "c1" } as never)).not.toContain("makeRecurring");
+  });
+
   it("never offers send, storno or NAV actions and never exceeds five items", () => {
     const statuses = ["draft", "proforma", "sent", "paid", "partially_paid", "unpaid", "overdue", "cancelled"] as const;
     const types = ["invoice", "proforma", "advance"] as const;
     for (const status of statuses) {
       for (const documentType of types) {
         for (const convertedExists of [true, false]) {
-          const actions = invoiceMenuActions({ status, documentType } as never, { convertedExists });
+          const actions = invoiceMenuActions({ status, documentType, clientId: "c1" } as never, { convertedExists });
           expect(actions.length).toBeLessThanOrEqual(MAX_INVOICE_MENU_ACTIONS);
           for (const action of actions) {
-            expect(["open", "pdf", "duplicate", "markPaid", "convert", "openConverted", "delete"]).toContain(action);
+            expect(["open", "pdf", "duplicate", "makeRecurring", "markPaid", "convert", "openConverted", "delete"]).toContain(action);
           }
         }
       }

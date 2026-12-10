@@ -3,7 +3,7 @@
 import * as React from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Shield, FileText } from "lucide-react-native";
+import { BarChart3, Shield, FileText } from "lucide-react-native";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HStack } from "@/components/ui/hstack";
@@ -106,6 +106,21 @@ function AdminPanelContent() {
             <Card className="p-4">
               <VStack space="sm">
                 <HStack space="sm" className="items-center">
+                  <BarChart3 size={20} color={icons.primary} />
+                  <Text className="font-semibold text-ink">{t("admin.analytics.open")}</Text>
+                </HStack>
+                <Text size="sm" className="text-muted-ink">
+                  {t("admin.analytics.openHint")}
+                </Text>
+                <Button testID="admin-open-analytics" onPress={() => router.push(routes.adminAnalytics)}>
+                  <ButtonText>{t("admin.analytics.open")}</ButtonText>
+                </Button>
+              </VStack>
+            </Card>
+
+            <Card className="p-4">
+              <VStack space="sm">
+                <HStack space="sm" className="items-center">
                   <FileText size={20} color={icons.primary} />
                   <Text className="font-semibold text-ink">
                     {t("admin.apiDocsOpen")}
@@ -144,9 +159,16 @@ function AdminPanelContent() {
                           </Text>
                         ) : null}
                       </VStack>
-                      <Text size="sm" className="font-medium text-primary">
-                        {roleLabel(user.role)}
-                      </Text>
+                      <VStack className="items-end gap-1">
+                        <Text size="sm" className="font-medium text-primary">
+                          {roleLabel(user.role)}
+                        </Text>
+                        <Pressable onPress={() => router.push(routes.adminUserActivity(user.id))}>
+                          <Text size="sm" className="text-primary underline">
+                            {t("admin.analytics.activity")}
+                          </Text>
+                        </Pressable>
+                      </VStack>
                     </HStack>
                     <HStack space="xs" className="flex-wrap">
                       {ALL_ROLES.map((role) => (

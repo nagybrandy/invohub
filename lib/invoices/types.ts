@@ -1,5 +1,6 @@
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import type { NavListStatus } from "@/lib/nav/nav-indicator";
+import type { PartnerAutoSaveResult } from "@/lib/clients/auto-save";
 // lib/invoices/types.ts
 // Domain types for invoices (served from Neon via lib/invoices/service.ts).
 
@@ -63,6 +64,24 @@ export interface InvoiceLineItem {
   unit?: string;
   /** Per-line remark ("megjegyzés") printed under the description on the PDF. Not sent to NAV. */
   comment?: string;
+  /**
+   * Set on a végszámla line that deducts an előlegszámla (negative amounts).
+   * Snapshot of the advance as of deduction, so the issued document and its
+   * NAV report never depend on a later read of the advance. See
+   * lib/invoices/advance-deduction.ts.
+   */
+  advanceDeduction?: AdvanceDeduction;
+}
+
+export interface AdvanceDeduction {
+  /** The deducted advance invoice (never altered by the deduction). */
+  advanceInvoiceId: string;
+  /** Its sorszám — NAV <advanceOriginalInvoice>. */
+  advanceInvoiceNumber: string;
+  /** ISO YYYY-MM-DD — NAV <advancePaymentDate>. */
+  advancePaymentDate: string;
+  /** HUF rate of the ADVANCE itself (1 for HUF) — NAV <advanceExchangeRate>. */
+  advanceExchangeRate: number;
 }
 
 export interface Invoice {
@@ -119,6 +138,18 @@ export interface Invoice {
   convertedFromInvoiceId?: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Transient (never persisted): what the issue-time partner auto-save did.
+   * Set only on the object upsertInvoice returns; session routes pass it
+   * through for the composer toast, the public v1 API strips it.
+   */
+  partnerAutoSave?: PartnerAutoSaveResult;
+  /**
+   * Transient (never persisted): set only by GET /api/invoices/[id] on a draft
+   * that a recurring schedule generated (lib/recurring/origin.ts). The composer
+   * switches the issue-date fallback off and shows the banner for these drafts.
+   */
+  recurringOrigin?: { periodDate: string; templateId: string | null };
 }
 
 export interface InvoiceTotals {

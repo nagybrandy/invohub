@@ -8,7 +8,7 @@
 import * as React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { StepLineItems } from "@/components/invoices/composer/StepLineItems";
-import { COMPOSER_GRID_COLUMNS } from "@/components/invoices/composer/grid-columns";
+import { COMPOSER_GRID_COLUMNS, DENSE_GRID_COLUMNS, denseColumns } from "@/components/invoices/composer/grid-columns";
 import { makeLineItem } from "@/__tests__/fixtures/invoices";
 import type { Product } from "@/lib/products/service";
 
@@ -39,16 +39,20 @@ jest.mock("@/components/invoices/composer/LineItemRow", () => ({
     compact,
     priceMode,
     focusDescription,
+    dense,
+    aam,
   }: {
     item: { id: string; description: string };
     layout: string;
     compact: boolean;
     priceMode: string;
     focusDescription: boolean;
+    dense?: boolean;
+    aam?: boolean;
   }) => {
     const { Text } = require("react-native");
     return (
-      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription}`}>
+      <Text testID={`row-${item.id}`} accessibilityHint={`layout:${layout};compact:${compact};mode:${priceMode};focus:${focusDescription};dense:${!!dense};aam:${!!aam}`}>
         {item.description}
       </Text>
     );
@@ -89,9 +93,15 @@ function render(overrides: Partial<React.ComponentProps<typeof StepLineItems>> =
         onRemove={onRemove}
         isModification={overrides.isModification}
         buyer={overrides.buyer}
+        previousItemCount={overrides.previousItemCount}
+        onLoadPreviousItems={overrides.onLoadPreviousItems}
         error={overrides.error}
         focusField={overrides.focusField}
         onFocusHandled={overrides.onFocusHandled}
+        openAdvances={overrides.openAdvances}
+        onAddAdvances={overrides.onAddAdvances}
+        dense={overrides.dense}
+        aam={overrides.aam}
         t={t}
       />
     );
@@ -270,5 +280,96 @@ describe("StepLineItems — VAT code guidance", () => {
   it("shows the short help hint for a special code, none for a taxed line", () => {
     expect(json(render({ lineItems: [line("AAM")] }).tree)).toContain("invoices.vat.hint.AAM");
     expect(json(render({ lineItems: [line("normal")] }).tree)).not.toContain("invoices.vat.hint");
+  });
+});
+
+describe("StepLineItems — végszámla (advance deduction)", () => {
+  const advanceOffer = (id: string, number: string) => ({
+    id,
+    invoiceNumber: number,
+    issueDate: "2026-03-01",
+    currency: "HUF",
+    gross: 127000,
+    deductionLines: [],
+  });
+
+  it("offers 'Előleg levonása (N db nyitott előlegszámla)' and adds the chosen advance", () => {
+    const onAddAdvances = jest.fn();
+    const { tree } = render({ openAdvances: [advanceOffer("adv-1", "ELO-1"), advanceOffer("adv-2", "ELO-2")], onAddAdvances });
+    expect(json(tree)).toContain("invoices.finalInvoice.offerTitle:{\\\"count\\\":2}");
+    act(() => {
+      byTestID(tree.root, "composer-advance-add-adv-2")[0].props.onPress();
+    });
+    expect(onAddAdvances).toHaveBeenCalledWith(["adv-2"]);
+    act(() => {
+      byTestID(tree.root, "composer-advance-add-all")[0].props.onPress();
+    });
+    expect(onAddAdvances).toHaveBeenLastCalledWith(["adv-1", "adv-2"]);
+  });
+
+  it("shows no offer without open advances", () => {
+    const { tree } = render({ openAdvances: [], onAddAdvances: jest.fn() });
+    expect(byTestID(tree.root, "composer-advance-offer")).toHaveLength(0);
+  });
+
+  it("totals show the full amount, each deduction and the payable remainder", () => {
+    const deduction = makeLineItem({
+      id: "ded",
+      quantity: 1,
+      unitPrice: -100000,
+      advanceDeduction: { advanceInvoiceId: "adv-1", advanceInvoiceNumber: "ELO-1", advancePaymentDate: "2026-03-05", advanceExchangeRate: 1 },
+    });
+    const { tree } = render({
+      lineItems: [makeLineItem({ id: "l1", quantity: 1, unitPrice: 1000000 }), deduction],
+    });
+    const out = json(tree);
+    expect(out).toContain("invoices.finalInvoice.fullAmount");
+    expect(out).toContain("invoices.finalInvoice.deduction");
+    expect(out).toContain("invoices.finalInvoice.payable");
+    expect(out).toContain("1,143,000");
+    });
+  });
+
+describe("StepLineItems — dense table view", () => {
+  it("renders the lines as a compact table: one header cell per dense column, rows told to be dense", () => {
+    const { tree } = render({ dense: true });
+    measure(tree, 1000);
+    const header = byTestID(tree.root, "line-items-grid-header").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(header).toBeTruthy();
+    expect(header!.children).toHaveLength(DENSE_GRID_COLUMNS.length);
+    expect(byTestID(tree.root, "line-items-table")).not.toHaveLength(0);
+    expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("dense:true");
+  });
+
+  it("AAM shows only the single Összesen column", () => {
+    const { tree } = render({ dense: true, aam: true });
+    measure(tree, 1000);
+    const header = byTestID(tree.root, "line-items-grid-header").find((n) => Array.isArray(n.children) && n.children.length > 1);
+    expect(header!.children).toHaveLength(denseColumns(true).length);
+    expect(json(tree)).not.toContain("invoices.fields.vat");
+    expect(byTestID(tree.root, "row-l1")[0].props.accessibilityHint).toContain("aam:true");
+  });
+
+  it("is not dense by default", () => {
+    const { tree } = render();
+    expect(byTestID(tree.root, "line-items-table")).toHaveLength(0);
+  });
+});
+
+describe("StepLineItems — Előző tételek betöltése", () => {
+  it("is hidden without previous items", () => {
+    const { tree } = render({ onLoadPreviousItems: jest.fn(), previousItemCount: 0 });
+    expect(byTestID(tree.root, "composer-load-previous-items")).toHaveLength(0);
+  });
+
+  it("is offered with previous items and only fires on press", () => {
+    const onLoad = jest.fn();
+    const { tree } = render({ onLoadPreviousItems: onLoad, previousItemCount: 2 });
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(json(tree)).toContain("invoices.composer.loadPreviousItems");
+    act(() => {
+      byTestID(tree.root, "composer-load-previous-items")[0].props.onPress();
+    });
+    expect(onLoad).toHaveBeenCalledTimes(1);
   });
 });

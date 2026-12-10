@@ -25,6 +25,76 @@ function content(
   );
 }
 
+describe("buildDocumentContent — végszámla with advance deductions", () => {
+  const deduction = {
+    advanceInvoiceId: "adv-1",
+    advanceInvoiceNumber: "ELO-2026-00001",
+    advancePaymentDate: "2026-03-05",
+    advanceExchangeRate: 1,
+  };
+  const lineItems = [
+    makeLineItem({ id: "full", description: "Teljes munka", quantity: 1, unitPrice: 1000000 }),
+    makeLineItem({
+      id: "ded",
+      description: "tárolt leírás",
+      quantity: 1,
+      unitPrice: -100000,
+      advanceDeduction: deduction,
+    }),
+  ];
+
+  it("prints the full amount, the deduction and the payable remainder (hu)", () => {
+    const c = content({ lineItems, currency: "HUF" });
+    expect(c.rows[1].description).toBe("Előleg levonása – ELO-2026-00001");
+    expect(c.totalsRows.map((r) => r.label)).toEqual([
+      "Teljes ellenérték",
+      "Előleg levonása – ELO-2026-00001",
+      "Nettó összesen",
+      "ÁFA összesen",
+    ]);
+    expect(c.totalsRows[0].value).toMatch(/1\s?270\s?000/);
+    expect(c.totalsRows[1].value).toMatch(/-\s?127\s?000/);
+    expect(c.due.label).toBe("Fizetendő a levonás után");
+    expect(c.due.value).toMatch(/1\s?143\s?000/);
+    expect(c.due.isRefund).toBe(false);
+  });
+
+  it("is localized in English", () => {
+    const c = content({ lineItems, language: "en" });
+    expect(c.rows[1].description).toBe("Advance deduction – ELO-2026-00001");
+    expect(c.totalsRows[0].label).toBe("Full consideration");
+    expect(c.totalsRows[1].label).toBe("Advance deduction – ELO-2026-00001");
+    expect(c.due.label).toBe("Payable after deduction");
+  });
+
+  it("keeps the VAT breakdown per rate after the deduction", () => {
+    const c = content({ lineItems });
+    expect(c.vatSummary.rows).toHaveLength(1);
+    expect(c.vatSummary.rows[0][0]).toBe("27%");
+    expect(c.vatSummary.rows[0][1]).toMatch(/900\s?000/);
+  });
+
+  it("leaves an ordinary invoice's totals untouched", () => {
+    const c = content();
+    expect(c.totalsRows.map((r) => r.label)).toEqual(["Nettó összesen", "ÁFA összesen"]);
+    expect(c.due.label).toBe("Fizetendő összesen");
+  });
+
+  it("prints the HUF VAT of a foreign-currency deduction at the advance's own rate", () => {
+    const c = content({
+      currency: "EUR",
+      exchangeRate: 400,
+      lineItems: [
+        makeLineItem({ id: "full", quantity: 1, unitPrice: 1000 }),
+        makeLineItem({ id: "ded", quantity: 1, unitPrice: -100, advanceDeduction: { ...deduction, advanceExchangeRate: 380 } }),
+      ],
+    });
+    const huf = c.totalsRows.find((r) => r.label === "ÁFA összege forintban")!;
+    // 270 * 400 - 27 * 380 = 108000 - 10260
+    expect(huf.value).toMatch(/97\s?740/);
+  });
+});
+
 describe("buildDocumentContent", () => {
   it("prints title, number, issuer identity and the six column labels", () => {
     const c = content();

@@ -13,6 +13,7 @@ import {
   type ExternalInvoiceInput,
 } from "@/lib/invoices/create-from-payload";
 import { deleteDraftInvoiceById, getInvoiceById } from "@/lib/invoices/service";
+import { vatChoiceErrorBody } from "@/lib/invoices/errors";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
 
 type Params = { id: string };
@@ -85,6 +86,18 @@ export async function PATCH(
         422
       );
     }
+    if (result.reason === "fulfillment_date_required") {
+      return jsonApiResponse(
+        {
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
+        },
+        422
+      );
+    }
+    if (result.reason === "plan_limit_reached") {
+      return jsonApiResponse({ error: "Monthly document limit of the current plan reached.", code: "planLimitReached", limit: result.limit }, 402);
+    }
     if (result.reason === "company_profile_incomplete") {
       return jsonApiResponse(
         {
@@ -94,6 +107,9 @@ export async function PATCH(
         },
         422
       );
+    }
+    if (result.reason === "vat_choice_not_allowed") {
+      return jsonApiResponse(vatChoiceErrorBody(result), 422);
     }
     return jsonApiResponse({ error: result.message, code: "validationError" }, 400);
   }

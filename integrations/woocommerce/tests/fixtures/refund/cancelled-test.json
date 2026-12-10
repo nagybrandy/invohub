@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "mode": "test",
+    "type": "cancelled",
+    "refundId": "c_1229",
+    "full": true,
+    "amount": 0,
+    "currency": "HUF",
+    "reason": "",
+    "occurredAt": "2026-12-02T13:05:00+00:00"
+}

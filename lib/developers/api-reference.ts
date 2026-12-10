@@ -27,11 +27,23 @@ export type ApiError = {
   description: Localized;
 };
 
-export type ApiEndpointGroupId = "invoices" | "clients" | "products" | "exchangeRates";
+export type ApiEndpointGroupId = "invoices" | "clients" | "products" | "exchangeRates" | "webshop";
+
+/**
+ * Launch status. Omitted / "live" = shipped and documented publicly.
+ * "coming_soon" = the route exists in the codebase but is NOT launched: it is
+ * kept here so the drift test covers it, but the public page never renders it
+ * (see PUBLIC_API_ENDPOINTS). Flip to "live" only after the launch gate.
+ */
+export type ApiEndpointStatus = "live" | "coming_soon";
 
 export type ApiEndpoint = {
   /** Stable anchor id, e.g. "invoices.finalize". */
   id: string;
+  /** Defaults to "live". */
+  status?: ApiEndpointStatus;
+  /** Scope a restricted key needs for this route (lib/api-keys/scopes.ts). */
+  requiredScope?: string;
   group: ApiEndpointGroupId;
   method: HttpMethod;
   /** Path with `{id}` placeholders, e.g. `/api/v1/invoices/{id}/finalize`. */
@@ -51,13 +63,14 @@ export type ApiEndpoint = {
   errors: ApiError[];
 };
 
-export const API_BASE_URL = "https://app.invohub.hu";
+export const API_BASE_URL = "https://www.invohub.hu";
 
 export const API_ENDPOINT_GROUPS: { id: ApiEndpointGroupId; title: Localized }[] = [
   { id: "invoices", title: { hu: "Számlák", en: "Invoices" } },
   { id: "clients", title: { hu: "Ügyfelek", en: "Clients" } },
   { id: "products", title: { hu: "Termékek", en: "Products" } },
   { id: "exchangeRates", title: { hu: "MNB árfolyam", en: "MNB exchange rate" } },
+  { id: "webshop", title: { hu: "Webshop", en: "Webshop" } },
 ];
 
 // ---------------------------------------------------------------- examples
@@ -737,9 +750,233 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       { status: 502, description: { hu: "Az MNB szolgáltatása nem érhető el.", en: "The MNB service could not be reached." } },
     ],
   },
+
+  // ------------------------------------------------ webshop (NOT launched)
+  // Everything below is status "coming_soon": derived from app/api/v1/webshop/**
+  // and lib/webshop/*, hidden from the public page until the launch gate.
+  {
+    id: "webshop.orders.create",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "POST",
+    path: "/api/v1/webshop/orders",
+    summary: { hu: "Webshop rendelés beküldése", en: "Submit a webshop order" },
+    description: {
+      hu: "Egy rendelésből számlát készít a kulcshoz tartozó webshop-kapcsolat nevében. Alapértelmezetten piszkozat készül; automatikus véglegesítés csak szerveroldali kapcsoló mellett történik. Az `Idempotency-Key` fejlécet figyelmen kívül hagyja: az idempotencia tartós, a (kapcsolat, `order.id`) párra épül, és nem függ a törzstől. `mode: \"test\"` szárazfutás: semmi nem íródik.",
+      en: "Turns one order into an invoice on behalf of the webshop connection bound to the key. A draft is created by default; automatic finalization only happens behind a server-side switch. The `Idempotency-Key` header is ignored: idempotency is permanent, keyed on (connection, `order.id`) and independent of the body. `mode: \"test\"` is a dry run: nothing is written.",
+    },
+    params: [
+      { name: "schemaVersion", location: "body", type: "number", required: true, description: { hu: "Mindig `1`.", en: "Always `1`." } },
+      { name: "mode", location: "body", type: "string", required: true, description: { hu: "`live` vagy `test`.", en: "`live` or `test`." } },
+      { name: "order", location: "body", type: "object", required: true, description: { hu: "`id` (1-64 karakter, `[A-Za-z0-9_.:-]`), `createdAt` (ISO 8601 eltolással), `currency`, `total`, `totalTax`; opcionális: `number`, `status`, `paidAt`, `fulfilledAt`, `pricesIncludeTax`, `customerNote`.", en: "`id` (1-64 chars, `[A-Za-z0-9_.:-]`), `createdAt` (ISO 8601 with offset), `currency`, `total`, `totalTax`; optional: `number`, `status`, `paidAt`, `fulfilledAt`, `pricesIncludeTax`, `customerNote`." } },
+      { name: "buyer", location: "body", type: "object", required: true, description: { hu: "`isCompany` (boolean) kötelező; opcionális: `companyName`, `firstName`, `lastName`, `taxNumber`, `euVatNumber`, `email`, `billing`, `shipping` (cím: `country`, `zip`, `city`, `line1`, `line2`).", en: "`isCompany` (boolean) is required; optional: `companyName`, `firstName`, `lastName`, `taxNumber`, `euVatNumber`, `email`, `billing`, `shipping` (address: `country`, `zip`, `city`, `line1`, `line2`)." } },
+      { name: "lines", location: "body", type: "object[]", required: true, description: { hu: "1-200 sor: `type` (`product`, `shipping`, `fee`), `name`, `quantity` (terméknél > 0), `netTotal`, `taxTotal`; opcionális: `sku`, `unit`, `netSubtotal`, `taxRatePercent`. Csak `fee` sor lehet negatív.", en: "1-200 lines: `type` (`product`, `shipping`, `fee`), `name`, `quantity` (> 0 for products), `netTotal`, `taxTotal`; optional: `sku`, `unit`, `netSubtotal`, `taxRatePercent`. Only `fee` lines may be negative." } },
+      { name: "discounts", location: "body", type: "object[]", required: false, description: { hu: "Legfeljebb 20 kuponkód (`code`, `netAmount`, `taxAmount`); csak tájékoztató, az összegek már a sorokban vannak.", en: "At most 20 coupon codes (`code`, `netAmount`, `taxAmount`); informational, the amounts are already inside the lines." } },
+      { name: "payment", location: "body", type: "object", required: false, description: { hu: "`method` (`card`, `transfer`, `cod`, `cash`, `other`), `methodTitle`, `transactionId`.", en: "`method` (`card`, `transfer`, `cod`, `cash`, `other`), `methodTitle`, `transactionId`." } },
+      { name: "force", location: "body", type: "boolean", required: false, description: { hu: "`true`: egy elvetett rendelést újra piszkozatként nyit meg; sosem véglegesít automatikusan.", en: "`true` reopens a discarded order as a draft; never auto-finalizes." } },
+      { name: "shop", location: "body", type: "object", required: false, description: { hu: "`platform`, `url`, `pluginVersion`.", en: "`platform`, `url`, `pluginVersion`." } },
+    ],
+    requestExample: j({
+      schemaVersion: 1,
+      mode: "test",
+      order: { id: "EXAMPLE_ORDER_1", number: "1001", createdAt: "2026-12-01T10:00:00+01:00", currency: "HUF", total: 19050, totalTax: 4050 },
+      buyer: { isCompany: false, firstName: "Minta", lastName: "Vásárló", email: "vasarlo@minta.example", billing: { country: "HU", zip: "1051", city: "Budapest", line1: "Minta utca 1." } },
+      lines: [{ type: "product", name: "Minta termék", quantity: 1, netTotal: 15000, taxTotal: 4050, taxRatePercent: 27 }],
+    }),
+    responseStatus: 201,
+    responseExample: j({
+      outcome: "draft",
+      duplicate: false,
+      wouldBe: null,
+      order: { id: "EXAMPLE_ORDER_1", number: "1001" },
+      invoice: { id: "EXAMPLE_INVOICE_ID", number: null, status: "draft", currency: "HUF", grossTotal: 19050, pdfPath: null, nav: null },
+      reasons: [{ code: "autoFinalizeDisabled", blocking: false }],
+      reviewUrl: "https://www.invohub.hu/invoices/webshop",
+    }),
+    errors: [
+      { status: 400, code: "invalidJson", description: { hu: "A törzs nem JSON.", en: "The body is not JSON." } },
+      { status: 400, code: "unsupportedSchemaVersion", description: { hu: "A `schemaVersion` nem `1`.", en: "`schemaVersion` is not `1`." } },
+      { status: 400, code: "validationFailed", description: { hu: "Szerkezeti hiba; az `errors` tömb `{ path, message }` elemeket tartalmaz.", en: "Structural problem; the `errors` array holds `{ path, message }` items." } },
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 403, code: "noWebshopConnection", description: { hu: "A kulcs nem tartozik webshop-kapcsolathoz (pl. teljes hozzáférésű kulcs).", en: "The key has no webshop connection (e.g. a full-access key)." } },
+      { status: 403, code: "connectionDisabled", description: { hu: "A kapcsolat le van tiltva.", en: "The connection is disabled." } },
+      { status: 409, code: "orderInProgress", description: { hu: "Ugyanez a rendelés éppen feldolgozás alatt; `Retry-After: 5`.", en: "The same order is being processed right now; `Retry-After: 5`." } },
+      { status: 413, code: "payloadTooLarge", description: { hu: "A törzs nagyobb 256 KB-nál.", en: "The body exceeds 256 KB." } },
+      { status: 500, code: "internalError", description: { hu: "Váratlan hiba; a feldolgozási zárolás feloldódik, újrapróbálható.", en: "Unexpected failure; the claim is released and the call can be retried." } },
+    ],
+  },
+  {
+    id: "webshop.orders.list",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "GET",
+    path: "/api/v1/webshop/orders",
+    summary: { hu: "A kapcsolat rendeléseinek listája", en: "List the connection's orders" },
+    description: {
+      hu: "A kulcshoz tartozó kapcsolat rendeléseit listázza (alapértelmezés: piszkozatok). A tulajdonos azonosítóját nem adja ki.",
+      en: "Lists the orders of the key's own connection (default: drafts). Never exposes the owner's user id.",
+    },
+    params: [
+      { name: "state", location: "query", type: "string", required: false, description: { hu: "`processing`, `finalized`, `draft` (alapértelmezés) vagy `discarded`.", en: "`processing`, `finalized`, `draft` (default) or `discarded`." } },
+      { name: "reason", location: "query", type: "string", required: false, description: { hu: "Szűrés egy ismert ellenőrzési okkódra.", en: "Filter by a known review reason code." } },
+      { name: "limit", location: "query", type: "integer", required: false, description: { hu: "1-100, alapértelmezés 50.", en: "1-100, default 50." } },
+      { name: "offset", location: "query", type: "integer", required: false, description: { hu: "Alapértelmezés 0.", en: "Default 0." } },
+    ],
+    responseStatus: 200,
+    responseExample: j({ items: [], total: 0, limit: 50, offset: 0 }),
+    errors: [
+      { status: 400, code: "validationFailed", description: { hu: "Ismeretlen `state` vagy `reason` szűrő.", en: "Unknown `state` or `reason` filter." } },
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 403, code: "noWebshopConnection", description: { hu: "A kulcs nem tartozik webshop-kapcsolathoz.", en: "The key has no webshop connection." } },
+      { status: 403, code: "connectionDisabled", description: { hu: "A kapcsolat le van tiltva.", en: "The connection is disabled." } },
+    ],
+  },
+  {
+    id: "webshop.orders.get",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "GET",
+    path: "/api/v1/webshop/orders/{id}",
+    summary: { hu: "Rendelés állapota", en: "Order status" },
+    description: {
+      hu: "Egy rendelés állapota; az `{id}` a webshop saját rendelésazonosítója (`order.id`), nem a számla azonosítója.",
+      en: "Status of one order; `{id}` is the shop's own order id (`order.id`), not the invoice id.",
+    },
+    params: [{ name: "id", location: "path", type: "string", required: true, description: { hu: "A webshop rendelésazonosítója.", en: "The shop's order id." } }],
+    responseStatus: 200,
+    responseExample: j({
+      outcome: "finalized",
+      duplicate: false,
+      wouldBe: null,
+      order: { id: "EXAMPLE_ORDER_1", number: "1001" },
+      invoice: { id: "EXAMPLE_INVOICE_ID", number: "INV-2026-00007", status: "unpaid", currency: "HUF", grossTotal: 19050, pdfPath: "/api/v1/webshop/orders/EXAMPLE_ORDER_1/pdf" },
+      reasons: [],
+    }),
+    errors: [
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 403, code: "noWebshopConnection", description: { hu: "A kulcs nem tartozik webshop-kapcsolathoz.", en: "The key has no webshop connection." } },
+      { status: 404, code: "orderNotFound", description: { hu: "Ismeretlen rendelés ezen a kapcsolaton.", en: "Unknown order on this connection." } },
+    ],
+  },
+  {
+    id: "webshop.orders.pdf",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "GET",
+    path: "/api/v1/webshop/orders/{id}/pdf",
+    summary: { hu: "Rendeléshez tartozó számla PDF", en: "Invoice PDF of an order" },
+    description: {
+      hu: "A rendeléshez kiállított számla PDF-je. Ez az egyetlen olvasás, amit egy webshop kulcs végezhet; számlákat nem listázhat.",
+      en: "The PDF of the invoice issued for the order. This is the only read a webshop key has; it cannot enumerate invoices.",
+    },
+    params: [{ name: "id", location: "path", type: "string", required: true, description: { hu: "A webshop rendelésazonosítója.", en: "The shop's order id." } }],
+    responseStatus: 200,
+    responseContentType: "application/pdf",
+    errors: [
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 404, code: "orderNotFound", description: { hu: "Ismeretlen rendelés ezen a kapcsolaton.", en: "Unknown order on this connection." } },
+      { status: 409, code: "invoiceNotIssued", description: { hu: "A számla még piszkozat.", en: "The invoice is still a draft." } },
+    ],
+  },
+  {
+    id: "webshop.orders.refund",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "POST",
+    path: "/api/v1/webshop/orders/{id}/refund",
+    summary: { hu: "Visszatérítés jelentése", en: "Report a refund" },
+    description: {
+      hu: "A webshop jelenti, hogy egy rendelést visszatérített vagy lemondott. Csak értesítés: soha nem készít sztornót vagy helyesbítőt, és nem hív NAV-ot. Kiállított számlánál `manualStornoRequired` a válasz és alkalmazáson belüli értesítés készül; piszkozatnál a rendelés `orderRefunded` jelzést kap. Idempotens a `refundId`-ra. Ha a rendelés még nem érkezett meg, a jelzés elraktározódik (`pending: true`).",
+      en: "The shop reports that an order was refunded or cancelled. Notification only: never creates a storno or correction invoice and never calls NAV. For an issued invoice the answer is `manualStornoRequired` and an in-app notification is created; a draft gets the `orderRefunded` flag. Idempotent on `refundId`. If the order has not arrived yet the notice is parked (`pending: true`).",
+    },
+    params: [
+      { name: "id", location: "path", type: "string", required: true, description: { hu: "A webshop rendelésazonosítója.", en: "The shop's order id." } },
+      { name: "schemaVersion", location: "body", type: "number", required: true, description: { hu: "Mindig `1`.", en: "Always `1`." } },
+      { name: "mode", location: "body", type: "string", required: true, description: { hu: "`live` vagy `test` (teszt: 200, semmi nem tárolódik).", en: "`live` or `test` (test: 200, nothing stored)." } },
+      { name: "type", location: "body", type: "string", required: true, description: { hu: "`refund` vagy `cancelled`.", en: "`refund` or `cancelled`." } },
+      { name: "refundId", location: "body", type: "string", required: true, description: { hu: "A visszatérítés azonosítója (1-64 karakter, `[A-Za-z0-9_.:-]`).", en: "The refund id (1-64 chars, `[A-Za-z0-9_.:-]`)." } },
+      { name: "amount", location: "body", type: "number", required: true, description: { hu: "0 és 1 000 000 000 között.", en: "Between 0 and 1,000,000,000." } },
+      { name: "currency", location: "body", type: "string", required: true, description: { hu: "Hárombetűs pénznemkód.", en: "Three-letter currency code." } },
+      { name: "occurredAt", location: "body", type: "string (ISO 8601)", required: true, description: { hu: "Időpont eltolással.", en: "Timestamp with offset." } },
+      { name: "full", location: "body", type: "boolean", required: false, description: { hu: "Teljes visszatérítés-e.", en: "Whether it is a full refund." } },
+      { name: "reason", location: "body", type: "string", required: false, description: { hu: "Legfeljebb 500 karakter.", en: "At most 500 characters." } },
+    ],
+    requestExample: j({ schemaVersion: 1, mode: "live", type: "refund", refundId: "EXAMPLE_REFUND_1", full: true, amount: 19050, currency: "HUF", reason: "A vevő elállt", occurredAt: "2026-12-02T13:05:00+01:00" }),
+    responseStatus: 202,
+    responseExample: j({ acknowledged: true, action: "manualStornoRequired", invoice: { id: "EXAMPLE_INVOICE_ID", number: "INV-2026-00007" } }),
+    errors: [
+      { status: 400, code: "invalidJson", description: { hu: "A törzs nem JSON.", en: "The body is not JSON." } },
+      { status: 400, code: "validationFailed", description: { hu: "Érvénytelen mező; az `errors` a hibás mezők neveinek tömbje.", en: "Invalid field; `errors` is an array of the offending field names." } },
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 413, code: "payloadTooLarge", description: { hu: "A törzs nagyobb 16 KB-nál.", en: "The body exceeds 16 KB." } },
+    ],
+  },
+  {
+    id: "webshop.ping",
+    status: "coming_soon",
+    requiredScope: "webshop:orders",
+    group: "webshop",
+    method: "POST",
+    path: "/api/v1/webshop/ping",
+    summary: { hu: "Kapcsolat tesztelése", en: "Test the connection" },
+    description: {
+      hu: "Rögzíti az utolsó kapcsolódás idejét, és a függő kapcsolatot aktívvá teszi.",
+      en: "Stamps the last-seen time and flips a pending connection to active.",
+    },
+    params: [
+      { name: "mode", location: "body", type: "string", required: false, description: { hu: "`test` vagy (alapértelmezés) `live`.", en: "`test` or (default) `live`." } },
+      { name: "pluginVersion", location: "body", type: "string", required: false, description: { hu: "Legfeljebb 40 karakter.", en: "At most 40 characters." } },
+    ],
+    requestExample: j({ mode: "live", pluginVersion: "0.0.0" }),
+    responseStatus: 200,
+    responseExample: j({ ok: true, connection: { name: "Minta webshop", status: "active" }, mode: "live", serverTime: "2026-12-01T09:00:00.000Z" }),
+    errors: [
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:orders` hatóköre.", en: "The key lacks the `webshop:orders` scope." } },
+      { status: 403, code: "noWebshopConnection", description: { hu: "A kulcs nem tartozik webshop-kapcsolathoz.", en: "The key has no webshop connection." } },
+      { status: 403, code: "connectionDisabled", description: { hu: "A kapcsolat le van tiltva.", en: "The connection is disabled." } },
+    ],
+  },
+  {
+    id: "webshop.taxpayerLookup",
+    status: "coming_soon",
+    requiredScope: "webshop:taxpayer",
+    group: "webshop",
+    method: "POST",
+    path: "/api/v1/webshop/taxpayer-lookup",
+    summary: { hu: "Adószám ellenőrzése a pénztárban", en: "Checkout tax-number lookup" },
+    description: {
+      hu: "Helyi formátum- és ellenőrzőösszeg-vizsgálat, majd a NAV lekérdezése az eladó saját adataival (5 mp időkorlát). Név és cím csak szervezet (cég) adózónál kerül vissza; egyéni vállalkozónál csak `{ status: \"valid\" }`. Külön korlát: 30 kérés/perc kulcsonként, a 120/perces általános korláton felül. A válasz nem gyorsítótárazható.",
+      en: "Local format and checksum check, then a NAV lookup with the seller's own credentials (5 s timeout). Name and address come back only for organization (company) taxpayers; for sole proprietors only `{ status: \"valid\" }`. Own limit: 30 requests per minute per key, on top of the general 120/minute. The response is never cacheable.",
+    },
+    params: [{ name: "taxNumber", location: "body", type: "string", required: true, description: { hu: "Legfeljebb 64 karakter.", en: "At most 64 characters." } }],
+    requestExample: j({ taxNumber: "12345678-2-42" }),
+    responseStatus: 200,
+    responseExample: j({ status: "valid", name: "Minta Kft.", zip: "1051", city: "Budapest", address: "Minta utca 1." }),
+    errors: [
+      { status: 400, code: "validationFailed", description: { hu: "Hiányzó vagy túl hosszú `taxNumber`.", en: "Missing or too long `taxNumber`." } },
+      { status: 403, code: "insufficientScope", description: { hu: "A kulcsnak nincs `webshop:taxpayer` hatóköre.", en: "The key lacks the `webshop:taxpayer` scope." } },
+      { status: 403, code: "noWebshopConnection", description: { hu: "A kulcs nem tartozik webshop-kapcsolathoz.", en: "The key has no webshop connection." } },
+      { status: 429, code: "rateLimited", description: { hu: "Túl sok kérés; `Retry-After`.", en: "Too many requests; `Retry-After`." } },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------- derived
+
+/** Endpoints that are launched: the only ones the public page may render. */
+export const PUBLIC_API_ENDPOINTS: ApiEndpoint[] = API_ENDPOINTS.filter(
+  (endpoint) => (endpoint.status ?? "live") === "live",
+);
+
+/** Groups that still have at least one launched endpoint. */
+export const PUBLIC_API_ENDPOINT_GROUPS = API_ENDPOINT_GROUPS.filter((group) =>
+  PUBLIC_API_ENDPOINTS.some((endpoint) => endpoint.group === group.id),
+);
 
 /** `/api/v1/invoices/{id}/pdf` -> `app/api/v1/invoices/[id]/pdf+api.ts` */
 export function routeFileForPath(apiPath: string): string {
@@ -751,6 +988,7 @@ const ID_PLACEHOLDER: Record<ApiEndpointGroupId, string> = {
   clients: "CLIENT_ID",
   products: "PRODUCT_ID",
   exchangeRates: "ID",
+  webshop: "ORDER_ID",
 };
 
 function exampleQuery(endpoint: ApiEndpoint): string {

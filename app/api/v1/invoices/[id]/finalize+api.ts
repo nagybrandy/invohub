@@ -8,10 +8,12 @@ import {
   jsonApiResponse,
   requireApiKeyForV1,
 } from "@/lib/api/api-key-auth";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { withIdempotency } from "@/lib/api/idempotency";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { requiresExchangeRate } from "@/lib/invoices/exchange-rate";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
+import { vatChoiceErrorBody } from "@/lib/invoices/errors";
 import { finalizeInvoice, upsertInvoice } from "@/lib/invoices/service";
 import type { Invoice } from "@/lib/invoices/types";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
@@ -36,7 +38,15 @@ export async function POST(
   const id = await resolveIdParam(request, params);
 
   return withIdempotency(request, auth.userId, { id }, async () => {
-    const result = await finalizeInvoice(auth.userId, id);
+    let result: Awaited<ReturnType<typeof finalizeInvoice>>;
+    try {
+      result = await finalizeInvoice(auth.userId, id);
+    } catch (e) {
+      if (e instanceof PlanLimitReachedError) {
+        return { status: 402, body: { error: e.message, code: e.code, limit: e.limit } };
+      }
+      throw e;
+    }
     if (!result.ok) {
       if (result.reason === "not_found") {
         return { status: 404, body: { error: "Invoice not found." } };
@@ -65,6 +75,18 @@ export async function POST(
             code: "legacyVatCategory",
           },
         };
+      }
+      if (result.reason === "fulfillment_date_required") {
+        return {
+          status: 422,
+          body: {
+            error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+            code: "fulfillment_date_required",
+          },
+        };
+      }
+      if (result.reason === "vat_choice_not_allowed") {
+        return { status: 422, body: vatChoiceErrorBody(result) };
       }
       if (result.reason === "company_profile_incomplete") {
         return {

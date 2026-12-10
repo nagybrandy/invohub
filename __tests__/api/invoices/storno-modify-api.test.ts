@@ -12,6 +12,8 @@ jest.mock("@/lib/invoices/service", () => ({
   createModificationDraft: jest.fn(),
 }));
 
+jest.mock("@/lib/invoices/advance-store", () => ({ findDeductedAdvanceIds: jest.fn().mockResolvedValue(new Set()) }));
+
 const mockAutoSubmit = jest.fn();
 jest.mock("@/lib/nav/auto-submit", () => ({
   autoSubmitToNavOnFinalize: (...args: unknown[]) => mockAutoSubmit(...args),

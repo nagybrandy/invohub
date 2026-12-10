@@ -1,5 +1,6 @@
 // lib/invoices/list-query.ts
 // Pure invoice list filter normalization and match helpers (TDD-friendly).
+import { uiLatinDigitsLocale } from "@/lib/i18n/intl-locale";
 import { isMissingExchangeRate } from "@/lib/invoices/exchange-rate";
 import type { Invoice, InvoiceStatus } from "@/lib/invoices/types";
 import { isIssuedDocument } from "@/lib/invoices/issued";
@@ -146,6 +147,6 @@ export function currentMonth(now: Date = new Date()): string {
 export function formatMonthLabel(month: string, language: string): string {
   const [y, m] = month.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, 1));
-  const locale = language.startsWith("hu") ? "hu-HU" : "en-US";
+  const locale = language.startsWith("en") ? "en-US" : uiLatinDigitsLocale(language);
   return new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", timeZone: "UTC" }).format(date);
 }

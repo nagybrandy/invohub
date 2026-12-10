@@ -15,6 +15,7 @@ const PRODUCT_PREFIXES = [
   "/invoices",
   "/login",
   "/onboarding",
+  "/pay",
   "/products",
   "/receipts",
   "/settings",
@@ -26,7 +27,7 @@ export type DomainRedirectConfig = {
 };
 
 export function isMarketingPublicPath(pathname: string): boolean {
-  if (pathname === "/" || pathname === "/blog" || pathname === "/developers" || pathname === "/sitemap.xml" || pathname === "/robots.txt") {
+  if (pathname === "/" || pathname === "/blog" || pathname === "/developers" || pathname === "/arak" || pathname === "/pricing" || pathname === "/sitemap.xml" || pathname === "/robots.txt") {
     return true;
   }
   if (pathname.startsWith("/blog/")) {

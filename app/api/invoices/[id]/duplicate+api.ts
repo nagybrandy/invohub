@@ -1,6 +1,7 @@
 // app/api/invoices/[id]/duplicate+api.ts
 // Duplicate an invoice as a new draft.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import {
   duplicateInvoice,
@@ -24,6 +25,11 @@ export async function POST(
   }
 
   const copy = duplicateInvoice(existing);
-  const saved = await upsertInvoice(session.user.id, copy);
-  return jsonResponse({ invoice: saved }, 201);
+  try {
+    const saved = await upsertInvoice(session.user.id, copy);
+    return jsonResponse({ invoice: saved }, 201);
+  } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
+    throw error;
+  }
 }

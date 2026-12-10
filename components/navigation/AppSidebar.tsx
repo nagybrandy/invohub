@@ -14,8 +14,12 @@ import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { Tooltip } from "@/components/ui/tooltip";
+import { BrandLogo } from "@/components/marketing/BrandLogo";
+import { useAssistantHost } from "@/components/assistant/AssistantHost";
+import { AiMarkIconOnDark } from "@/components/brand/AiMark";
 import { NewCreateButton } from "@/components/navigation/NewCreateButton";
 import {
+  ASSISTANT_NAV,
   getSidebarSecondaryNav,
   isNavActive,
   SIDEBAR_PRIMARY_NAV,
@@ -38,7 +42,8 @@ function SidebarNavRow({
 }) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const Icon = item.icon;
+  // "AI-beszélgetések" wears the AI mark, like every assistant entry point.
+  const Icon = item.href === ASSISTANT_NAV.href ? AiMarkIconOnDark : item.icon;
   const label = t(item.labelKey);
   const row = (
     <Pressable
@@ -49,7 +54,7 @@ function SidebarNavRow({
       accessibilityState={{ selected: active }}
       aria-current={active ? "page" : undefined}
       className={`min-h-10 flex-row items-center gap-3 rounded-control ${
-        collapsed ? "justify-center px-0 py-[11px]" : "px-3 py-[9px]"
+        collapsed ? "h-11 w-11 justify-center px-0" : "px-3 py-[9px]"
       } ${active ? "bg-white/10" : "data-[hover=true]:bg-white/[0.11]"}`}
     >
       <Icon size={18} color={active ? icons.onNavyActive : icons.onNavy} />
@@ -99,7 +104,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const { t } = useTranslation();
   const icons = useIconColors();
-  const secondaryNav = getSidebarSecondaryNav(role);
+  const secondaryNav = getSidebarSecondaryNav(role, undefined, useAssistantHost()?.available === true);
   const width = collapsed ? LAYOUT.sidebarCollapsed : LAYOUT.sidebarWidth;
 
   const logo = (
@@ -108,12 +113,10 @@ export function AppSidebar({
       accessibilityRole="link"
       accessibilityLabel={t("shell.homeLink")}
       onPress={() => onNavigate("/dashboard" as AppRoute)}
-      className="flex-row items-center gap-2.5"
+      className="flex-row items-center justify-center"
     >
-      <Box className="h-[26px] w-[26px] rounded-[7px] bg-primary" />
-      {collapsed ? null : (
-        <Text className="font-heading text-lg font-bold text-white">{t("shell.brand")}</Text>
-      )}
+      {/* The real brand lockup on navy: blue tile + white hub mark + white wordmark. */}
+      <BrandLogo tone="onDark" height={36} withWordmark={!collapsed} testID="sidebar-logo" />
     </Pressable>
   );
 
@@ -124,6 +127,8 @@ export function AppSidebar({
       accessibilityRole="button"
       accessibilityLabel={t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")}
       accessibilityState={{ expanded: !collapsed }}
+      // react-native-web does not derive aria-expanded from the state.
+      aria-expanded={!collapsed}
       className="h-9 w-9 items-center justify-center rounded-control data-[hover=true]:bg-white/[0.11]"
     >
       <PanelLeft size={18} color={icons.onNavy} />
@@ -138,14 +143,14 @@ export function AppSidebar({
       style={{ width }}
     >
       <VStack className={`h-full justify-between py-4 ${collapsed ? "px-2.5" : "px-3"}`}>
-        <VStack className="gap-3.5">
+        <VStack testID="sidebar-body" className={`gap-3.5 ${collapsed ? "items-center" : ""}`}>
           {collapsed ? (
-            <VStack className="items-center gap-2">
+            <VStack testID="sidebar-head" className="items-center gap-2">
               {logo}
               {toggle}
             </VStack>
           ) : (
-            <Box className="flex-row items-center justify-between px-1">
+            <Box testID="sidebar-head" className="flex-row items-center justify-between px-1">
               {logo}
               {toggle}
             </Box>
@@ -158,7 +163,12 @@ export function AppSidebar({
             onNewPartner={onNewPartner}
           />
 
-          <VStack className="gap-1" role="navigation" aria-label={t("nav.primaryNav")}>
+          <VStack
+            testID="sidebar-nav-primary"
+            className={`gap-1 ${collapsed ? "w-full items-center" : ""}`}
+            role="navigation"
+            aria-label={t("nav.primaryNav")}
+          >
             {SIDEBAR_PRIMARY_NAV.map((item) => (
               <SidebarNavRow
                 key={item.href as string}
@@ -172,7 +182,12 @@ export function AppSidebar({
 
           <Box className="mx-1 my-1.5 h-px bg-white/[0.12]" />
 
-          <VStack className="gap-1" role="navigation" aria-label={t("nav.secondaryNav")}>
+          <VStack
+            testID="sidebar-nav-secondary"
+            className={`gap-1 ${collapsed ? "w-full items-center" : ""}`}
+            role="navigation"
+            aria-label={t("nav.secondaryNav")}
+          >
             {secondaryNav.map((item) => (
               <SidebarNavRow
                 key={item.href as string}
@@ -185,7 +200,12 @@ export function AppSidebar({
           </VStack>
         </VStack>
 
-        <Box className="border-t border-white/[0.12] pt-2.5">{accountMenu}</Box>
+        <Box
+          testID="sidebar-footer"
+          className={`border-t border-white/[0.12] pt-2.5 ${collapsed ? "items-center" : ""}`}
+        >
+          {accountMenu}
+        </Box>
       </VStack>
     </Box>
   );

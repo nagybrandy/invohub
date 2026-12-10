@@ -1,20 +1,26 @@
 // lib/navigation.ts
 // Typed route helpers until Expo Router regenerates route definitions.
 import type { Href } from "expo-router";
+import type { BillingInterval } from "@/lib/billing/plans";
 
 export const routes = {
   home: "/" as Href,
   login: "/login" as Href,
+  /** /login opened in sign-up mode (public pricing CTA). */
+  register: { pathname: "/login", params: { mode: "signup" } } as Href,
   forgotPassword: "/forgot-password" as Href,
   resetPassword: "/reset-password" as Href,
   blog: "/blog" as Href,
   blogPost: (slug: string) => `/blog/${slug}` as Href,
+  pricing: "/arak" as Href,
   developers: "/developers" as Href,
   terms: "/aszf" as Href,
   privacy: "/adatkezeles" as Href,
   cookies: "/cookie-tajekoztato" as Href,
   imprint: "/impresszum" as Href,
   dashboard: "/dashboard" as Href,
+  /** "AI-beszélgetések": the assistant as a full page, with the chat list. */
+  assistant: "/assistant" as Href,
   invoices: "/invoices" as Href,
   /** /invoices pre-filtered by status — dashboard KPI cards + next-actions link here (A4). */
   invoicesFiltered: (status: string) =>
@@ -36,6 +42,18 @@ export const routes = {
     (options?.focus
       ? `/invoices/${id}/edit?focus=${encodeURIComponent(options.focus)}`
       : `/invoices/${id}/edit`) as Href,
+  /** Bejövő számlák: supplier invoices synced from NAV (under Számlák). */
+  invoicesIncoming: "/invoices/incoming" as Href,
+  /** Banki kivonat: statement import + transactions list (under Számlák). */
+  bankStatement: "/invoices/bank" as Href,
+  /** Befizetések párosítása: the review queue. */
+  bankReview: "/invoices/bank/review" as Href,
+  bankTransaction: (id: string) => `/invoices/bank/${id}` as Href,
+  /** Ismétlődő számlák: the template list under Számlák (no sidebar item). */
+  recurringInvoices: "/invoices/recurring" as Href,
+  /** The list with the missed-periods chooser of one template open (from the notification). */
+  recurringMissed: (templateId: string) =>
+    ({ pathname: "/invoices/recurring", params: { missed: templateId } }) as Href,
   clients: "/clients" as Href,
   newClient: "/clients/new" as Href,
   clientEdit: (id: string) => `/clients/${id}/edit` as Href,
@@ -47,11 +65,25 @@ export const routes = {
   settingsCompany: "/settings/company" as Href,
   settingsBilling: "/settings/billing" as Href,
   settingsAccess: "/settings/access" as Href,
+  /** Settings > Előfizetés (plan, monthly usage, Stripe payment). Not "billing": that is the invoice defaults page. */
+  settingsSubscription: "/settings/subscription" as Href,
+  /** Előfizetés with the billing interval preselected (from the public pricing page). */
+  settingsSubscriptionPlans: (interval: BillingInterval) =>
+    ({ pathname: "/settings/subscription", params: { interval } }) as Href,
   invite: "/invite" as Href,
   settingsTemplates: "/settings/templates" as Href,
   settingsPdf: "/settings/pdf" as Href,
   settingsReminders: "/settings/reminders" as Href,
+  /** Settings > Adataim (self-serve personal data export). */
+  settingsData: "/settings/data" as Href,
   settingsApiKeys: "/settings/api-keys" as Href,
+  /** Settings > Webshop kapcsolatok (W1d). */
+  settingsWebshop: "/settings/webshop" as Href,
+  /** Settings > Online fizetés (Stripe Connect: customers pay invoices by card). */
+  settingsPayments: "/settings/payments" as Href,
+  /** Invoices > "Webshopból érkezett, ellenőrizendő" — webshop drafts awaiting review (W1d). */
+  invoicesWebshopReview: "/invoices/webshop" as Href,
+  settingsAccount: "/settings/account" as Href,
   /** Settings > Nyelv és megjelenés (language dropdown + theme cards). The page itself is built by the settings track. */
   settingsAppearance: "/settings/appearance" as Href,
   /** Settings > NAV (the NAV section moved out of the company page). The page itself is built by the settings track. */
@@ -64,6 +96,8 @@ export const routes = {
   receiptDetail: (id: string) => `/receipts/${id}` as Href,
   admin: "/admin" as Href,
   adminApiDocs: "/admin/api-docs" as Href,
+  adminAnalytics: "/admin/analytics" as Href,
+  adminUserActivity: (id: string) => ({ pathname: "/admin/users/[id]", params: { id } }) as Href,
   onboarding: "/onboarding" as Href,
 } as const;
 

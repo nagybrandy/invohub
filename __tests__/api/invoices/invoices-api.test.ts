@@ -45,6 +45,7 @@ import {
 } from "@/lib/invoices/service";
 import { autofillMissingExchangeRate } from "@/lib/invoices/exchange-rate-autofill";
 import { InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
+import { AdvanceDeductionError } from "@/lib/invoices/advance-guard";
 import { makeInvoice } from "@/__tests__/fixtures/invoices";
 
 const mockSession = requireSession as jest.MockedFunction<typeof requireSession>;
@@ -220,6 +221,31 @@ describe("POST /api/invoices", () => {
 
     expect(response.status).toBe(422);
     expect(body.code).toBe("legacyVatCategory");
+  });
+
+  it("returns 409 advanceAlreadyDeducted when a deduction line's advance is already deducted", async () => {
+    mockUpsert.mockRejectedValue(new AdvanceDeductionError("advanceAlreadyDeducted", "adv-1"));
+    const response = await POST(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({ clientName: "Acme Kft.", status: "draft", lineItems: [] }),
+      })
+    );
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body).toMatchObject({ code: "advanceAlreadyDeducted", advanceInvoiceId: "adv-1" });
+  });
+
+  it("returns 422 for a deduction of an advance that is unknown / not deductible", async () => {
+    mockUpsert.mockRejectedValue(new AdvanceDeductionError("advanceNotFound", "adv-x"));
+    const response = await POST(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({ clientName: "Acme Kft.", status: "draft", lineItems: [] }),
+      })
+    );
+    expect(response.status).toBe(422);
+    expect((await response.json()).code).toBe("advanceNotFound");
   });
 
   it("returns 409 invoiceFinalized when the posted id was already finalized by a concurrent request", async () => {

@@ -1,7 +1,7 @@
 // e2e/web/dashboard.spec.ts
 // Dashboard E2E tests.
 import { test, expect } from "@playwright/test";
-import { test as authTest, hasE2ECredentials } from "./fixtures/auth";
+import { test as authTest, expect as authExpect, gotoApp, hasE2ECredentials } from "./fixtures/auth";
 
 test.describe("Dashboard", () => {
   test.describe("Auth guard", () => {
@@ -15,156 +15,118 @@ test.describe("Dashboard", () => {
   });
 });
 
-authTest.describe("Dashboard UI (authenticated)", () => {
+// Signed-in Főoldal (redesign 2026-11, SPEC §7.1). READ-ONLY: the test account
+// is on the production database, so these specs only look and navigate; the
+// write guard in fixtures/auth.ts fails any test that attempts a write.
+// The numbers are live data, so assertions are about structure and wording,
+// never about a particular amount or count.
+authTest.describe("Főoldal (authenticated, read-only)", () => {
   authTest.skip(
     !hasE2ECredentials,
     "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
   );
 
-  authTest("dashboard page loads with title", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  // Note: react-native-web does not put testID on Text and Card nodes, so the
+  // numbers and captions below are found by their (Hungarian) text.
+  authTest("header: title and a one-line to-do summary, no create buttons", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
 
-    await expect(page.getByText("Áttekintés")).toBeVisible();
-    await expect(
-      page.getByText("Számlázási és megfelelőségi tevékenység áttekintése.")
+    const header = page.getByTestId("dashboard-header");
+    // Greets the signed-in user ("Üdvözlünk, {name}"); "Főoldal" only when the account has no name.
+    await authExpect(header.getByRole("heading", { name: /^(Üdvözlünk, .+|Főoldal)$/ })).toBeVisible();
+    await authExpect(header).toContainText(/(\d+ teendő vár rád, ebből \d+ sürgős\.|Minden elintézve\.)/);
+    // The sidebar / tab bar own "Új számla"; the page header has none (SPEC §7.1).
+    await authExpect(header.getByRole("button", { name: /Új (számla|nyugta|partner)/ })).toHaveCount(0);
+    // The old KPI-row/quarter switcher is gone.
+    await authExpect(page.getByText("Bevétel statisztika")).toHaveCount(0);
+  });
+
+  authTest("Kintlévőség hero card shows the outstanding amount, count and as-of date", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+
+    await authExpect(page.getByText("Kintlévőség", { exact: true })).toBeVisible();
+    await authExpect(page.getByTestId("dashboard-outstanding-open-all")).toContainText(/\d/);
+    await authExpect(page.getByText(/\d+ kifizetetlen számla|Nincs kifizetetlen/)).toBeVisible();
+    await authExpect(page.getByText(/mai állapot, \d{4}\. \d{2}\. \d{2}\./)).toBeVisible();
+    // Either the split bar or its empty twin, never neither.
+    await authExpect(
+      page.getByTestId("dashboard-outstanding-bar").or(page.getByTestId("dashboard-outstanding-bar-empty"))
     ).toBeVisible();
   });
 
-  authTest("revenue stat card renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("the hero card opens the unpaid list on the Számlák screen", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
 
-    await expect(page.getByText("Bevétel statisztika")).toBeVisible();
-    await expect(page.getByText("Fizetve")).toBeVisible();
-    await expect(page.getByText("Kiállítva")).toBeVisible();
-    await expect(page.getByText("Kintlévő")).toBeVisible();
+    await page.getByTestId("dashboard-outstanding-open-all").click();
+    await page.waitForURL(/\/invoices\?.*status=unpaid/);
+    await authExpect(page.getByRole("heading", { name: "Számlák" })).toBeVisible();
   });
 
-  authTest("VAT estimate card renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("received-payments and estimated-VAT stat cards render with an honest VAT caveat", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
 
-    await expect(page.getByText("Becsült fizetendő ÁFA")).toBeVisible();
+    await authExpect(page.getByText("Beérkezett fizetések")).toBeVisible();
+    await authExpect(page.getByText(/\d+ fizetés$/)).toBeVisible();
+    await authExpect(page.getByText("Becsült fizetendő ÁFA")).toBeVisible();
+    await authExpect(page.getByText(/\d{4}\. [IV]+\. negyedév/)).toBeVisible();
+    // The info button explains that it is an estimate and not tax advice.
+    await page.getByTestId("dashboard-stat-vat-info").hover();
+    await authExpect(page.getByText(/Nem adótanácsadás/)).toBeVisible();
   });
 
-  authTest("overdue debt card renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("Következő lépések lists real to-dos, or the all-clear card", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
 
-    await expect(page.getByText("Lejárt tartozás")).toBeVisible();
-  });
-
-  authTest("recent invoices section renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Legutóbbi számlák")).toBeVisible();
-    await expect(page.getByText("Minden kimenő számla")).toBeVisible();
-  });
-
-  authTest("recent invoices table shows column headers on desktop", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Sorszám")).toBeVisible();
-    await expect(page.getByText("Partner")).toBeVisible();
-    await expect(page.getByText("Fizetési státusz")).toBeVisible();
-    await expect(page.getByText("Kelt")).toBeVisible();
-    await expect(page.getByText("Bruttó összeg")).toBeVisible();
-  });
-
-  authTest("feature link grid renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Összes funkció")).toBeVisible();
-  });
-
-  authTest("header no longer shows the mislabelled incoming invoices button", async ({
-    page,
-  }) => {
-    // The desktop header used to show a "Bejövő számlák" (incoming
-    // invoices) button that actually opened the *outgoing* unpaid list —
-    // removed (not relabelled) by slice/incoming-invoices-dashboard-button;
-    // see docs/decisions/2026-09-21-no-incoming-invoice-screen-yet.md. The
-    // same destination stays reachable via the "Kintlévőség" KPI card.
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await expect(
-      page.getByRole("button", { name: /Bejövő számlák/ })
-    ).toHaveCount(0);
-  });
-
-  authTest("header actions show customer service button in the ⋯ menu", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByTestId("overflow-menu-trigger").first().click();
-    await expect(
-      page.getByRole("button", { name: /Ügyfélszolgálat/ })
+    const next = page.getByTestId("dashboard-next-steps");
+    await authExpect(next.getByRole("heading", { name: "Következő lépések" })).toBeVisible();
+    await authExpect(
+      page.getByTestId("next-actions-rows").or(page.getByTestId("next-actions-all-clear"))
     ).toBeVisible();
-  });
-});
-
-// The redesigned dashboard (A1-A7): clickable KPIs, a real chart instead of
-// a legend with nothing behind it, an honest VAT caption, and the M2M demo
-// panel collapsed at the bottom.
-authTest.describe("Dashboard KPIs and layout (redesign)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
-
-  authTest("all 4 KPI cards are clickable and navigate to a filtered invoice list", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByTestId("stat-card-press").filter({ hasText: "Lejárt" }).click();
-    await page.waitForURL(/\/invoices/);
-    expect(page.url()).toContain("status=overdue");
+    // The dashboard never offers a NAV re-submit (that stays on the invoice page).
+    await authExpect(page.getByRole("button", { name: /Újraküldés a NAV-nak/ })).toHaveCount(0);
   });
 
-  authTest("the estimated-VAT caption names the period and disclaims tax advice", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("an overdue to-do opens the overdue list", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    const open = page.getByTestId("next-step-overdue-open");
+    await authExpect(
+      // Overdue and drafts can both be shown at once: any one of them is enough.
+      open.or(page.getByTestId("next-actions-all-clear")).or(page.getByTestId("next-step-drafts")).first()
+    ).toBeVisible();
+    authTest.skip((await open.count()) === 0, "The test account has no overdue invoices right now.");
 
-    await expect(page.getByText("Nem adótanácsadás")).toBeVisible();
+    await open.click();
+    await page.waitForURL(/\/invoices\?.*status=overdue/);
   });
 
-  authTest("shows a revenue split bar instead of a legend with no chart", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("Legutóbbi számlák shows the table (or cards) and an Összes link to Számlák", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
 
-    await expect(page.getByTestId("dashboard-revenue-bar")).toBeVisible();
+    const recent = page.getByTestId("dashboard-recent");
+    await authExpect(recent.getByRole("heading", { name: "Legutóbbi számlák" })).toBeVisible();
+    await authExpect(
+      recent.locator('[data-testid^="invoice-list-table"], [data-testid="invoice-card-press"]').first().or(recent.getByText(/Még nincs számla|Nincs/))
+    ).toBeVisible();
+
+    await page.getByTestId("dashboard-recent-all").click();
+    await page.waitForURL(/\/invoices$/);
+    await authExpect(page.getByRole("heading", { name: "Számlák" })).toBeVisible();
   });
 
-  authTest("Következő lépések card renders", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
+  authTest("the M2M diagnostics panel, when the deploy shows it, is collapsed and labelled demo", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-recent")).toBeVisible();
 
-    await expect(page.getByText("Következő lépések")).toBeVisible();
+    const card = page.getByTestId("m2m-demo-card");
+    authTest.skip((await card.count()) === 0, "EXPO_PUBLIC_SHOW_M2M_DEMO is off for this server.");
+    await authExpect(card).toBeVisible();
+    await authExpect(page.getByTestId("m2m-demo-content")).toHaveCount(0);
+    await authExpect(page.getByText("Fejlesztői diagnosztika (demó)")).toBeVisible();
   });
 
-  authTest("M2M diagnostics panel is collapsed by default and labeled (demó)", async ({
-    page,
-  }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByTestId("m2m-demo-card")).toBeVisible();
-    await expect(page.getByTestId("m2m-demo-content")).toHaveCount(0);
-    await expect(page.getByText("Fejlesztői diagnosztika (demó)")).toBeVisible();
+  authTest("no untranslated keys are rendered on the page", async ({ page }) => {
+    await gotoApp(page, "/dashboard");
+    await authExpect(page.getByTestId("dashboard-header")).toContainText(/teendő vár rád|Minden elintézve/);
+    await authExpect(page.getByText(/\b(home|dashboard|lists|nav)\.[a-zA-Z]+\.[a-zA-Z.]+/)).toHaveCount(0);
   });
 });

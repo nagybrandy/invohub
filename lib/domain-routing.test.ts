@@ -13,6 +13,11 @@ describe("domain routing", () => {
     ).toBe("https://app.invohub.hu/invoices/new?from=home");
   });
 
+  it("serves the public invoice pay page on the app host", () => {
+    expect(getDomainRedirect("invohub.hu", "/pay?token=abc", config)).toBe("https://app.invohub.hu/pay?token=abc");
+    expect(getDomainRedirect("app.invohub.hu", "/pay?token=abc", config)).toBeNull();
+  });
+
   it("keeps marketing and assets on the marketing host", () => {
     expect(getDomainRedirect("invohub.hu", "/", config)).toBeNull();
     expect(getDomainRedirect("invohub.hu", "/_expo/app.js", config)).toBeNull();
@@ -31,6 +36,13 @@ describe("domain routing", () => {
     expect(
       getDomainRedirect("app.invohub.hu", "/blog/magyar-szamlazas-alapok", config),
     ).toBe("https://invohub.hu/blog/magyar-szamlazas-alapok");
+  });
+
+  it("serves the public pricing page from the marketing host", () => {
+    for (const path of ["/arak", "/pricing"]) {
+      expect(getDomainRedirect("app.invohub.hu", path, config)).toBe(`https://invohub.hu${path}`);
+      expect(getDomainRedirect("invohub.hu", path, config)).toBeNull();
+    }
   });
 
   it("serves the public developer docs from the marketing host, API calls stay put", () => {

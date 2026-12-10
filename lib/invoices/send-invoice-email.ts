@@ -1,15 +1,24 @@
 // lib/invoices/send-invoice-email.ts
 // Sends invoice notification email with PDF attachment.
+import { payLinkForEmail } from "@/lib/payments/online/pay-link";
+import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { getCompanyByUserId, resolveInvoiceEmailRecipients } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
 import { normalizeEmailList } from "@/lib/email/recipients";
 import { resolveSenderIdentity } from "@/lib/email/sender";
-import { renderTemplate } from "@/lib/email/templates/render";
+import { renderEmailBodies, renderTemplate } from "@/lib/email/templates/render";
 import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { invoicePdfFilename } from "@/lib/invoices/generate-pdf";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
-import { EuBuyerVatNumberMissingError, InvoiceAlreadyFinalizedError, LegacyVatCategoryError } from "@/lib/invoices/errors";
+import {
+  EuBuyerVatNumberMissingError,
+  FulfillmentDateRequiredError,
+  InvoiceAlreadyFinalizedError,
+  LegacyVatCategoryError,
+  VatChoiceNotAllowedError,
+  vatChoiceErrorBody,
+} from "@/lib/invoices/errors";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { hasBuyerAddress, requiresCompleteBuyerAddress, type Invoice } from "@/lib/invoices/types";
 import { autoSubmitToNavOnFinalize } from "@/lib/nav/auto-submit";
@@ -84,6 +93,9 @@ export async function sendInvoiceNotificationEmail(
         updatedAt: new Date().toISOString(),
       });
     } catch (error) {
+      if (error instanceof PlanLimitReachedError) {
+        return { ok: false, error: error.message, code: error.code };
+      }
       if (error instanceof CompanyProfileIncompleteError) {
         return {
           ok: false,
@@ -104,6 +116,16 @@ export async function sendInvoiceNotificationEmail(
           ok: false,
           error: "A line uses the retired AHK VAT category.",
           code: "legacyVatCategory",
+        };
+      }
+      if (error instanceof VatChoiceNotAllowedError) {
+        return { ok: false, ...vatChoiceErrorBody(error) };
+      }
+      if (error instanceof FulfillmentDateRequiredError) {
+        return {
+          ok: false,
+          error: "The fulfillment date (teljesítés dátuma) is required to issue this invoice.",
+          code: "fulfillment_date_required",
         };
       }
       if (error instanceof InvoiceAlreadyFinalizedError) {
@@ -146,15 +168,16 @@ export async function sendInvoiceNotificationEmail(
     clientName: invoice.clientName,
     total: formatCurrency(totals.totalAmount, invoice.currency),
     dueDate: invoice.dueDate,
-    paymentLink: "",
+    paymentLink: await payLinkForEmail(userId, invoice),
     companyName: company?.name ?? "InvoHub",
   };
 
+  const bodies = renderEmailBodies(template, vars);
   const result = await sendEmail({
     to,
     subject: renderTemplate(template.subject, vars),
-    html: renderTemplate(template.bodyHtml, vars),
-    text: renderTemplate(template.bodyText ?? template.bodyHtml, vars),
+    html: bodies.html,
+    text: bodies.text,
     attachments: [
       {
         filename: invoicePdfFilename(pdfResult.invoiceNumber),
