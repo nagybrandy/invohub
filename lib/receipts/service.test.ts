@@ -83,6 +83,16 @@ function selectChain(rows: unknown[]) {
 }
 
 describe("validateReceiptInput", () => {
+  it("rejects a simple-mode vatRate that is not a Hungarian rate", () => {
+    expect(validateReceiptInput({ totalAmount: 1000, vatRate: 20 })).toContain("vatRate");
+  });
+
+  it("accepts a simple-mode vatRate of 27/18/5/0", () => {
+    for (const vatRate of [27, 18, 5, 0]) {
+      expect(validateReceiptInput({ totalAmount: 1000, vatRate })).toBeNull();
+    }
+  });
+
   it("rejects when no totalAmount and no lineItems", () => {
     expect(validateReceiptInput({})).toContain("totalAmount or lineItems");
   });
@@ -333,6 +343,26 @@ describe("createReceipt", () => {
       await createReceipt("u1", { totalAmount: 5000 }, { documentType: "storno", referencedDocumentId: "rcpt-0" });
       expect(assertCanIssueDocument).toHaveBeenCalledWith("u1", "storno", expect.objectContaining({ tx: mockTx, referencedDocumentId: "rcpt-0" }));
     });
+  });
+
+  // A total-only receipt with a VAT rate is stored as one line, so the NAV
+  // daily report (gross per tax rate) can place it; the gross stays exactly
+  // what the user typed.
+  it("stores a simple-mode receipt with a vatRate as one line, keeping the typed gross", async () => {
+    const values = jest.fn((v: unknown) => ({
+      returning: jest.fn().mockResolvedValue(
+        Array.isArray(v)
+          ? v.map((li) => ({ ...li, createdAt: new Date(), updatedAt: new Date() }))
+          : [{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-001", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]
+      ),
+    }));
+    mockDb.insert.mockReturnValue({ values });
+    await createReceipt("u1", { totalAmount: 5000, vatRate: 27 });
+    const receiptRow = (values.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(receiptRow.totalAmount).toBe("5000");
+    const lines = (values.mock.calls[1] as unknown as [Record<string, unknown>[]])[0];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ quantity: "1", unitPrice: "3937.01", vatRate: 27 });
   });
 
   it("allocates the number inside the same transaction that inserts the receipt", async () => {

@@ -70,6 +70,9 @@ export default function NewReceiptScreen() {
   const [entryMode, setEntryMode] = React.useState<EntryMode>("detailed");
 
   const [totalAmount, setTotalAmount] = React.useState("");
+  // Simple mode: the amount's VAT rate (VAT-registered company only; an AAM
+  // company's receipts carry no VAT and are filed as "Alanyi adómentes").
+  const [simpleVatRate, setSimpleVatRate] = React.useState(27);
   const [lineItems, setLineItems] = React.useState<DraftLineItem[]>([
     createEmptyLineItem(),
   ]);
@@ -150,6 +153,7 @@ export default function NewReceiptScreen() {
 
       if (entryMode === "simple") {
         body.totalAmount = Number(totalAmount.replace(",", "."));
+        if (!company?.vatExempt) body.vatRate = simpleVatRate;
       } else {
         body.lineItems = lineItems
           .filter((item) => item.description.trim())
@@ -287,6 +291,8 @@ export default function NewReceiptScreen() {
         onAdd={addItem}
         onRemove={removeItem}
         totals={totals}
+        simpleVatRate={company?.vatExempt ? undefined : simpleVatRate}
+        onSimpleVatRateChange={setSimpleVatRate}
         t={t}
       />
     </ComposerPage>
