@@ -87,13 +87,12 @@ describe("PricingScreen", () => {
     expect(text).toContain("30 nappal");
   });
 
-  it("renders coming-soon rows with a badge and no check or per-plan cells", () => {
+  it("renders the shipped bank matching row with per-plan cells and no coming-soon badge", () => {
     const tree = render();
-    expect(FEATURE_STATUS.bankMatching).toBe("comingSoon");
+    expect(FEATURE_STATUS.bankMatching).toBe("live");
     expect(byId(tree, "pricing-row-bankMatching").length).toBeGreaterThan(0);
-    expect(byId(tree, "pricing-soon-bankMatching").length).toBeGreaterThan(0);
-    expect(byId(tree, "pricing-cell-bankMatching-pro")).toHaveLength(0);
-    expect(byId(tree, "pricing-check-bankMatching-pro")).toHaveLength(0);
+    expect(byId(tree, "pricing-soon-bankMatching")).toHaveLength(0);
+    expect(byId(tree, "pricing-cell-bankMatching-pro").length).toBeGreaterThan(0);
   });
 
   it("gives check marks a text alternative and uses table roles", () => {
