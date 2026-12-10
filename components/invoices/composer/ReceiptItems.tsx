@@ -243,6 +243,8 @@ export function ReceiptItems({
   onAdd,
   onRemove,
   totals,
+  simpleVatRate,
+  onSimpleVatRateChange,
   t,
 }: {
   entryMode: ReceiptEntryMode;
@@ -256,6 +258,12 @@ export function ReceiptItems({
   onRemove: (id: string) => void;
   /** Net / VAT-per-rate / gross of the detailed items (the receipt's own calculation). */
   totals: { netTotal: number; vatBreakdown: { vatRate: number; vatAmount: number }[]; grossTotal: number };
+  /**
+   * Simple mode: VAT rate of the amount (VAT-registered company). Omitted for
+   * an AAM company, whose receipts carry no VAT — then no select is shown.
+   */
+  simpleVatRate?: number;
+  onSimpleVatRateChange?: (rate: number) => void;
   t: Translate;
 }) {
   const { width, onLayout } = useMeasuredWidth();
@@ -296,6 +304,17 @@ export function ReceiptItems({
                 />
               </Input>
             </FormField>
+            {simpleVatRate !== undefined && onSimpleVatRateChange ? (
+              <FormField label={t("receipts.vatRate")} className="mt-3">
+                <ItemSelect
+                  value={String(simpleVatRate)}
+                  options={HU_VAT_RATES.map((rate) => ({ value: String(rate), label: `${rate}%` }))}
+                  accessibilityLabel={t("receipts.vatRate")}
+                  testID="receipt-simple-vat"
+                  onChange={(next) => onSimpleVatRateChange(Number(next))}
+                />
+              </FormField>
+            ) : null}
           </Box>
         ) : (
           <>
