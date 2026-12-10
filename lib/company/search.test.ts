@@ -72,6 +72,42 @@ describe("searchHungarianCompanies", () => {
     expect(res.results).toHaveLength(2);
   });
 
+  it("with COMPANY_NAME_SEARCH_PROVIDER=gleif it searches GLEIF (free, no key) and keeps the adószám empty unless GLEIF has one", async () => {
+    const payload = {
+      data: [
+        {
+          id: "L1",
+          attributes: {
+            lei: "L1",
+            entity: {
+              legalName: { name: "BONO-MEDICAL KFT" },
+              legalAddress: { addressLines: ["Hangyás utca 22"], city: "Debrecen", country: "HU", postalCode: "4032" },
+              registeredAs: "09-09-035558",
+              category: "GENERAL",
+              status: "ACTIVE",
+            },
+          },
+        },
+      ],
+    };
+    const fetcher = jest.fn().mockResolvedValue({ ok: true, json: async () => payload });
+    const res = await searchHungarianCompanies("bono medical", null, { env: { COMPANY_NAME_SEARCH_PROVIDER: "gleif" }, fetcher, lookup });
+    expect(fetcher.mock.calls[0][0]).toContain("https://api.gleif.org/api/v1/lei-records?");
+    expect(res.provider).toBe("gleif");
+    expect(res.results).toEqual([
+      {
+        source: "registry",
+        name: "BONO-MEDICAL KFT",
+        taxNumber: "",
+        registrationNumber: "09-09-035558",
+        zipCode: "4032",
+        city: "Debrecen",
+        address: "Hangyás utca 22",
+        country: "HU",
+      },
+    ]);
+  });
+
   it("ignores too-short queries and swallows provider failures", async () => {
     const fetcher = jest.fn().mockRejectedValue(new Error("down"));
     expect((await searchHungarianCompanies("te", null, { env: { OPENCORPORATES_API_TOKEN: "t" }, fetcher, lookup })).results).toEqual([]);

@@ -180,6 +180,15 @@ describe("buildUblEInvoice — VAT categories", () => {
     expect(all(extractTag(xml, "AccountingCustomerParty")!, "CompanyID")).toEqual(["DE123456789"]);
   });
 
+  it("KBAUK → K and EUFAD37 → AE (codes added with the NAV exemption-code fix)", () => {
+    const eu = { clientTaxNumber: undefined, clientEuVatNumber: "DE123456789", clientCountry: "DE" };
+    const kbauk = build({ ...eu, lineItems: [makeLineItem({ vatCategory: "KBAUK", vatRate: 0 })] }).xml;
+    expect(extractTag(extractTag(kbauk, "TaxSubtotal")!, "ID")).toBe("K");
+    const eufad = build({ ...eu, lineItems: [makeLineItem({ vatCategory: "EUFAD37", vatRate: 0 })] }).xml;
+    expect(extractTag(extractTag(eufad, "TaxSubtotal")!, "ID")).toBe("AE");
+    expect(extractTag(eufad, "TaxExemptionReasonCode")).toBe("VATEX-EU-AE");
+  });
+
   it("ATK → O without any VAT identifier and without a rate", () => {
     const { xml } = build({ lineItems: [makeLineItem({ vatCategory: "ATK", vatRate: 0 })] });
     const subtotal = extractTag(xml, "TaxSubtotal")!;
@@ -374,7 +383,7 @@ const SAMPLES: Record<string, EInvoiceInput> = {
     clientCity: "Berlin",
     clientAddress: "Hauptstraße 1",
     clientCountry: "DE",
-    lineItems: [makeLineItem({ description: "Új személygépkocsi", vatCategory: "KBAET", vatRate: 0, unitPrice: 5000000, quantity: 1 })],
+    lineItems: [makeLineItem({ description: "Új személygépkocsi", vatCategory: "KBAUK", vatRate: 0, unitPrice: 5000000, quantity: 1 })],
   }),
   "invoice-atk": input({ lineItems: [makeLineItem({ description: "Kártérítés", vatCategory: "ATK", vatRate: 0, unitPrice: 30000, quantity: 1 })] }),
   "invoice-advance": input({ documentType: "advance", paymentMethod: "cash" }),

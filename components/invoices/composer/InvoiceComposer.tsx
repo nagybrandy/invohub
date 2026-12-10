@@ -633,6 +633,7 @@ export function InvoiceComposer(props: UseInvoiceComposerOptions) {
             dense
             aam={aam}
             buyerHasTaxNumber={buyerHasTaxNumber({ taxNumber: composer.clientTaxNumber })}
+            buyer={{ taxNumber: composer.clientTaxNumber, euVatNumber: composer.clientEuVatNumber }}
             isModification={invoice?.documentType === "modify"}
             error={errors.lineItems}
             focusField={focusField}

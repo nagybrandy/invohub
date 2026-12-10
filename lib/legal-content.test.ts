@@ -157,6 +157,16 @@ describe("legal documents", () => {
     expect(en).toMatch(/exclu/i);
   });
 
+  it("privacy notice names GLEIF as the name-search source and what goes there", () => {
+    const hu = text("privacy", "hu", complete);
+    expect(hu).toContain("GLEIF");
+    expect(hu).toMatch(/Svájc/);
+    expect(hu).toMatch(/keresett kifejezés/);
+    const en = text("privacy", "en", complete);
+    expect(en).toContain("GLEIF");
+    expect(en).toMatch(/Switzerland/);
+  });
+
   it("privacy notice states the DPO answer", () => {
     expect(text("privacy", "hu", complete)).toMatch(/nem jelölt ki adatvédelmi tisztviselőt/);
     expect(text("privacy", "hu", { ...complete, dpo: "Dr. Példa, dpo@example.hu" })).toContain("dpo@example.hu");
