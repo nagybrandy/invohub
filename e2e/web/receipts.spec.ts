@@ -1,7 +1,10 @@
 // e2e/web/receipts.spec.ts
-// Receipt management E2E tests.
+// Receipt management E2E tests (list + the "Új nyugta" form, redesign 2026-11).
+// Signed-in specs are READ-ONLY (production test account): the form is opened,
+// switched between modes and looked at, but "Nyugta kiállítása" is never
+// pressed. The write guard in fixtures/auth.ts fails any attempted write.
 import { test, expect } from "@playwright/test";
-import { test as authTest, hasE2ECredentials } from "./fixtures/auth";
+import { test as authTest, expect as authExpect, gotoApp, hasE2ECredentials } from "./fixtures/auth";
 
 test.describe("Receipt management", () => {
   test.describe("Auth guard", () => {
@@ -31,140 +34,85 @@ test.describe("Receipt management", () => {
   });
 });
 
-authTest.describe("Receipt form UI (authenticated)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
+const SKIP_REASON =
+  "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs.";
 
-  authTest("new receipt form renders heading", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
+authTest.describe("Receipt list (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
 
-    await expect(page.getByText("Új nyugta")).toBeVisible();
-  });
-
-  authTest("receipt details section shows all fields", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Nyugtaszám")).toBeVisible();
-    await expect(page.getByText("Ügyfél neve")).toBeVisible();
-    await expect(page.getByText("Pénznem")).toBeVisible();
-    await expect(page.getByText("HUF")).toBeVisible();
-    await expect(page.getByText("EUR")).toBeVisible();
-  });
-
-  authTest("payment method options are visible", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Készpénz")).toBeVisible();
-    await expect(page.getByText("Bankkártya")).toBeVisible();
-    await expect(page.getByText("Átutalás")).toBeVisible();
-    await expect(page.getByText("Utalvány")).toBeVisible();
-  });
-
-  authTest("entry mode toggle shows Simple and Detailed", async ({
-    page,
-  }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Simple")).toBeVisible();
-    await expect(page.getByText("Detailed")).toBeVisible();
-  });
-
-  authTest("detailed mode shows line item with fields", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Item 1")).toBeVisible();
-    await expect(page.getByText("Description")).toBeVisible();
-    await expect(page.getByText("Net price")).toBeVisible();
-    await expect(page.getByText("Qty")).toBeVisible();
-    await expect(page.getByText("Unit")).toBeVisible();
-    await expect(page.getByText("VAT rate")).toBeVisible();
-  });
-
-  authTest("can add a new line item", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Item 1")).toBeVisible();
-    await expect(page.getByText("Item 2")).not.toBeVisible();
-
-    await page.getByRole("button", { name: "Add item" }).click();
-    await expect(page.getByText("Item 2")).toBeVisible();
-  });
-
-  authTest("can remove a line item when multiple exist", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByRole("button", { name: "Add item" }).click();
-    await expect(page.getByText("Item 2")).toBeVisible();
-
-    const deleteButtons = page.locator('[data-testid="remove-item"]');
-    if ((await deleteButtons.count()) === 0) {
-      // Fallback: find trash icon buttons
-      const trashButtons = page.locator("svg").filter({ hasText: "" });
-      // The trash button is rendered as a Pressable with Trash2 icon
-      await page.locator('[class*="p-1"]').last().click();
-    } else {
-      await deleteButtons.last().click();
-    }
-
-    await expect(page.getByText("Item 2")).not.toBeVisible({ timeout: 3000 });
-  });
-
-  authTest("totals section shows in detailed mode", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Totals")).toBeVisible();
-    await expect(page.getByText("Net total")).toBeVisible();
-    await expect(page.getByText("Gross total")).toBeVisible();
-  });
-
-  authTest("switching to simple mode shows amount field", async ({
-    page,
-  }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByText("Simple").click();
-    await expect(page.getByText("Összeg")).toBeVisible();
-    await expect(page.getByPlaceholder("0")).toBeVisible();
-  });
-
-  authTest("create button is visible", async ({ page }) => {
-    await page.goto("/receipts/new");
-    await page.waitForLoadState("networkidle");
-
-    await expect(
-      page.getByRole("button", { name: "Nyugta kiállítása" })
+  authTest("shows the title, a search field, the new-receipt button and a table or cards", async ({ page }) => {
+    await gotoApp(page, "/receipts");
+    await authExpect(page.getByRole("heading", { name: "Nyugták" })).toBeVisible();
+    await authExpect(page.getByTestId("receipts-search")).toBeVisible();
+    await authExpect(page.getByTestId("receipts-new")).toBeVisible();
+    await authExpect(
+      page.getByTestId("receipt-list-table").or(page.getByTestId("receipt-card").first()).or(page.getByText("Még nincs nyugta"))
     ).toBeVisible();
+  });
+
+  authTest("the new-receipt button opens the form", async ({ page }) => {
+    await gotoApp(page, "/receipts");
+    await page.getByTestId("receipts-new").click();
+    await page.waitForURL(/\/receipts\/new/);
+    await authExpect(page.getByTestId("receipt-create")).toBeVisible();
+  });
+
+  authTest("a receipt row opens the receipt detail", async ({ page }) => {
+    await gotoApp(page, "/receipts");
+    const row = page.getByTestId("list-table-row").or(page.getByTestId("receipt-card")).first();
+    await authExpect(row.or(page.getByTestId("state-view-empty"))).toBeVisible();
+    authTest.skip((await row.count()) === 0, "The test account has no receipts.");
+    await row.click();
+    await page.waitForURL(/\/receipts\/[^/]+$/);
   });
 });
 
-authTest.describe("Receipt detail page (authenticated)", () => {
-  authTest.skip(
-    !hasE2ECredentials,
-    "Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD (see TESTING.md) to run authenticated specs."
-  );
+authTest.describe("Receipt form (authenticated, read-only)", () => {
+  authTest.skip(!hasE2ECredentials, SKIP_REASON);
 
-  authTest("receipt detail page shows receipt data", async ({ page }) => {
-    // This would navigate to an actual receipt; needs seeded data
-    await page.goto("/receipts");
-    await page.waitForLoadState("networkidle");
+  authTest("the form shows the heading, the system-assigned number note and the issue button", async ({ page }) => {
+    await gotoApp(page, "/receipts/new");
+    await authExpect(page.getByRole("heading", { name: "Új nyugta kiállítása" })).toBeVisible();
+    await authExpect(page.getByText(/a rendszer adja ki/)).toBeVisible();
+    await authExpect(page.getByTestId("receipt-create")).toBeVisible();
+    // The receipt has no free customer-name field.
+    await authExpect(page.getByText("Ügyfél neve")).toHaveCount(0);
+  });
 
-    // If receipts exist, click the first one
-    const firstReceipt = page.locator("[class*='card']").first();
-    if (await firstReceipt.isVisible()) {
-      await firstReceipt.click();
-      await page.waitForLoadState("networkidle");
-      await expect(page.locator("body")).toBeVisible();
+  authTest("payment methods, receipt language and currencies are offered", async ({ page }) => {
+    await gotoApp(page, "/receipts/new");
+    await authExpect(page.getByTestId("receipt-payment-method").locator("option")).toHaveText([
+      "Készpénz",
+      "Bankkártya",
+      "Átutalás",
+      "Utalvány",
+    ]);
+    await authExpect(page.getByTestId("receipt-language").locator("option")).toHaveText(["Magyar", "English"]);
+    for (const code of ["HUF", "EUR", "USD", "GBP"]) {
+      await authExpect(page.getByTestId(`receipt-currency-${code}`)).toBeVisible();
     }
+  });
+
+  authTest("Részletes mode has a line item grid and totals; Egyszerű mode swaps it for one amount", async ({
+    page,
+  }) => {
+    await gotoApp(page, "/receipts/new");
+    const mode = page.getByTestId("receipt-entry-mode");
+    await authExpect(mode.getByText("Részletes")).toBeVisible();
+    await authExpect(page.getByTestId("receipt-add-item")).toBeVisible();
+    await authExpect(page.getByText("Nettó összesen").first()).toBeVisible();
+    await authExpect(page.getByText("Bruttó összesen").first()).toBeVisible();
+
+    await mode.getByText("Egyszerű").click();
+    await authExpect(page.getByTestId("receipt-add-item")).toHaveCount(0);
+    await authExpect(page.getByTestId("receipt-total-amount")).toBeVisible();
+  });
+
+  authTest("adding a line item only changes the form on screen", async ({ page }) => {
+    await gotoApp(page, "/receipts/new");
+    const rows = page.locator('[data-testid^="receipt-item-"][data-testid$="-description"]');
+    const before = await rows.count();
+    await page.getByTestId("receipt-add-item").click();
+    await authExpect(rows).toHaveCount(before + 1);
   });
 });

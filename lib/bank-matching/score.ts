@@ -1,9 +1,10 @@
 // lib/bank-matching/score.ts
 // Deterministic invoice↔transaction scoring; never auto-finalize uncertain matches.
 import {
-  compactRemittance,
-  normalizeInvoiceNumber,
   normalizePartyName,
+  remittanceContainsInvoiceNumber,
+  remittanceHasSimilarInvoiceNumber,
+  uniqueSimilarInvoiceIds,
 } from "@/lib/bank-matching/normalize";
 import type {
   BankTransaction,
@@ -56,17 +57,27 @@ function confidenceFromScore(
   const hasExactName = reasons.includes("counterparty_exact");
 
   if (hasInvoiceRef && hasAmount) return "exact";
+  // Name + date without the invoice number is never "exact" (owner rule 2026-12-03).
   if (hasAmount && hasExactName && reasons.includes("date_in_window")) {
-    return "exact";
+    return "high";
   }
   if (score >= 80) return "high";
   if (score >= 55) return "medium";
   return "low";
 }
 
+export type ScoreOptions = {
+  /**
+   * Set-level verdict on a typo'd reference (see `uniqueSimilarInvoiceIds`).
+   * Omitted = judge this pair alone, as if it were the only open invoice.
+   */
+  similarInvoiceNumber?: boolean;
+};
+
 export function scoreTransactionAgainstInvoice(
   transaction: BankTransaction,
   invoice: MatchableInvoice,
+  options: ScoreOptions = {},
 ): MatchCandidate | null {
   if (transaction.currency !== invoice.currency) return null;
   if (transaction.amount <= 0) return null;
@@ -75,7 +86,7 @@ export function scoreTransactionAgainstInvoice(
   let score = 0;
 
   const epsilon = amountEpsilon(transaction.currency);
-  const amountDiff = Math.abs(transaction.amount - invoice.totalAmount);
+  const amountDiff = Math.abs(transaction.amount - (invoice.outstandingAmount ?? invoice.totalAmount));
   if (amountDiff <= epsilon) {
     reasons.push("amount_equal");
     score += 45;
@@ -86,11 +97,16 @@ export function scoreTransactionAgainstInvoice(
     return null;
   }
 
-  const remittance = compactRemittance(transaction.remittanceInfo ?? "");
-  const invoiceRef = normalizeInvoiceNumber(invoice.invoiceNumber);
-  if (invoiceRef && remittance.includes(invoiceRef)) {
+  if (remittanceContainsInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)) {
     reasons.push("invoice_number_in_remittance");
     score += 40;
+  } else if (
+    options.similarInvoiceNumber ??
+    remittanceHasSimilarInvoiceNumber(transaction.remittanceInfo ?? "", invoice.invoiceNumber)
+  ) {
+    // A typo'd reference is evidence for review, never for "exact" or auto.
+    reasons.push("invoice_number_similar");
+    score += 20;
   }
 
   const txName = normalizePartyName(transaction.counterpartyName);
@@ -131,8 +147,11 @@ export function findMatchCandidates(
 
   for (const transaction of transactions) {
     const forTx: MatchCandidate[] = [];
+    const similar = uniqueSimilarInvoiceIds(transaction.remittanceInfo ?? "", invoices);
     for (const invoice of invoices) {
-      const candidate = scoreTransactionAgainstInvoice(transaction, invoice);
+      const candidate = scoreTransactionAgainstInvoice(transaction, invoice, {
+        similarInvoiceNumber: similar.has(invoice.id),
+      });
       if (candidate && candidate.score >= 45) {
         forTx.push(candidate);
       }

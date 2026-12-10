@@ -1,6 +1,7 @@
 // app/api/import/invoices+api.ts
 // Bulk import invoices from Excel/CSV spreadsheet.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { isInvoiceImportEnabled } from "@/lib/import/import-flag";
 import { parseInvoiceSpreadsheet } from "@/lib/import/parse-invoices";
 import { upsertInvoice } from "@/lib/invoices/service";
@@ -33,13 +34,18 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const created = [];
 
-  for (const draft of drafts) {
-    const saved = await upsertInvoice(session.user.id, {
-      ...draft,
-      createdAt: now,
-      updatedAt: now,
-    });
-    created.push(saved);
+  try {
+    for (const draft of drafts) {
+      const saved = await upsertInvoice(session.user.id, {
+        ...draft,
+        createdAt: now,
+        updatedAt: now,
+      });
+      created.push(saved);
+    }
+  } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
+    throw error;
   }
 
   return jsonResponse({ count: created.length, invoices: created }, 201);

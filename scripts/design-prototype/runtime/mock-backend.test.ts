@@ -158,3 +158,39 @@ describe("mock backend — the rest of the app", () => {
     expect(b.handle("GET", "/api/clients").body.clients.some((c) => c.name === "Megmaradó Kft.")).toBe(true);
   });
 });
+
+describe("mock backend — bank, billing, assistant", () => {
+  it("serves demo bank transactions with counts, detail and a review action", () => {
+    const { call } = make();
+    signIn(call);
+    const list = call("GET", "/api/bank/transactions?limit=50").body;
+    expect(list.transactions.length).toBeGreaterThan(2);
+    expect(list.counts.needs_review).toBeGreaterThan(0);
+    expect(call("GET", "/api/bank/summary").body.needsReview).toBe(list.counts.needs_review);
+    const review = call("GET", "/api/bank/transactions?status=needs_review&limit=50").body.transactions[0];
+    expect(call("GET", `/api/bank/transactions/${review.id}`).body.candidates.length).toBe(1);
+    call("POST", `/api/bank/transactions/${review.id}/confirm`, { allocations: [] });
+    expect(call("GET", `/api/bank/transactions/${review.id}`).body.transaction.status).toBe("confirmed");
+  });
+
+  it("reports a free plan with document usage", () => {
+    const { call } = make();
+    signIn(call);
+    const s = call("GET", "/api/billing/status").body;
+    expect(s.plan).toBe("free");
+    expect(s.usage.documents.used).toBeGreaterThan(0);
+  });
+
+  it("answers assistant messages with a demo reply and keeps the conversation", () => {
+    const { call } = make();
+    signIn(call);
+    expect(call("GET", "/api/assistant/chat").body).toEqual({ enabled: true, consented: true });
+    const first = call("POST", "/api/assistant/chat", { message: "Szia" }).body;
+    expect(first.reply).toMatch(/prototípus/);
+    const ids = call("GET", "/api/assistant/conversations").body.conversations.map((c) => c.id);
+    expect(ids).toContain(first.conversationId);
+    expect(call("GET", `/api/assistant/conversations/${first.conversationId}`).body.conversation.messages).toHaveLength(2);
+    call("DELETE", `/api/assistant/conversations/${first.conversationId}`);
+    expect(call("GET", `/api/assistant/conversations/${first.conversationId}`).status).toBe(404);
+  });
+});

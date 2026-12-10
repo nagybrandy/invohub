@@ -1053,6 +1053,155 @@
     route("GET", "/api/admin/api-docs", function () { return ok({ openapi: "3.0.0", info: { title: "InvoHub API (demó)", version: "1.0" }, paths: {} }); });
 
     // ---------------------------------------------------------------- entry
+    // -------- composer paper preview: a simplified A4 display list (the real one is drawn server-side by pdfkit)
+    route("POST", "/api/invoices/preview/layout", function (ctx) {
+      var inv = (ctx.body && ctx.body.invoice) || {};
+      var company = ctx.data.company || {};
+      var ops = [];
+      var y = 70;
+      function text(t, x, size, bold, color) { ops.push({ kind: "text", x: x, baseline: y, text: String(t), font: bold ? "InvoHubSans-Bold" : "InvoHubSans", size: size, color: color || "#1f2937", opacity: 1, spacing: 0 }); }
+      text("SZÁMLA", 50, 22, true); text(inv.invoiceNumber || "Piszkozat", 400, 11, false, "#6b7280"); y += 40;
+      text("Eladó", 50, 9, true, "#6b7280"); text("Vevő", 310, 9, true, "#6b7280"); y += 16;
+      text(company.name || "", 50, 11, true); text(inv.clientName || "Válassz partnert", 310, 11, true); y += 15;
+      text(company.taxNumber || "", 50, 10); text(inv.clientTaxNumber || "", 310, 10); y += 30;
+      ops.push({ kind: "line", x1: 50, y1: y, x2: 545, y2: y, color: "#d1d5db", lineWidth: 1 }); y += 20;
+      var total = 0;
+      (inv.lineItems || []).forEach(function (l) {
+        var net = Number(l.quantity || 0) * Number(l.unitPrice || 0);
+        var gross = Math.round(net * (1 + (Number(l.vatRate) || 0) / 100));
+        total += gross;
+        text(l.description || "Tétel", 50, 10); text((l.quantity || 0) + " " + (l.unit || ""), 330, 10); text(gross.toLocaleString("hu-HU") + " " + (inv.currency || "HUF"), 440, 10);
+        y += 18;
+      });
+      y += 10; ops.push({ kind: "line", x1: 300, y1: y, x2: 545, y2: y, color: "#d1d5db", lineWidth: 1 }); y += 20;
+      text("Fizetendő", 310, 12, true); text(total.toLocaleString("hu-HU") + " " + (inv.currency || "HUF"), 440, 12, true); y += 40;
+      text("Prototípus-előnézet: az éles alkalmazás a valódi PDF-elrendezést mutatja.", 50, 8, false, "#9ca3af");
+      return ok({ v: 1, pageSize: { w: 595.28, h: 841.89 }, pages: [ops], regions: [], fonts: ["InvoHubSans", "InvoHubSans-Bold"] });
+    });
+    route("GET", "/api/company/logo", function () { return ok({ logo: null }); });
+
+    // -------- bank import (Phase 2): demo transactions derived from open invoices
+    function bankData(ctx) {
+      var d = ctx.data;
+      if (d.bank) return d.bank;
+      var open = d.invoices.filter(function (i) { return i.invoiceNumber && i.documentType === "invoice" && (i.status === "sent" || i.status === "unpaid" || i.status === "overdue"); });
+      var paid = d.invoices.filter(function (i) { return i.status === "paid"; });
+      var txs = [];
+      var day = function (n) { return isoDate(addDays(nowFn(), n)); };
+      function tx(id, status, inv, amount, name, remit, offset, extra) {
+        var t = { id: id, userId: ctx.user.id, importId: "imp-demo-1", source: "file", dedupeKey: id, ownAccount: "HU42 1177 3016 1111 1018 0000 0000",
+          bookingDate: day(offset), valueDate: day(offset), amount: String(amount), currency: "HUF", counterpartyName: name, counterpartyAccount: "HU93 1160 0006 0000 0000 1234 5676",
+          remittanceUnstructured: remit, remittanceStructured: null, bankRef: "REF" + id, endToEndId: null, status: status, ignoreReason: null, unallocatedAmount: null, hint: null };
+        Object.assign(t, extra || {});
+        txs.push({ tx: t, invoice: inv });
+      }
+      if (paid[0]) tx("tx-demo-1", "auto_confirmed", paid[0], invoiceGross(paid[0]), paid[0].clientName, paid[0].invoiceNumber + " kiegyenlítése", -6);
+      if (open[0]) tx("tx-demo-2", "needs_review", open[0], Math.round(invoiceGross(open[0]) * 0.5), open[0].clientName, "Részlet " + open[0].invoiceNumber, -3);
+      if (open[1]) tx("tx-demo-3", "needs_review", open[1], invoiceGross(open[1]), open[1].clientName, "Számla fizetés", -2);
+      tx("tx-demo-4", "unmatched", null, 48000, "Ismeretlen Befizető Kft.", "Átutalás", -1);
+      tx("tx-demo-5", "ignored", null, -12990, "Telekom Nyrt.", "Mobil előfizetés", -4, { ignoreReason: "debit" });
+      d.bank = { items: txs };
+      save();
+      return d.bank;
+    }
+    function bankCounts(b) {
+      var c = {};
+      b.items.forEach(function (x) { c[x.tx.status] = (c[x.tx.status] || 0) + 1; });
+      return c;
+    }
+    route("GET", "/api/bank/summary", function (ctx) {
+      var b = bankData(ctx);
+      return ok({ needsReview: bankCounts(b).needs_review || 0, latestImportAt: addDays(nowFn(), -1).toISOString() });
+    });
+    route("GET", "/api/bank/transactions", function (ctx) {
+      var b = bankData(ctx);
+      var status = ctx.params.get("status");
+      var rows = b.items.filter(function (x) { return !status || x.tx.status === status; }).map(function (x) { return clone(x.tx); });
+      return ok({ transactions: rows, counts: bankCounts(b) });
+    });
+    route("GET", "/api/bank/transactions/:id", function (ctx, id) {
+      var x = bankData(ctx).items.filter(function (i) { return i.tx.id === id; })[0];
+      if (!x) return err(404, "Not found");
+      var inv = x.invoice;
+      var candidates = inv ? [{ matchId: "m-" + id, invoice: { id: inv.id, number: inv.invoiceNumber, clientName: inv.clientName, total: String(invoiceGross(inv)), outstanding: String(invoiceGross(inv)), dueDate: inv.dueDate, currency: inv.currency },
+        score: x.tx.status === "auto_confirmed" ? 100 : 72, confidence: x.tx.status === "auto_confirmed" ? "exact" : "medium", reasons: ["referenceMatch", "nameMatch"],
+        decision: x.tx.status === "auto_confirmed" ? "auto" : "pending", kind: Number(x.tx.amount) < invoiceGross(inv) ? "partial" : "full" }] : [];
+      var events = [{ id: "ev-" + id, userId: ctx.user.id, transactionId: id, matchId: null, invoiceId: null, action: "imported", actor: "system", actorUserId: null, detail: null, createdAt: x.tx.bookingDate + "T08:00:00.000Z" }];
+      return ok({ transaction: clone(x.tx), candidates: candidates, whyReview: x.tx.status === "needs_review" ? ["amountDiffers"] : [], events: events });
+    });
+    function bankSet(status) {
+      return function (ctx, id) {
+        var x = bankData(ctx).items.filter(function (i) { return i.tx.id === id; })[0];
+        if (!x) return err(404, "Not found");
+        x.tx.status = status;
+        save();
+        return ok({ ok: true });
+      };
+    }
+    route("POST", "/api/bank/transactions/:id/confirm", bankSet("confirmed"));
+    route("POST", "/api/bank/transactions/:id/reject", bankSet("unmatched"));
+    route("POST", "/api/bank/transactions/:id/ignore", bankSet("ignored"));
+    route("POST", "/api/bank/transactions/:id/restore", bankSet("unmatched"));
+    route("POST", "/api/bank/imports", function () {
+      return ok({ importId: "imp-demo-2", counts: { total: 0, new: 0, duplicate: 0, skipped: 0, autoConfirmed: 0, needsReview: 0, unmatched: 0, ignored: 0 }, skippedRows: [] });
+    });
+
+    // -------- billing / subscription (demo: Pro plan, Stripe not connected)
+    route("GET", "/api/billing/status", function (ctx) {
+      var used = ctx.data.invoices.filter(function (i) { return i.invoiceNumber; }).length;
+      var p = { monthly: false, yearly: false };
+      return ok({ configured: false, purchasable: { alap: p, pro: p, uzlet: p }, enforcement: false, canManage: true, hasCustomer: false,
+        state: "free", plan: "free", subscribedPlan: null, interval: null, currentPeriodEnd: null, graceEndsAt: null, grandfatherEndsAt: null,
+        usage: { documents: { used: used, limit: null } }, periodResetsAt: addDays(nowFn(), 22).toISOString(), limitReached: false });
+    });
+
+    // -------- AI assistant: canned replies, conversations kept per user
+    function convs(ctx) {
+      var d = ctx.data;
+      if (!d.assistant) {
+        var t = addDays(nowFn(), -1).toISOString();
+        d.assistant = [{ id: "conv-demo-1", title: "Lejárt számlák áttekintése", updatedAt: t, messages: [
+          { role: "user", content: "Melyik számláim járnak le a héten?", ui: null },
+          { role: "assistant", content: "Ez egy demó válasz. Az éles alkalmazásban itt a valós, lejárat előtti számláid listája jelenne meg.", ui: null }] }];
+        save();
+      }
+      return d.assistant;
+    }
+    route("GET", "/api/assistant/chat", function () { return ok({ enabled: true, consented: true }); });
+    route("POST", "/api/assistant/consent", function () { return ok({ ok: true }); });
+    route("POST", "/api/assistant/chat", function (ctx) {
+      var list = convs(ctx);
+      var id = ctx.body && ctx.body.conversationId;
+      var c = id && list.filter(function (x) { return x.id === id; })[0];
+      var msg = String((ctx.body && ctx.body.message) || "");
+      var isNew = !c;
+      if (!c) { c = { id: uid("conv"), title: msg.slice(0, 40) || "Új beszélgetés", updatedAt: "", messages: [] }; list.unshift(c); }
+      var reply = "Ez egy prototípus: az AI asszisztens itt nem fut, ezért minden kérdésre ez a demó válasz érkezik. Az éles alkalmazásban itt jelenne meg a valódi válasz, szükség esetén kitöltendő űrlappal (számla, partner, nyugta).";
+      c.messages.push({ role: "user", content: msg, ui: null }, { role: "assistant", content: reply, ui: null });
+      c.updatedAt = nowFn().toISOString();
+      save();
+      return ok(isNew ? { conversationId: c.id, reply: reply, title: c.title } : { conversationId: c.id, reply: reply });
+    });
+    route("GET", "/api/assistant/conversations", function (ctx) {
+      return ok({ conversations: convs(ctx).map(function (c) { return { id: c.id, title: c.title, updatedAt: c.updatedAt }; }) });
+    });
+    route("GET", "/api/assistant/conversations/:id", function (ctx, id) {
+      var c = convs(ctx).filter(function (x) { return x.id === id; })[0];
+      return c ? ok({ conversation: { id: c.id, title: c.title, pending: {}, messages: clone(c.messages) } }) : err(404, "Not found");
+    });
+    route("PATCH", "/api/assistant/conversations/:id", function (ctx, id) {
+      var c = convs(ctx).filter(function (x) { return x.id === id; })[0];
+      if (!c) return err(404, "Not found");
+      c.title = String((ctx.body && ctx.body.title) || c.title);
+      save();
+      return ok({ renamed: true, title: c.title });
+    });
+    route("DELETE", "/api/assistant/conversations/:id", function (ctx, id) {
+      ctx.data.assistant = convs(ctx).filter(function (x) { return x.id !== id; });
+      save();
+      return ok({ ok: true });
+    });
+
     var PUBLIC = [/^\/api\/auth\//, /^\/api\/receipts\/verify$/, /^\/api\/exchange-rates$/];
 
     function handle(method, pathAndQuery, bodyText) {

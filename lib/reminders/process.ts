@@ -6,6 +6,7 @@
 // unreachable SMTP host or one bad row used to abort the loop and leave
 // every later user unprocessed until the next tick. Failures are isolated,
 // counted, and reported per item instead.
+import { payLinkForEmail } from "@/lib/payments/online/pay-link";
 import { addDays, isBefore, parseISO } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -14,7 +15,7 @@ import { listClients } from "@/lib/clients/service";
 import { getCompanyByUserId } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
 import { resolveSenderIdentity } from "@/lib/email/sender";
-import { renderTemplate } from "@/lib/email/templates/render";
+import { renderEmailBodies, renderTemplate } from "@/lib/email/templates/render";
 import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculations";
 import { INVOICE_LIST_MAX_LIMIT } from "@/lib/invoices/constants";
@@ -26,6 +27,10 @@ export type ReminderProcessResult = {
   /** Items that were due but did not go out (or whose bookkeeping failed). */
   failed: number;
   errors: string[];
+  /** Structured per-user failures for the ops alert (lib/monitoring/cron-alert.ts). Not part of the HTTP response. */
+  failures: { id: string; error: unknown }[];
+  /** Users this run looked at. */
+  usersTotal: number;
 };
 
 function errorMessage(e: unknown): string {
@@ -35,12 +40,13 @@ function errorMessage(e: unknown): string {
 export async function processPaymentReminders(
   userId?: string
 ): Promise<ReminderProcessResult> {
-  const result: ReminderProcessResult = { processed: 0, sent: 0, failed: 0, errors: [] };
+  const result: ReminderProcessResult = { processed: 0, sent: 0, failed: 0, errors: [], failures: [], usersTotal: 0 };
   const now = new Date();
 
-  const fail = (message: string) => {
+  const fail = (message: string, uid: string, error?: unknown) => {
     result.failed += 1;
     result.errors.push(message);
+    result.failures.push({ id: uid, error: error ?? new Error(message) });
     console.warn(`[reminders] ${message}`);
   };
 
@@ -53,6 +59,7 @@ export async function processPaymentReminders(
   const usersToProcess = userId
     ? [userId]
     : [...new Set(schedules.map((s) => s.userId))];
+  result.usersTotal = usersToProcess.length;
 
   for (const uid of usersToProcess) {
     try {
@@ -114,22 +121,25 @@ export async function processPaymentReminders(
             clientName: inv.clientName,
             total: formatCurrency(totals.totalAmount, inv.currency),
             dueDate: inv.dueDate,
-            paymentLink: "",
+            paymentLink: await payLinkForEmail(uid, inv),
             companyName: company?.name ?? "InvoHub",
           };
 
+          const bodies = renderEmailBodies(template, vars);
           const sendResult = await sendEmail({
             to: recipientEmail,
             subject: renderTemplate(template.subject, vars),
-            html: renderTemplate(template.bodyHtml, vars),
-            text: renderTemplate(template.bodyText ?? template.bodyHtml, vars),
+            html: bodies.html,
+            text: bodies.text,
             fromName: sender.fromName,
             replyTo: sender.replyTo,
           });
 
           if (!sendResult.ok) {
             fail(
-              `Reminder for invoice ${inv.invoiceNumber} was refused: ${sendResult.error ?? "unknown send error"}`
+              `Reminder for invoice ${inv.invoiceNumber} was refused: ${sendResult.error ?? "unknown send error"}`,
+              uid,
+              new Error(sendResult.error ?? "unknown send error")
             );
             continue;
           }
@@ -164,15 +174,17 @@ export async function processPaymentReminders(
           } catch (e) {
             fail(
               `Reminder for invoice ${inv.invoiceNumber} was sent but its bookkeeping failed: ${errorMessage(e)}. ` +
-                `The next run may send a duplicate — check the schedule row before it does.`
+                `The next run may send a duplicate — check the schedule row before it does.`,
+              uid,
+              e
             );
           }
         } catch (e) {
-          fail(`Reminder for invoice ${inv.invoiceNumber} failed: ${errorMessage(e)}`);
+          fail(`Reminder for invoice ${inv.invoiceNumber} failed: ${errorMessage(e)}`, uid, e);
         }
       }
     } catch (e) {
-      fail(`Reminders for user ${uid} could not be processed: ${errorMessage(e)}`);
+      fail(`Reminders for user ${uid} could not be processed: ${errorMessage(e)}`, uid, e);
     }
   }
 

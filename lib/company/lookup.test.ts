@@ -113,7 +113,7 @@ describe("lookupCompanyByTaxNumber (platform lookup account + directory cache)",
   function makeDirectory(entry: { result: unknown; fetchedAt: Date } | null = null) {
     return { get: jest.fn().mockResolvedValue(entry), save: jest.fn().mockResolvedValue(undefined) };
   }
-  const navAnswer = { valid: true, name: "Duna Kft.", city: "Budapest", zipCode: "1051", address: "Október 6. utca 12.", country: "HU", vatCode: "2", countyCode: "41" };
+  const navAnswer = { valid: true, name: "Duna Kft.", city: "Budapest", zipCode: "1051", address: "Október 6. utca 12.", country: "HU", vatCode: "2", countyCode: "41", incorporation: "ORGANIZATION" };
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -128,6 +128,31 @@ describe("lookupCompanyByTaxNumber (platform lookup account + directory cache)",
     expect(queryTaxpayer).toHaveBeenCalledWith(platformCreds, "12345678");
     expect(result).toMatchObject({ name: "Duna Kft.", taxNumber: "12345678-2-41", city: "Budapest" });
     expect(directory.save).toHaveBeenCalledWith("12345678", expect.objectContaining({ name: "Duna Kft.", taxNumber: "12345678-2-41" }));
+  });
+
+  it("never writes a non-ORGANIZATION (EV, private person, unknown) answer to the shared directory", async () => {
+    for (const incorporation of ["SELF_EMPLOYED", "TAXABLE_PERSON", "NEW_THING", undefined]) {
+      mockGetNavClient.mockReturnValue({ queryTaxpayer: jest.fn().mockResolvedValue({ ...navAnswer, incorporation }) });
+      const directory = makeDirectory();
+      const result = await lookupCompanyByTaxNumber("12345678", demoCompany, { directory, platformCredentials: () => platformCreds });
+      expect(result?.name).toBe("Duna Kft.");
+      expect(directory.save).not.toHaveBeenCalled();
+    }
+  });
+
+  it("allowProduction=false never calls NAV production (platform or own credentials)", async () => {
+    const queryTaxpayer = jest.fn().mockResolvedValue(navAnswer);
+    mockGetNavClient.mockReturnValue({ queryTaxpayer });
+    await lookupCompanyByTaxNumber("12345678", demoCompany, { platformCredentials: () => platformCreds, allowProduction: false });
+    expect(queryTaxpayer).not.toHaveBeenCalled();
+  });
+
+  it("carries NAV's incorporation type through to the result and the directory row", async () => {
+    mockGetNavClient.mockReturnValue({ queryTaxpayer: jest.fn().mockResolvedValue({ ...navAnswer, incorporation: "ORGANIZATION" }) });
+    const directory = makeDirectory();
+    const result = await lookupCompanyByTaxNumber("12345678", demoCompany, { directory, platformCredentials: () => platformCreds });
+    expect(result).toMatchObject({ incorporation: "ORGANIZATION" });
+    expect(directory.save).toHaveBeenCalledWith("12345678", expect.objectContaining({ incorporation: "ORGANIZATION" }));
   });
 
   it("serves a fresh directory hit without calling NAV", async () => {

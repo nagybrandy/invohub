@@ -200,14 +200,18 @@
         ["Főoldal", "/"], ["Bejelentkezés / regisztráció", "/login"], ["Elfelejtett jelszó", "/forgot-password"],
         ["Új jelszó", "/reset-password?token=demo"], ["Blog", "/blog"], ["Blogcikk", "/blog/magyar-szamlazas-alapok"],
         ["Nyugta-ellenőrzés", "/receipts/view?token=demo-token-1"], ["ÁSZF", "/aszf"], ["Adatkezelés", "/adatkezeles"],
-        ["Süti-tájékoztató", "/cookie-tajekoztato"], ["Impresszum", "/impresszum"], ["404-es oldal", "/nincs-ilyen-oldal"],
+        ["Süti-tájékoztató", "/cookie-tajekoztato"], ["Impresszum", "/impresszum"], ["Árak", "/pricing"], ["Fejlesztőknek", "/developers"],
+        ["Meghívó elfogadása", "/invite?token=demo"], ["404-es oldal", "/nincs-ilyen-oldal"],
       ] },
       { title: "Alkalmazás (bejelentkezve)", items: [
-        ["Irányítópult", "/dashboard"], ["Számlák", "/invoices"], ["Új számla", "/invoices/new"],
+        ["Főoldal (irányítópult)", "/dashboard"], ["AI-beszélgetések", "/assistant"], ["Számlák", "/invoices"], ["Új számla", "/invoices/new"],
+        ["Ismétlődő számlák", "/invoices/recurring"], ["Banki kivonat", "/invoices/bank"], ["Banki egyeztetés (ellenőrzés)", "/invoices/bank/review"],
         ["Partnerek", "/clients"], ["Új partner", "/clients/new"], ["Termékek", "/products"],
         ["Nyugták", "/receipts"], ["Új nyugta", "/receipts/new"], ["E-mail szerkesztő", "/email-editor"], ["Adatexport", "/export"], ["Tömeges feltöltés", "/bulk"],
         ["Beállítások", "/settings"], ["Cégadatok", "/settings/company"], ["Számlázási beállítások", "/settings/billing"], ["PDF sablon", "/settings/pdf"],
-        ["Emlékeztetők", "/settings/reminders"], ["E-mail sablonok", "/settings/templates"], ["Onboarding", "/onboarding"], ["Import", "/import"], ["Admin", "/admin"],
+        ["Emlékeztetők", "/settings/reminders"], ["E-mail sablonok", "/settings/templates"], ["Előfizetés", "/settings/subscription"],
+        ["Fiók", "/settings/account"], ["Hozzáférések", "/settings/access"], ["API-kulcsok", "/settings/api-keys"], ["Megjelenés", "/settings/appearance"],
+        ["Adatok", "/settings/data"], ["NAV-kapcsolat", "/settings/nav"], ["Onboarding", "/onboarding"], ["Import", "/import"], ["Admin", "/admin"], ["Admin – API-dokumentáció", "/admin/api-docs"],
       ] },
     ];
     var withIds = [];
@@ -219,6 +223,7 @@
     if (firsts.client) withIds.push(["Partner szerkesztése", "/clients/" + firsts.client + "/edit"]);
     if (firsts.product) withIds.push(["Termék szerkesztése", "/products/" + firsts.product + "/edit"]);
     if (firsts.receipt) withIds.push(["Nyugta részletei", "/receipts/" + firsts.receipt]);
+    withIds.push(["Banki tétel részletei", "/invoices/bank/tx-demo-2"]);
     if (withIds.length) groups.push({ title: "Részletező oldalak", items: withIds });
     return groups;
   }

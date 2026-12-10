@@ -30,4 +30,23 @@ describe("LandingFooter", () => {
     });
     expect(onNavigateRoute).toHaveBeenCalledWith("/developers");
   });
+
+  it("links to the public pricing page from the product column", () => {
+    const onNavigateRoute = jest.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <LandingFooter
+          onNavigateRoute={onNavigateRoute}
+          onLogin={jest.fn()}
+          onOpenBlog={jest.fn()}
+          onOpenCookiePreferences={jest.fn()}
+        />,
+      );
+    });
+    act(() => {
+      tree.root.findByProps({ testID: "landing-footer-pricing" }).props.onPress();
+    });
+    expect(onNavigateRoute).toHaveBeenCalledWith("/arak");
+  });
 });

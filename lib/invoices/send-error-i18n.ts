@@ -11,10 +11,13 @@
 export const SEND_INVOICE_ERROR_I18N_KEY: Record<string, string> = {
   invoiceNotFound: "invoices.detail.notFound",
   noRecipient: "invoices.errors.noRecipient",
+  fulfillment_date_required: "recurring.fulfillmentRequired",
   buyerAddressMissing: "invoices.errors.buyerAddressRequired",
   companyProfileIncomplete: "invoices.composer.companyProfileIncomplete",
   templateNotFound: "invoices.errors.templateNotFound",
   pdfFailed: "invoices.errors.pdfFailed",
   emailSendFailed: "invoices.errors.emailSendFailed",
   invoiceFinalized: "invoices.errors.invoiceAlreadyFinalized",
+  // A line's VAT treatment does not fit the seller or buyer (lib/invoices/vat-choices.ts).
+  vat_choice_not_allowed: "invoices.errors.vatChoiceNotAllowed",
 };

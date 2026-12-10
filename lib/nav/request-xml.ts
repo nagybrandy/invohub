@@ -142,6 +142,68 @@ ${buildSoftwareXml(software)}
 </QueryTransactionStatusRequest>`;
 }
 
+/**
+ * queryInvoiceData by invoice number (InvoiceNumberQueryType: invoiceNumber,
+ * invoiceDirection, [batchIndex], [supplierTaxNumber]). Always OUTBOUND —
+ * InvoHub only reads back invoices it issued.
+ */
+export function buildQueryInvoiceDataRequestXml(
+  credentials: NavRealCredentials,
+  requestId: string,
+  timestamp: Date,
+  software: NavSoftwareInfo,
+  invoiceNumber: string
+): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<QueryInvoiceDataRequest xmlns:common="${NAV_NS_COMMON}" xmlns="${NAV_NS_API}">
+${buildHeaderXml(requestId, timestamp)}
+${buildUserXml(credentials, requestId, timestamp)}
+${buildSoftwareXml(software)}
+  <invoiceNumberQuery>
+    <invoiceNumber>${escapeXml(invoiceNumber)}</invoiceNumber>
+    <invoiceDirection>OUTBOUND</invoiceDirection>
+  </invoiceNumberQuery>
+</QueryInvoiceDataRequest>`;
+}
+
+export type InvoiceDigestQuery = {
+  /** 1-based result page. */
+  page: number;
+  /** Issue-date window, YYYY-MM-DD (see MAX_DIGEST_WINDOW_DAYS in lib/nav/invoice-digest.ts). */
+  dateFrom: string;
+  dateTo: string;
+};
+
+/**
+ * queryInvoiceDigest for invoices OTHERS issued to this taxpayer
+ * (invoiceDirection INBOUND), by issue date. QueryInvoiceDigestRequestType:
+ * page, invoiceDirection, invoiceQueryParams/mandatoryQueryParams/invoiceIssueDate.
+ */
+export function buildQueryInvoiceDigestRequestXml(
+  credentials: NavRealCredentials,
+  requestId: string,
+  timestamp: Date,
+  software: NavSoftwareInfo,
+  query: InvoiceDigestQuery
+): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<QueryInvoiceDigestRequest xmlns:common="${NAV_NS_COMMON}" xmlns="${NAV_NS_API}">
+${buildHeaderXml(requestId, timestamp)}
+${buildUserXml(credentials, requestId, timestamp)}
+${buildSoftwareXml(software)}
+  <page>${Math.max(1, Math.floor(query.page))}</page>
+  <invoiceDirection>INBOUND</invoiceDirection>
+  <invoiceQueryParams>
+    <mandatoryQueryParams>
+      <invoiceIssueDate>
+        <dateFrom>${escapeXml(query.dateFrom)}</dateFrom>
+        <dateTo>${escapeXml(query.dateTo)}</dateTo>
+      </invoiceIssueDate>
+    </mandatoryQueryParams>
+  </invoiceQueryParams>
+</QueryInvoiceDigestRequest>`;
+}
+
 export function buildManageInvoiceRequestXml(
   credentials: NavRealCredentials,
   requestId: string,

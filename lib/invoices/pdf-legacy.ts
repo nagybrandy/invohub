@@ -48,6 +48,7 @@ import { formatDateOnly, formatInvoiceDueDate } from "@/lib/dates/format";
 import { createPdfDocument, withPdfKitFonts } from "@/lib/invoices/pdf-document";
 import { registerDocumentFonts, type DocumentFonts } from "@/lib/invoices/pdf-fonts";
 import { drawBrandLockup } from "@/lib/invoices/pdf-brand-mark";
+import type { DisplayListTap, MarkFn } from "@/lib/invoices/paper/display-list";
 import { documentInk, documentSurfaces } from "@/lib/invoices/document-ink";
 import {
   companyInitials,
@@ -232,7 +233,15 @@ export function fitHeaderColumn(
   };
 }
 
-export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
+const noMark: MarkFn = () => {};
+
+/**
+ * `options.tap` only OBSERVES (lib/invoices/paper/display-list.ts); the
+ * `mark(...)` calls below are no-ops without it, so the output stays byte for
+ * byte what pdf-legacy.golden.test.ts pins.
+ */
+export async function renderLegacyPdf(ctx: InvoicePdfContext, options: { tap?: DisplayListTap } = {}): Promise<Buffer> {
+  const mark: MarkFn = options.tap?.mark ?? noMark;
   const { invoice, company } = ctx;
   // The document is issued in the invoice's own language (Hungarian unless set).
   const locale = toDocumentLocale(invoice.language);
@@ -247,6 +256,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
     () =>
       new Promise((resolve, reject) => {
         const doc = createPdfDocument({ margins: PDF_PAGE_MARGINS, size: "A4", bufferPages: true });
+        options.tap?.attach(doc);
         const chunks: Buffer[] = [];
         const accent = template.accentColor;
         const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
@@ -387,6 +397,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
             identityY += 2 + doc.heightOfString(identitySub, { width: identityWidth });
           }
           identityBottom = Math.max(identityBottom, identityY);
+          mark("seller", { x: left, y: headerTop, w: Math.max(1, identityMaxX - left), h: identityBottom - headerTop });
         }
 
         doc.font(docFonts.bold).fontSize(header.titleSize).fillColor(ink.heading);
@@ -398,6 +409,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           ellipsis: true,
         });
         let titleY = headerTop - 4 + doc.currentLineHeight(true);
+        mark("docType", { x: titleX, y: headerTop - 4, w: titleWidth, h: titleY - (headerTop - 4) });
         doc.font(docFonts.bold).fontSize(header.numberSize).fillColor(ink.secondary);
         doc.text(documentNumber, titleX, titleY + 2, {
           width: titleWidth,
@@ -405,6 +417,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           lineBreak: false,
           ellipsis: true,
         });
+        mark("number", { x: titleX, y: titleY + 2, w: titleWidth, h: doc.currentLineHeight(true) });
         titleY += 2 + doc.currentLineHeight(true);
 
         // Status pill only for statuses that change what the document IS
@@ -452,25 +465,27 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
         // date, payment method (when set), currency, and the exchange rate
         // on a non-HUF document.
         // -------------------------------------------------------------
-        const metaCells: Array<{ label: string; value: string }> = [
-          { label: labels.issueDate, value: formatDateOnly(invoice.issueDate, intlLocale) },
+        const metaCells: Array<{ label: string; value: string; key: string }> = [
+          { key: "issueDate", label: labels.issueDate, value: formatDateOnly(invoice.issueDate, intlLocale) },
         ];
         // Teljesítés kelte (AC6): only when a fulfillment date is actually
         // resolved — the issue date is never printed under this label.
         if (invoice.fulfillmentDate) {
-          metaCells.push({ label: labels.fulfillmentDate, value: formatDateOnly(invoice.fulfillmentDate, intlLocale) });
+          metaCells.push({ key: "fulfillmentDate", label: labels.fulfillmentDate, value: formatDateOnly(invoice.fulfillmentDate, intlLocale) });
         }
-        metaCells.push({ label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) });
+        metaCells.push({ key: "dueDate", label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) });
         if (invoice.paymentMethod) {
           metaCells.push({
+            key: "paymentMethod",
             label: labels.paymentMethod,
             value: labels.paymentMethods[invoice.paymentMethod as PaymentMethod],
           });
         }
-        metaCells.push({ label: labels.currency, value: invoice.currency });
+        metaCells.push({ key: "currency", label: labels.currency, value: invoice.currency });
         const rateResolution = requiresExchangeRate(invoice.currency) ? resolveExchangeRate(invoice) : null;
         if (rateResolution?.ok) {
           metaCells.push({
+            key: "exchangeRate",
             label: labels.exchangeRate,
             value: labels.exchangeRateValue
               .replace("{{currency}}", invoice.currency)
@@ -503,6 +518,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           const cellX = left + index * metaCellWidth;
           const innerX = index === 0 ? cellX : cellX + metaPadX;
           const innerWidth = metaInnerWidth(index);
+          mark(cell.key, { x: cellX, y: metaTop, w: metaCellWidth, h: metaHeight });
           if (index > 0) {
             doc
               .moveTo(cellX, metaTop + 7)
@@ -559,9 +575,12 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
         reserve(partiesHeight + 24);
         const partiesTop = doc.y;
         if (showSeller && sellerBlock) {
+          mark("seller", { x: left, y: partiesTop, w: partyWidth, h: partiesHeight });
+          mark("buyer", { x: left + partyWidth + partyGutter, y: partiesTop, w: partyWidth, h: partiesHeight });
           drawPartyBlock(doc, { ...sellerBlock, x: left, y: partiesTop, accent });
           drawPartyBlock(doc, { ...buyerBlock, x: left + partyWidth + partyGutter, y: partiesTop, accent });
         } else {
+          mark("buyer", { x: left, y: partiesTop, w: partyWidth, h: partiesHeight });
           drawPartyBlock(doc, { ...buyerBlock, x: left, y: partiesTop, accent });
         }
         doc.y = partiesTop + partiesHeight + 26;
@@ -604,7 +623,9 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           labels.vat,
           labels.gross,
         ];
+        const headerY = doc.y;
         doc.y = drawTableHeader(doc, cols, headerLabels, fonts.small);
+        mark("itemsTable", { x: left, y: headerY, w: pageWidth, h: doc.y - headerY });
 
         const exemptCategories = new Set<string>();
 
@@ -634,7 +655,9 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
               left,
               width: pageWidth,
             });
+            const continuedHeaderY = doc.y;
             doc.y = drawTableHeader(doc, cols, headerLabels, fonts.small);
+            mark("itemsTable", { x: left, y: continuedHeaderY, w: pageWidth, h: doc.y - continuedHeaderY });
           }
 
           const rowY = doc.y;
@@ -645,6 +668,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
             rowY,
             fonts.body
           );
+          mark(`line:${item.id}`, { x: left, y: rowY, w: pageWidth, h: doc.y - rowY });
         }
 
         // -------------------------------------------------------------
@@ -718,11 +742,13 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           template.showBankDetails &&
           !!company?.bankAccount &&
           (invoice.paymentMethod === undefined || invoice.paymentMethod === "transfer");
-        const paymentLines: Array<{ label: string; value: string }> = showPaymentBox
+        const paymentLines: Array<{ label: string; value: string; key: string }> = showPaymentBox
           ? [
-              { label: labels.bankAccount, value: company!.bankAccount! },
-              ...(invoice.invoiceNumber ? [{ label: labels.paymentReference, value: invoice.invoiceNumber }] : []),
-              { label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) },
+              { key: "bankAccount", label: labels.bankAccount, value: company!.bankAccount! },
+              ...(invoice.invoiceNumber
+                ? [{ key: "paymentReference", label: labels.paymentReference, value: invoice.invoiceNumber }]
+                : []),
+              { key: "dueDate", label: labels.dueDate, value: formatInvoiceDueDate(invoice, intlLocale) },
             ]
           : [];
         const paymentPad = 12;
@@ -786,6 +812,9 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           const payLabelWidth = (leftColWidth - paymentPad * 2) * 0.38;
           const payValueWidth = leftColWidth - paymentPad * 2 - payLabelWidth;
           for (const line of paymentLines) {
+            if (line.key !== "paymentReference") {
+              mark(line.key, { x: left + paymentPad, y: payY, w: leftColWidth - paymentPad * 2, h: paymentLineHeight });
+            }
             doc.font(docFonts.regular).fontSize(fonts.small).fillColor(ink.secondary);
             doc.text(line.label, left + paymentPad, payY, { width: payLabelWidth });
             doc.font(docFonts.bold).fontSize(fonts.small).fillColor(ink.heading);
@@ -795,6 +824,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
         }
 
         // Totals rows
+        mark("totals", { x: totalsX, y: summaryTop, w: totalsWidth, h: totalsHeight });
         let totalsY = summaryTop;
         for (const row of totalsRows) {
           doc.font(docFonts.regular).fontSize(fonts.body).fillColor(ink.secondary);
@@ -898,6 +928,13 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
             if (drawingNotesHeading) return;
             drawingNotesHeading = true;
             try {
+              mark(
+                "notes",
+                { x: left, y: notesSegmentStart, w: pageWidth, h: contentBottom(doc) - notesSegmentStart },
+                notesSegmentPage
+              );
+              notesSegmentPage += 1;
+              notesSegmentStart = doc.y;
               drawContinuationCaption(doc, {
                 docFonts,
                 text: continuationBanner,
@@ -914,12 +951,16 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
             }
           };
           doc.on("pageAdded", onNotesPageAdded);
+          // One notes region per page the text touches: [segment start, segment end].
+          let notesSegmentStart = notesLabelY;
+          let notesSegmentPage = doc.bufferedPageRange().count - 1;
           try {
             doc.text(invoice.notes, left, doc.y, { width: pageWidth, lineGap: 3 });
           } finally {
             // Never let this listener survive the notes draw (AC6).
             doc.off("pageAdded", onNotesPageAdded);
           }
+          mark("notes", { x: left, y: notesSegmentStart, w: pageWidth, h: Math.max(1, doc.y - notesSegmentStart) }, notesSegmentPage);
           // pdfkit already advances doc.y to the end of the drawn
           // (possibly paginated) text.
           doc.y += 8;
@@ -940,6 +981,7 @@ export async function renderLegacyPdf(ctx: InvoicePdfContext): Promise<Buffer> {
           // it can never collide with content).
           doc.rect(0, 0, doc.page.width, 4).fill(accent);
           const bandTop = footerBandTop(doc);
+          mark("footer", { x: left, y: bandTop, w: pageWidth, h: doc.page.height - bandTop });
           const savedMarginBottom = doc.page.margins.bottom;
           doc.page.margins.bottom = 0;
           // AC12 (pagination slice): only a multi-page document gets a

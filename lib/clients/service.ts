@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { client } from "@/db/schema";
 import { createId } from "@/lib/id";
+import { partnerDedupeKey } from "@/lib/clients/dedupe";
 import { normalizeClientPartyType, type ClientPartyType } from "@/lib/clients/party-type";
 
 export type ClientInput = {
@@ -80,11 +81,16 @@ export async function createClient(
       zipCode: input.zipCode ?? null,
       country: input.country ?? null,
       partyType: normalizeClientPartyType(input.partyType),
+      dedupeKey: partnerDedupeKey(input),
       createdAt: now,
       updatedAt: now,
     })
     .returning();
   return mapRow(row);
+}
+
+function definedOnly<T extends object>(input: T): Partial<T> {
+  return Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
 export async function updateClient(
@@ -99,6 +105,7 @@ export async function updateClient(
   const [row] = await db
     .update(client)
     .set({
+      dedupeKey: partnerDedupeKey({ ...existing, ...definedOnly(input) }),
       name: input.name ?? existing.name,
       email: input.email ?? existing.email ?? null,
       taxNumber: input.taxNumber ?? existing.taxNumber ?? null,

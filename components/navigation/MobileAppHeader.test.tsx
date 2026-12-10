@@ -8,12 +8,12 @@ import { MobileAppHeader } from "@/components/navigation/MobileAppHeader";
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ foreground: "#000" }) }));
+jest.mock("@/lib/theme/icon-colors", () => ({ useIconColors: () => ({ foreground: "#000", primary: "#00f" }) }));
 jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   return new Proxy({}, { get: () => View });
 });
-for (const m of ["box", "pressable"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
+for (const m of ["box", "pressable", "text"]) jest.mock(`@/components/ui/${m}`, () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/navigation/GlobalSearchField", () => ({
   GlobalSearchField: (props: { variant: string; autoFocus?: boolean; onClose?: () => void }) => {
     const { Pressable, Text } = require("@/__tests__/mocks/gluestack-ui");
@@ -34,6 +34,12 @@ jest.mock("@/components/navigation/NotificationBell", () => ({
     );
   },
 }));
+
+let mockHost: Record<string, unknown> | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+beforeEach(() => {
+  mockHost = null;
+});
 
 function render() {
   const onOpenNotifications = jest.fn();
@@ -92,5 +98,27 @@ describe("MobileAppHeader", () => {
   it("has no logo, language switcher or theme toggle", () => {
     const json = JSON.stringify(render().tree.toJSON()).toLowerCase();
     for (const gone of ["language", "theme", "brandlogo"]) expect(json).not.toContain(gone);
+  });
+
+  describe("AI button", () => {
+    it("sits right of the bell (no prompt pill) and toggles the assistant", () => {
+      const toggle = jest.fn();
+      mockHost = { available: true, current: null, isOpen: false, toggle };
+      const { tree } = render();
+      expect(tree.root.findAllByProps({ testID: "mobile-assistant-pill" })).toHaveLength(0);
+      const btn = tree.root.findAll((n) => typeof n.type === "string" && n.props.testID === "mobile-assistant-launcher")[0];
+      expect(btn.props.accessibilityLabel).toBe("assistant.launcher.button");
+      const json = JSON.stringify(tree.toJSON());
+      expect(json.indexOf("stub-bell")).toBeLessThan(json.indexOf("mobile-assistant-launcher"));
+      act(() => (tree.root.findAll((n) => n.props.testID === "mobile-assistant-launcher" && typeof n.props.onPress === "function")[0].props.onPress()));
+      expect(toggle).toHaveBeenCalled();
+    });
+
+    it("is absent when the assistant is off or there is no host", () => {
+      mockHost = { available: false };
+      expect(JSON.stringify(render().tree.toJSON())).not.toContain("mobile-assistant-launcher");
+      mockHost = null;
+      expect(JSON.stringify(render().tree.toJSON())).not.toContain("mobile-assistant-launcher");
+    });
   });
 });

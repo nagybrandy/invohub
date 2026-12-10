@@ -1,12 +1,14 @@
 // lib/app-navigation.test.ts
 import {
   ADMIN_NAV,
+  ASSISTANT_NAV,
   DASHBOARD_FEATURE_NAV,
   getBreadcrumb,
   getDashboardFeatures,
   getMobileMoreNav,
   getSettingsBreadcrumbLabelKey,
   getPageTitleLabelKey,
+  INVOICES_SUBNAV,
   getSidebarSecondaryNav,
   isNavActive,
   MOBILE_MORE_NAV,
@@ -36,23 +38,23 @@ describe("SIDEBAR_PRIMARY_NAV", () => {
 
 describe("SIDEBAR_SECONDARY_NAV / getSidebarSecondaryNav", () => {
   it("carries Importálás below the divider for every role", () => {
-    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(SIDEBAR_SECONDARY_NAV.map((item) => item.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
   });
 
   it("does not include admin for a non-admin role", () => {
     const items = getSidebarSecondaryNav("entrepreneur", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
+    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import]);
   });
 
   it("appends the admin panel below the divider for admins", () => {
     const items = getSidebarSecondaryNav("admin", { importEnabled: true });
-    expect(items.map((i) => i.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.admin]);
+    expect(items.map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.import, routes.admin]);
   });
 
   it("hides Importálás unless the deploy turned it on — which is the default", () => {
-    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload]);
-    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.admin]);
-    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.emailEditor, routes.dataExport, routes.bulkUpload]);
+    expect(getSidebarSecondaryNav("entrepreneur").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
+    expect(getSidebarSecondaryNav("admin").map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload, routes.admin]);
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false }).map((i) => i.href)).toEqual([routes.bankStatement, routes.emailEditor, routes.dataExport, routes.bulkUpload]);
   });
 });
 
@@ -89,6 +91,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
     expect(items.map((i) => i.href)).toEqual([
       routes.receipts,
       routes.products,
+      routes.bankStatement,
       routes.emailEditor,
       routes.dataExport,
       routes.bulkUpload,
@@ -107,6 +110,7 @@ describe("MOBILE_MORE_NAV / getMobileMoreNav", () => {
     expect(getMobileMoreNav("entrepreneur").map((i) => i.href)).toEqual([
       routes.receipts,
       routes.products,
+      routes.bankStatement,
       routes.emailEditor,
       routes.dataExport,
       routes.bulkUpload,
@@ -214,6 +218,34 @@ describe("settings subpages", () => {
   });
 });
 
+describe("webshop navigation", () => {
+  it("adds the review list as a sub-entry of Számlák", () => {
+    expect(INVOICES_SUBNAV.map((i) => i.href)).toEqual([routes.invoicesWebshopReview, routes.invoicesIncoming]);
+    expect(INVOICES_SUBNAV[0].labelKey).toBe("webshop.review.navLabel");
+  });
+
+  it("adds incoming (supplier) invoices as a sub-entry of Számlák, keeping Számlák lit", () => {
+    expect(INVOICES_SUBNAV[1].labelKey).toBe("invoices.incoming.navLabel");
+    expect(isNavActive("/invoices/incoming", routes.invoices as string)).toBe(true);
+  });
+
+  it("the review list keeps Számlák lit in the sidebar", () => {
+    expect(isNavActive("/invoices/webshop", routes.invoices as string)).toBe(true);
+  });
+
+  it("settings webshop page hangs under Beállítások", () => {
+    expect(getSettingsBreadcrumbLabelKey("/settings/webshop")).toBe("webshop.settings.title");
+    const trail = getBreadcrumb("/settings/webshop", (k) => k)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.settings", "webshop.settings.title"]);
+  });
+
+  it("the review list is not mistaken for an invoice detail page", () => {
+    const trail = getBreadcrumb("/invoices/webshop", (k) => k)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.invoices", "webshop.review.title"]);
+    expect(trail[0].href).toBe(routes.invoices);
+  });
+});
+
 describe("getBreadcrumb", () => {
   const t = (key: string) => key;
   const labels = (pathname: string, options?: Parameters<typeof getBreadcrumb>[2]) =>
@@ -252,6 +284,7 @@ describe("getBreadcrumb", () => {
     expect(trail[0].href).toBe(routes.settings);
     expect(labels("/settings/appearance")).toEqual(["nav.settings", "nav.settingsAppearance"]);
     expect(labels("/settings/nav")).toEqual(["nav.settings", "nav.settingsNav"]);
+    expect(labels("/settings/data")).toEqual(["nav.settings", "nav.settingsData"]);
     expect(labels("/settings/api-keys")).toEqual(["nav.settings", "settings.apiKeys"]);
   });
 
@@ -265,8 +298,27 @@ describe("getBreadcrumb", () => {
     expect(getBreadcrumb("/invoices/new", t, { includeHome: true })![0].href).toBe(routes.dashboard);
   });
 
+  it("builds the Számlák › Ismétlődő számlák trail (and has no sidebar item)", () => {
+    const trail = getBreadcrumb("/invoices/recurring", t)!;
+    expect(trail.map((i) => i.label)).toEqual(["nav.invoices", "nav.breadcrumb.recurring"]);
+    expect(trail[0].href).toBe(routes.invoices);
+    expect(trail[1].href).toBeUndefined();
+    expect(labels("/invoices/recurring/", { includeHome: true })).toEqual(["nav.dashboard", "nav.invoices", "nav.breadcrumb.recurring"]);
+    const sidebar = [...SIDEBAR_PRIMARY_NAV, ...SIDEBAR_SECONDARY_NAV].map((i) => i.href);
+    expect(sidebar).not.toContain(routes.recurringInvoices);
+  });
+
   it("ignores a trailing slash and unknown routes", () => {
     expect(labels("/invoices/new/")).toEqual(["nav.invoices", "nav.breadcrumb.new"]);
     expect(getBreadcrumb("/onboarding", t)).toBeUndefined();
+  });
+});
+
+describe("AI-beszélgetések in the sidebar", () => {
+  it("is the last menu row, only when the assistant is on", () => {
+    expect(getSidebarSecondaryNav("entrepreneur", { importEnabled: false })).not.toContain(ASSISTANT_NAV);
+    const on = getSidebarSecondaryNav("admin", { importEnabled: false }, true);
+    expect(on[on.length - 1]).toBe(ASSISTANT_NAV);
+    expect(ASSISTANT_NAV.labelKey).toBe("nav.assistantChats");
   });
 });

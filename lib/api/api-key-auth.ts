@@ -2,7 +2,11 @@
 // Authenticates external API requests via public + secret key pair.
 import { authenticateApiKey, type ApiKeyRecord } from "@/lib/api-keys/service";
 import { parseApiKeyCredentials } from "@/lib/api-keys/credentials";
-import { checkRateLimit } from "@/lib/api/rate-limit";
+import { isWebshopKeyScopes, keyAllows, type ApiKeyScope } from "@/lib/api-keys/scopes";
+import { assertCanUseFeature } from "@/lib/billing/enforce";
+import { PlanFeatureNotIncludedError, planFeatureResponse } from "@/lib/billing/errors";
+import { recordWebshopAuthFailure } from "@/lib/webshop/auth-failure";
+import { checkRateLimitShared } from "@/lib/api/rate-limit-shared";
 
 export { parseApiKeyCredentials };
 
@@ -31,6 +35,8 @@ export async function requireApiKey(request: Request): Promise<ApiKeyAuthResult>
   );
 
   if (!record) {
+    // Public part only; stamps a webshop connection's lastAuthFailureAt (throttled, best effort).
+    await recordWebshopAuthFailure(credentials.publicKey);
     return { ok: false, response: unauthorizedApiKeyResponse() };
   }
 
@@ -38,7 +44,10 @@ export async function requireApiKey(request: Request): Promise<ApiKeyAuthResult>
 }
 
 export function jsonApiResponse(data: unknown, status = 200) {
-  return Response.json(data, { status });
+  // `partnerAutoSave` is a transient UI hint set by upsertInvoice for session
+  // routes; the public v1 response shape must not change.
+  const body = JSON.stringify(data, (key, value) => (key === "partnerAutoSave" ? undefined : value));
+  return new Response(body, { status, headers: { "Content-Type": "application/json" } });
 }
 
 /** Reasonable default: a single API key can make 120 v1 requests per minute. */
@@ -58,11 +67,42 @@ function rateLimitedResponse(retryAfterSeconds: number) {
  * (see lib/api/rate-limit.ts) so a single leaked/misbehaving key can't
  * hammer the API unthrottled.
  */
-export async function requireApiKeyForV1(request: Request): Promise<ApiKeyAuthResult> {
+export async function requireApiKeyForV1(
+  request: Request,
+  options: { scope?: ApiKeyScope } = {}
+): Promise<ApiKeyAuthResult> {
   const auth = await requireApiKey(request);
   if (!auth.ok) return auth;
 
-  const result = checkRateLimit(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);
+  // Default-deny: a restricted key only passes on a route that declares a
+  // scope the key holds. Legacy keys (scopes === null) are unaffected.
+  if (!keyAllows(auth.apiKey.scopes ?? null, options.scope)) {
+    await recordWebshopAuthFailure(auth.apiKey.publicKey);
+    return {
+      ok: false,
+      response: Response.json(
+        {
+          error: "This API key cannot access this endpoint.",
+          code: "insufficientScope",
+          requiredScope: options.scope ?? null,
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  // Plan entitlement: a full-access key needs a plan with API access.
+  // Webshop-only keys are governed by the webshop limit instead.
+  if (!isWebshopKeyScopes(auth.apiKey.scopes ?? null)) {
+    try {
+      await assertCanUseFeature(auth.userId, "api");
+    } catch (error) {
+      if (error instanceof PlanFeatureNotIncludedError) return { ok: false, response: planFeatureResponse(error) };
+      throw error;
+    }
+  }
+
+  const result = await checkRateLimitShared(`v1:${auth.apiKey.id}`, V1_RATE_LIMIT, V1_RATE_LIMIT_WINDOW_MS);
   if (!result.allowed) {
     return { ok: false, response: rateLimitedResponse(result.retryAfterSeconds) };
   }

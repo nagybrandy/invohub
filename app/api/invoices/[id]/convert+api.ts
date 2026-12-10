@@ -5,6 +5,7 @@
 // (409, carrying the existing invoice) — guard + race handling shared with
 // the external v1 route via lib/invoices/convert-handler.ts.
 import { jsonResponse, requireSession, unauthorizedResponse } from "@/lib/api/session";
+import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { resolveIdParam } from "@/lib/api/resolve-id-param";
 import { performConvert } from "@/lib/invoices/convert-handler";
 
@@ -18,7 +19,13 @@ export async function POST(
   if (!session) return unauthorizedResponse();
 
   const id = await resolveIdParam(request, params);
-  const result = await performConvert(session.user.id, id);
+  let result: Awaited<ReturnType<typeof performConvert>>;
+  try {
+    result = await performConvert(session.user.id, id);
+  } catch (error) {
+    if (error instanceof PlanLimitReachedError) return planLimitResponse(error);
+    throw error;
+  }
 
   if (!result.ok) {
     if (result.reason === "not_found") {

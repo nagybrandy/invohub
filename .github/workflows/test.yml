@@ -35,6 +35,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Bring the scratch E2E database (never production) up to the branch's
+      # migrations; additive only, no-op when the secret is not configured.
+      - run: node scripts/migrate-e2e-db.mjs
+        env:
+          E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
       - run: npm run test:e2e:web
         env:
           CI: true

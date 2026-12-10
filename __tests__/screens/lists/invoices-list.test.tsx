@@ -182,6 +182,12 @@ describe("/invoices screen", () => {
     expect(mockPush).toHaveBeenCalledWith("/invoices/new");
   });
 
+  it("links to the webshop review list from the header", () => {
+    const tree = render();
+    press(tree, "invoice-list-webshop-review");
+    expect(mockPush).toHaveBeenCalledWith("/invoices/webshop");
+  });
+
   it("shows four KPI cells with the real summary values (Fizetve labelled with the current month)", () => {
     const tree = render();
     const text = JSON.stringify(tree.toJSON());

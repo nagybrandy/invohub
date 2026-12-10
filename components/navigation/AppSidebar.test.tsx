@@ -35,6 +35,12 @@ jest.mock("@/components/navigation/NewCreateButton", () => ({
   },
 }));
 
+let mockHost: { available: boolean } | null = null;
+jest.mock("@/components/assistant/AssistantHost", () => ({ useAssistantHost: () => mockHost }));
+beforeEach(() => {
+  mockHost = null;
+});
+
 function render(props: Partial<React.ComponentProps<typeof AppSidebar>> = {}) {
   const handlers = {
     onToggleCollapsed: jest.fn(),
@@ -75,13 +81,38 @@ describe("AppSidebar", () => {
 
   it("head: the logo link and the collapse toggle (labelled for the state)", () => {
     const { tree, row, onToggleCollapsed } = render();
-    expect(JSON.stringify(tree.toJSON())).toContain("shell.brand");
+    // the real brand lockup (mark + wordmark), not the blue placeholder square
+    expect(tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: "sidebar-logo-invo" }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: "sidebar-logo-hub" }).length).toBeGreaterThan(0);
     expect(row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.collapseSidebar");
     act(() => row("sidebar-collapse-toggle").props.onPress());
     expect(onToggleCollapsed).toHaveBeenCalledTimes(1);
     const rail = render({ collapsed: true });
     expect(rail.row("sidebar-collapse-toggle").props.accessibilityLabel).toBe("nav.expandSidebar");
-    expect(JSON.stringify(rail.tree.toJSON())).not.toContain("shell.brand");
+    // aria-expanded reaches the DOM (react-native-web does not derive it)
+    expect(row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(true);
+    expect(rail.row("sidebar-collapse-toggle").props["aria-expanded"]).toBe(false);
+    expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-invo" })).toHaveLength(0);
+    expect(rail.tree.root.findAllByProps({ testID: "sidebar-logo-mark" }).length).toBeGreaterThan(0);
+  });
+
+  it("expanded: the toggle sits beside the logo; collapsed: below it, all on one centred axis", () => {
+    const exp = render().tree.root.findByProps({ testID: "sidebar-head" });
+    expect(exp.props.className).toContain("flex-row");
+    const col = render({ collapsed: true }).tree.root.findByProps({ testID: "sidebar-head" });
+    expect(col.props.className).toContain("items-center");
+    expect(col.props.className).not.toContain("flex-row");
+    const kids = JSON.stringify(col.props.children.map((c: React.ReactElement) => (c.props as { testID?: string }).testID));
+    expect(kids).toBe('["sidebar-logo","sidebar-collapse-toggle"]');
+  });
+
+  it("collapsed: every section is centred on the same axis", () => {
+    const { tree } = render({ collapsed: true });
+    for (const id of ["sidebar-nav-primary", "sidebar-nav-secondary", "sidebar-footer"]) {
+      expect(tree.root.findByProps({ testID: id }).props.className).toContain("items-center");
+    }
+    expect(tree.root.findByProps({ testID: "sidebar-body" }).props.className).toContain("items-center");
   });
 
   it("the logo goes home", () => {
@@ -104,6 +135,18 @@ describe("AppSidebar", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it("adds AI-beszélgetések, with the AI mark, as the last menu row only when the assistant is on", () => {
+    expect(JSON.stringify(render().tree.toJSON())).not.toContain("nav.assistantChats");
+    mockHost = { available: true };
+    const { tree, row, onNavigate } = render();
+    const json = JSON.stringify(tree.toJSON());
+    expect(json.indexOf('"nav.bulkUpload"')).toBeLessThan(json.indexOf('"nav.assistantChats"'));
+    expect(json.indexOf('"nav.assistantChats"')).toBeLessThan(json.indexOf("sidebar-footer"));
+    expect(json).toContain("ai-mark-icon");
+    act(() => row("sidebar-nav-assistantChats").props.onPress());
+    expect(onNavigate).toHaveBeenCalledWith("/assistant");
+  });
+
   it("lists the real secondary rows (no Importálás unless enabled, Admin only for admins)", () => {
     const user = JSON.stringify(render().tree.toJSON());
     for (const key of ["nav.emailEditor", "nav.dataExport", "nav.bulkUpload"]) expect(user).toContain(key);
@@ -123,6 +166,8 @@ describe("AppSidebar", () => {
   it("rows are 10px-radius-8 links with 9/12 padding expanded, centred 11/0 when collapsed", () => {
     expect(render().row("sidebar-nav-invoices").props.className).toContain("px-3 py-[9px]");
     expect(render({ collapsed: true }).row("sidebar-nav-invoices").props.className).toContain("justify-center");
+    // A fixed 44px square, so the active highlight is a tile, not a sliver.
+    expect(render({ collapsed: true }).row("sidebar-nav-invoices").props.className).toContain("h-11 w-11");
     expect(render().row("sidebar-nav-invoices").props.accessibilityRole).toBe("link");
   });
 

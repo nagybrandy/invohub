@@ -16,8 +16,8 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import {
   API_BASE_URL,
-  API_ENDPOINTS,
-  API_ENDPOINT_GROUPS,
+  PUBLIC_API_ENDPOINTS,
+  PUBLIC_API_ENDPOINT_GROUPS,
   buildCurlSnippet,
   type ApiEndpoint,
   type Localized,
@@ -212,6 +212,7 @@ const AUTH_CUSTOM = `X-InvoHub-Public-Key: ih_pk_XXXXXXXX
 X-InvoHub-Secret-Key: ih_sk_XXXXXXXX
 Content-Type: application/json`;
 const ERROR_SHAPE = `{ "error": "Invoice not found." }
+{ "error": "This API key cannot access this endpoint.", "code": "insufficientScope", "requiredScope": null }
 { "error": "Only a draft invoice can be updated.", "code": "notDraft" }`;
 const RATE_LIMIT_SHAPE = `HTTP/1.1 429 Too Many Requests
 Retry-After: 37
@@ -222,6 +223,7 @@ const IDEMPOTENCY_SHAPE = `Idempotency-Key: 6e6e6f76-0000-4000-8000-000000000001
 const ERROR_ROWS = [
   ["400", "s400"],
   ["401", "s401"],
+  ["403", "s403"],
   ["404", "s404"],
   ["409", "s409"],
   ["422", "s422"],
@@ -231,7 +233,7 @@ const ERROR_ROWS = [
 
 export function DeveloperDocsScreen() {
   const { t, i18n } = useTranslation();
-  const lang: Lang = i18n.language?.startsWith("en") ? "en" : "hu";
+  const lang: Lang = i18n.language?.startsWith("hu") ? "hu" : "en";
   const sectionText = (section: string, key: string, vars?: Record<string, string>) =>
     t(`developers.sections.${section}.${key}`, vars);
 
@@ -241,7 +243,7 @@ export function DeveloperDocsScreen() {
       label: sectionText(section, "title"),
     })),
     { id: "section-endpoints", label: sectionText("endpoints", "title") },
-    ...API_ENDPOINT_GROUPS.map((group) => ({
+    ...PUBLIC_API_ENDPOINT_GROUPS.map((group) => ({
       id: `group-${group.id}`,
       label: group.title[lang],
       nested: true,
@@ -330,12 +332,12 @@ export function DeveloperDocsScreen() {
           <RichText text={sectionText("endpoints", "body")} />
         </VStack>
 
-        {API_ENDPOINT_GROUPS.map((group) => (
+        {PUBLIC_API_ENDPOINT_GROUPS.map((group) => (
           <VStack key={group.id} id={`group-${group.id}`} className="min-w-0 gap-4">
             <Heading size="lg" className={landingType.cardTitle}>
               {group.title[lang]}
             </Heading>
-            {API_ENDPOINTS.filter((endpoint) => endpoint.group === group.id).map((endpoint) => (
+            {PUBLIC_API_ENDPOINTS.filter((endpoint) => endpoint.group === group.id).map((endpoint) => (
               <EndpointCard key={endpoint.id} endpoint={endpoint} lang={lang} />
             ))}
           </VStack>
