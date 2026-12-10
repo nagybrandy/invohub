@@ -122,6 +122,11 @@ export function validateReceiptInput(input: Partial<ReceiptInput>): string | nul
   if (input.currency && !isCurrencyCode(input.currency)) {
     return "currency must be a three-letter ISO code (HUF, EUR, USD, GBP, …).";
   }
+  // The NAV daily receipt report needs each foreign-currency day with the
+  // applied exchange rate, which a receipt does not record: HUF only.
+  if (input.currency && input.currency !== "HUF") {
+    return "Receipts can only be issued in HUF.";
+  }
   if (input.receiptNumber !== undefined && !input.receiptNumber.trim()) {
     return "receiptNumber cannot be empty.";
   }

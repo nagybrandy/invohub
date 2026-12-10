@@ -1,7 +1,5 @@
 // app/(app)/receipts/new.tsx
 import { HelpLink } from "@/components/help/HelpLink";
-import { CurrencyPicker } from "@/components/settings/CurrencyPicker";
-import { isCurrencyCode } from "@/lib/currency/currencies";
 import * as React from "react";
 import { Platform } from "react-native";
 import { router } from "expo-router";
@@ -66,7 +64,9 @@ export default function NewReceiptScreen() {
   const { t } = useTranslation();
 
   const { company } = useCompany();
-  const [currency, setCurrency] = React.useState<ReceiptCurrency>("HUF");
+  // HUF only: the NAV daily receipt report has no exchange rate for a
+  // foreign-currency receipt (lib/receipts/service.ts validateReceiptInput).
+  const currency: ReceiptCurrency = "HUF";
   const [language, setLanguage] = React.useState<DocumentLanguage>("hu");
   const [paymentMethod, setPaymentMethod] = React.useState<ReceiptPaymentMethod>("cash");
   const [entryMode, setEntryMode] = React.useState<EntryMode>("detailed");
@@ -86,7 +86,6 @@ export default function NewReceiptScreen() {
   React.useEffect(() => {
     if (!company || appliedDefaults.current) return;
     appliedDefaults.current = true;
-    if (isCurrencyCode(company.defaultCurrency)) setCurrency(company.defaultCurrency);
     if (company.defaultLanguage) setLanguage(company.defaultLanguage);
     // An AAM company charges no VAT: start the untouched first line at 0%.
     if (company.vatExempt) {
@@ -276,13 +275,6 @@ export default function NewReceiptScreen() {
               options={(["hu", "en"] as const).map((value) => ({ value, label: t(`billing.languages.${value}`) }))}
               accessibilityLabel={t("receipts.language")}
               testID="receipt-language"
-            />
-          </FormField>
-          <FormField label={t("receipts.currency")} className="w-full">
-            <CurrencyPicker
-              value={currency}
-              onChange={(value) => value && setCurrency(value)}
-              testIDPrefix="receipt-currency"
             />
           </FormField>
         </Box>

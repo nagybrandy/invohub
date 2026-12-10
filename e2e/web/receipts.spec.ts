@@ -79,7 +79,7 @@ authTest.describe("Receipt form (authenticated, read-only)", () => {
     await authExpect(page.getByText("Ügyfél neve")).toHaveCount(0);
   });
 
-  authTest("payment methods, receipt language and currencies are offered", async ({ page }) => {
+  authTest("payment methods and receipt language are offered; receipts are HUF only", async ({ page }) => {
     await gotoApp(page, "/receipts/new");
     await authExpect(page.getByTestId("receipt-payment-method").locator("option")).toHaveText([
       "Készpénz",
@@ -88,9 +88,9 @@ authTest.describe("Receipt form (authenticated, read-only)", () => {
       "Utalvány",
     ]);
     await authExpect(page.getByTestId("receipt-language").locator("option")).toHaveText(["Magyar", "English"]);
-    for (const code of ["HUF", "EUR", "USD", "GBP"]) {
-      await authExpect(page.getByTestId(`receipt-currency-${code}`)).toBeVisible();
-    }
+    // NAV nyugtaadat-szolgáltatás: no exchange rate is recorded on a receipt,
+    // so only HUF can be issued — no currency picker.
+    await authExpect(page.getByTestId("receipt-currency-EUR")).toHaveCount(0);
   });
 
   authTest("Részletes mode has a line item grid and totals; Egyszerű mode swaps it for one amount", async ({

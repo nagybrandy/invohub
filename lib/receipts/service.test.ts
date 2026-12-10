@@ -129,9 +129,13 @@ describe("validateReceiptInput", () => {
     ).toContain("quantity");
   });
 
-  it("accepts any three-letter ISO currency (the MNB decides which have a rate)", () => {
-    for (const currency of ["HUF", "EUR", "USD", "GBP", "CHF"]) {
-      expect(validateReceiptInput({ totalAmount: 10, currency })).toBeNull();
+  // Nyugtaadat-szolgáltatás: a foreign-currency receipt needs its own daily
+  // report with the applied exchange rate, which InvoHub does not record —
+  // so receipts are HUF only (owner decision 2026-12-10).
+  it("accepts HUF and refuses any other currency", () => {
+    expect(validateReceiptInput({ totalAmount: 10, currency: "HUF" })).toBeNull();
+    for (const currency of ["EUR", "USD", "GBP", "CHF"]) {
+      expect(validateReceiptInput({ totalAmount: 10, currency })).toContain("HUF");
     }
   });
 

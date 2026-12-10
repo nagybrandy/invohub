@@ -90,10 +90,10 @@ describe("ReceiptFormCard", () => {
     const r = render(<ReceiptFormCard {...base} onSubmit={onSubmit} />);
     type(r, `${P}total`, "6 350,50");
     press(r, `${P}method-card`);
-    press(r, `${P}currency-EUR`);
+    press(r, `${P}currency-HUF`);
     type(r, `${P}clientName`, " Nagy Péter ");
     press(r, `${P}submit`);
-    expect(onSubmit).toHaveBeenCalledWith({ mode: "total", lineItems: [], totalAmount: 6350.5, paymentMethod: "card", currency: "EUR", clientName: "Nagy Péter" });
+    expect(onSubmit).toHaveBeenCalledWith({ mode: "total", lineItems: [], totalAmount: 6350.5, paymentMethod: "card", currency: "HUF", clientName: "Nagy Péter" });
   });
 
   it("an empty or non-positive total is refused locally, with the shared error codes", () => {
