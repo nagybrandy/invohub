@@ -8,12 +8,23 @@ import { bankErrorResponse } from "@/lib/bank/http";
 import { defaultBankDeps as deps } from "@/lib/bank/deps";
 import { BANK_MAPPINGS, type BankId } from "@/lib/bank-import/csv";
 import { importStatement, MAX_IMPORT_CHARS } from "@/lib/bank/reconcile";
+import { assertCanUseFeature } from "@/lib/billing/enforce";
+import { PlanFeatureNotIncludedError, planFeatureResponse } from "@/lib/billing/errors";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const session = await requireSession(request);
   if (!session) return unauthorizedResponse();
+
+  // New statements need a plan with bank matching; reviewing what is already
+  // imported stays available after a downgrade.
+  try {
+    await assertCanUseFeature(session.user.id, "bankMatching");
+  } catch (error) {
+    if (error instanceof PlanFeatureNotIncludedError) return planFeatureResponse(error);
+    throw error;
+  }
 
   let form: { get(name: string): unknown };
   try {

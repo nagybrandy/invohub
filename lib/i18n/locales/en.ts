@@ -2071,6 +2071,10 @@ export default {
       reviewCta: "Match {{count}} payments",
     },
     error: {
+      planFeature: {
+        title: "Your plan does not include bank statement matching",
+        body: "Uploading statements needs a plan with bank matching. Upgrade on the Subscription page. You can still review transactions you uploaded earlier. Nothing was saved.",
+      },
       unknownFormat: {
         title: "We don't recognise this file",
         body: "{{file}} is not camt.053 (XML) or a CSV we know. Choose the XML or CSV export in your bank. Nothing was saved.",
@@ -3319,6 +3323,10 @@ export default {
     },
   },
   subscription: {
+    featureNotIncluded: {
+      api: "Your current plan does not include API access. Upgrade on the Subscription page.",
+      bankMatching: "Your current plan does not include bank statement matching. Upgrade on the Subscription page.",
+    },
     plans: { free: "Free", alap: "Basic", pro: "Pro", uzlet: "Business", beta: "Beta access" },
     current: { title: "Current plan" },
     chip: {

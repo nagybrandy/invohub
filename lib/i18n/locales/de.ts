@@ -2030,6 +2030,10 @@ export default {
       reviewCta: "{{count}} Zahlungen zuordnen",
     },
     error: {
+      planFeature: {
+        title: "Ihr Tarif enthält keinen Kontoauszugsabgleich",
+        body: "Zum Hochladen von Kontoauszügen ist ein Tarif mit Kontoabgleich nötig. Wechseln Sie auf der Abonnement-Seite. Bereits hochgeladene Buchungen können Sie weiterhin prüfen. Es wurde nichts gespeichert.",
+      },
       unknownFormat: {
         title: "Wir erkennen diese Datei nicht",
         body: "{{file}} ist weder camt.053 (XML) noch ein uns bekanntes CSV. Wählen Sie in Ihrer Bank den XML- oder CSV-Export. Nichts wurde gespeichert.",
@@ -3013,6 +3017,10 @@ export default {
     signOut: "Abmelden",
   },
   subscription: {
+    featureNotIncluded: {
+      api: "Ihr aktueller Tarif enthält keinen API-Zugang. Wechseln Sie auf der Abonnement-Seite zu einem höheren Tarif.",
+      bankMatching: "Ihr aktueller Tarif enthält keinen Kontoauszugsabgleich. Wechseln Sie auf der Abonnement-Seite zu einem höheren Tarif.",
+    },
     plans: { free: "Free", alap: "Basic", pro: "Pro", uzlet: "Business", beta: "Beta-Zugang" },
     current: { title: "Aktueller Tarif" },
     chip: {

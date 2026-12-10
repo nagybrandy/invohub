@@ -35,6 +35,7 @@ describe("bank ui helpers", () => {
   it("maps API error codes to an import error kind", () => {
     expect(importErrorKind("unknown_format")).toBe("unknownFormat");
     expect(importErrorKind("too_large")).toBe("tooLarge");
+    expect(importErrorKind("planFeatureNotIncluded")).toBe("planFeature");
     expect(importErrorKind("unreadable_file")).toBe("unreadable");
     expect(importErrorKind("whatever")).toBe("generic");
   });

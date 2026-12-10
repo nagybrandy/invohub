@@ -2070,6 +2070,10 @@ export default {
       reviewCta: "{{count}} befizetés párosítása",
     },
     error: {
+      planFeature: {
+        title: "A csomagod nem tartalmazza a bankkivonat-párosítást",
+        body: "Kivonatot feltölteni Pro vagy nagyobb csomaggal lehet. Válts csomagot az Előfizetés oldalon. A korábban feltöltött tételeket továbbra is átnézheted. Semmit nem mentettünk el.",
+      },
       unknownFormat: {
         title: "Ezt a fájlt nem ismerjük fel",
         body: "A(z) {{file}} nem camt.053 (XML) és nem általunk ismert CSV. A netbankban válaszd az XML vagy a CSV exportot. Semmit nem mentettünk el.",
@@ -3318,6 +3322,10 @@ export default {
     },
   },
   subscription: {
+    featureNotIncluded: {
+      api: "A jelenlegi csomagod nem tartalmazza az API-hozzáférést. Válts nagyobb csomagra az Előfizetés oldalon.",
+      bankMatching: "A jelenlegi csomagod nem tartalmazza a bankkivonat-párosítást. Válts nagyobb csomagra az Előfizetés oldalon.",
+    },
     plans: { free: "Ingyenes", alap: "Alap", pro: "Pro", uzlet: "Üzlet", beta: "Béta-hozzáférés" },
     current: { title: "Jelenlegi csomag" },
     chip: {

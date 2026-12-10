@@ -2,6 +2,7 @@
 // Manage public/secret API keys for external invoice issuance. Only needed to
 // connect an external system, so the page opens with a "skip it if you do not
 // know what this is" note.
+import { planFeatureErrorKey } from "@/lib/billing/feature-error";
 import * as React from "react";
 import { ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -47,7 +48,8 @@ export default function ApiKeysSettingsScreen() {
       const created = await create(name.trim() || t("settings.apiKeysScreen.defaultKeyName"));
       setCreatedKey(created);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : t("settings.apiKeysScreen.createFailed"));
+      const planKey = planFeatureErrorKey(e);
+      setMessage(planKey ? t(planKey) : e instanceof Error ? e.message : t("settings.apiKeysScreen.createFailed"));
     } finally {
       setCreating(false);
     }

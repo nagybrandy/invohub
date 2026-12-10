@@ -26,12 +26,13 @@ export function splitTotals(txAmount: string, parts: string[]): { allocated: str
   return { allocated: fromMinor(allocated), left: fromMinor(Math.max(0, total - allocated)), over: allocated > total };
 }
 
-export type ImportErrorKind = "unknownFormat" | "unreadable" | "tooLarge" | "generic";
+export type ImportErrorKind = "unknownFormat" | "unreadable" | "tooLarge" | "planFeature" | "generic";
 
 export function importErrorKind(code: string | undefined): ImportErrorKind {
   if (code === "unknown_format") return "unknownFormat";
   if (code === "too_large") return "tooLarge";
   if (code === "unreadable_file") return "unreadable";
+  if (code === "planFeatureNotIncluded") return "planFeature";
   return "generic";
 }
 
