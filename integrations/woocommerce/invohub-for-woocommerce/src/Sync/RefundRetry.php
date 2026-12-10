@@ -9,6 +9,8 @@
 
 namespace InvoHub\WooCommerce\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 class RefundRetry {
 
 	/**

@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Log;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Settings;
 
 class LogTable {

@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Order;
 
+defined( 'ABSPATH' ) || exit;
+
 class PayloadBuilder {
 
 	/**

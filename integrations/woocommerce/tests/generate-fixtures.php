@@ -8,6 +8,7 @@
  * Usage: php integrations/woocommerce/tests/generate-fixtures.php
  */
 
+define( 'ABSPATH', __DIR__ . '/' ); // Plugin files exit without it.
 require dirname( __DIR__ ) . '/invohub-for-woocommerce/src/autoload.php';
 
 use InvoHub\WooCommerce\Order\PayloadBuilder;

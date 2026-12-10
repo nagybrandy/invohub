@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Log;
 
+defined( 'ABSPATH' ) || exit;
+
 class Logger {
 
 	/**

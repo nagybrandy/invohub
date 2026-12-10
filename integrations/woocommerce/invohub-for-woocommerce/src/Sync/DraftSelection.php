@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 class DraftSelection {
 
 	const MAX_AGE_DAYS = 30;

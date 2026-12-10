@@ -9,6 +9,8 @@
 
 namespace InvoHub\WooCommerce\Checkout;
 
+defined( 'ABSPATH' ) || exit;
+
 class ClientIp {
 
 	/**

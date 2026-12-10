@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Settings;
 
 class Dispatcher {
