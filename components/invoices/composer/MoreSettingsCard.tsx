@@ -5,6 +5,7 @@
 // schema has no such fields.
 import * as React from "react";
 import { Box } from "@/components/ui/box";
+import { Text } from "@/components/ui/text";
 import { Select } from "@/components/ui/select";
 import { Textarea, TextareaInput } from "@/components/ui/textarea";
 import { FormField } from "@/components/layout/FormField";
@@ -12,7 +13,7 @@ import { CollapsibleCard } from "@/components/invoices/composer/ComposerSection"
 import type { InvoiceComposerState } from "@/components/invoices/composer/useInvoiceComposer";
 import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 
-const LANGUAGES: DocumentLanguage[] = ["hu", "en"];
+const LANGUAGES: DocumentLanguage[] = ["hu", "en", "de", "fr", "es"];
 
 export function MoreSettingsCard(composer: InvoiceComposerState) {
   const { t, language, setLanguage, notes, setNotes } = composer;
@@ -34,6 +35,11 @@ export function MoreSettingsCard(composer: InvoiceComposerState) {
             accessibilityLabel={t("invoices.fields.documentLanguage")}
             testID="composer-language"
           />
+          {language !== "hu" ? (
+            <Text className="mt-1 text-[13px] text-muted-ink" testID="composer-language-hint">
+              {t("invoices.fields.documentLanguageHint")}
+            </Text>
+          ) : null}
         </FormField>
         <FormField label={t("invoices.fields.notes")}>
           <Textarea>

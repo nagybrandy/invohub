@@ -20,7 +20,6 @@ import { ComposerSection } from "@/components/invoices/composer/ComposerSection"
 import { ReceiptItems } from "@/components/invoices/composer/ReceiptItems";
 import { apiFetch } from "@/lib/api/client";
 import { useCompany } from "@/hooks/useCompany";
-import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import { createId } from "@/lib/id";
 import { formatCurrency } from "@/lib/invoices/calculations";
 import { routes } from "@/lib/navigation";
@@ -67,11 +66,13 @@ export default function NewReceiptScreen() {
   // HUF only: the NAV daily receipt report has no exchange rate for a
   // foreign-currency receipt (lib/receipts/service.ts validateReceiptInput).
   const currency: ReceiptCurrency = "HUF";
-  const [language, setLanguage] = React.useState<DocumentLanguage>("hu");
   const [paymentMethod, setPaymentMethod] = React.useState<ReceiptPaymentMethod>("cash");
   const [entryMode, setEntryMode] = React.useState<EntryMode>("detailed");
 
   const [totalAmount, setTotalAmount] = React.useState("");
+  // Simple mode: the amount's VAT rate (VAT-registered company only; an AAM
+  // company's receipts carry no VAT and are filed as "Alanyi adómentes").
+  const [simpleVatRate, setSimpleVatRate] = React.useState(27);
   const [lineItems, setLineItems] = React.useState<DraftLineItem[]>([
     createEmptyLineItem(),
   ]);
@@ -86,7 +87,6 @@ export default function NewReceiptScreen() {
   React.useEffect(() => {
     if (!company || appliedDefaults.current) return;
     appliedDefaults.current = true;
-    if (company.defaultLanguage) setLanguage(company.defaultLanguage);
     // An AAM company charges no VAT: start the untouched first line at 0%.
     if (company.vatExempt) {
       setLineItems((prev) => prev.map((item) => ({ ...item, vatRate: defaultReceiptVatRate(company) })));
@@ -147,11 +147,12 @@ export default function NewReceiptScreen() {
         // customer on it.
         currency,
         paymentMethod,
-        language,
+        language: "hu", // nyugta is Hungarian-only (Áfa tv. 178. § (4))
       };
 
       if (entryMode === "simple") {
         body.totalAmount = Number(totalAmount.replace(",", "."));
+        if (!company?.vatExempt) body.vatRate = simpleVatRate;
       } else {
         body.lineItems = lineItems
           .filter((item) => item.description.trim())
@@ -268,15 +269,6 @@ export default function NewReceiptScreen() {
               testID="receipt-payment-method"
             />
           </FormField>
-          <FormField label={t("receipts.language")} className="min-w-[220px] flex-1">
-            <Select
-              value={language}
-              onChange={(value) => setLanguage(value as DocumentLanguage)}
-              options={(["hu", "en"] as const).map((value) => ({ value, label: t(`billing.languages.${value}`) }))}
-              accessibilityLabel={t("receipts.language")}
-              testID="receipt-language"
-            />
-          </FormField>
         </Box>
       </ComposerSection>
 
@@ -291,6 +283,8 @@ export default function NewReceiptScreen() {
         onAdd={addItem}
         onRemove={removeItem}
         totals={totals}
+        simpleVatRate={company?.vatExempt ? undefined : simpleVatRate}
+        onSimpleVatRateChange={setSimpleVatRate}
         t={t}
       />
     </ComposerPage>

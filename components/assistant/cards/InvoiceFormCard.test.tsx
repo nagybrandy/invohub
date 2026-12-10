@@ -84,18 +84,20 @@ describe("InvoiceFormCard: prefill and submit", () => {
 
   it("picking a VAT option and payment method changes what is submitted", () => {
     const r = render(<InvoiceFormCard card={card()} {...base} />);
-    press(r, "assistant-form-line-0-vat-0");
+    press(r, "assistant-form-line-0-vat-18");
     press(r, "assistant-form-method-cash");
     press(r, "assistant-form-currency-EUR");
     press(r, "assistant-form-submit");
     expect(base.onSubmit.mock.calls[0][0]).toMatchObject({ paymentMethod: "cash", currency: "EUR" });
-    expect(base.onSubmit.mock.calls[0][0].lineItems[0].vat).toBe("0");
+    expect(base.onSubmit.mock.calls[0][0].lineItems[0].vat).toBe("18");
   });
 
   it("offers the VAT options of the context (no AAM for a VAT-registered company), or only AAM when locked", () => {
     const r = render(<InvoiceFormCard card={card()} {...base} />);
-    for (const c of ["27", "18", "5", "0", "TAM", "FAD"]) expect(has(r, `assistant-form-line-0-vat-${c}`)).toBe(true);
+    for (const c of ["27", "18", "5", "TAM", "FAD"]) expect(has(r, `assistant-form-line-0-vat-${c}`)).toBe(true);
     expect(has(r, "assistant-form-line-0-vat-AAM")).toBe(false);
+    // No bare 0% line (VAT audit 2026-12-08 #4).
+    expect(has(r, "assistant-form-line-0-vat-0")).toBe(false);
     const locked = render(<InvoiceFormCard card={card({ options: invoiceFormContext({ vatExempt: true }) })} {...base} />);
     expect(has(locked, "assistant-form-line-0-vat-27")).toBe(false);
     expect(has(locked, "assistant-form-line-0-vat-AAM")).toBe(true);

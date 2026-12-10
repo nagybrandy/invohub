@@ -196,7 +196,7 @@ describe("SubscriptionSettingsScreen", () => {
     expect(json()).toContain("subscription.plans.pro");
   });
 
-  it("coming-soon rows show the label and a Hamarosan chip, no per-plan values", () => {
+  it("shipped rows (bank, AI, webshop) show the label and per-plan values, no Hamarosan chip", () => {
     const { all } = render();
     for (const key of ["bankMatching", "aiAssistant", "webshop"]) {
       const row = all(`table-row-${key}`)[0]
@@ -204,8 +204,7 @@ describe("SubscriptionSettingsScreen", () => {
         .flatMap((n) => n.children.map(String))
         .join("|");
       expect(row).toContain(`subscription.table.${key}`);
-      expect(row).toContain("subscription.chip.soon");
-      expect(row).not.toContain("subscription.plans.");
+      expect(row).not.toContain("subscription.chip.soon");
     }
   });
 

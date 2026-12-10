@@ -1199,6 +1199,7 @@ export default {
     },
     fields: {
       documentLanguage: "Idioma del documento",
+      documentLanguageHint: "Las menciones legales (p. ej., inversión del sujeto pasivo, exención) se imprimen primero en húngaro y luego en el idioma del documento. Redacción provisional: requiere revisión fiscal. Los recibos (nyugta) siempre están en húngaro.",
       partnerNameOrTax: "Nombre o número fiscal del cliente",
       savedPartners: "Clientes guardados",
       country: "País",
@@ -1275,6 +1276,7 @@ export default {
       lineItemRequired: "Añade al menos una línea.",
       vatReverseChargeNeedsTaxNumber: "La inversión del sujeto pasivo (fordított adózás) solo está disponible para un comprador con número fiscal húngaro. Introduce el número fiscal húngaro del comprador o elige otro tratamiento del IVA.",
       vatAamNotExempt: "AAM solo está disponible para una empresa exenta de IVA por su condición subjetiva. Elige un tipo de IVA u otro tratamiento.",
+      vatSellerExemptCannotChargeVat: "Una empresa exenta de IVA por su condición subjetiva (AAM) no puede repercutir IVA. Elige AAM.",
       vatChoiceNotAllowed: "El tratamiento del IVA de una línea no encaja con el emisor o el comprador (AAM, inversión del sujeto pasivo o actividad exenta). Corrige la línea e inténtalo de nuevo.",
       vatTamNeedsActivity: "Elige la actividad exenta de una línea TAM para que la factura cite su referencia legal.",
       clientEmailRequired: "Añade el correo del cliente para enviar el documento.",

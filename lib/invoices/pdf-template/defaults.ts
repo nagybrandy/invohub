@@ -5,6 +5,7 @@
 //     2026-11 paper redesign), so an issued invoice never changes appearance.
 //   - DEFAULT_PDF_TEMPLATE: Dóri's design (Letisztult layout), for new users and
 //     "restore defaults".
+import { FOREIGN_TEMPLATE_DEFAULTS } from "@/lib/invoices/document-locales";
 import type {
   InvoicePdfTemplate,
   PdfFontScale,
@@ -209,9 +210,10 @@ const ENGLISH_DEFAULTS = {
  */
 export function localizePdfTemplate(
   template: InvoicePdfTemplate,
-  locale: "hu" | "en"
+  locale: "hu" | "en" | "de" | "fr" | "es"
 ): InvoicePdfTemplate {
-  if (locale !== "en") return template;
+  if (locale === "hu") return template;
+  const target = locale === "en" ? ENGLISH_DEFAULTS : FOREIGN_TEMPLATE_DEFAULTS[locale];
   const defaults = defaultsForLayout(template.layout);
   // A paper layout also treats the legacy default footer as a default: a row
   // that was switched from legacy to a paper layout by an older client may
@@ -221,8 +223,8 @@ export function localizePdfTemplate(
     (template.layout !== "legacy" && template.footerText === LEGACY_PDF_TEMPLATE.footerText);
   return {
     ...template,
-    titleText: template.titleText === defaults.titleText ? ENGLISH_DEFAULTS.titleText : template.titleText,
-    footerText: isDefaultFooter ? ENGLISH_DEFAULTS.footerText : template.footerText,
-    notesLabel: template.notesLabel === defaults.notesLabel ? ENGLISH_DEFAULTS.notesLabel : template.notesLabel,
+    titleText: template.titleText === defaults.titleText ? target.titleText : template.titleText,
+    footerText: isDefaultFooter ? target.footerText : template.footerText,
+    notesLabel: template.notesLabel === defaults.notesLabel ? target.notesLabel : template.notesLabel,
   };
 }

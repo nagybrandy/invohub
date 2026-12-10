@@ -101,7 +101,14 @@ describe("vatChoiceProblem", () => {
     ).toBe("tamNeedsActivity");
   });
 
-  it("does not second-guess an exempt seller's lines (their editor has no VAT picker)", () => {
-    expect(vatChoiceProblem({ vatCategory: "normal" }, { sellerVatExempt: true, buyerHasTaxNumber: false })).toBeUndefined();
+  it("refuses a VAT-rated line from an exempt seller (audit 2026-12-08 #2: API/MCP could issue 27%)", () => {
+    const exempt = { sellerVatExempt: true, buyerHasTaxNumber: false };
+    expect(vatChoiceProblem({ vatCategory: "normal" }, exempt)).toBe("sellerExemptCannotChargeVat");
+    expect(vatChoiceProblem({ vatCategory: "AAM" }, exempt)).toBeUndefined();
+  });
+
+  it("leaves an exempt seller's other special treatments alone (no verified rule for them yet)", () => {
+    const exempt = { sellerVatExempt: true, buyerHasTaxNumber: false };
+    for (const c of ["TAM", "FAD", "ATK"] as const) expect(vatChoiceProblem({ vatCategory: c }, exempt)).toBeUndefined();
   });
 });

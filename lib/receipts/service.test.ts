@@ -83,6 +83,16 @@ function selectChain(rows: unknown[]) {
 }
 
 describe("validateReceiptInput", () => {
+  it("rejects a simple-mode vatRate that is not a Hungarian rate", () => {
+    expect(validateReceiptInput({ totalAmount: 1000, vatRate: 20 })).toContain("vatRate");
+  });
+
+  it("accepts a simple-mode vatRate of 27/18/5/0", () => {
+    for (const vatRate of [27, 18, 5, 0]) {
+      expect(validateReceiptInput({ totalAmount: 1000, vatRate })).toBeNull();
+    }
+  });
+
   it("rejects when no totalAmount and no lineItems", () => {
     expect(validateReceiptInput({})).toContain("totalAmount or lineItems");
   });
@@ -339,6 +349,26 @@ describe("createReceipt", () => {
     });
   });
 
+  // A total-only receipt with a VAT rate is stored as one line, so the NAV
+  // daily report (gross per tax rate) can place it; the gross stays exactly
+  // what the user typed.
+  it("stores a simple-mode receipt with a vatRate as one line, keeping the typed gross", async () => {
+    const values = jest.fn((v: unknown) => ({
+      returning: jest.fn().mockResolvedValue(
+        Array.isArray(v)
+          ? v.map((li) => ({ ...li, createdAt: new Date(), updatedAt: new Date() }))
+          : [{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-001", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]
+      ),
+    }));
+    mockDb.insert.mockReturnValue({ values });
+    await createReceipt("u1", { totalAmount: 5000, vatRate: 27 });
+    const receiptRow = (values.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(receiptRow.totalAmount).toBe("5000");
+    const lines = (values.mock.calls[1] as unknown as [Record<string, unknown>[]])[0];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ quantity: "1", unitPrice: "3937.01", vatRate: 27 });
+  });
+
   it("allocates the number inside the same transaction that inserts the receipt", async () => {
     const values = jest.fn(() => ({ returning: jest.fn().mockResolvedValue([{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-007", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]) }));
     mockDb.insert.mockReturnValue({ values });
@@ -363,15 +393,15 @@ describe("createReceipt", () => {
     expect(record.qrUrl).toContain("/receipts/view?token=");
   });
 
-  it("stores a valid document language and ignores anything else", async () => {
-    const values = jest.fn(() => ({ returning: jest.fn().mockResolvedValue([{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-001", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", language: "en", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]) }));
+  it("always stores Hungarian: a nyugta is Hungarian-only (Áfa tv. 178. § (4))", async () => {
+    const values = jest.fn(() => ({ returning: jest.fn().mockResolvedValue([{ id: "receipt-id-1", userId: "u1", receiptNumber: "NYG-2026-001", totalAmount: "5000", currency: "HUF", paymentMethod: "cash", navSubmitted: false, qrToken: "t", language: "hu", issuedAt: new Date(), createdAt: new Date(), updatedAt: new Date() }]) }));
     mockDb.insert.mockReturnValue({ values });
-    const record = await createReceipt("u1", { totalAmount: 5000, language: "en" });
-    expect((values.mock.calls[0] as unknown as [Record<string, unknown>])[0].language).toBe("en");
-    expect(record.language).toBe("en");
-
-    await createReceipt("u1", { totalAmount: 5000, language: "klingon" as never });
-    expect((values.mock.calls[1] as unknown as [Record<string, unknown>])[0].language).toBeNull();
+    await createReceipt("u1", { totalAmount: 5000, language: "en" });
+    expect((values.mock.calls[0] as unknown as [Record<string, unknown>])[0].language).toBe("hu");
+    await createReceipt("u1", { totalAmount: 5000, language: "de" });
+    expect((values.mock.calls[1] as unknown as [Record<string, unknown>])[0].language).toBe("hu");
+    await createReceipt("u1", { totalAmount: 5000 });
+    expect((values.mock.calls[2] as unknown as [Record<string, unknown>])[0].language).toBe("hu");
   });
 
   it("creates receipt with line items and calculates total", async () => {

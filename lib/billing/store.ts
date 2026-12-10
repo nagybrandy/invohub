@@ -1,6 +1,6 @@
 // lib/billing/store.ts
 // Drizzle access for billing. Tests mock this module (and @/db), never a real DB.
-import { and, count, eq, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { budapestMonthRange } from "@/lib/billing/month";
 import { db } from "@/db";
 import { invoice, receipt, stripeEvent, subscription, subscriptionInvoiceJob, user } from "@/db/schema";
@@ -67,6 +67,76 @@ export async function recordSubscriptionInvoiceJob(job: { userId: string; stripe
     .insert(subscriptionInvoiceJob)
     .values({ id: createId(), ...job, status: "pending", createdAt: new Date() })
     .onConflictDoNothing();
+}
+
+export type SubscriptionInvoiceJobRow = typeof subscriptionInvoiceJob.$inferSelect;
+
+/** A "processing" job whose owner vanished (crash, timeout) can be taken over after this long. */
+export const SUBSCRIPTION_INVOICE_STALE_MS = 5 * 60 * 1000;
+/** Failed jobs are retried by the cron until this many attempts. */
+export const SUBSCRIPTION_INVOICE_MAX_ATTEMPTS = 10;
+
+export async function getSubscriptionInvoiceJob(stripeInvoiceId: string): Promise<SubscriptionInvoiceJobRow | null> {
+  const [row] = await db.select().from(subscriptionInvoiceJob).where(eq(subscriptionInvoiceJob.stripeInvoiceId, stripeInvoiceId));
+  return row ?? null;
+}
+
+/**
+ * Takes ownership of a job (compare-and-set): pending or failed, or a stale
+ * processing claim. Returns the claimed row (its updatedAt is the ownership
+ * token for later writes), or null when someone else owns it or it is done.
+ */
+export async function claimSubscriptionInvoiceJob(id: string, now: Date = new Date()): Promise<SubscriptionInvoiceJobRow | null> {
+  const staleBefore = new Date(now.getTime() - SUBSCRIPTION_INVOICE_STALE_MS);
+  const [row] = await db
+    .update(subscriptionInvoiceJob)
+    .set({ status: "processing", updatedAt: now, attempts: sql`${subscriptionInvoiceJob.attempts} + 1` })
+    .where(
+      and(
+        eq(subscriptionInvoiceJob.id, id),
+        or(
+          inArray(subscriptionInvoiceJob.status, ["pending", "failed"]),
+          and(eq(subscriptionInvoiceJob.status, "processing"), or(isNull(subscriptionInvoiceJob.updatedAt), lt(subscriptionInvoiceJob.updatedAt, staleBefore)))
+        )
+      )
+    )
+    .returning();
+  return row ?? null;
+}
+
+export type SubscriptionInvoiceJobPatch = Partial<Pick<SubscriptionInvoiceJobRow, "status" | "invoiceId" | "issuerUserId" | "lastError" | "issuedAt">>;
+
+/** Writes onto a job only while this caller still owns the claim (status processing + same updatedAt). */
+export async function updateClaimedSubscriptionInvoiceJob(job: SubscriptionInvoiceJobRow, patch: SubscriptionInvoiceJobPatch): Promise<boolean> {
+  if (!job.updatedAt) return false;
+  const rows = await db
+    .update(subscriptionInvoiceJob)
+    .set(patch)
+    .where(and(eq(subscriptionInvoiceJob.id, job.id), eq(subscriptionInvoiceJob.status, "processing"), eq(subscriptionInvoiceJob.updatedAt, job.updatedAt)))
+    .returning({ id: subscriptionInvoiceJob.id });
+  return rows.length > 0;
+}
+
+/** Jobs the cron should (re)try: pending, failed below the attempt cap, or stale processing. Oldest first. */
+export async function listRetryableSubscriptionInvoiceJobs(now: Date = new Date(), limit = 50): Promise<SubscriptionInvoiceJobRow[]> {
+  const staleBefore = new Date(now.getTime() - SUBSCRIPTION_INVOICE_STALE_MS);
+  return db
+    .select()
+    .from(subscriptionInvoiceJob)
+    .where(
+      or(
+        eq(subscriptionInvoiceJob.status, "pending"),
+        and(eq(subscriptionInvoiceJob.status, "failed"), lt(subscriptionInvoiceJob.attempts, SUBSCRIPTION_INVOICE_MAX_ATTEMPTS)),
+        and(eq(subscriptionInvoiceJob.status, "processing"), or(isNull(subscriptionInvoiceJob.updatedAt), lt(subscriptionInvoiceJob.updatedAt, staleBefore)))
+      )
+    )
+    .orderBy(subscriptionInvoiceJob.createdAt)
+    .limit(limit);
+}
+
+export async function getUserEmail(userId: string): Promise<string | null> {
+  const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  return row?.email ?? null;
 }
 
 export function toBillingSubscription(row: SubscriptionRow | null): BillingSubscription | null {

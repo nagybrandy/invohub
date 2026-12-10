@@ -146,8 +146,12 @@ describe("document language", () => {
     expect(toDocumentLocale(null)).toBe("hu");
     expect(toDocumentLocale("hu")).toBe("hu");
     expect(toDocumentLocale("en")).toBe("en");
-    // not rendered yet — an English document, never a silently Hungarian one
-    for (const lang of ["de", "fr", "es"]) expect(toDocumentLocale(lang)).toBe("en");
+    for (const lang of ["de", "fr", "es"] as const) expect(toDocumentLocale(lang)).toBe(lang);
+    expect(toDocumentLocale("xx")).toBe("en");
+  });
+
+  it("renders German labels for de", () => {
+    expect(documentLabels("de").documentNumber).toBe("Rechnungsnummer");
   });
 
   // Intl uses no-break / narrow no-break spaces; compare with plain ones.

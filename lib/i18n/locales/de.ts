@@ -1145,6 +1145,7 @@ export default {
     },
     fields: {
       documentLanguage: "Dokumentsprache",
+      documentLanguageHint: "Rechtliche Hinweise (z. B. Reverse Charge, Steuerbefreiung) werden zuerst auf Ungarisch, dann in der Dokumentsprache gedruckt. Entwurfsformulierung – steuerliche Prüfung erforderlich. Quittungen (nyugta) sind immer ungarisch.",
       partnerNameOrTax: "Name oder Steuernummer des Partners",
       savedPartners: "Gespeicherte Partner",
       country: "Land",
@@ -1221,6 +1222,7 @@ export default {
       lineItemRequired: "Fügen Sie mindestens eine Position hinzu.",
       vatReverseChargeNeedsTaxNumber: "Die Umkehrung der Steuerschuldnerschaft ist nur für einen Käufer mit ungarischer Steuernummer möglich. Geben Sie die ungarische Steuernummer des Käufers ein oder wählen Sie eine andere USt-Behandlung.",
       vatAamNotExempt: "AAM ist nur für ein subjektiv USt-befreites Unternehmen verfügbar. Wählen Sie einen USt-Satz oder eine andere Behandlung.",
+      vatSellerExemptCannotChargeVat: "Ein subjektiv USt-befreites (AAM) Unternehmen darf keine USt berechnen. Wählen Sie AAM.",
       vatChoiceNotAllowed: "Die USt-Behandlung einer Zeile passt nicht zum Verkäufer oder Käufer (AAM, Umkehrung der Steuerschuldnerschaft oder steuerbefreite Tätigkeit). Korrigieren Sie die Zeile und versuchen Sie es erneut.",
       vatTamNeedsActivity: "Wählen Sie die steuerbefreite Tätigkeit einer TAM-Zeile, damit die Rechnung die Rechtsgrundlage nennt.",
       clientEmailRequired: "Fügen Sie die E-Mail-Adresse des Partners hinzu, um das Dokument zu senden.",

@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import { authenticate } from "./auth";
 import { getReceiptBaseUrl } from "./environment";
+import { ensureIssuingSoftware } from "./issuing-software";
 import { parseNavReceiptResponse } from "./response";
 import { buildCreateReceiptXml } from "./xml-builder";
 
@@ -20,6 +21,11 @@ export async function submitReceiptDataReport(
   env: NavReceiptEnvironment
 ): Promise<NavReceiptSubmissionResult> {
   const { token } = await authenticate(credentials, env);
+
+  // The software name must be registered with NAV before a report names it.
+  const software = await ensureIssuingSoftware(report.issuingSoftwareName, report.taxPayerId, token, env);
+  if (!software.ok) return { ok: false, error: software.error };
+
   const baseUrl = getReceiptBaseUrl(env);
   const xml = buildCreateReceiptXml(report);
 

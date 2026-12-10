@@ -16,7 +16,7 @@ import {
 } from "@/lib/receipts/calculations";
 import { allocateReceiptNumber } from "@/lib/receipts/numbers";
 import { buildReceiptQrUrl } from "@/lib/receipts/qr-payload";
-import type { PublicReceiptView, ReceiptCurrency } from "@/lib/receipts/types";
+import { HU_VAT_RATES, type PublicReceiptView, type ReceiptCurrency } from "@/lib/receipts/types";
 import { formatPartyAddress } from "@/lib/invoices/document-labels";
 
 export type { VatBreakdownEntry } from "@/lib/receipts/calculations";
@@ -30,6 +30,13 @@ export type ReceiptInput = {
   receiptNumber?: string;
   clientName?: string;
   totalAmount?: number;
+  /**
+   * Simple (total-only) mode: the tax rate of totalAmount. Stored as one line
+   * so the NAV daily report can file the gross under its rate. Omitted = no
+   * line (fine for an AAM company; a VAT-registered company's day is then
+   * blocked, see lib/receipts/daily-report.ts).
+   */
+  vatRate?: number;
   currency?: ReceiptCurrency;
   paymentMethod?: string;
   lineItems?: ReceiptLineItemInput[];
@@ -119,6 +126,9 @@ export function validateReceiptInput(input: Partial<ReceiptInput>): string | nul
       return "totalAmount must be greater than zero.";
     }
   }
+  if (input.vatRate !== undefined && !(HU_VAT_RATES as readonly number[]).includes(input.vatRate)) {
+    return `vatRate must be one of ${HU_VAT_RATES.join(", ")}.`;
+  }
   if (input.currency && !isCurrencyCode(input.currency)) {
     return "currency must be a three-letter ISO code (HUF, EUR, USD, GBP, …).";
   }
@@ -187,6 +197,18 @@ export type CreateReceiptOptions = {
   referencedDocumentId?: string;
 };
 
+/** One line holding a simple-mode receipt's gross: net = gross / (1 + rate), to the fillér. */
+function simpleModeLine(gross: number, vatRate: number, language?: DocumentLanguage): ReceiptLineItemInput {
+  const net = Math.round((gross / (1 + vatRate / 100) + Number.EPSILON) * 100) / 100;
+  return {
+    description: !language || language === "hu" ? "Összeg" : "Amount",
+    quantity: 1,
+    unitPrice: net,
+    vatRate,
+    unit: "db",
+  };
+}
+
 export async function createReceipt(
   userId: string,
   input: ReceiptInput,
@@ -204,11 +226,16 @@ export async function createReceipt(
     throw new Error("Receipt number already exists for this account.");
   }
 
+  let typedGross: number | undefined;
+  if ((!input.lineItems || input.lineItems.length === 0) && input.vatRate !== undefined) {
+    typedGross = input.totalAmount!;
+    input = { ...input, lineItems: [simpleModeLine(typedGross, input.vatRate, input.language)] };
+  }
   const hasLineItems = input.lineItems && input.lineItems.length > 0;
   let totalAmount: number;
   if (hasLineItems) {
     const totals = calculateLineItemTotals(input.lineItems!);
-    totalAmount = totals.grossTotal;
+    totalAmount = typedGross ?? totals.grossTotal;
   } else {
     totalAmount = input.totalAmount!;
   }
@@ -233,7 +260,8 @@ export async function createReceipt(
       totalAmount: String(totalAmount),
       currency: input.currency ?? "HUF",
       paymentMethod: input.paymentMethod ?? "cash",
-      language: isDocumentLanguage(input.language) ? input.language : null,
+      // Áfa tv. 178. § (4): a nyugta is Hungarian-only; input.language is ignored.
+      language: "hu",
       qrToken,
       issuedAt: now,
       createdAt: now,

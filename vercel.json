@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/company-directory-backfill",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-invoices",
+      "schedule": "15 5 * * *"
     }
   ]
 }

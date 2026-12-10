@@ -1152,6 +1152,7 @@ export default {
     },
     fields: {
       documentLanguage: "Langue du document",
+      documentLanguageHint: "Les mentions légales (p. ex. autoliquidation, exonération) s'impriment d'abord en hongrois, puis dans la langue du document. Formulation provisoire – à faire vérifier sur le plan fiscal. Les reçus (nyugta) sont toujours en hongrois.",
       partnerNameOrTax: "Nom ou numéro fiscal du partenaire",
       savedPartners: "Partenaires enregistrés",
       country: "Pays",
@@ -1228,6 +1229,7 @@ export default {
       lineItemRequired: "Ajoutez au moins une ligne.",
       vatReverseChargeNeedsTaxNumber: "L'autoliquidation n'est possible que pour un acheteur disposant d'un numéro fiscal hongrois. Saisissez le numéro fiscal hongrois de l'acheteur ou choisissez un autre traitement de TVA.",
       vatAamNotExempt: "AAM n'est disponible que pour une entreprise exonérée de TVA à titre personnel. Choisissez un taux de TVA ou un autre traitement.",
+      vatSellerExemptCannotChargeVat: "Une entreprise exonérée de TVA à titre personnel (AAM) ne peut pas facturer de TVA. Choisissez AAM.",
       vatChoiceNotAllowed: "Le traitement de TVA d'une ligne ne correspond pas au vendeur ou à l'acheteur (AAM, autoliquidation ou activité exonérée). Corrigez la ligne et réessayez.",
       vatTamNeedsActivity: "Choisissez l'activité exonérée d'une ligne TAM pour que la facture cite sa base légale.",
       clientEmailRequired: "Ajoutez l'adresse e-mail du partenaire pour envoyer le document.",
