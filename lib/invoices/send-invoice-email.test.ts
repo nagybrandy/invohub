@@ -40,6 +40,11 @@ jest.mock("@/lib/email/sender", () => ({
   resolveSenderIdentity: jest.fn(),
 }));
 
+const mockPayLink = jest.fn(async () => "");
+jest.mock("@/lib/payments/online/pay-link", () => ({
+  payLinkForEmail: (...args: unknown[]) => mockPayLink(...(args as [])),
+}));
+
 const mockAutoSubmit = jest.fn();
 jest.mock("@/lib/nav/auto-submit", () => ({
   autoSubmitToNavOnFinalize: (...args: unknown[]) => mockAutoSubmit(...args),
@@ -220,6 +225,33 @@ describe("sendInvoiceNotificationEmail", () => {
     );
     // The already-fetched company profile is reused, not re-queried.
     expect(mockResolveSender).toHaveBeenCalledWith("user-1", expect.objectContaining({ name: "Demo Kft." }));
+  });
+
+  it("puts the online pay link of the issued invoice into the e-mail", async () => {
+    const invoice = makeInvoice({ status: "unpaid", invoiceNumber: "INV-2026-009" });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockGetTemplate.mockResolvedValue({
+      id: "tpl-1",
+      userId: "user-1",
+      type: "invoice_notification",
+      subject: "Invoice {{invoiceNumber}}",
+      bodyHtml: '<p>{{clientName}}</p><p><a href="{{paymentLink}}">Pay now</a></p>',
+      bodyText: "{{clientName}}\nPay: {{paymentLink}}",
+      createdAt: "",
+      updatedAt: "",
+    });
+    mockBuildPdf.mockResolvedValue({ pdf: Buffer.from("%PDF"), invoiceNumber: invoice.invoiceNumber });
+    mockGetCompany.mockResolvedValue({ id: "c1", userId: "user-1", name: "Demo Kft.", createdAt: "", updatedAt: "" });
+    mockSendEmail.mockResolvedValue({ ok: true });
+    mockPayLink.mockResolvedValueOnce("https://app.invohub.hu/pay?token=tok" as never);
+
+    await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(mockPayLink).toHaveBeenCalledWith("user-1", invoice);
+    const sent = mockSendEmail.mock.calls[0][0];
+    expect(sent.html).toContain('href="https://app.invohub.hu/pay?token=tok"');
+    expect(sent.text).toContain("Pay: https://app.invohub.hu/pay?token=tok");
   });
 
   it("returns code templateNotFound (never a raw English message alone) when there's no email template", async () => {

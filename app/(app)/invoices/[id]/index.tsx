@@ -8,7 +8,7 @@ import * as React from "react";
 import { ActivityIndicator, Linking, Platform } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, FileCode, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
+import { Copy, CreditCard, Download, FileCode, FileEdit, Mail, Repeat, Wallet, CheckCircle2 } from "lucide-react-native";
 import { Button, ButtonText } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoicePill, ChoicePillGroup } from "@/components/ui/choice-pill";
@@ -39,6 +39,7 @@ import { MakeRecurringSheet } from "@/components/recurring/MakeRecurringSheet";
 import { canMakeRecurring } from "@/lib/lists/invoice-menu";
 import { ScreenLayout } from "@/components/layout/ScreenLayout";
 import { apiFetch, ApiError, invoicePdfUrl } from "@/lib/api/client";
+import { copyText } from "@/lib/clipboard";
 import { saveDownload } from "@/components/settings/save-download";
 import { formatCurrency } from "@/lib/invoices/calculations";
 import { downloadEInvoice, eInvoiceDownloadMessage } from "@/lib/invoices/e-invoice/download";
@@ -88,6 +89,9 @@ function todayIso(): string {
 // (apiFetch/ApiError only surface `error`/`statusText` unless a caller
 // reads `code`).
 const ERROR_CODE_I18N_KEY: Record<string, string> = {
+  // pay-link+api.ts (online card payment)
+  onlinePaymentInactive: "onlinePayment.invoice.inactive",
+  notPayable: "onlinePayment.invoice.notPayable",
   notProforma: "invoices.convert.notProforma",
   cancelled: "invoices.convert.cancelledSource",
   // final-invoice+api.ts: the advance was already deducted / cannot be deducted.
@@ -347,6 +351,15 @@ export default function InvoiceDetailScreen() {
     setMessage(eInvoiceDownloadMessage(t, result));
   }
 
+  async function handleCopyPayLink() {
+    if (!id) return;
+    await runAction("payLink", async () => {
+      const data = await apiFetch<{ url: string }>(`/api/invoices/${id}/pay-link`, { method: "POST" });
+      await copyText(data.url);
+      setMessage(t("onlinePayment.invoice.copied", { url: data.url }));
+    });
+  }
+
   async function handlePaymentLink(provider: "revolut" | "barion") {
     if (!id) return;
     await runAction(provider, async () => {
@@ -439,6 +452,17 @@ export default function InvoiceDetailScreen() {
             label: t("invoices.eInvoice.action"),
             icon: FileCode,
             onPress: () => void handleDownloadEInvoice(),
+          } satisfies OverflowMenuItem,
+        ]
+      : []),
+    // Online card payment (Stripe Connect): the API says when it is not set up.
+    ...(invoice.status !== "draft" && invoice.status !== "cancelled" && invoice.status !== "paid" &&
+    invoice.documentType !== "storno" && invoice.documentType !== "modify"
+      ? [
+          {
+            label: t("onlinePayment.invoice.copyLink"),
+            icon: CreditCard,
+            onPress: () => void handleCopyPayLink(),
           } satisfies OverflowMenuItem,
         ]
       : []),

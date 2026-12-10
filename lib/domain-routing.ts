@@ -15,6 +15,7 @@ const PRODUCT_PREFIXES = [
   "/invoices",
   "/login",
   "/onboarding",
+  "/pay",
   "/products",
   "/receipts",
   "/settings",

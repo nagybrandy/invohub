@@ -67,6 +67,8 @@ export const ACCOUNT_DATA_CLASSIFICATION: Record<string, TableClassification> = 
   recurring_invoice_run: { action: "delete", legalConfirm: false, note: "Run log of recurring invoices." },
   subscription: { action: "retain", legalConfirm: true, note: "InvoHub's own billing record (Stripe); our accounting duty, not the user's." },
   subscription_invoice_job: { action: "retain", legalConfirm: true, note: "Pending invoices InvoHub issues to the user; our accounting duty." },
+  online_payment_account: { action: "delete", legalConfirm: false, note: "Link to the user's own Stripe account; the Stripe account itself stays theirs." },
+  online_payment: { action: "retain", legalConfirm: true, note: "Card payment records of retained invoices (payment evidence)." },
   stripe_event: { action: "not-account-data", legalConfirm: false, note: "Webhook replay log keyed by Stripe event id." },
   admin_step_up: { action: "delete", legalConfirm: false, note: "Admin 2FA state; cascades with the session row." },
   app_event: { action: "anonymise", legalConfirm: false, note: "Product analytics; closure nulls user_id, raw rows purged after 12 months." },

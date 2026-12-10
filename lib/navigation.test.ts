@@ -57,6 +57,7 @@ describe("routes", () => {
 
   it("exposes the webshop routes (settings + invoices review list)", () => {
     expect(routes.settingsWebshop).toBe("/settings/webshop");
+    expect(routes.settingsPayments).toBe("/settings/payments");
     expect(routes.invoicesWebshopReview).toBe("/invoices/webshop");
   });
 
