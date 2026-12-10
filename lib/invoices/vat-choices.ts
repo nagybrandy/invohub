@@ -81,18 +81,29 @@ export function tamActivityFromReason(reason: string | null | undefined): TamAct
   return TAM_ACTIVITIES.find((a) => tamExemptionReason(a.id) === trimmed)?.id;
 }
 
-export type VatChoiceProblem = "aamNotExempt" | "reverseChargeNeedsTaxNumber" | "tamNeedsActivity";
+export type VatChoiceProblem =
+  | "aamNotExempt"
+  | "reverseChargeNeedsTaxNumber"
+  | "tamNeedsActivity"
+  | "sellerExemptCannotChargeVat";
 
 /**
  * Why a line's VAT treatment cannot be issued, or undefined when it can. A TAM
  * line needs a legal reference: one of TAM_ACTIVITIES, or a hand-written reason
- * that cites a paragraph (§) itself. An exempt seller's lines are not judged here.
+ * that cites a paragraph (§) itself. An exempt seller only gets
+ * "sellerExemptCannotChargeVat", for a taxed line.
  */
 export function vatChoiceProblem(
   line: Pick<InvoiceLineItem, "vatCategory" | "vatExemptionReason">,
   ctx: VatChoiceContext
 ): VatChoiceProblem | undefined {
-  if (ctx.sellerVatExempt) return undefined;
+  if (ctx.sellerVatExempt) {
+    // An alanyi adómentes seller may not charge VAT (VAT audit 2026-12-08 #2,
+    // owner approved 2026-12-10): the API/MCP path could issue a 27% line.
+    // TODO(needs-human-review): whether TAM / FAD / ATK / EU codes are valid
+    // for an exempt seller is not verified, so only taxed lines are refused.
+    return line.vatCategory === "normal" ? "sellerExemptCannotChargeVat" : undefined;
+  }
   if (line.vatCategory === "AAM") return "aamNotExempt";
   if (line.vatCategory === "FAD" && !ctx.buyerHasTaxNumber) return "reverseChargeNeedsTaxNumber";
   if (line.vatCategory === "TAM") {

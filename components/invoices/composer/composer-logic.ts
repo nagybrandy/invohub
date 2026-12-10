@@ -158,6 +158,7 @@ const VAT_PROBLEM_KEYS: Record<VatChoiceProblem, string> = {
   aamNotExempt: "invoices.errors.vatAamNotExempt",
   reverseChargeNeedsTaxNumber: "invoices.errors.vatReverseChargeNeedsTaxNumber",
   tamNeedsActivity: "invoices.errors.vatTamNeedsActivity",
+  sellerExemptCannotChargeVat: "invoices.errors.vatSellerExemptCannotChargeVat",
 };
 
 /**
