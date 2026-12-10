@@ -56,6 +56,7 @@ import { resolveSenderIdentity } from "@/lib/email/sender";
 import { getEmailTemplateByType } from "@/lib/email/templates/service";
 import { buildInvoicePdfForUser } from "@/lib/invoices/invoice-pdf";
 import { sendInvoiceNotificationEmail } from "@/lib/invoices/send-invoice-email";
+import { LegacyVatCategoryError } from "@/lib/invoices/errors";
 import { CompanyProfileIncompleteError, getInvoiceById, upsertInvoice } from "@/lib/invoices/service";
 import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { FulfillmentDateRequiredError, InvoiceAlreadyFinalizedError, VatChoiceNotAllowedError } from "@/lib/invoices/errors";
@@ -126,6 +127,19 @@ describe("sendInvoiceNotificationEmail", () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe("companyProfileIncomplete");
     expect(result.missingFields).toEqual(["taxNumber", "address"]);
+    expect(mockBuildPdf).not.toHaveBeenCalled();
+  });
+
+  it("returns a legacyVatCategory failure when a line still carries the retired AHK code", async () => {
+    const invoice = makeInvoice({ status: "draft", clientZipCode: "1011", clientCity: "Budapest", clientAddress: "Fő utca 1." });
+    mockGetInvoice.mockResolvedValue(invoice);
+    mockResolveRecipients.mockResolvedValue(["buyer@example.com"]);
+    mockUpsert.mockRejectedValue(new LegacyVatCategoryError());
+
+    const result = await sendInvoiceNotificationEmail("user-1", invoice.id);
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe("legacyVatCategory");
     expect(mockBuildPdf).not.toHaveBeenCalled();
   });
 

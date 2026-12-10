@@ -51,6 +51,7 @@ function renderEditor(props: Partial<React.ComponentProps<typeof LineItemEditor>
         currency={props.currency ?? "HUF"}
         onChange={onChange}
         companyVatExempt={props.companyVatExempt}
+        language={props.language}
       />
     );
   });
@@ -76,6 +77,13 @@ describe("LineItemEditor", () => {
     expect(json).toContain("invoices.vat.category.normal");
     expect(json).toContain("invoices.vat.category.AAM");
     expect(json).toContain("invoices.vat.category.FAD");
+  });
+
+  it("previews the EUFAD37 reverse-charge text in the invoice language", () => {
+    const lineItems = [makeLineItem({ vatCategory: "EUFAD37", vatRate: 0 })];
+    expect(JSON.stringify(renderEditor({ lineItems, language: "en" }).tree.toJSON())).toContain(
+      "Fordított adózás / Reverse charge"
+    );
   });
 
   it("shows a rate picker for a normal-category line", () => {

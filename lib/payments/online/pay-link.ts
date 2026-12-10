@@ -3,6 +3,7 @@
 // when the issuer's online payment is active AND the invoice can be paid
 // online now. Otherwise "" (the e-mail renderer then drops the pay-link line).
 import type { Invoice } from "@/lib/invoices/types";
+import { isBarionConfigured, isBarionCurrency } from "@/lib/payments/online/barion";
 import { onlinePayability } from "@/lib/payments/online/eligibility";
 import { ensureInvoicePayToken, getPaymentAccount } from "@/lib/payments/online/store";
 import { isOnlinePaymentConfigured } from "@/lib/payments/online/stripe";
@@ -19,16 +20,21 @@ export function serverAppBaseUrl(env: Env = process.env): string {
   return (configured || PRODUCTION_APP_URL).replace(/\/+$/, "");
 }
 
+/** Can at least one provider take a card payment for this issuer in `currency` right now? */
+export async function hasActiveOnlineProvider(userId: string, currency: string, env: Env = process.env): Promise<boolean> {
+  const [stripe, barion] = await Promise.all([getPaymentAccount(userId, "stripe"), getPaymentAccount(userId, "barion")]);
+  if (isOnlinePaymentConfigured(env) && stripe?.chargesEnabled && stripe.enabled) return true;
+  return Boolean(isBarionConfigured() && barion?.secret && barion.enabled && isBarionCurrency(currency));
+}
+
 export async function payLinkForEmail(
   userId: string,
   invoice: Invoice,
   env: Env = process.env
 ): Promise<string> {
   try {
-    if (!isOnlinePaymentConfigured(env)) return "";
     if (!onlinePayability(invoice).ok) return "";
-    const account = await getPaymentAccount(userId, "stripe");
-    if (!account?.chargesEnabled || !account.enabled) return "";
+    if (!(await hasActiveOnlineProvider(userId, invoice.currency || "HUF", env))) return "";
     const token = await ensureInvoicePayToken(userId, invoice.id, createPayToken());
     return token ? buildPayPageUrl(serverAppBaseUrl(env), token) : "";
   } catch (error) {

@@ -10,7 +10,13 @@ import {
   createInvoiceFromPayload,
   type ExternalInvoiceInput,
 } from "@/lib/invoices/create-from-payload";
-import { BuyerAddressMissingError, VatChoiceNotAllowedError, vatChoiceErrorBody } from "@/lib/invoices/errors";
+import {
+  BuyerAddressMissingError,
+  EuBuyerVatNumberMissingError,
+  LegacyVatCategoryError,
+  VatChoiceNotAllowedError,
+  vatChoiceErrorBody,
+} from "@/lib/invoices/errors";
 import { PlanLimitReachedError, planLimitResponse } from "@/lib/billing/errors";
 import { INVOICE_LIST_LIMIT, INVOICE_LIST_MAX_LIMIT } from "@/lib/invoices/constants";
 import { normalizeInvoiceListFilters } from "@/lib/invoices/list-query";
@@ -107,6 +113,12 @@ async function createInvoiceAndSideEffects(
       return { status: 402, body: { error: e.message, code: e.code, limit: e.limit } };
     }
     if (e instanceof BuyerAddressMissingError) {
+      return { status: 422, body: { error: e.message, code: e.code } };
+    }
+    if (e instanceof EuBuyerVatNumberMissingError) {
+      return { status: 422, body: { error: e.message, code: e.code } };
+    }
+    if (e instanceof LegacyVatCategoryError) {
       return { status: 422, body: { error: e.message, code: e.code } };
     }
     if (e instanceof VatChoiceNotAllowedError) {

@@ -1269,6 +1269,8 @@ export default {
       pdfFailed: "Nem sikerült elkészíteni a számla PDF-jét — próbáld újra kicsit később.",
       emailSendFailed: "Nem sikerült elküldeni az e-mailt — próbáld újra kicsit később.",
       invoiceAlreadyFinalized: "Ezt a számlát közben már véglegesítették — frissítsd az oldalt.",
+      legacyVatCategory:
+        "Válaszd ki a helyes ÁFA-kódot: KBAET (Közösségen belüli adómentes termékértékesítés), EUFAD37 (EU-s B2B szolgáltatás) vagy ATK (áfa tárgyi hatályán kívüli). Ha bizonytalan vagy, kérdezd a könyvelődet.",
     },
     partnerAutoSave: {
       willSave: "Kiállításkor automatikusan elmentjük a partnereid közé.",
@@ -1372,11 +1374,30 @@ export default {
         normal: "Adóköteles",
         AAM: "AAM — Alanyi adómentes",
         TAM: "TAM — Tárgyi adómentes",
-        KBAET: "KBAET — Közösségen belüli mentes (új közlekedési eszköz)",
+        KBAET: "KBAET — Közösségen belüli mentes (új közlekedési eszköz nélkül)",
+        KBAUK: "KBAUK — Közösségen belüli mentes (új közlekedési eszköz)",
         AHK: "AHK — Közösségen belüli mentes (jövedéki termék)",
-        FAD: "FAD — Fordított adózás",
+        FAD: "FAD — Belföldi fordított adózás",
+        EUFAD37: "EUFAD37 — EU-s B2B szolgáltatás (fordított adózás)",
         ATK: "ATK — Áfa tárgyi hatályán kívüli",
       },
+      hint: {
+        AAM: "Alanyi adómentes vállalkozásként ezt használd. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        TAM: "Tárgyi adómentes tevékenységhez (pl. oktatás, egészségügy). Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        KBAET:
+          "Közösségen belüli adómentes termékértékesítés, új közlekedési eszköz nélkül; a vevő közösségi adószáma kötelező. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        KBAUK:
+          "Közösségen belüli adómentes értékesítés új közlekedési eszközre. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        AHK: "Régi, már nem használható kód — válaszd ki a helyes kódot.",
+        FAD: "Belföldi fordított adózás (Áfa tv. 142. §): az áfát a vevő fizeti meg. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        EUFAD37:
+          "Más tagállami adóalanynak nyújtott szolgáltatás (Áfa tv. 37. §), fordított adózással; a vevő közösségi adószáma kötelező. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+        ATK: "Az áfa tárgyi hatályán kívüli ügylet. Ha bizonytalan vagy, kérdezd a könyvelődet.",
+      },
+      legacyReselect:
+        "Válaszd ki a helyes kódot: KBAET (Közösségen belüli adómentes termékértékesítés), EUFAD37 (EU-s B2B szolgáltatás) vagy ATK (áfa tárgyi hatályán kívüli). Ha bizonytalan vagy, kérdezd a könyvelődet.",
+      buyerCommunityVatMissing:
+        "Ehhez a kódhoz a vevőnek közösségi adószám kell (pl. DE123456789), különben a NAV elutasítja a számlát. Add meg a vevő EU-s adószámát.",
       reasonLabel: "Mentesség/fordított adózás indoklása",
       reasonPlaceholder: "Üresen hagyva a NAV szerinti alapszöveg jelenik meg",
       exemptNotice: "Alanyi adómentes",
@@ -2270,7 +2291,7 @@ export default {
       invalidType: "csak invoice, proforma, advance vagy receipt lehet",
       invalidNumber: "számot adj meg (pozitív)",
       invalidChoice: "nem megengedett érték",
-      invalidVatRate: "27, 18, 5, 0 vagy AAM/TAM/FAD/ATK/KBAET/AHK",
+      invalidVatRate: "27, 18, 5, 0 vagy AAM/TAM/FAD/EUFAD37/ATK/KBAET/KBAUK",
       invalidDate: "ÉÉÉÉ-HH-NN formátumú dátum kell",
       invalidCurrency: "hárombetűs pénznemkód (HUF, EUR, USD, GBP…)",
       dueBeforeIssue: "a fizetési határidő nem lehet a kiállítás előtt",
@@ -3507,6 +3528,18 @@ export default {
       readOnly: "Ezt csak a tulajdonos vagy egy adminisztrátor módosíthatja.",
       error: "Valami hiba történt. Próbáld újra.",
       returned: "Visszatértél a Stripe-tól. Ellenőrizzük a fiókodat…",
+      barionTitle: "Barion",
+      barionHint: "Az ügyfelek a saját Barion-boltodon keresztül is fizethetnek (kártya, Apple Pay, Google Pay, Barion-tárca). A pénz a Barion-tárcádba érkezik.",
+      barionNotConfigured: "A Barionos fizetés még nem érhető el.",
+      barionPosKey: "A Barion-boltod titkos POSKey kulcsa",
+      barionPayee: "A Barion-tárcád e-mail címe",
+      barionSave: "Barion összekapcsolása",
+      barionConnected: "A Barionos fizetések ide érkeznek: {{payee}}.",
+      barionSwitch: "Fizetés felajánlása Barionnal",
+      barionDisconnect: "Barion leválasztása",
+      barionInvalidPosKey: "Ez nem tűnik Barion POSKey kulcsnak.",
+      barionInvalidPayee: "Add meg a Barion-tárcád e-mail címét.",
+      barionFees: "A Barion a saját díját minden fizetésből levonja. Az InvoHub nem von le díjat.",
     },
     invoice: {
       copyLink: "Fizetési link másolása",
@@ -3528,6 +3561,8 @@ export default {
       notFound: "Ez a fizetési link nem érvényes.",
       error: "Nem sikerült elindítani a fizetést. Próbáld újra.",
       secureNote: "A fizetést a Stripe kezeli. A kártyaadataid nem jutnak el sem az InvoHubhoz, sem a kiállítóhoz.",
+      payBarion: "Fizetés Barionnal",
+      secureNoteBarion: "A fizetést a Barion kezeli. A kártyaadataid nem jutnak el sem az InvoHubhoz, sem a kiállítóhoz.",
     },
   },
 };

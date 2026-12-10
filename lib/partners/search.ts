@@ -36,7 +36,7 @@ export type DirectoryRow = {
   incorporation: string | null;
 };
 
-/** A registry (OpenCorporates) hit: name + address, never an adószám. */
+/** A registry (OpenCorporates or GLEIF) hit: name + address, never an adószám. */
 export type RegistryRow = {
   key: string;
   name: string;
