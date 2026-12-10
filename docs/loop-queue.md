@@ -2407,6 +2407,87 @@ become drafts, never auto-finalized invoices. No marketing claims until shipped.
 - [ ] C4 Wire the chosen licensed provider (after owner contract + key in Vercel);
       EV data only if the lawyer signs off
 
+### Owner requests 2026-12-05 (from PR 141)
+
+- [ ] **A jogi tervezet és a kód eltérései (2026-12-05, PR „ÁSZF-tervezet”).**
+      - A béta-grandfathering jelenleg a regisztráció dátumához kötött, és
+        soha nem jár le. Kell egy 2027-06-30-i vége, konfigurálható
+        értékként, és előtte 30 nappal értesítés.
+      - Az asszisztens auditnaplója eltárolja az eszközök bemenetét és
+        eredményét, a tisztítása viszont nincs ütemezve. Kell retenció és
+        cron.
+      - Fiók megszüntetésekor a cégsor megmarad. A partnerkereső 3. része
+        zárja ki a megszüntetett fiókokat.
+- [ ] **Adós előellenőrzés utómunkái (#144, adós jóváhagyás után).**
+      - AI GYIK: javítani az 1 hibás adatot (a minimum-járulékalap alsó
+        határ) és a 6 túláltalánosító szöveget. 2027-01-01-től frissíteni a
+        KATA, a költséghányad és az AAM értékhatárát.
+      - #134: HO, EAM, NAM, EUFADE, EUE és a különbözeti adózás jelzései;
+        a KBAET-validáció száma #67; a KBAUK vevőstátusza és az új
+        járműadatok.
+      - #135: osztrák 4,9% (2026-07-01-től) és észt 13%. A KBAET-ütközést
+        a #134-gyel együtt kell feloldani.
+      - eNyugta: az éles host `https://receipt-if.enyugta.nav.gov.hu/v1`
+        (spec v1.3). NAV-production gated.
+
+- [ ] **Stripe Checkout: ÁFA és számlázási adatok (adós jóváhagyás kell).**
+      - A `app/api/billing/checkout+api.ts` most nem számol fel 27% ÁFA-t,
+        és nem kér be címet és adószámot, pedig a DigitalConto díjszámlájához
+        mindkettő kell. A Stripe-árak nettók (`tax_behavior` exclusive).
+      - Javasolt megoldás:
+        - `billing_address_collection: "required"`
+        - `tax_id_collection.enabled`
+        - `customer_update` (name, address: auto)
+        - 27%-os Stripe TaxRate (env `STRIPE_TAX_RATE_HU_VAT`) belföldi
+          vevőnél
+        - EU-s, közösségi adószámos céges vevőnél fordított adózás, ÁFA
+          nélkül, VIES-ellenőrzéssel
+        - Opció: Stripe Tax a kézi TaxRate helyett.
+      - Kapcsolódik a díjszámla-automatizáláshoz. Élesítés előtt kötelező.
+
+- [x] **Publikus árlap (`/arak`, en: `/pricing`)** (owner, 2026-12-05).
+      - Külön nyilvános oldal a négy csomaggal: Ingyenes, Alap, Pro, Üzlet.
+      - Havi és éves váltó; a nettó ár mellett a bruttó is (+27% ÁFA).
+      - Funkciónként pipás összehasonlító táblázat.
+      - A `lib/billing/comparison.ts` leírókat használja, ugyanazokat, mint az
+        Előfizetés képernyő; a vizuális minta a vásznon az Előfizetés-tábla.
+      - A még nem éles funkció a `lib/features/status` alapján csak
+        „hamarosan” jelzést kap, pipát soha (CLAUDE.md marketingszabály).
+      - A béta alatti ingyenes hozzáférés jelzése: 2027-06-30-ig, utána
+        30 nappal előbb értesítünk.
+      - Link a landing fejlécéből és láblécéből; bekerül a sitemapba.
+      - Teljes hu/en fordítás.
+      - Review: i18n-claims-checker és ux-reviewer.
+      - A fizetős csomagok vásárlása csak a Stripe élesítése és az
+        ÁSZF-módosítás után nyílik meg. Addig a gomb „Regisztráció” /
+        „Hamarosan”.
+      - #131 merge után, a main-ről ágazik.
+      - Shipped: /arak (PR 192, merged 2026-12-09).
+
+- [ ] **Fizetési oldal a számlához, választható fizetési kapukkal** (owner,
+      2026-12-05).
+      - **Beállítások → Fizetési kapuk:** a felhasználó egy vagy több kaput
+        köthet be a saját fiókjával. Sorrend: Stripe Connect (Standard
+        fiók, a pénz közvetlenül az EV-hez megy), Revolut Merchant, Wise
+        (fizetési link vagy bankadatok), átutalás MNB QR-kóddal (HU) és
+        EPC QR-kóddal (EUR). A SimplePay és a Barion később jön, mert
+        szerződést igényel.
+      - **Kiállításkor** a kiállító választja ki, mely kapuk jelenjenek meg.
+      - **Nyilvános fizetési oldal** (`/pay/<token>`, kitalálhatatlan
+        token): számlaösszesítő, PDF, és a fizető választ a felajánlott
+        kapuk közül. A link az e-mailben és a PDF-en is szerepel (QR).
+      - **Fizetéskor** a szolgáltató aláírt webhookja „fizetve” állapotra
+        állítja a számlát; ez pontos egyezés. Az átutalás a bankpárosításon
+        megy át.
+      - A meglévő `lib/payments/*` stubokat le kell cserélni fiókonkénti
+        hitelesítésre: OAuth vagy titkosan tárolt kulcs, soha nem
+        platformszintű env-kulcs.
+      - **Előtte:** Opus kutatás forrásokkal (Stripe Connect HU, Revolut
+        Merchant API, Wise, MNB QR-szabvány), Fable spec és vászon,
+        security review, ÁSZF-kiegészítés.
+      - Részben kész: Stripe Connect (PR 221, merged 2026-12-10), Barion
+        (PR 224). Hátra: Revolut, Wise, MNB/EPC QR, link+QR a PDF-en.
+
 ## Phase 2 — Bank data connection & paid/unpaid matching
 
 CSV / camt.053 import ships **before** any live bank/PSD2 connection.
