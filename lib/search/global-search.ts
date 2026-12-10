@@ -8,6 +8,7 @@ import { calculateInvoiceTotals, formatCurrency } from "@/lib/invoices/calculati
 import { formatDateOnly } from "@/lib/dates/format";
 import { uiLatinDigitsLocale } from "@/lib/i18n/intl-locale";
 import { routes } from "@/lib/navigation";
+import { fold } from "@/lib/search/fold";
 import type { Invoice } from "@/lib/invoices/types";
 import type { Client } from "@/lib/clients/service";
 import type { Product } from "@/lib/products/service";
@@ -22,27 +23,6 @@ export function normalizeQuery(raw: string): string {
 
 export function isSearchable(raw: string): boolean {
   return normalizeQuery(raw).length >= MIN_QUERY_LENGTH;
-}
-
-function foldChar(ch: string): string {
-  return ch
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-}
-
-/** Lower-cased, accent-free text plus, for every folded unit, the index of the original character. */
-function fold(text: string): { folded: string; origin: number[] } {
-  let folded = "";
-  const origin: number[] = [];
-  for (let i = 0; i < text.length; i += 1) {
-    const piece = foldChar(text[i]);
-    for (let j = 0; j < piece.length; j += 1) {
-      folded += piece[j];
-      origin.push(i);
-    }
-  }
-  return { folded, origin };
 }
 
 export function matchesQuery(haystack: string | undefined | null, query: string): boolean {

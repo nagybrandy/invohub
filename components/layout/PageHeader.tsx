@@ -7,6 +7,7 @@
 // primary/secondary/overflow action split (spec §1.3, §4.8). No create
 // buttons on the Főoldal header: pass none.
 import type { ReactNode } from "react";
+import { Platform } from "react-native";
 import { Breadcrumb, type BreadcrumbItem } from "@/components/layout/Breadcrumb";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -58,7 +59,14 @@ export function PageHeader({
       <HStack className="flex-wrap items-start justify-between gap-4">
         <VStack space="xs" className="min-w-0 flex-1">
           <HStack space="sm" className="items-center flex-wrap">
-            <Heading className={type.pageTitle}>{title}</Heading>
+            <Heading
+              accessibilityRole="header"
+              aria-level={1}
+              {...(Platform.OS === "web" ? { as: "h1" } : {})}
+              className={type.pageTitle}
+            >
+              {title}
+            </Heading>
             {meta ? <Box>{meta}</Box> : null}
           </HStack>
           {subtitle ? (
