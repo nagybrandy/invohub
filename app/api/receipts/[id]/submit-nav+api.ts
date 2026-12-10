@@ -15,6 +15,7 @@ import { getCompanyByUserId } from "@/lib/companies/service";
 import { budapestDayRange } from "@/lib/dates/budapest";
 import { createId } from "@/lib/id";
 import { NavCredentialsMissingError, openCompanyNavSecrets } from "@/lib/nav/resolve-credentials";
+import { correctSubmittedDay, dayCorrectionNeed } from "@/lib/nav-receipt/day-correction";
 import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
 import type { NavReceiptCredentials, NavReceiptSubmissionResult } from "@/lib/nav-receipt/types";
 import { buildDailyReceiptReports } from "@/lib/receipts/daily-report";
@@ -128,24 +129,13 @@ export async function POST(
       .from(navReceiptSubmission)
       .where(and(eq(navReceiptSubmission.companyId, comp.id), eq(navReceiptSubmission.reportDate, reportDate)));
     const alreadyReported = dayRows.find((row) => row.status === "submitted");
-    if (alreadyReported) {
-      if (receiptRecord.currency !== REPORTABLE_CURRENCY) {
-        return jsonResponse({
-          ok: false,
-          mode: navMode,
-          reportDate,
-          error: MISSING_EXCHANGE_RATE,
-          code: MISSING_EXCHANGE_RATE,
-        });
-      }
-      await markReceiptsSubmittedForRange(session.user.id, start, end, REPORTABLE_CURRENCY);
+    if (alreadyReported && receiptRecord.currency !== REPORTABLE_CURRENCY) {
       return jsonResponse({
-        ok: true,
+        ok: false,
         mode: navMode,
         reportDate,
-        alreadyReported: true,
-        submissionId: alreadyReported.id,
-        transactionId: alreadyReported.transactionId ?? undefined,
+        error: MISSING_EXCHANGE_RATE,
+        code: MISSING_EXCHANGE_RATE,
       });
     }
 
@@ -156,6 +146,61 @@ export async function POST(
       applicableDate: reportDate,
       vatExempt: comp.vatExempt,
     });
+
+    if (alreadyReported) {
+      // The day went out before (cron, or this button for an earlier receipt of
+      // the same day). If it changed since — receipts issued after that report —
+      // replace the report at NAV (/receipt/modify) instead of a second create.
+      const dayReport = reports.find((r) => r.currency === REPORTABLE_CURRENCY);
+      const need = dayCorrectionNeed(alreadyReported, dayReport);
+      if (need === "modify") {
+        const reportedNumbers = dayReceipts
+          .filter((r) => r.currency === REPORTABLE_CURRENCY)
+          .map((r) => r.receiptNumber)
+          .sort(compareReceiptNumbers);
+        const correction = await correctSubmittedDay({
+          row: alreadyReported,
+          need,
+          report: dayReport,
+          userId: session.user.id,
+          companyId: comp.id,
+          reportDate,
+          startReceiptNumber: reportedNumbers[0] ?? "",
+          endReceiptNumber: reportedNumbers[reportedNumbers.length - 1] ?? "",
+          credentials,
+          env: "test",
+        });
+        if (correction.status !== "modified") {
+          return jsonResponse({
+            ok: false,
+            mode: navMode,
+            reportDate,
+            alreadyReported: true,
+            error: correction.status === "failed" ? correction.error : "NAV modification failed.",
+          });
+        }
+        await markReceiptsSubmittedForRange(session.user.id, start, end, REPORTABLE_CURRENCY);
+        return jsonResponse({
+          ok: true,
+          mode: navMode,
+          reportDate,
+          alreadyReported: true,
+          modified: true,
+          submissionId: correction.submissionId,
+          transactionId: correction.transactionId,
+        });
+      }
+      // Unchanged (or an old row that cannot be compared): the report covers the day.
+      await markReceiptsSubmittedForRange(session.user.id, start, end, REPORTABLE_CURRENCY);
+      return jsonResponse({
+        ok: true,
+        mode: navMode,
+        reportDate,
+        alreadyReported: true,
+        submissionId: alreadyReported.id,
+        transactionId: alreadyReported.transactionId ?? undefined,
+      });
+    }
 
     const submissions: { ok: boolean; reportId?: string; error?: string }[] = [];
 

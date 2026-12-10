@@ -51,6 +51,8 @@ jest.mock("@/lib/id", () => ({
 
 jest.mock("@/lib/nav-receipt/report", () => ({
   submitReceiptDataReport: jest.fn(),
+  modifyReceiptDataReport: jest.fn(),
+  invalidateReceiptDataReport: jest.fn(),
 }));
 
 import { requireSession } from "@/lib/api/session";
@@ -62,7 +64,7 @@ import {
 import { buildDailyReceiptReports } from "@/lib/receipts/daily-report";
 import { MISSING_EXCHANGE_RATE } from "@/lib/receipts/nav-error-code";
 import { getCompanyByUserId } from "@/lib/companies/service";
-import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
+import { modifyReceiptDataReport, submitReceiptDataReport } from "@/lib/nav-receipt/report";
 import { POST } from "@/app/api/receipts/[id]/submit-nav+api";
 import { encryptNavSecret } from "@/lib/nav/credentials";
 
@@ -73,6 +75,7 @@ const mockMark = markReceiptsSubmittedForRange as jest.MockedFunction<typeof mar
 const mockBuildReports = buildDailyReceiptReports as jest.MockedFunction<typeof buildDailyReceiptReports>;
 const mockGetCompany = getCompanyByUserId as jest.MockedFunction<typeof getCompanyByUserId>;
 const mockSubmit = submitReceiptDataReport as jest.MockedFunction<typeof submitReceiptDataReport>;
+const mockModify = modifyReceiptDataReport as jest.MockedFunction<typeof modifyReceiptDataReport>;
 
 function makeRequest(id: string) {
   return new Request(`http://localhost/api/receipts/${id}/submit-nav`, {
@@ -407,6 +410,56 @@ describe("POST /api/receipts/[id]/submit-nav", () => {
       expect(mockSubmit).not.toHaveBeenCalled();
       expect(mockInsert).not.toHaveBeenCalled();
       expect(mockMark).toHaveBeenCalledWith("user-1", expect.any(Date), expect.any(Date), "HUF");
+    });
+  });
+
+  describe("a day that changed after its report (receipts issued after a manual submit)", () => {
+    const sentRow = {
+      id: "sub-done",
+      status: "submitted",
+      transactionId: "12345678_20260615_1",
+      reportDate: "2026-06-15",
+      // What went out: one receipt of 2 500.
+      vatBreakdown: JSON.stringify([{ vat: "27%", saleDocument: 2500, modifyingDocument: 0 }]),
+      receiptCount: 1,
+      cancelledCount: 0,
+    };
+
+    it("replaces the report at NAV (/receipt/modify) and records the new id; the old row is superseded", async () => {
+      dayRows([sentRow]);
+      mockModify.mockResolvedValue({ ok: true, reportId: "12345678_20260615_2" });
+
+      const res = await POST(makeRequest("r1"), { params: { id: "r1" } });
+      const body = await res.json();
+
+      expect(body).toMatchObject({ ok: true, alreadyReported: true, modified: true, transactionId: "12345678_20260615_2" });
+      expect(mockModify).toHaveBeenCalledWith("12345678_20260615_1", expect.objectContaining({ total: 5000 }), expect.anything(), "test");
+      expect(mockSubmit).not.toHaveBeenCalled();
+      expect(insertedRows()[0]).toMatchObject({ status: "submitted", transactionId: "12345678_20260615_2", receiptCount: 2 });
+      expect(updatedRows()).toContainEqual(expect.objectContaining({ status: "superseded" }));
+      expect(mockMark).toHaveBeenCalledWith("user-1", expect.any(Date), expect.any(Date), "HUF");
+    });
+
+    it("a refused modification leaves the old report standing and flags nothing", async () => {
+      dayRows([sentRow]);
+      mockModify.mockResolvedValue({ ok: false, error: "INVALID_REQUEST bad" });
+
+      const body = await (await POST(makeRequest("r1"), { params: { id: "r1" } })).json();
+
+      expect(body).toMatchObject({ ok: false, alreadyReported: true, error: "INVALID_REQUEST bad" });
+      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockMark).not.toHaveBeenCalled();
+    });
+
+    it("an unchanged day is not sent again", async () => {
+      dayRows([{ ...sentRow, vatBreakdown: JSON.stringify(hufReport.vatCategoryItems), receiptCount: 2 }]);
+
+      const body = await (await POST(makeRequest("r1"), { params: { id: "r1" } })).json();
+
+      expect(body).toMatchObject({ ok: true, alreadyReported: true, submissionId: "sub-done" });
+      expect(mockModify).not.toHaveBeenCalled();
+      expect(mockSubmit).not.toHaveBeenCalled();
     });
   });
 

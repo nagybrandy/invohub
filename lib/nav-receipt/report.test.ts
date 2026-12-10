@@ -1,5 +1,5 @@
 // lib/nav-receipt/report.test.ts
-import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
+import { invalidateReceiptDataReport, modifyReceiptDataReport, submitReceiptDataReport } from "@/lib/nav-receipt/report";
 import { clearAuthCache } from "@/lib/nav-receipt/auth";
 import type { DailyReceiptReport, NavReceiptCredentials } from "@/lib/nav-receipt/types";
 
@@ -108,5 +108,51 @@ describe("submitReceiptDataReport", () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain("Invalid name");
     expect(mockFetch).toHaveBeenCalledTimes(1); // auth only
+  });
+});
+
+describe("modifyReceiptDataReport / invalidateReceiptDataReport", () => {
+  beforeEach(() => {
+    clearAuthCache();
+    mockFetch.mockReset();
+  });
+
+  it("modify posts to /receipt/modify naming the old id and returns the NEW report id", async () => {
+    mockAuthSuccess();
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve("<ModifyReceiptResponse><resultCode>OK</resultCode><id>12345678_20260712_4</id></ModifyReceiptResponse>"),
+    });
+    const result = await modifyReceiptDataReport("12345678_20260712_3", testReport, testCredentials, "test");
+    expect(result).toEqual({ ok: true, reportId: "12345678_20260712_4" });
+    const [url, init] = mockFetch.mock.calls[1];
+    expect(url).toBe("https://bv-receipt-if.enyugta.nav.gov.hu/v1/receipt/modify");
+    expect(init.body).toContain("<id>12345678_20260712_3</id>");
+    expect(init.headers.Authorization).toBe("Bearer test-token");
+  });
+
+  it("modify returns NAV's error, no retry", async () => {
+    mockAuthSuccess();
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      text: () => Promise.resolve("<GeneralErrorResponse><resultCode>ERROR</resultCode><message>Already invalidated</message></GeneralErrorResponse>"),
+    });
+    const result = await modifyReceiptDataReport("12345678_20260712_3", testReport, testCredentials, "test");
+    expect(result).toEqual({ ok: false, error: "ERROR Already invalidated" });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidate posts to /receipt/invalidate; an OK answer without an id is success", async () => {
+    mockAuthSuccess();
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve("<InvalidateReceiptResponse><resultCode>OK</resultCode></InvalidateReceiptResponse>"),
+    });
+    const result = await invalidateReceiptDataReport("12345678_20260712_3", testCredentials, "test");
+    expect(result).toEqual({ ok: true });
+    expect(mockFetch.mock.calls[1][0]).toBe("https://bv-receipt-if.enyugta.nav.gov.hu/v1/receipt/invalidate");
   });
 });

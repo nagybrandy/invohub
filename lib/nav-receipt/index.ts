@@ -35,9 +35,15 @@ export {
 export { clearIssuingSoftwareCache, ensureIssuingSoftware } from "./issuing-software";
 export { parseNavReceiptResponse } from "./response";
 export type { NavReceiptResponse } from "./response";
-export { submitReceiptDataReport } from "./report";
+export { invalidateReceiptDataReport, modifyReceiptDataReport, submitReceiptDataReport } from "./report";
 export { buildReceiptRequestSignature, newAuthRequestId, newServiceRequestId } from "./signature";
 export { toTaxpayerId } from "./taxpayer";
 export { NAV_VAT_CATEGORIES, toNavVatCategory } from "./vat-category";
 export type { NavVatCategory } from "./vat-category";
-export { buildAuthTokenXml, buildCreateReceiptXml } from "./xml-builder";
+export {
+  buildAuthTokenXml,
+  buildCreateReceiptXml,
+  buildInvalidateReceiptXml,
+  buildModifyReceiptXml,
+  NAV_RECEIPT_REPORT_ID_PATTERN,
+} from "./xml-builder";

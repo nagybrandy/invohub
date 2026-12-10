@@ -1,5 +1,5 @@
 // lib/nav-receipt/xml-builder.test.ts
-import { buildAuthTokenXml, buildCreateReceiptXml } from "@/lib/nav-receipt/xml-builder";
+import { buildAuthTokenXml, buildCreateReceiptXml, buildInvalidateReceiptXml, buildModifyReceiptXml } from "@/lib/nav-receipt/xml-builder";
 import type { DailyReceiptReport, NavReceiptCredentials } from "@/lib/nav-receipt/types";
 
 const testCredentials: NavReceiptCredentials = {
@@ -209,5 +209,42 @@ describe("buildCreateReceiptXml", () => {
     expect(xml).toContain("<total>179500.00</total>");
     expect(xml).toContain("<saleDocument>127000.00</saleDocument>");
     expect(xml).toContain("<modifyingDocument>-5.50</modifyingDocument>");
+  });
+});
+
+describe("buildModifyReceiptXml / buildInvalidateReceiptXml (spec v1.3 §2.1.5, §2.1.6)", () => {
+  const report: DailyReceiptReport = {
+    taxPayerId: "12345678-1-42",
+    issuingSoftwareName: "InvoHub",
+    applicableDate: "2026-12-09",
+    serialNumber: "1",
+    currency: "HUF",
+    exchangeRate: null,
+    vatCategoryItems: [{ vat: "27%", saleDocument: 12700, modifyingDocument: -1270 }],
+    total: 11430,
+    numberOfSaleDocument: 3,
+    numberOfModifyingDocument: 1,
+  };
+
+  // Order = XSD ModifyReceiptRequestType; no serialNumber in a modify request.
+  it("modify: id, taxPayerId, issuingSoftware, applicableDate, then the day's figures; no serialNumber", () => {
+    const xml = buildModifyReceiptXml("12345678_20261209_3", report);
+    expect(xml).toMatch(/<ModifyReceiptRequest xmlns="http:\/\/schemas\.nav\.gov\.hu\/NTCA\/1\.0\/receipt"/);
+    const order = ["<srv:context>", "<id>12345678_20261209_3</id>", "<taxPayerId>12345678</taxPayerId>", "<issuingSoftware>", "<applicableDate>2026-12-09</applicableDate>", "<currency>HUF</currency>", '<exchangeRate xsi:nil="true"/>', "<vatCategoryItems>", "<total>11430.00</total>", "<numberOfSaleDocument>3</numberOfSaleDocument>", "<numberOfModifyingDocument>1</numberOfModifyingDocument>"];
+    const idx = order.map((tag) => xml.indexOf(tag));
+    expect(idx.every((i) => i >= 0)).toBe(true);
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+    expect(xml).not.toContain("serialNumber");
+  });
+
+  it("invalidate: only context, id and the 8-digit taxPayerId", () => {
+    const xml = buildInvalidateReceiptXml("12345678_20261209_3", "12345678-1-42");
+    expect(xml).toMatch(/<InvalidateReceiptRequest [^>]*>\s*<srv:context>[\s\S]*<\/srv:context>\s*<id>12345678_20261209_3<\/id>\s*<taxPayerId>12345678<\/taxPayerId>\s*<\/InvalidateReceiptRequest>/);
+  });
+
+  it("refuses an id that is not NAV's report id, and a non-HUF modify", () => {
+    expect(() => buildModifyReceiptXml("RECEIPT-DEMO-1", report)).toThrow("NAV receipt report id");
+    expect(() => buildInvalidateReceiptXml("x<y", "12345678")).toThrow("NAV receipt report id");
+    expect(() => buildModifyReceiptXml("12345678_20261209_3", { ...report, currency: "EUR" })).toThrow("HUF");
   });
 });
