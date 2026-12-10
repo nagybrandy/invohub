@@ -149,18 +149,17 @@ ugyanazt a `company.navEnvironment` módváltót (demó / NAV teszt / éles).
   soha nem hívhat kitalált éles URL-t (lásd CLAUDE.md "NAV modes"). |
 
 A `company.navReceiptSoftwareId` oszlop (a schema-ban ez a neve, de a beküldött
-`CreateReceiptRequest`-ben mezőneve `issuingSoftware/name`) a regisztrált **szoftvernevet**
-tárolja, nem egy azonosítót. A `POST /issuing-software/create` hívás (a szoftver
-regisztrálása a NAV-nál) **egyszeri, kézi üzemeltetői lépés** ebben a szeletben — nincs
-implementálva UI-ban vagy scriptben; a névnek egyszerűen egyeznie kell azzal, amit az
-üzemeltető a NAV eNyugta portálján regisztrált. Amíg ez nincs beállítva, a kód `"InvoHub"`
-alapértelmezett nevet küld.
+`CreateReceiptRequest`-ben mezőneve `issuingSoftware/name`) a **szoftvernevet** tárolja,
+nem egy azonosítót; ha üres, a kód `"InvoHub"` nevet küld. A nevet a NAV-nál regisztrálni
+kell, mielőtt adatszolgáltatás hivatkozik rá (spec v1.3 §2.1.3 2. pont). Ezt a kód
+**automatikusan** elvégzi (`lib/nav-receipt/issuing-software.ts`): beküldés előtt lekéri a
+`/issuing-software/list` listát, és ha a név hiányzik, `/issuing-software/create`-tel
+felveszi. Kézi lépés nincs.
 
-⚠️ A NAV VAT-kategória *nevek* (`lib/nav-receipt/vat-category.ts`,
-`NAV_VAT_CATEGORIES`) **nincsenek** a publikus XSD-ben rögzítve (csak minta-reguláris
-kifejezés) — a hiteles lista a spec 5.9. szakaszában és a `GET /vat-category/list`
-végponton érhető el, egyik sem volt elérhető a tervezés során. Emberi jóváhagyás
-szükséges a beküldés előtt (lásd a terv 8. szakaszát, OQ-1).
+A NAV VAT-kategória nevek (`lib/nav-receipt/vat-category.ts`) a spec v1.3 §5.9
+mintaválasza alapján ellenőrizve (2026-12-10): `0%`, `5%`, `18%`, `27%`,
+`Alanyi adómentes`, `Egyéb`. Az éles végpont (`receipt-if.enyugta.nav.gov.hu`) azóta
+publikus, de a kód a CLAUDE.md szerint továbbra sem hívja.
 
 ## Nyitott kérdések / ellenőrizendő pontok
 
