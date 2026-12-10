@@ -1,6 +1,7 @@
 // app/(app)/invoices/bank/index.tsx
 // Banki kivonat: upload a camt.053 / CSV statement, see what was parsed, browse the
 // imported transactions by status. Viewers can read but not upload.
+import { planFeatureErrorKey } from "@/lib/billing/feature-error";
 import * as React from "react";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -43,7 +44,8 @@ export default function BankStatementScreen() {
       await list.refresh();
     } catch (e) {
       // The API's `error` field carries unknown_format | unreadable_file | too_large.
-      setError(e instanceof ApiError ? e.message : "generic");
+      // A 402 planFeatureNotIncluded answer carries its code in `code`, not `error`.
+      setError(planFeatureErrorKey(e) ? "planFeatureNotIncluded" : e instanceof ApiError ? e.message : "generic");
     } finally {
       setUploading(false);
     }

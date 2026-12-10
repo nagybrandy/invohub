@@ -44,6 +44,7 @@ import {
   rotateConnectionKey,
   WebshopConflictError,
   WebshopValidationError,
+  countConnections,
 } from "@/lib/webshop/connections";
 
 const NOW = new Date("2026-12-05T12:00:00Z");
@@ -190,5 +191,14 @@ describe("disableConnection", () => {
   it("is false for an unknown connection", async () => {
     queue.push([]);
     expect(await disableConnection("u1", "nope")).toBe(false);
+  });
+});
+
+describe("countConnections (plan limit)", () => {
+  it("returns the number of the account's connections", async () => {
+    queue.push([{ n: 2 }]);
+    expect(await countConnections("u1")).toBe(2);
+    queue.push([]);
+    expect(await countConnections("u1")).toBe(0);
   });
 });

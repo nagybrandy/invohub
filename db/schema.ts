@@ -1338,6 +1338,12 @@ export const assistantUsage = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     tokens: integer("tokens").notNull(),
+    /**
+     * "message" = a turn the person typed (counts toward the plan's monthly AI
+     * messages); "event" = an automatic continue after a confirm card (does not).
+     * Nullable/additive: older rows are NULL and count as messages.
+     */
+    kind: text("kind"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("assistant_usage_user_idx").on(table.userId, table.createdAt)],

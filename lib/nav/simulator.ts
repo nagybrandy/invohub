@@ -99,6 +99,12 @@ export function createNavSimulatorClient(): NavClient {
       return { found: false as const };
     },
 
+    // Demo has no other taxpayers issuing invoices to this one: never invent
+    // supplier invoices (see docs/decisions/2026-09-21-no-incoming-invoice-screen-yet.md).
+    async queryInvoiceDigest() {
+      return { currentPage: 1, availablePage: 0, digests: [] };
+    },
+
     async queryTaxpayer(_credentials, taxNumber): Promise<NavTaxpayerQueryResult> {
       const digits = taxNumber.replace(/\D/g, "").slice(0, 8);
       const demo = DEMO_TAXPAYERS[digits];

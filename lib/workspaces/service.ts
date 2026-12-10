@@ -6,7 +6,7 @@
 // person works in it through a workspace_access row; requireSession
 // (lib/api/session.ts) then points `session.user.id` at the workspace, which
 // scopes all 50+ routes at once.
-import { and, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { company, user, workspaceAccess, workspaceInvite } from "@/db/schema";
 import { seedDefaultTemplates } from "@/lib/email/templates/service";
@@ -258,4 +258,30 @@ export async function leaveAccount(personId: string, accountId: string): Promise
     .where(and(eq(workspaceAccess.accountUserId, accountId), eq(workspaceAccess.granteeUserId, personId), ne(workspaceAccess.role, "owner")))
     .returning({ id: workspaceAccess.id });
   return rows.length > 0;
+}
+
+/**
+ * People who use (or were invited to use) an account, for the plan's user
+ * limit: everyone with an access row, plus live invitations, plus the owner of
+ * a person account (a workspace's owner already has an access row).
+ */
+export async function countAccountSeats(accountId: string, now: Date = new Date()): Promise<number> {
+  const [acct] = await db.select({ kind: user.kind }).from(user).where(eq(user.id, accountId));
+  const [members] = await db.select({ n: count() }).from(workspaceAccess).where(eq(workspaceAccess.accountUserId, accountId));
+  const invites = await db
+    .select({ expiresAt: workspaceInvite.expiresAt })
+    .from(workspaceInvite)
+    .where(and(eq(workspaceInvite.accountUserId, accountId), isNull(workspaceInvite.acceptedAt), isNull(workspaceInvite.revokedAt)));
+  const live = invites.filter((i) => i.expiresAt.getTime() > now.getTime()).length;
+  return (acct?.kind === "workspace" ? 0 : 1) + Number(members?.n ?? 0) + live;
+}
+
+/** Billing accounts a person holds for the plan limit: their own plus the workspaces they own. */
+export async function countOwnedBillingAccounts(personId: string): Promise<number> {
+  const owned = await db
+    .select({ id: workspaceAccess.id })
+    .from(workspaceAccess)
+    .innerJoin(user, eq(user.id, workspaceAccess.accountUserId))
+    .where(and(eq(workspaceAccess.granteeUserId, personId), eq(workspaceAccess.role, "owner"), eq(user.kind, "workspace"), isNull(user.closedAt)));
+  return 1 + owned.length;
 }

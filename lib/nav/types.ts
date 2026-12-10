@@ -41,6 +41,9 @@ export type NavTaxpayerQueryResult =
 /** queryInvoiceData outcome: `found:false` when NAV has no such outbound invoice. */
 export type NavInvoiceDataResult = { found: false } | { found: true; invoiceDataXml: string };
 
+export type { InvoiceDigestPage } from "@/lib/nav/invoice-digest";
+export type { InvoiceDigestQuery } from "@/lib/nav/request-xml";
+
 export type NavManageInvoiceResult ={ transactionId: string };
 export type NavTokenExchangeResult = { exchangeToken: string };
 
@@ -65,6 +68,12 @@ export interface NavClient {
 
   /** Reads back what NAV stored for one of our outbound invoices (decoded InvoiceData XML). */
   queryInvoiceData(credentials: NavRealCredentials | null, invoiceNumber: string): Promise<NavInvoiceDataResult>;
+
+  /** One page of invoices issued TO this taxpayer (queryInvoiceDigest, INBOUND), by issue date. */
+  queryInvoiceDigest(
+    credentials: NavRealCredentials | null,
+    query: import("@/lib/nav/request-xml").InvoiceDigestQuery
+  ): Promise<import("@/lib/nav/invoice-digest").InvoiceDigestPage>;
 
   /** Looks up a Hungarian taxpayer by (8-digit) tax number. */
   queryTaxpayer(credentials: NavRealCredentials | null, taxNumber: string): Promise<NavTaxpayerQueryResult>;

@@ -20,8 +20,13 @@ jest.mock("@/lib/assistant/store", () => ({
   logAction: jest.fn(),
   tokensUsedToday: jest.fn(),
   recordUsage: jest.fn(),
+  countAiMessagesThisMonth: jest.fn(async () => 0),
 }));
 
+jest.mock("@/lib/billing/enforce", () => ({
+  assertQuotaAvailable: jest.fn(),
+  PlanQuotaReachedError: jest.requireActual("@/lib/billing/errors").PlanQuotaReachedError,
+}));
 jest.mock("@/db", () => ({ db: {} }));
 jest.mock("@/lib/assistant/attachments", () => ({ getLiveAttachment: jest.fn() }));
 jest.mock("@/lib/assistant/confirm-event", () => ({
@@ -36,6 +41,8 @@ import { requireSession } from "@/lib/api/session";
 import { resetRateLimitsForTests } from "@/lib/api/rate-limit";
 import { runAssistant } from "@/lib/assistant/run";
 import * as store from "@/lib/assistant/store";
+import { assertQuotaAvailable } from "@/lib/billing/enforce";
+import { PlanQuotaReachedError } from "@/lib/billing/errors";
 
 import { hasAiConsent } from "@/lib/assistant/consent";
 
@@ -322,5 +329,34 @@ describe("POST /api/assistant/chat with a confirmResult event (auto-continue)", 
     mockStore.tokensUsedToday.mockResolvedValue(10_000_000);
     expect((await post({ conversationId: "conv-1", event })).status).toBe(429);
     expect(mockRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("monthly AI-message plan limit", () => {
+  const mockQuota = assertQuotaAvailable as jest.Mock;
+
+  it("checks the account's monthly AI messages before a typed message, counted on the usage ledger", async () => {
+    expect((await post({ message: "Szia" })).status).toBe(200);
+    const [accountId, quota, counter] = mockQuota.mock.calls[0];
+    expect([accountId, quota]).toEqual(["acc-1", "aiMessages"]);
+    await counter();
+    expect((mockStore as any).countAiMessagesThisMonth).toHaveBeenCalledWith("acc-1");
+  });
+
+  it("answers 402 planQuotaReached and never calls the model when the month's messages are used up", async () => {
+    mockQuota.mockRejectedValueOnce(new PlanQuotaReachedError("aiMessages", 20));
+    const res = await post({ message: "Szia" });
+    expect(res.status).toBe(402);
+    expect(await res.json()).toMatchObject({ code: "planQuotaReached", quota: "aiMessages", limit: 20 });
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("does not count or block an automatic continue after a confirm card, and books it as an event", async () => {
+    (resolveConfirmEvent as jest.Mock).mockResolvedValue({ ok: true, line: `${EVENT_PREFIX}ok` });
+    (mockStore as any).recentUserMessages.mockResolvedValue([]);
+    const res = await post({ conversationId: "conv-1", event: { type: "confirmResult", pendingId: "p1" } });
+    expect(res.status).toBe(200);
+    expect(mockQuota).not.toHaveBeenCalled();
+    expect(mockStore.recordUsage).toHaveBeenCalledWith("acc-1", { promptTokens: 3, completionTokens: 2 }, "event");
   });
 });

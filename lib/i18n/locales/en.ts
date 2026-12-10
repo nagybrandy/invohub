@@ -664,6 +664,7 @@ export default {
       open: "Open in the editor",
     },
     errors: {
+      planQuotaReached: "Your plan's monthly AI messages are used up. Upgrade on the Subscription page or wait until next month.",
       generic: "I can't answer right now. Please try again in a moment.",
       rate_limited: "Too many requests. Please wait a moment.",
       token_budget: "The assistant's daily allowance has been used up.",
@@ -2071,6 +2072,10 @@ export default {
       reviewCta: "Match {{count}} payments",
     },
     error: {
+      planFeature: {
+        title: "Your plan does not include bank statement matching",
+        body: "Uploading statements needs a plan with bank matching. Upgrade on the Subscription page. You can still review transactions you uploaded earlier. Nothing was saved.",
+      },
       unknownFormat: {
         title: "We don't recognise this file",
         body: "{{file}} is not camt.053 (XML) or a CSV we know. Choose the XML or CSV export in your bank. Nothing was saved.",
@@ -3326,6 +3331,15 @@ export default {
     },
   },
   subscription: {
+    quotaReached: {
+      users: "Your plan allows at most {{limit}} users (pending invitations included). Upgrade on the Subscription page.",
+      billingAccounts: "Your plan allows at most {{limit}} billing accounts. Upgrade on the Subscription page.",
+      webshopShops: "Your plan allows at most {{limit}} connected webshops. Upgrade on the Subscription page.",
+    },
+    featureNotIncluded: {
+      api: "Your current plan does not include API access. Upgrade on the Subscription page.",
+      bankMatching: "Your current plan does not include bank statement matching. Upgrade on the Subscription page.",
+    },
     plans: { free: "Free", alap: "Basic", pro: "Pro", uzlet: "Business", beta: "Beta access" },
     current: { title: "Current plan" },
     chip: {
@@ -3378,6 +3392,7 @@ export default {
       plans: "Plans",
     },
     usage: {
+      aiMessages: "AI messages",
       title: "Usage this month",
       documents: "Documents",
       documentsHint: "Invoices, pro formas, advance invoices and receipts together.",

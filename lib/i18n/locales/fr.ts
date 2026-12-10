@@ -671,6 +671,7 @@ export default {
       open: "Ouvrir dans l'éditeur",
     },
     errors: {
+      planQuotaReached: "Les messages IA mensuels de votre formule sont épuisés. Changez de formule sur la page Abonnement ou attendez le mois prochain.",
       generic: "Je ne peux pas répondre pour le moment. Veuillez réessayer dans un instant.",
       rate_limited: "Trop de demandes. Veuillez patienter un instant.",
       token_budget: "Le quota quotidien de l'assistant est épuisé.",
@@ -2054,6 +2055,10 @@ export default {
       reviewCta: "Rapprocher {{count}} paiements",
     },
     error: {
+      planFeature: {
+        title: "Votre formule n'inclut pas le rapprochement bancaire",
+        body: "L'import de relevés nécessite une formule avec rapprochement bancaire. Changez de formule sur la page Abonnement. Vous pouvez toujours examiner les opérations déjà importées. Rien n'a été enregistré.",
+      },
       unknownFormat: {
         title: "Nous ne reconnaissons pas ce fichier",
         body: "{{file}} n'est ni un camt.053 (XML) ni un CSV que nous connaissons. Choisissez l'export XML ou CSV de votre banque. Rien n'a été enregistré.",
@@ -3045,6 +3050,15 @@ export default {
     signOut: "Se déconnecter",
   },
   subscription: {
+    quotaReached: {
+      users: "Votre formule autorise au maximum {{limit}} utilisateurs (invitations en attente comprises). Changez de formule sur la page Abonnement.",
+      billingAccounts: "Votre formule autorise au maximum {{limit}} comptes de facturation. Changez de formule sur la page Abonnement.",
+      webshopShops: "Votre formule autorise au maximum {{limit}} boutiques connectées. Changez de formule sur la page Abonnement.",
+    },
+    featureNotIncluded: {
+      api: "Votre formule actuelle n'inclut pas l'accès API. Passez à une formule supérieure sur la page Abonnement.",
+      bankMatching: "Votre formule actuelle n'inclut pas le rapprochement des relevés bancaires. Passez à une formule supérieure sur la page Abonnement.",
+    },
     plans: { free: "Free", alap: "Basic", pro: "Pro", uzlet: "Business", beta: "Accès bêta" },
     current: { title: "Formule actuelle" },
     chip: {
@@ -3097,6 +3111,7 @@ export default {
       plans: "Formules",
     },
     usage: {
+      aiMessages: "Messages IA",
       title: "Utilisation ce mois-ci",
       documents: "Documents",
       documentsHint: "Factures, pro forma, factures d'acompte et reçus confondus.",
