@@ -1,5 +1,6 @@
 // lib/receipts/numbers.test.ts
 import {
+  compareReceiptNumbers,
   allocateReceiptNumber,
   formatReceiptNumber,
   maxReceiptSeq,
@@ -71,5 +72,12 @@ describe("allocateReceiptNumber", () => {
       values: () => ({ onConflictDoUpdate: () => ({ returning: jest.fn().mockResolvedValue([]) }) }),
     });
     await expect(allocateReceiptNumber("u1", new Date(), executor as never)).rejects.toThrow();
+  });
+});
+
+describe("compareReceiptNumbers", () => {
+  it("orders the series numerically past 999 (NYG-YYYY-999 before NYG-YYYY-1000)", () => {
+    const sorted = ["NYG-2026-1000", "NYG-2026-999", "NYG-2026-001"].sort(compareReceiptNumbers);
+    expect(sorted).toEqual(["NYG-2026-001", "NYG-2026-999", "NYG-2026-1000"]);
   });
 });

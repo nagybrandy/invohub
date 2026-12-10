@@ -18,7 +18,8 @@ import { NavCredentialsMissingError, openCompanyNavSecrets } from "@/lib/nav/res
 import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
 import type { NavReceiptCredentials, NavReceiptSubmissionResult } from "@/lib/nav-receipt/types";
 import { buildDailyReceiptReports } from "@/lib/receipts/daily-report";
-import { isNavReceiptBlockedReason, MISSING_EXCHANGE_RATE } from "@/lib/receipts/nav-error-code";
+import { isNavReceiptBlockedReason, MISSING_EXCHANGE_RATE, MISSING_VAT_RATE } from "@/lib/receipts/nav-error-code";
+import { compareReceiptNumbers } from "@/lib/receipts/numbers";
 import { receiptReportDate } from "@/lib/receipts/report-date";
 import {
   getReceiptById,
@@ -161,11 +162,12 @@ export async function POST(
     if (blocked.length > 0) {
       // One blocked row per (company, date), refreshed in place.
       const blockedReceipts = blocked.reduce((sum, group) => sum + group.receiptCount, 0);
+      const reason = blocked.some((g) => g.reason === MISSING_VAT_RATE) ? MISSING_VAT_RATE : MISSING_EXCHANGE_RATE;
       const existingBlocked = dayRows.find((row) => isNavReceiptBlockedReason(row.errorMessage));
       if (existingBlocked) {
         await db
           .update(navReceiptSubmission)
-          .set({ receiptCount: blockedReceipts, updatedAt: now })
+          .set({ receiptCount: blockedReceipts, errorMessage: reason, updatedAt: now })
           .where(eq(navReceiptSubmission.id, existingBlocked.id));
       } else {
         await db.insert(navReceiptSubmission).values({
@@ -176,12 +178,12 @@ export async function POST(
           status: "failed",
           receiptCount: blockedReceipts,
           cancelledCount: 0,
-          errorMessage: MISSING_EXCHANGE_RATE,
+          errorMessage: reason,
           createdAt: now,
           updatedAt: now,
         });
       }
-      submissions.push({ ok: false, error: MISSING_EXCHANGE_RATE });
+      submissions.push({ ok: false, error: reason });
     }
 
     const report = reports.find((r) => r.currency === REPORTABLE_CURRENCY);
@@ -192,7 +194,7 @@ export async function POST(
       const reportedNumbers = dayReceipts
         .filter((r) => r.currency === REPORTABLE_CURRENCY)
         .map((r) => r.receiptNumber)
-        .sort((a, b) => a.localeCompare(b));
+        .sort(compareReceiptNumbers);
 
       submissionId = createId();
       await db.insert(navReceiptSubmission).values({
@@ -254,7 +256,9 @@ export async function POST(
         ? undefined
         : receiptRecord.currency !== REPORTABLE_CURRENCY
           ? MISSING_EXCHANGE_RATE
-          : navResult?.error,
+          : !report && blocked.some((g) => g.reason === MISSING_VAT_RATE)
+            ? MISSING_VAT_RATE
+            : navResult?.error,
       submissions,
     });
   } catch (e) {

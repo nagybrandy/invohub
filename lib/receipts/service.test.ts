@@ -227,6 +227,44 @@ describe("getPublicReceiptByToken", () => {
     expect(view?.issuerName).toBe("Demo Kft.");
     expect(view?.verified).toBe(true);
   });
+
+  // Áfa tv. 173. § (1) c) / (3): a nyugta must show the issuer's adószám,
+  // name and address — the public QR page is the customer's copy.
+  it("includes the issuer's tax number and address", async () => {
+    mockCompany.mockResolvedValue({
+      id: "c1",
+      userId: "u1",
+      name: "Demo Kft.",
+      taxNumber: "12345678-1-42",
+      zipCode: "1051",
+      city: "Budapest",
+      address: "Fő utca 1.",
+      createdAt: "",
+      updatedAt: "",
+    });
+    mockDb.select.mockReturnValue(
+      selectChain([
+        {
+          id: "r1",
+          userId: "u1",
+          receiptNumber: "NYG-2026-001",
+          clientName: null,
+          totalAmount: "12500",
+          currency: "HUF",
+          qrToken: "qr-token",
+          paymentMethod: "cash",
+          navSubmitted: false,
+          issuedAt: new Date("2026-07-04T10:00:00.000Z"),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ])
+    );
+
+    const view = await getPublicReceiptByToken("qr-token");
+    expect(view?.issuerTaxNumber).toBe("12345678-1-42");
+    expect(view?.issuerAddress).toBe("1051 Budapest, Fő utca 1.");
+  });
 });
 
 describe("createReceipt", () => {

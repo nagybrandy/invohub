@@ -1587,6 +1587,8 @@ export default {
     navModeProduction: "Live",
     navProductionHint: "Live-Modus: Die automatische Quittungsmeldung an die NAV wird noch nicht unterstützt, daher wird diese Quittung nicht an die NAV gesendet.",
     navMissingExchangeRate: "Quittung in Fremdwährung ({{currency}}): Kein Wechselkurs hinterlegt, daher wurde sie in der täglichen NAV-Datenmeldung ausgelassen.",
+    navMissingVatRate:
+      "Quittung nur mit Gesamtbetrag, ohne MwSt.-Satz: Die tägliche NAV-Datenmeldung verlangt Beträge je Steuersatz, daher wurde dieser Tag nicht übermittelt.",
     search: "Suchen",
     columnNumber: "Nummer",
     columnClient: "Kunde",
@@ -1625,6 +1627,8 @@ export default {
       verified: "Verifizierte Quittung",
       receiptNumber: "Quittung Nr.",
       issuer: "Aussteller",
+      issuerAddress: "Adresse",
+      issuerTaxNumber: "Steuernummer",
       customer: "Kunde",
       amount: "Betrag",
     },

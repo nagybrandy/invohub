@@ -1,15 +1,15 @@
 // lib/nav-receipt/vat-category.ts
 // Maps an InvoHub line-item VAT rate (+ the company's AAM/vatExempt flag) to
 // the NAV eRECEIPT vat-category *name* string required in <vat> — NAV wants
-// the published category name, not a rate code (see plan §1.2). VatCategoryNameType
-// is only a regex pattern in the XSD; the authoritative name list lives in
-// spec §5.9 and GET /vat-category/list, neither of which the planning pass
-// could read.
+// the published category name, not a rate code (see plan §1.2).
 //
-// TODO(needs-human-review, OQ-1 in plan §8): these names are UNVERIFIED
-// against the live NAV list — confirm each one (spelling, capitalization,
-// exact wording) before this ships to real NAV test traffic. Do not scatter
-// these strings elsewhere — always go through toNavVatCategory().
+// Verified 2026-12-10 against the published spec (nav-gov-hu/eRECEIPT,
+// NAV_Nyugta_adatszolgaltatas_IF_specifikacio_v1.3.pdf §5.9, the
+// /vat-category/list sample response): exactly "0%", "5%", "18%", "27%",
+// "Alanyi adómentes", "Egyéb", all valid from 2026-09-01. NAV's FAQ
+// (nav.gov.hu, Nyugtaadat-szolgáltatás GYIK 10.) puts tárgyi adómentes
+// sales under "Egyéb". Do not scatter these strings elsewhere — always go
+// through toNavVatCategory().
 export const NAV_VAT_CATEGORIES = {
   aam: "Alanyi adómentes",
   rate0: "0%",

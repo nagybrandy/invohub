@@ -21,6 +21,10 @@ export type PublicReceiptView = {
   currency: ReceiptCurrency;
   issuedAt: string;
   issuerName: string;
+  /** Issuer's adószám — mandatory on a nyugta (Áfa tv. 173. § (1) c)). Null until set in Settings. */
+  issuerTaxNumber: string | null;
+  /** Issuer's address on one line ("1051 Budapest, Fő utca 1."); null until set in Settings. */
+  issuerAddress: string | null;
   /** Language the receipt was issued in — the public page renders in it. */
   language?: "hu" | "en" | "de" | "fr" | "es";
   verified: true;

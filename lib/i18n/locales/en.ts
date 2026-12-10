@@ -1626,6 +1626,8 @@ export default {
     navProductionHint: "Live mode: automatic receipt reporting to NAV is not supported yet, so this receipt is not sent to NAV.",
     navMissingExchangeRate:
       "Non-HUF ({{currency}}) receipt: no exchange rate on file, so it was left out of the daily NAV data report.",
+    navMissingVatRate:
+      "Total-only receipt without a VAT rate: the daily NAV data report needs amounts per tax rate, so this day was not submitted. Issue that day's receipts with line items (VAT rate), or report the day manually on the NAV Pénztárgép Portál.",
     status: {
       cancelled: "Cancelled",
       storno: "Cancellation receipt",
@@ -1665,6 +1667,8 @@ export default {
       verified: "Verified receipt",
       receiptNumber: "Receipt no.",
       issuer: "Issuer",
+      issuerAddress: "Address",
+      issuerTaxNumber: "Tax number",
       customer: "Customer",
       amount: "Amount",
     },

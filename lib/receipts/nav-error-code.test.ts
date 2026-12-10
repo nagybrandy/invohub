@@ -7,7 +7,7 @@ import {
 
 describe("NAV_RECEIPT_BLOCKED_REASONS", () => {
   it("contains exactly the known blocked-reason codes", () => {
-    expect(NAV_RECEIPT_BLOCKED_REASONS).toEqual(["missing_exchange_rate"]);
+    expect(NAV_RECEIPT_BLOCKED_REASONS).toEqual(["missing_exchange_rate", "missing_vat_rate"]);
   });
 });
 
@@ -34,6 +34,10 @@ describe("navReceiptErrorI18nKey", () => {
     expect(navReceiptErrorI18nKey("missing_exchange_rate")).toBe(
       "receipts.navMissingExchangeRate"
     );
+  });
+
+  it("maps missing_vat_rate to its i18n key", () => {
+    expect(navReceiptErrorI18nKey("missing_vat_rate")).toBe("receipts.navMissingVatRate");
   });
 
   it("returns null for NAV's own (untranslatable) error text", () => {

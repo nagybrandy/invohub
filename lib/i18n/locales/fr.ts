@@ -1601,6 +1601,8 @@ export default {
     navModeProduction: "Production",
     navProductionHint: "Mode production : la déclaration automatique des reçus à la NAV n'est pas encore prise en charge, ce reçu n'est donc pas envoyé à la NAV.",
     navMissingExchangeRate: "Reçu hors HUF ({{currency}}) : aucun taux de change enregistré, il a donc été exclu de la déclaration quotidienne à la NAV.",
+    navMissingVatRate:
+      "Reçu au montant total sans taux de TVA : la déclaration quotidienne à la NAV exige les montants par taux, ce jour n'a donc pas été transmis.",
     search: "Rechercher",
     columnNumber: "Numéro",
     columnClient: "Client",
@@ -1639,6 +1641,8 @@ export default {
       verified: "Reçu vérifié",
       receiptNumber: "Reçu n°",
       issuer: "Émetteur",
+      issuerAddress: "Adresse",
+      issuerTaxNumber: "Numéro fiscal",
       customer: "Client",
       amount: "Montant",
     },
