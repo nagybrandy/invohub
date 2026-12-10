@@ -275,6 +275,12 @@ export const invoice = pgTable(
     exchangeRate: numeric("exchange_rate", { precision: 12, scale: 6 }),
     notes: text("notes"),
     paymentLink: text("payment_link"),
+    /**
+     * Unguessable token of the invoice's public online-payment page
+     * (/pay?token=...). Null until the issuer first asks for a pay link.
+     * See lib/payments/online/.
+     */
+    payToken: text("pay_token"),
     /** transfer | cash | card | other — real column; older rows kept it inside notes. */
     paymentMethod: text("payment_method"),
     /** Document language of the PDF/e-mail: hu | en | de | fr | es (null = Hungarian). */
@@ -325,6 +331,7 @@ export const invoice = pgTable(
     index("invoice_modifies_invoice_id_idx").on(table.modifiesInvoiceId),
     index("invoice_converted_from_invoice_id_idx").on(table.convertedFromInvoiceId),
     // Partial unique index: blank invoiceNumber (unfinalized drafts) never collides.
+    uniqueIndex("invoice_pay_token_idx").on(table.payToken),
     uniqueIndex("invoice_user_number_unique_idx")
       .on(table.userId, table.invoiceNumber)
       .where(sql`${table.invoiceNumber} <> ''`),
@@ -1589,5 +1596,69 @@ export const accountDeletionRequest = pgTable(
     uniqueIndex("account_deletion_request_open_idx")
       .on(table.billingAccountId)
       .where(sql`${table.status} = 'requested'`),
+  ]
+);
+
+/**
+ * A user's own payment-provider account used to let THEIR customers pay
+ * invoices online (Stripe Connect connected account, later Barion). The money
+ * goes straight to this account; InvoHub never holds it. One row per
+ * (user, provider). See lib/payments/online/.
+ */
+export const onlinePaymentAccount = pgTable(
+  "online_payment_account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** stripe | barion */
+    provider: text("provider").notNull(),
+    /** Stripe connected account id (acct_...). */
+    externalAccountId: text("external_account_id").notNull(),
+    /** Provider says the account can take card payments now. */
+    chargesEnabled: boolean("charges_enabled").notNull().default(false),
+    detailsSubmitted: boolean("details_submitted").notNull().default(false),
+    /** The issuer switched online payment on (pay links in e-mails/PDFs). */
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("online_payment_account_user_provider_idx").on(table.userId, table.provider),
+    uniqueIndex("online_payment_account_external_idx").on(table.provider, table.externalAccountId),
+  ]
+);
+
+/**
+ * One online checkout attempt for an invoice (a Stripe Checkout Session).
+ * status: pending -> paid | expired. The webhook flips pending -> paid exactly
+ * once and only then records the payment on the invoice.
+ */
+export const onlinePayment = pgTable(
+  "online_payment",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoice.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    /** Connected account the session was created on. */
+    externalAccountId: text("external_account_id").notNull(),
+    /** Checkout Session id (cs_...). */
+    externalId: text("external_id").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    currency: text("currency").notNull(),
+    status: text("status").notNull().default("pending"),
+    paidAt: timestamp("paid_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("online_payment_external_idx").on(table.provider, table.externalId),
+    index("online_payment_invoice_idx").on(table.invoiceId),
   ]
 );

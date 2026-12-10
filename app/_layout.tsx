@@ -74,6 +74,7 @@ export default function RootLayout() {
           <Stack.Screen name="forgot-password" />
           <Stack.Screen name="reset-password" />
           <Stack.Screen name="receipts/view" />
+          <Stack.Screen name="pay" />
           <Stack.Screen name="aszf" />
           <Stack.Screen name="adatkezeles" />
           <Stack.Screen name="cookie-tajekoztato" />

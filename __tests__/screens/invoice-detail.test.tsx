@@ -30,6 +30,8 @@ jest.mock("@/hooks/useBillingStatus", () => ({
 }));
 
 const mockApiFetch = jest.fn();
+const mockCopyText = jest.fn(async () => undefined);
+jest.mock("@/lib/clipboard", () => ({ copyText: (...args: unknown[]) => mockCopyText(...(args as [])) }));
 jest.mock("@/lib/api/client", () => {
   const actual = jest.requireActual("@/lib/api/client");
   return {
@@ -417,6 +419,29 @@ describe("InvoiceDetailScreen", () => {
     // The bug this replaces: it used to just re-navigate to the same page.
     expect(mockPush).not.toHaveBeenCalledWith("/invoices/inv-1");
     openURLSpy.mockRestore();
+  });
+
+  it("copies the online pay link from the overflow menu", async () => {
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.includes("/links")) {
+        return { originalInvoice: null, modifiesInvoice: null, stornoDocuments: [], correctionDocuments: [] };
+      }
+      if (path.includes("/api/nav/status")) return { submissions: [] };
+      if (path.includes("/pay-link")) return { url: "https://app.invohub.hu/pay?token=tok" };
+      return { invoice: makeInvoice({ id: "inv-1", status: "unpaid" }) };
+    });
+    const tree = await renderScreen();
+    await act(async () => {
+      tree.root.findByProps({ testID: "overflow-menu-trigger" }).props.onPress?.({});
+    });
+    const item = findPressableWithText(tree.root, "onlinePayment.invoice.copyLink");
+    await act(async () => {
+      item?.props.onPress?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mockApiFetch).toHaveBeenCalledWith("/api/invoices/inv-1/pay-link", { method: "POST" });
+    expect(mockCopyText).toHaveBeenCalledWith("https://app.invohub.hu/pay?token=tok");
   });
 
   it("has exactly one solid (non-outline) button, and a finalized invoice's danger zone offers only Sztornó — never Törlés (AC10, finalized-invoice-lock)", async () => {

@@ -232,6 +232,13 @@
       "when": 1796908572754,
       "tag": "0032_assistant-usage-kind",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796914940472,
+      "tag": "0033_online-payments",
+      "breakpoints": true
     }
   ]
 }

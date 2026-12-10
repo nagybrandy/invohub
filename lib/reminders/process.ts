@@ -6,6 +6,7 @@
 // unreachable SMTP host or one bad row used to abort the loop and leave
 // every later user unprocessed until the next tick. Failures are isolated,
 // counted, and reported per item instead.
+import { payLinkForEmail } from "@/lib/payments/online/pay-link";
 import { addDays, isBefore, parseISO } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -120,7 +121,7 @@ export async function processPaymentReminders(
             clientName: inv.clientName,
             total: formatCurrency(totals.totalAmount, inv.currency),
             dueDate: inv.dueDate,
-            paymentLink: "",
+            paymentLink: await payLinkForEmail(uid, inv),
             companyName: company?.name ?? "InvoHub",
           };
 

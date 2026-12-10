@@ -192,6 +192,7 @@ const SETTINGS_SUBPAGES: { path: AppRoute; labelKey: string }[] = [
   { path: routes.settingsReminders, labelKey: "settings.reminders" },
   { path: routes.settingsApiKeys, labelKey: "settings.apiKeys" },
   { path: routes.settingsWebshop, labelKey: "webshop.settings.title" },
+  { path: routes.settingsPayments, labelKey: "settingsPages.items.payments.title" },
   { path: routes.settingsAppearance, labelKey: "nav.settingsAppearance" },
   { path: routes.settingsNav, labelKey: "nav.settingsNav" },
   { path: routes.settingsData, labelKey: "nav.settingsData" },

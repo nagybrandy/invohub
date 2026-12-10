@@ -21,6 +21,8 @@ import {
   bankMatch,
   appEvent,
   bankMatchEvent,
+  onlinePayment,
+  onlinePaymentAccount,
   bankStatementImport,
   bankTransaction,
   client,
@@ -161,6 +163,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     recurringRuns,
     webshopConnections,
     webshopOrderLinks,
+    onlinePaymentAccounts,
+    onlinePayments,
   ] = await Promise.all([
     load(company, "company", eq(company.userId, userId)),
     load(client, "client", eq(client.userId, userId)),
@@ -196,6 +200,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     load(recurringInvoiceRun, "recurring_invoice_run", eq(recurringInvoiceRun.userId, userId)),
     load(webshopConnection, "webshop_connection", eq(webshopConnection.userId, userId)),
     load(webshopOrderLink, "webshop_order_link", eq(webshopOrderLink.userId, userId)),
+    load(onlinePaymentAccount, "online_payment_account", eq(onlinePaymentAccount.userId, userId)),
+    load(onlinePayment, "online_payment", eq(onlinePayment.userId, userId)),
   ]);
 
   // Child tables are reached through the parent ids loaded above, so another
@@ -264,6 +270,8 @@ export async function buildAccountExport(userId: string, now: Date = new Date())
     recurringInvoiceRuns: recurringRuns,
     webshopConnections,
     webshopOrderLinks,
+    onlinePaymentAccounts,
+    onlinePayments,
   };
 }
 

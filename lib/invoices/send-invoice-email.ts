@@ -1,5 +1,6 @@
 // lib/invoices/send-invoice-email.ts
 // Sends invoice notification email with PDF attachment.
+import { payLinkForEmail } from "@/lib/payments/online/pay-link";
 import { PlanLimitReachedError } from "@/lib/billing/errors";
 import { getCompanyByUserId, resolveInvoiceEmailRecipients } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
@@ -151,7 +152,7 @@ export async function sendInvoiceNotificationEmail(
     clientName: invoice.clientName,
     total: formatCurrency(totals.totalAmount, invoice.currency),
     dueDate: invoice.dueDate,
-    paymentLink: "",
+    paymentLink: await payLinkForEmail(userId, invoice),
     companyName: company?.name ?? "InvoHub",
   };
 
