@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "webshop_connection_shopify_shop_uq" ON "webshop_connection" USING btree ("shop_url") WHERE "webshop_connection"."platform" = 'shopify' AND "webshop_connection"."status" <> 'disabled';
