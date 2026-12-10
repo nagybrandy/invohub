@@ -2,6 +2,7 @@
 // Shared nav structure: desktop sidebar, mobile tabs + "Továbbiak" sheet, and feature hubs.
 import type { LucideIcon } from "lucide-react-native";
 import {
+  Inbox,
   Download,
   Layers,
   FileText,
@@ -78,6 +79,7 @@ export const SIDEBAR_SECONDARY_NAV: AppNavItem[] = [
 /** Sub-entries under Számlák (rendered as a link on the invoice list). */
 export const INVOICES_SUBNAV: AppNavItem[] = [
   { href: routes.invoicesWebshopReview, labelKey: "webshop.review.navLabel", icon: ShoppingCart },
+  { href: routes.invoicesIncoming, labelKey: "invoices.incoming.navLabel", icon: Inbox },
 ];
 
 /** Which flagged features this deploy shows; defaults read the env flags. */
@@ -278,6 +280,11 @@ export function getBreadcrumb(
   // The webshop review list lives under /invoices/ but is not an invoice record.
   if (path === (routes.invoicesWebshopReview as string)) {
     return [...home, { label: t("nav.invoices"), href: routes.invoices }, { label: options.currentLabel ?? t("webshop.review.title") }];
+  }
+
+  // Számlák › Bejövő számlák (supplier invoices, not an invoice record).
+  if (path === (routes.invoicesIncoming as string)) {
+    return [...home, { label: t("nav.invoices"), href: routes.invoices }, { label: options.currentLabel ?? t("invoices.incoming.title") }];
   }
 
   // Számlák › Ismétlődő számlák (a static screen next to /invoices/:id).

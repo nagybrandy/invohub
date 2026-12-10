@@ -10,6 +10,18 @@ const PROD_AUTH_BASE_URL = "https://invohub.vercel.app";
 const FUNCTION_SIZE_LIMIT_BYTES = 250 * 1024 * 1024;
 const LINUX_RESVG = "@resvg/resvg-js-linux-x64-gnu";
 
+// API route directories served by the second function (api/index-b): one
+// function with all 134 route bundles was 279.8 MB unzipped on 2026-12-10.
+// scripts/split-server-bundles.mjs moves their bundles to dist/server-b;
+// keep in step with the vercel.json rewrite to /api/index-b.
+const SPLIT_API_DIRS = ["admin", "assistant", "bank", "nav", "v1", "webshop", "workspaces"];
+// Built functions `vercel build` writes, each checked before upload, with the
+// Expo server build folder it serves and whether it renders HTML pages.
+const FUNCTIONS = [
+  { dir: "api/index.func", serverDir: "dist/server", pages: true },
+  { dir: "api/index-b.func", serverDir: "dist/server-b", pages: false },
+];
+
 /**
  * Environment for the local production build. Drops every EXPO_PUBLIC_* from
  * the caller and disables .env loading, so dev-only flags in the developer's
@@ -78,13 +90,14 @@ function inspectFunction(funcDir, projectRoot) {
   return { bytes, files: [...files] };
 }
 
-function functionProblems({ bytes, files }) {
+function functionProblems({ bytes, files }, { serverDir = "dist/server", pages = true } = {}) {
   const problems = [];
   if (bytes > FUNCTION_SIZE_LIMIT_BYTES) {
     problems.push(`function is ${(bytes / 1048576).toFixed(1)} MB unzipped, over Vercel's 250 MB limit`);
   }
-  if (!files.includes("dist/server/_expo/routes.json")) problems.push("dist/server/_expo/routes.json is missing");
-  if (!files.some((f) => /^dist\/server\/[^/]+\.html$/.test(f))) problems.push("no rendered dist/server/*.html pages");
+  if (!files.includes(`${serverDir}/_expo/routes.json`)) problems.push(`${serverDir}/_expo/routes.json is missing`);
+  if (!files.some((f) => f.startsWith(`${serverDir}/_expo/functions/`))) problems.push(`no API route bundles in ${serverDir}`);
+  if (pages && !files.some((f) => /^dist\/server\/[^/]+\.html$/.test(f))) problems.push("no rendered dist/server/*.html pages");
   if (!files.some((f) => f.includes(`${LINUX_RESVG}/`) && f.endsWith(".node"))) {
     problems.push(`no ${LINUX_RESVG} .node binary (SVG logos would break on Vercel's Linux runtime)`);
   }
@@ -95,6 +108,8 @@ module.exports = {
   PROD_AUTH_BASE_URL,
   FUNCTION_SIZE_LIMIT_BYTES,
   LINUX_RESVG,
+  SPLIT_API_DIRS,
+  FUNCTIONS,
   prebuiltBuildEnv,
   withProjectSettings,
   linuxResvgSpec,

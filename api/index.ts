@@ -18,10 +18,7 @@ const {
 const DIST_DIR = path.join(__dirname, "..", process.env.INVOHUB_DIST_DIR || "dist");
 const CLIENT_DIR = path.join(DIST_DIR, "client");
 const SERVER_DIR = path.join(DIST_DIR, "server");
-
-const expoHandler = createRequestHandler({
-  build: SERVER_DIR,
-});
+const SERVER_B_DIR = path.join(DIST_DIR, "server-b");
 
 const MIME_BY_EXT = {
   ".css": "text/css; charset=utf-8",
@@ -83,40 +80,58 @@ function serveClientFile(req, res, filePath) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-module.exports = async (req, res) => {
-  const canonicalRedirect = getDomainRedirect(
-    req.headers["x-forwarded-host"] ?? req.headers.host,
-    req.url ?? "/",
-    {
-      marketingHost: process.env.MARKETING_HOST ?? "invohub.hu",
-      appHost: process.env.APP_HOST ?? "app.invohub.hu",
-    },
-  );
+/**
+ * The handler for one Vercel function, serving the Expo server build folder
+ * dist/<INVOHUB_SERVER_FOLDER>: "server" for api/index, "server-b" for
+ * api/index-b (the API route folders scripts/split-server-bundles.mjs moved
+ * there). Both paths are fixed top-level constants picked by comparison: a
+ * computed folder (function parameter, or env || "server") made the tracer
+ * treat the path as a wildcard and pack the whole repo into both functions
+ * (470 MB each, 2026-12-10).
+ */
+function createHandler() {
+  const expoHandler = createRequestHandler({
+    build: process.env.INVOHUB_SERVER_FOLDER === "server-b" ? SERVER_B_DIR : SERVER_DIR,
+  });
 
-  if (canonicalRedirect) {
-    res.statusCode = 308;
-    res.setHeader("Location", canonicalRedirect);
-    res.end();
-    return;
-  }
+  return async (req, res) => {
+    const canonicalRedirect = getDomainRedirect(
+      req.headers["x-forwarded-host"] ?? req.headers.host,
+      req.url ?? "/",
+      {
+        marketingHost: process.env.MARKETING_HOST ?? "invohub.hu",
+        appHost: process.env.APP_HOST ?? "app.invohub.hu",
+      },
+    );
 
-  if (req.method === "GET" || req.method === "HEAD") {
-    // Hand-authored marketing pages win over the app shell; fall through when absent.
-    const marketingPath = resolveMarketingHtmlPath(req.url ?? "/");
-    if (marketingPath) {
-      const marketingFile = resolveClientFile(`/${marketingPath}`);
-      if (marketingFile) {
-        serveClientFile(req, res, marketingFile);
+    if (canonicalRedirect) {
+      res.statusCode = 308;
+      res.setHeader("Location", canonicalRedirect);
+      res.end();
+      return;
+    }
+
+    if (req.method === "GET" || req.method === "HEAD") {
+      // Hand-authored marketing pages win over the app shell; fall through when absent.
+      const marketingPath = resolveMarketingHtmlPath(req.url ?? "/");
+      if (marketingPath) {
+        const marketingFile = resolveClientFile(`/${marketingPath}`);
+        if (marketingFile) {
+          serveClientFile(req, res, marketingFile);
+          return;
+        }
+      }
+
+      const filePath = resolveClientFile(req.url ?? "/");
+      if (filePath) {
+        serveClientFile(req, res, filePath);
         return;
       }
     }
 
-    const filePath = resolveClientFile(req.url ?? "/");
-    if (filePath) {
-      serveClientFile(req, res, filePath);
-      return;
-    }
-  }
+    return expoHandler(req, res);
+  };
+}
 
-  return expoHandler(req, res);
-};
+module.exports = createHandler();
+module.exports.createHandler = createHandler;
