@@ -293,7 +293,7 @@ export function buildDocumentContent(
   );
   const exemptionReasons = invoice.lineItems
     .filter((item) => exemptCategories.has(item.vatCategory))
-    .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, invoice.language))
+    .map((item) => resolveVatExemptionReason(item.vatCategory, item.vatExemptionReason, locale))
     .filter((reason, index, all): reason is string => !!reason && all.indexOf(reason) === index);
 
   return {

@@ -1199,6 +1199,7 @@ export default {
     },
     fields: {
       documentLanguage: "Idioma del documento",
+      documentLanguageHint: "Las menciones legales (p. ej., inversión del sujeto pasivo, exención) se imprimen primero en húngaro y luego en el idioma del documento. Redacción provisional: requiere revisión fiscal. Los recibos (nyugta) siempre están en húngaro.",
       partnerNameOrTax: "Nombre o número fiscal del cliente",
       savedPartners: "Clientes guardados",
       country: "País",

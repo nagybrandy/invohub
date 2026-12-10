@@ -1152,6 +1152,7 @@ export default {
     },
     fields: {
       documentLanguage: "Langue du document",
+      documentLanguageHint: "Les mentions légales (p. ex. autoliquidation, exonération) s'impriment d'abord en hongrois, puis dans la langue du document. Formulation provisoire – à faire vérifier sur le plan fiscal. Les reçus (nyugta) sont toujours en hongrois.",
       partnerNameOrTax: "Nom ou numéro fiscal du partenaire",
       savedPartners: "Partenaires enregistrés",
       country: "Pays",

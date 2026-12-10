@@ -22,7 +22,6 @@ import { ComposerSection } from "@/components/invoices/composer/ComposerSection"
 import { ReceiptItems } from "@/components/invoices/composer/ReceiptItems";
 import { apiFetch } from "@/lib/api/client";
 import { useCompany } from "@/hooks/useCompany";
-import type { DocumentLanguage } from "@/lib/companies/billing-settings";
 import { createId } from "@/lib/id";
 import { formatCurrency } from "@/lib/invoices/calculations";
 import { routes } from "@/lib/navigation";
@@ -67,7 +66,6 @@ export default function NewReceiptScreen() {
 
   const { company } = useCompany();
   const [currency, setCurrency] = React.useState<ReceiptCurrency>("HUF");
-  const [language, setLanguage] = React.useState<DocumentLanguage>("hu");
   const [paymentMethod, setPaymentMethod] = React.useState<ReceiptPaymentMethod>("cash");
   const [entryMode, setEntryMode] = React.useState<EntryMode>("detailed");
 
@@ -87,7 +85,6 @@ export default function NewReceiptScreen() {
     if (!company || appliedDefaults.current) return;
     appliedDefaults.current = true;
     if (isCurrencyCode(company.defaultCurrency)) setCurrency(company.defaultCurrency);
-    if (company.defaultLanguage) setLanguage(company.defaultLanguage);
     // An AAM company charges no VAT: start the untouched first line at 0%.
     if (company.vatExempt) {
       setLineItems((prev) => prev.map((item) => ({ ...item, vatRate: defaultReceiptVatRate(company) })));
@@ -148,7 +145,7 @@ export default function NewReceiptScreen() {
         // customer on it.
         currency,
         paymentMethod,
-        language,
+        language: "hu", // nyugta is Hungarian-only (Áfa tv. 178. § (4))
       };
 
       if (entryMode === "simple") {
@@ -267,15 +264,6 @@ export default function NewReceiptScreen() {
               }))}
               accessibilityLabel={t("receipts.paymentMethod")}
               testID="receipt-payment-method"
-            />
-          </FormField>
-          <FormField label={t("receipts.language")} className="min-w-[220px] flex-1">
-            <Select
-              value={language}
-              onChange={(value) => setLanguage(value as DocumentLanguage)}
-              options={(["hu", "en"] as const).map((value) => ({ value, label: t(`billing.languages.${value}`) }))}
-              accessibilityLabel={t("receipts.language")}
-              testID="receipt-language"
             />
           </FormField>
           <FormField label={t("receipts.currency")} className="w-full">
