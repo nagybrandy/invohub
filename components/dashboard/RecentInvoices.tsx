@@ -1,7 +1,7 @@
 // components/dashboard/RecentInvoices.tsx
 // "Legutóbbi számlák" (tokens.md §6.16): the title and the "Összes" link sit
-// OUTSIDE the box; inside is the same list as Számlák (table from 820px of
-// container width, cards below).
+// OUTSIDE the box; inside is the same list as Számlák (table when its columns
+// fit, from 820px and at least invoiceListMinTableWidth; cards below).
 // TODO(lists track): switch to the shared components/lists list once it has
 // landed; until then this reuses InvoiceListTable / InvoiceCard.
 import { FileText } from "lucide-react-native";
@@ -16,9 +16,9 @@ import { VStack } from "@/components/ui/vstack";
 import { InvoiceCard } from "@/components/invoices/InvoiceCard";
 import { InvoiceListTable } from "@/components/invoices/InvoiceListTable";
 import { useIconColors } from "@/lib/theme/icon-colors";
-import { LAYOUT } from "@/lib/theme/layout";
 import type { Invoice } from "@/lib/invoices/types";
 import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
+import { invoiceListMinTableWidth, shouldUseListCards } from "@/lib/lists/table-width";
 import { type } from "@/lib/ui/type";
 
 export type RecentInvoicesProps = {
@@ -38,8 +38,10 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
   const { t } = useTranslation();
   const icons = useIconColors();
   const { width, measured, onLayout } = useMeasuredWidth();
-  // Cards until measured: a phone never flashes the wide table.
-  const asTable = measured && width > LAYOUT.listCardsMax;
+  // Cards until measured: a phone never flashes the wide table. The table also
+  // needs room for every column: beside "Következő lépések" (and the docked
+  // assistant) the box can be wider than 820 px yet too narrow for Partner.
+  const asTable = measured && !shouldUseListCards(width, invoiceListMinTableWidth(false));
 
   // A real empty state (owner feedback 2026-12-08): what is missing and the one next step.
   // A failed load is not "no invoices": an existing user must not be told to start over.
@@ -89,6 +91,8 @@ export function RecentInvoices({ invoices, loading = false, onOpenInvoice, onOpe
             loading={loading}
             onRowPress={(invoice) => onOpenInvoice(invoice.id)}
             menuItemsFor={() => []}
+            hideRowMenu
+            layout="table"
             empty={empty}
           />
         ) : loading && invoices.length === 0 ? (

@@ -16,7 +16,10 @@ jest.mock("@/components/invoices/InvoiceCard", () => {
   const { View } = require("react-native");
   return { InvoiceCard: ({ invoice }: { invoice: Invoice }) => <View testID={`card-${invoice.id}`} /> };
 });
-jest.mock("@/components/invoices/InvoiceListTable", () => ({ InvoiceListTable: () => null }));
+jest.mock("@/components/invoices/InvoiceListTable", () => {
+  const { View } = require("react-native");
+  return { InvoiceListTable: (props: { hideRowMenu?: boolean; layout?: string }) => <View testID="recent-table" {...{ hideRowMenu: props.hideRowMenu, layout: props.layout }} /> };
+});
 jest.mock("@/components/ui/box", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/heading", () => require("@/__tests__/mocks/gluestack-ui"));
 jest.mock("@/components/ui/hstack", () => require("@/__tests__/mocks/gluestack-ui"));
@@ -74,6 +77,27 @@ describe("RecentInvoices", () => {
     const tree = render({ invoices: [{ id: "a" } as Invoice, { id: "b" } as Invoice] });
     expect(hosts(tree, "card-a")).toHaveLength(1);
     expect(hosts(tree, "card-b")).toHaveLength(1);
+  });
+
+  function layoutAt(tree: TestRenderer.ReactTestRenderer, width: number) {
+    const box = tree.root.find((n) => typeof n.props.onLayout === "function" && typeof n.type === "string");
+    act(() => box.props.onLayout({ nativeEvent: { layout: { width, height: 400, x: 0, y: 0 } } }));
+  }
+
+  it("keeps cards when the box is over 820 px but too narrow for every column (Partner overlapped Kelt)", () => {
+    const tree = render({ invoices: [{ id: "a" } as Invoice] });
+    layoutAt(tree, 840);
+    expect(hosts(tree, "card-a")).toHaveLength(1);
+    expect(hosts(tree, "recent-table")).toHaveLength(0);
+  });
+
+  it("shows the table, without an empty row-menu column, once every column fits", () => {
+    const tree = render({ invoices: [{ id: "a" } as Invoice] });
+    layoutAt(tree, 1000);
+    const table = hosts(tree, "recent-table");
+    expect(table).toHaveLength(1);
+    expect(table[0].props.hideRowMenu).toBe(true);
+    expect(table[0].props.layout).toBe("table");
   });
 
   it("keeps the title and the Összes link outside the list box and opens the list", () => {
