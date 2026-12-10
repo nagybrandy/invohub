@@ -706,7 +706,7 @@ export const apiKey = pgTable(
   ]
 );
 
-/** A connected webshop (W1). One API key <-> one connection; resolved from the key, never the payload. */
+/** A connected webshop (W1). One API key <-> one connection; resolved from the key, never the payload. Shopify connections (W5) have no API key: resolved from the HMAC-verified shop domain. */
 export const webshopConnection = pgTable(
   "webshop_connection",
   {
@@ -731,6 +731,10 @@ export const webshopConnection = pgTable(
   (t) => [
     index("webshop_connection_user_id_idx").on(t.userId),
     uniqueIndex("webshop_connection_api_key_id_uq").on(t.apiKeyId),
+    // Shopify (W5): one live connection per myshopify.com shop across all accounts.
+    uniqueIndex("webshop_connection_shopify_shop_uq")
+      .on(t.shopUrl)
+      .where(sql`${t.platform} = 'shopify' AND ${t.status} <> 'disabled'`),
   ]
 );
 
