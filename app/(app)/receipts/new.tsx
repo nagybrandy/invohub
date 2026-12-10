@@ -1,4 +1,5 @@
 // app/(app)/receipts/new.tsx
+import { HelpLink } from "@/components/help/HelpLink";
 import { CurrencyPicker } from "@/components/settings/CurrencyPicker";
 import { isCurrencyCode } from "@/lib/currency/currencies";
 import * as React from "react";
@@ -26,6 +27,7 @@ import { formatCurrency } from "@/lib/invoices/calculations";
 import { routes } from "@/lib/navigation";
 import {
   calculateLineItemTotals,
+  defaultReceiptVatRate,
   type ReceiptLineItemCalcInput,
 } from "@/lib/receipts/calculations";
 import type { ReceiptRecord } from "@/lib/receipts/service";
@@ -46,13 +48,13 @@ const PAYMENT_METHOD_LABEL_KEYS: Record<ReceiptPaymentMethod, string> = {
   voucher: "receipts.paymentMethods.voucher",
 };
 
-function createEmptyLineItem(): DraftLineItem {
+function createEmptyLineItem(company?: { vatExempt?: boolean } | null): DraftLineItem {
   return {
     id: createId(),
     description: "",
     quantity: 1,
     unitPrice: 0,
-    vatRate: 27,
+    vatRate: defaultReceiptVatRate(company),
     unit: "db",
   };
 }
@@ -83,6 +85,10 @@ export default function NewReceiptScreen() {
     if (!company || appliedDefaults.current) return;
     appliedDefaults.current = true;
     if (isCurrencyCode(company.defaultCurrency)) setCurrency(company.defaultCurrency);
+    // An AAM company charges no VAT: start the untouched first line at 0%.
+    if (company.vatExempt) {
+      setLineItems((prev) => prev.map((item) => ({ ...item, vatRate: defaultReceiptVatRate(company) })));
+    }
     if (company.defaultPaymentMethod && (RECEIPT_PAYMENT_METHODS as string[]).includes(company.defaultPaymentMethod)) {
       setPaymentMethod(company.defaultPaymentMethod as ReceiptPaymentMethod);
     }
@@ -105,13 +111,13 @@ export default function NewReceiptScreen() {
   }
 
   function addItem() {
-    setLineItems((prev) => [...prev, createEmptyLineItem()]);
+    setLineItems((prev) => [...prev, createEmptyLineItem(company)]);
   }
 
   function resetForm() {
     setCreated(null);
     setTotalAmount("");
-    setLineItems([createEmptyLineItem()]);
+    setLineItems([createEmptyLineItem(company)]);
     setError(null);
   }
 
@@ -221,6 +227,7 @@ export default function NewReceiptScreen() {
         { label: t("receipts.new") },
       ]}
       title={t("composer.newReceiptTitle")}
+      actions={<HelpLink />}
       bottomBar={
         <ComposerBottomBar
           net={detailed ? totals.netTotal : undefined}

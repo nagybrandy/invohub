@@ -17,6 +17,7 @@ import {
 import { allocateReceiptNumber } from "@/lib/receipts/numbers";
 import { buildReceiptQrUrl } from "@/lib/receipts/qr-payload";
 import type { PublicReceiptView, ReceiptCurrency } from "@/lib/receipts/types";
+import { formatPartyAddress } from "@/lib/invoices/document-labels";
 
 export type { VatBreakdownEntry } from "@/lib/receipts/calculations";
 export { calculateLineItemTotals } from "@/lib/receipts/calculations";
@@ -314,6 +315,8 @@ export async function getPublicReceiptByToken(
     currency: row.currency as ReceiptCurrency,
     issuedAt: row.issuedAt.toISOString(),
     issuerName: company?.name ?? "InvoHub merchant",
+    issuerTaxNumber: company?.taxNumber?.trim() || null,
+    issuerAddress: company ? formatPartyAddress(company) || null : null,
     language: isDocumentLanguage(row.language) ? row.language : undefined,
     verified: true,
   };

@@ -3,6 +3,7 @@ import { getCompanyByUserId } from "@/lib/companies/service";
 import { sendEmail } from "@/lib/email/send";
 import { resolveSenderIdentity } from "@/lib/email/sender";
 import { formatCurrency } from "@/lib/invoices/calculations";
+import { formatPartyAddress } from "@/lib/invoices/document-labels";
 import { getReceiptById } from "@/lib/receipts/service";
 
 export type SendReceiptEmailResult = {
@@ -11,6 +12,14 @@ export type SendReceiptEmailResult = {
   to?: string[];
 };
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function buildReceiptHtml(receipt: {
   receiptNumber: string;
   totalAmount: number;
@@ -18,7 +27,8 @@ function buildReceiptHtml(receipt: {
   issuedAt: string;
   qrUrl: string;
   clientName?: string;
-}, companyName: string, stornoOfNumber?: string): string {
+}, issuer: { name: string; taxNumber?: string; address?: string }, stornoOfNumber?: string): string {
+  const companyName = escapeHtml(issuer.name);
   const title = stornoOfNumber ? "Sztornó nyugta" : "Nyugta";
   const formattedAmount = formatCurrency(receipt.totalAmount, receipt.currency as any);
   const date = new Date(receipt.issuedAt).toLocaleDateString("hu-HU");
@@ -26,6 +36,8 @@ function buildReceiptHtml(receipt: {
   return `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
       <h2 style="color: #1f305e; margin-bottom: 8px;">${companyName} — ${title}</h2>
+      ${issuer.address ? `<p style="color: #666; margin: 0 0 4px;">${escapeHtml(issuer.address)}</p>` : ""}
+      ${issuer.taxNumber ? `<p style="color: #666; margin: 0 0 8px;">Adószám: ${escapeHtml(issuer.taxNumber)}</p>` : ""}
       <p style="color: #666; margin-bottom: ${stornoOfNumber ? "8px" : "24px"};">Nyugta szám: <strong>${receipt.receiptNumber}</strong></p>
       ${stornoOfNumber ? `<p style="color: #b42318; margin-bottom: 24px;">Ez a nyugta a(z) <strong>${stornoOfNumber}</strong> számú nyugtát sztornózza.</p>` : ""}
       
@@ -36,7 +48,7 @@ function buildReceiptHtml(receipt: {
         </tr>
         ${receipt.clientName ? `<tr>
           <td style="padding: 8px 0; color: #666;">Vevő:</td>
-          <td style="padding: 8px 0; text-align: right;">${receipt.clientName}</td>
+          <td style="padding: 8px 0; text-align: right;">${escapeHtml(receipt.clientName)}</td>
         </tr>` : ""}
         <tr style="border-top: 2px solid #6495ed;">
           <td style="padding: 12px 0; color: #1f305e; font-size: 18px;"><strong>Összesen:</strong></td>
@@ -82,7 +94,17 @@ export async function sendReceiptEmail(
     stornoOfNumber = original?.receiptNumber;
   }
 
-  const html = buildReceiptHtml(receipt, companyName, stornoOfNumber);
+  // Áfa tv. 173. § (1) c): the issuer's adószám, name and address are
+  // mandatory on a nyugta — this e-mail is the customer's copy.
+  const html = buildReceiptHtml(
+    receipt,
+    {
+      name: companyName,
+      taxNumber: company?.taxNumber?.trim() || undefined,
+      address: company ? formatPartyAddress(company) || undefined : undefined,
+    },
+    stornoOfNumber
+  );
   const subject = stornoOfNumber
     ? `Sztornó nyugta: ${receipt.receiptNumber} (${stornoOfNumber}) — ${companyName}`
     : `Nyugta: ${receipt.receiptNumber} — ${companyName}`;

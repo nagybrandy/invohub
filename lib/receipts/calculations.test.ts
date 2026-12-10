@@ -1,5 +1,5 @@
 // lib/receipts/calculations.test.ts
-import { calculateLineItemTotals } from "@/lib/receipts/calculations";
+import { calculateLineItemTotals, defaultReceiptVatRate } from "@/lib/receipts/calculations";
 
 describe("calculateLineItemTotals", () => {
   it("calculates single item with 27% VAT", () => {
@@ -69,5 +69,16 @@ describe("calculateLineItemTotals", () => {
     expect(result.netTotal).toBe(3000);
     expect(result.vatTotal).toBe(810);
     expect(result.grossTotal).toBe(3810);
+  });
+});
+
+describe("defaultReceiptVatRate", () => {
+  it("starts an AAM (alanyi adómentes) company's receipt lines at 0%, not 27%", () => {
+    expect(defaultReceiptVatRate({ vatExempt: true })).toBe(0);
+  });
+
+  it("starts a VAT-registered company's receipt lines at 27%", () => {
+    expect(defaultReceiptVatRate({ vatExempt: false })).toBe(27);
+    expect(defaultReceiptVatRate(null)).toBe(27);
   });
 });

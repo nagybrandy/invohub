@@ -12,6 +12,9 @@ jest.mock("lucide-react-native", () => {
   return new Proxy({}, { get: () => View });
 });
 
+let mockParams: Record<string, string> = {};
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams }));
+
 const mockCreate = jest.fn();
 const mockRotate = jest.fn();
 const mockDisconnect = jest.fn();
@@ -21,6 +24,7 @@ jest.mock("@/hooks/useWebshopConnections", () => ({
   useWebshopConnections: () => mockState,
 }));
 
+import { Linking } from "react-native";
 import WebshopSettingsScreen from "@/app/(app)/settings/webshop";
 
 const conn = (over: Record<string, unknown> = {}) => ({
@@ -57,6 +61,7 @@ async function press(node: TestRenderer.ReactTestInstance) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   mockState = {
     connections: [conn()],
     canManage: true,
@@ -156,5 +161,70 @@ describe("WebshopSettingsScreen", () => {
     expect(mockDisconnect).not.toHaveBeenCalled();
     await press(all("webshop-disconnect-dialog-confirm")[0]);
     expect(mockDisconnect).toHaveBeenCalledWith("c1");
+  });
+
+  describe("Shopify", () => {
+    const openURL = () => jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+
+    it("stays 'coming soon' until the server offers it", () => {
+      mockState.shopifyConnect = false;
+      expect(render().has("webshop-connect-shopify")).toBe(false);
+      mockState.shopifyConnect = true;
+      const { has } = render();
+      expect(has("webshop-connect-shopify")).toBe(true);
+      expect(has("webshop-coming-soon-shopify")).toBe(false);
+    });
+
+    it("hands a normalized shop address to Shopify's approval page", async () => {
+      const spy = openURL();
+      mockState.shopifyConnect = true;
+      const { all, has } = render();
+      await press(all("webshop-connect-shopify")[0]);
+      expect(has("webshop-shopify-form")).toBe(true);
+      act(() => all("webshop-shopify-domain")[0].props.onChangeText("https://admin.shopify.com/store/demo-bolt/orders"));
+      await press(all("webshop-shopify-continue")[0]);
+      expect(spy).toHaveBeenCalledWith(expect.stringMatching(/\/api\/shopify\/install\?shop=demo-bolt\.myshopify\.com$/));
+    });
+
+    it("refuses a custom domain without leaving the app", async () => {
+      const spy = openURL();
+      mockState.shopifyConnect = true;
+      const { all, has } = render();
+      await press(all("webshop-connect-shopify")[0]);
+      act(() => all("webshop-shopify-domain")[0].props.onChangeText("mybolt.hu"));
+      await press(all("webshop-shopify-continue")[0]);
+      expect(has("webshop-shopify-error")).toBe(true);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("read-only roles get no Shopify button", () => {
+      mockState.shopifyConnect = true;
+      mockState.canManage = false;
+      expect(render().has("webshop-connect-shopify")).toBe(false);
+    });
+
+    it("shows the result of the Shopify round trip and ignores unknown codes", () => {
+      mockParams = { shopify: "connected" };
+      expect(render().has("webshop-shopify-result-connected")).toBe(true);
+      mockParams = { shopify: "shopTaken" };
+      expect(render().has("webshop-shopify-result-shopTaken")).toBe(true);
+      mockParams = { shopify: "<script>" };
+      const { all } = render();
+      expect(all("webshop-shopify-result-<script>").length).toBe(0);
+    });
+
+    it("opens the form prefilled when the install started from Shopify", () => {
+      mockState.shopifyConnect = true;
+      mockParams = { shopifyShop: "demo-bolt.myshopify.com" };
+      const { all } = render();
+      expect(all("webshop-shopify-domain")[0].props.value).toBe("demo-bolt.myshopify.com");
+    });
+
+    it("a Shopify connection card has no key to replace", () => {
+      mockState.connections = [conn({ platform: "shopify", maskedKey: null })];
+      const { has } = render();
+      expect(has("webshop-rotate-c1")).toBe(false);
+      expect(has("webshop-disconnect-c1")).toBe(true);
+    });
   });
 });

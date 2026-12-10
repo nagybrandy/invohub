@@ -7,6 +7,7 @@ import TestRenderer, { act } from "react-test-renderer";
 
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  usePathname: () => "/receipts/new",
 }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -50,6 +51,11 @@ async function renderScreen() {
 
 describe("NewReceiptScreen — one-page skeleton", () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it("offers the contextual help link to the nyugta video", async () => {
+    const tree = await renderScreen();
+    expect(byTestID(tree, "help-link").length).toBeGreaterThan(0);
+  });
 
   it("renders the shared composer page with the bottom bar and no preview button", async () => {
     const tree = await renderScreen();

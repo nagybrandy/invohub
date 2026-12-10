@@ -4,6 +4,11 @@
  * Not shipped in the plugin ZIP.
  */
 
+// The plugin files exit without ABSPATH (direct-access guard).
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+
 $GLOBALS['ihwc_tests']    = array();
 $GLOBALS['ihwc_failures'] = array();
 

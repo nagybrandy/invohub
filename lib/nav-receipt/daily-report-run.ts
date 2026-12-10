@@ -33,7 +33,13 @@ import type {
   NavReceiptSubmissionResult,
 } from "@/lib/nav-receipt/types";
 import { buildDailyReceiptReports } from "@/lib/receipts/daily-report";
-import { isNavReceiptBlockedReason, MISSING_EXCHANGE_RATE } from "@/lib/receipts/nav-error-code";
+import {
+  isNavReceiptBlockedReason,
+  MISSING_EXCHANGE_RATE,
+  MISSING_VAT_RATE,
+  type NavReceiptBlockedReason,
+} from "@/lib/receipts/nav-error-code";
+import { compareReceiptNumbers } from "@/lib/receipts/numbers";
 import { getReceiptsByDateRange, markReceiptsSubmittedForRange } from "@/lib/receipts/service";
 
 /** Nyugtaadat-szolgáltatás may be delivered until the end of the 3rd calendar
@@ -61,6 +67,7 @@ export type DailyReceiptReportResultStatus =
   | "skipped_no_receipts"
   | "missing_credentials"
   | "blocked_missing_exchange_rate"
+  | "blocked_missing_vat_rate"
   | "production_not_supported";
 
 export type DailyReceiptReportResultEntry = {
@@ -81,7 +88,7 @@ export type DailyReceiptReportRunResult = {
   submitted: number;
   failed: number;
   skipped: number;
-  /** (company, date) pairs that held non-HUF receipts which could not be reported. */
+  /** (company, date) pairs holding receipts that could not be reported (non-HUF, or total-only without a VAT rate). */
   blocked: number;
   truncated: boolean;
   results: DailyReceiptReportResultEntry[];
@@ -216,13 +223,18 @@ export async function runDailyReceiptReports(options?: {
         // revisits each date on three consecutive nights and must not leave
         // three copies behind.
         const blockedReceipts = blocked.reduce((sum, group) => sum + group.receiptCount, 0);
+        // One row per (company, date) holds one reason: a refused HUF day
+        // (missing_vat_rate) outranks a refused foreign-currency group.
+        const reason: NavReceiptBlockedReason = blocked.some((g) => g.reason === MISSING_VAT_RATE)
+          ? MISSING_VAT_RATE
+          : MISSING_EXCHANGE_RATE;
         const existingBlocked = blockedRowFor(existingRows, reportDate);
         const blockedAt = new Date();
         try {
           if (existingBlocked) {
             await db
               .update(navReceiptSubmission)
-              .set({ receiptCount: blockedReceipts, updatedAt: blockedAt })
+              .set({ receiptCount: blockedReceipts, errorMessage: reason, updatedAt: blockedAt })
               .where(eq(navReceiptSubmission.id, existingBlocked.id));
           } else {
             await db.insert(navReceiptSubmission).values({
@@ -233,7 +245,7 @@ export async function runDailyReceiptReports(options?: {
               status: "failed",
               receiptCount: blockedReceipts,
               cancelledCount: 0,
-              errorMessage: MISSING_EXCHANGE_RATE,
+              errorMessage: reason,
               createdAt: blockedAt,
               updatedAt: blockedAt,
             });
@@ -246,8 +258,8 @@ export async function runDailyReceiptReports(options?: {
         results.push({
           companyId: comp.id,
           reportDate,
-          status: "blocked_missing_exchange_rate",
-          error: MISSING_EXCHANGE_RATE,
+          status: reason === MISSING_VAT_RATE ? "blocked_missing_vat_rate" : "blocked_missing_exchange_rate",
+          error: reason,
         });
       }
 
@@ -257,7 +269,7 @@ export async function runDailyReceiptReports(options?: {
       const reportedNumbers = dayReceipts
         .filter((r) => r.currency === REPORTABLE_CURRENCY)
         .map((r) => r.receiptNumber)
-        .sort((a, b) => a.localeCompare(b));
+        .sort(compareReceiptNumbers);
       const startReceiptNumber = reportedNumbers[0] ?? "";
       const endReceiptNumber = reportedNumbers[reportedNumbers.length - 1] ?? "";
 

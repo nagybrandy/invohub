@@ -8,6 +8,8 @@
 
 namespace InvoHub\WooCommerce\Admin;
 
+defined( 'ABSPATH' ) || exit;
+
 use InvoHub\WooCommerce\Sync\Dispatcher;
 use InvoHub\WooCommerce\Sync\Staleness;
 

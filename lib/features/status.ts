@@ -7,9 +7,9 @@ export type FeatureStatus = "live" | "comingSoon" | "hidden";
 
 export const FEATURE_STATUS = {
   developerApi: "live",
-  bankMatching: "comingSoon",
-  aiAssistant: "comingSoon",
-  webshop: "comingSoon",
+  bankMatching: "live",
+  aiAssistant: "live",
+  webshop: "live",
   /** Hungarian invoice for the subscription fee: tax/legal-gated. */
   subscriptionInvoice: "hidden",
 } as const satisfies Record<string, FeatureStatus>;

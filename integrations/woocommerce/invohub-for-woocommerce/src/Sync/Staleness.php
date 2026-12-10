@@ -7,6 +7,8 @@
 
 namespace InvoHub\WooCommerce\Sync;
 
+defined( 'ABSPATH' ) || exit;
+
 class Staleness {
 
 	/** Seconds an order may stay queued without a pending action. */

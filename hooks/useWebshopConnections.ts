@@ -12,6 +12,7 @@ export type RotatedKey = { publicKey: string; secretKey: string };
 export function useWebshopConnections() {
   const [connections, setConnections] = React.useState<ConnectionView[]>([]);
   const [canManage, setCanManage] = React.useState(false);
+  const [shopifyConnect, setShopifyConnect] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -19,9 +20,10 @@ export function useWebshopConnections() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch<{ connections: ConnectionView[]; canManage?: boolean }>("/api/webshop/connections");
+      const data = await apiFetch<{ connections: ConnectionView[]; canManage?: boolean; shopifyConnect?: boolean }>("/api/webshop/connections");
       setConnections(data.connections);
       setCanManage(data.canManage === true);
+      setShopifyConnect(data.shopifyConnect === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load webshop connections.");
     } finally {
@@ -62,5 +64,5 @@ export function useWebshopConnections() {
     [refresh],
   );
 
-  return { connections, canManage, loading, error, refresh, create, rotate, disconnect };
+  return { connections, canManage, shopifyConnect, loading, error, refresh, create, rotate, disconnect };
 }

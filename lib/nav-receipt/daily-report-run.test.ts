@@ -471,6 +471,37 @@ describe("runDailyReceiptReports", () => {
     expect(inserts[1]).toMatchObject({ status: "pending", receiptCount: 1 });
   });
 
+  it("a VAT-registered company's day with a total-only receipt is blocked (missing_vat_rate), nothing is sent", async () => {
+    mockRange.mockResolvedValueOnce([
+      dayReceipt("NYG-001"),
+      { ...(dayReceipt("NYG-002") as object), lineItems: [], totalAmount: 5000 } as never,
+    ]);
+    db.select
+      .mockReturnValueOnce(companiesSelect([makeCompany()]))
+      .mockReturnValueOnce(submissionsSelect([]));
+
+    const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+    expect(result.results.map((r) => r.status)).toEqual(["blocked_missing_vat_rate"]);
+    expect(result.blocked).toBe(1);
+    expect(mockSubmit).not.toHaveBeenCalled();
+    const inserted = (db.insert as jest.Mock).mock.results[0].value.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({ status: "failed", receiptCount: 2, errorMessage: "missing_vat_rate" });
+  });
+
+  it("stores the numerically first receipt number of the day past 999", async () => {
+    db.select
+      .mockReturnValueOnce(companiesSelect([makeCompany()]))
+      .mockReturnValueOnce(submissionsSelect([]));
+    mockRange.mockResolvedValue([dayReceipt("NYG-2026-1000"), dayReceipt("NYG-2026-999")]);
+
+    await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+    expect(mockSubmit.mock.calls[0][0]).toMatchObject({ serialNumber: "NYG-2026-999" });
+    const inserted = (db.insert as jest.Mock).mock.results[0].value.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({ startReceiptNumber: "NYG-2026-999", endReceiptNumber: "NYG-2026-1000" });
+  });
+
   it("an EUR-only day sends nothing and keeps ONE blocked row across the three nightly visits", async () => {
     mockRange.mockResolvedValue([dayReceipt("NYG-001", "EUR")]);
     const blockedRow = {

@@ -1,8 +1,8 @@
 === InvoHub for WooCommerce ===
-Contributors: invohub
+Contributors: brandy1207
 Tags: invoice, woocommerce, hungary, nav, szamla
 Requires at least: 6.5
-Tested up to: 6.7
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
 Stable tag: 0.1.0
@@ -30,7 +30,7 @@ This plugin connects to the InvoHub service (default address: https://www.invohu
 
 **What is sent and when:** when an order reaches the status you chose (Processing or Completed), or when you press "Create invoice" on an order, the plugin sends the order data to InvoHub: order id, number, status, dates (created, paid, completed), currency, totals and total tax, whether prices include tax, the customer note, line items (name, SKU, quantity, amounts, tax rate), coupon codes and amounts, payment method, payment method title and transaction id, the buyer's first and last name, company name, tax number and EU VAT number, e-mail address, billing and shipping address, and your shop address, the plugin version and the test-mode flag. When a shopper enters a Hungarian tax number at the classic checkout, the number is sent to InvoHub (through your shop, never directly from the browser) to look up the company in the tax authority register. When an order is refunded or cancelled, the refund id, amount, currency and reason text are sent. "Test connection" sends only the plugin version and test-mode flag. Requests are authenticated with the API key you enter; the key is stored in your WordPress options table and never shown in full.
 
-**Service provider:** InvoHub. Terms of service: https://www.invohub.hu/aszf. Privacy policy: https://www.invohub.hu/adatkezeles.
+**Service provider:** DigitalConto Kft., operator of InvoHub (https://www.invohub.hu). Terms of service: https://www.invohub.hu/aszf. Privacy policy: https://www.invohub.hu/adatkezeles.
 
 == Installation ==
 

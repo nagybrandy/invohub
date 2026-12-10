@@ -48,7 +48,11 @@ tests_add_filter(
 tests_add_filter(
 	'muplugins_loaded',
 	function () {
+		// Older wp-env mounts WooCommerce as woocommerce/, newer as woocommerce.latest-stable/.
 		$wc = WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+		if ( ! file_exists( $wc ) ) {
+			$wc = WP_PLUGIN_DIR . '/woocommerce.latest-stable/woocommerce.php';
+		}
 		if ( ! file_exists( $wc ) ) {
 			fwrite( STDERR, "WooCommerce is not installed in wp-content/plugins (wp-env installs it).\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			exit( 1 );

@@ -10,6 +10,8 @@
 
 namespace InvoHub\WooCommerce;
 
+defined( 'ABSPATH' ) || exit;
+
 class Settings {
 
 	const OPT_API_KEY         = 'invohub_wc_api_key';

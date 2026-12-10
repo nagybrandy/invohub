@@ -96,6 +96,12 @@ export default function PublicReceiptViewScreen() {
                 <VStack className="gap-3">
                   <Row label={tr("receipts.verify.receiptNumber")} value={receipt.receiptNumber} />
                   <Row label={tr("receipts.verify.issuer")} value={receipt.issuerName} />
+                  {receipt.issuerAddress ? (
+                    <Row label={tr("receipts.verify.issuerAddress")} value={receipt.issuerAddress} />
+                  ) : null}
+                  {receipt.issuerTaxNumber ? (
+                    <Row label={tr("receipts.verify.issuerTaxNumber")} value={receipt.issuerTaxNumber} />
+                  ) : null}
                   {receipt.clientName ? (
                     <Row label={tr("receipts.verify.customer")} value={receipt.clientName} />
                   ) : null}

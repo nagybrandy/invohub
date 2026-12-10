@@ -19,21 +19,27 @@ import { useMeasuredWidth } from "@/lib/ui/use-measured-width";
 export function SettingsPage({
   title,
   lead,
+  actions,
   children,
   testID = "settings-page",
 }: {
   title: string;
   lead?: string;
+  /** Header buttons right of the title (the contextual help "?" link). */
+  actions?: React.ReactNode;
   children?: React.ReactNode;
   testID?: string;
 }) {
   return (
     <Box testID={testID} className="w-full min-w-0 gap-4">
-      <Box>
-        <Heading accessibilityRole="header" className={type.pageTitle}>
-          {title}
-        </Heading>
-        {lead ? <Text className={`${type.lead} mt-2 max-w-[560px]`}>{lead}</Text> : null}
+      <Box className="flex-row items-start justify-between gap-3">
+        <Box className="min-w-0 flex-1">
+          <Heading accessibilityRole="header" className={type.pageTitle}>
+            {title}
+          </Heading>
+          {lead ? <Text className={`${type.lead} mt-2 max-w-[560px]`}>{lead}</Text> : null}
+        </Box>
+        {actions}
       </Box>
       {children}
     </Box>
