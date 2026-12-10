@@ -17,6 +17,8 @@ const {
 // (2026-12-06). Tracing them adds nothing, includeFiles already ships them.
 const DIST_DIR = path.join(__dirname, "..", process.env.INVOHUB_DIST_DIR || "dist");
 const CLIENT_DIR = path.join(DIST_DIR, "client");
+const SERVER_DIR = path.join(DIST_DIR, "server");
+const SERVER_B_DIR = path.join(DIST_DIR, "server-b");
 
 const MIME_BY_EXT = {
   ".css": "text/css; charset=utf-8",
@@ -82,13 +84,14 @@ function serveClientFile(req, res, filePath) {
  * The handler for one Vercel function, serving the Expo server build folder
  * dist/<INVOHUB_SERVER_FOLDER>: "server" for api/index, "server-b" for
  * api/index-b (the API route folders scripts/split-server-bundles.mjs moved
- * there). The folder must come from the environment, like DIST_DIR: a
- * function parameter made the tracer treat the path as a wildcard and pack
- * the whole repo into both functions (470 MB each, 2026-12-10).
+ * there). Both paths are fixed top-level constants picked by comparison: a
+ * computed folder (function parameter, or env || "server") made the tracer
+ * treat the path as a wildcard and pack the whole repo into both functions
+ * (470 MB each, 2026-12-10).
  */
 function createHandler() {
   const expoHandler = createRequestHandler({
-    build: path.join(DIST_DIR, process.env.INVOHUB_SERVER_FOLDER || "server"),
+    build: process.env.INVOHUB_SERVER_FOLDER === "server-b" ? SERVER_B_DIR : SERVER_DIR,
   });
 
   return async (req, res) => {

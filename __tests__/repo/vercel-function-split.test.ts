@@ -45,7 +45,9 @@ describe("API routes split across two Vercel functions", () => {
   it("api/index.ts takes the server folder from the environment, never a parameter the tracer reads as a wildcard", () => {
     const code = fs.readFileSync(path.join(root, "api", "index.ts"), "utf8").replace(/\/\/.*$/gm, "");
     expect(code).toMatch(/function createHandler\(\)/);
-    expect(code).toMatch(/build:\s*path\.join\(DIST_DIR,\s*process\.env\.INVOHUB_SERVER_FOLDER \|\| "server"\)/);
+    expect(code).toMatch(/const SERVER_DIR = path\.join\(DIST_DIR, "server"\);/);
+    expect(code).toMatch(/const SERVER_B_DIR = path\.join\(DIST_DIR, "server-b"\);/);
+    expect(code).toMatch(/build:\s*process\.env\.INVOHUB_SERVER_FOLDER === "server-b" \? SERVER_B_DIR : SERVER_DIR/);
   });
 
   it.each(["api/index.ts", "api/index-b.ts"])("%s includeFiles stays within Vercel's 256-character limit", (fn) => {
