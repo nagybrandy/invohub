@@ -96,6 +96,27 @@ describe("ReceiptFormCard", () => {
     expect(onSubmit).toHaveBeenCalledWith({ mode: "total", lineItems: [], totalAmount: 6350.5, paymentMethod: "card", currency: "HUF", clientName: "Nagy Péter" });
   });
 
+  it("a VAT-registered company's total: VAT rate chips, required, submitted with the total", () => {
+    const onSubmit = jest.fn();
+    const r = render(<ReceiptFormCard {...base} onSubmit={onSubmit} card={card({ values: { mode: "total", lineItems: [], totalAmount: 5000, vatRate: null, paymentMethod: "cash", currency: "HUF" }, missing: ["vatRate"] })} />);
+    expect(has(r, `${P}total-vat-27`)).toBe(true);
+    press(r, `${P}submit`);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(has(r, "assistant-form-error-vatRate")).toBe(true);
+    press(r, `${P}total-vat-18`);
+    press(r, `${P}submit`);
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ mode: "total", totalAmount: 5000, vatRate: 18 }));
+  });
+
+  it("an AAM company's total has no VAT rate chips and sends no rate", () => {
+    const onSubmit = jest.fn();
+    const r = render(<ReceiptFormCard {...base} onSubmit={onSubmit} />);
+    expect(has(r, `${P}total-vat-27`)).toBe(false);
+    type(r, `${P}total`, "100");
+    press(r, `${P}submit`);
+    expect(onSubmit.mock.calls[0][0].vatRate).toBeUndefined();
+  });
+
   it("an empty or non-positive total is refused locally, with the shared error codes", () => {
     const onSubmit = jest.fn();
     const r = render(<ReceiptFormCard {...base} onSubmit={onSubmit} />);

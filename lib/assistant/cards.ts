@@ -76,6 +76,8 @@ export type ConfirmCardData = {
     paymentMethod?: string;
     /** Receipt items the card executes. */
     lines?: { description: string; quantity: number; unitPrice: number; vatRate: number }[];
+    /** VAT rate of a total-only receipt (one gross amount). */
+    vatRate?: number;
     /** Whether the existing flow will report this to NAV, and in which mode. Absent for settings cards. */
     willSubmitToNav?: boolean;
     navMode?: string;
@@ -228,6 +230,12 @@ export type ReceiptFormValues = {
   lineItems: ReceiptFormLine[];
   /** Gross total ("total" mode). */
   totalAmount: number | null;
+  /**
+   * VAT rate of the gross total ("total" mode). Present only when the company is
+   * VAT-registered (not AAM): the NAV daily receipt report needs the rate of every
+   * amount. Absent for an AAM company (its receipts are "Alanyi adómentes").
+   */
+  vatRate?: number | null;
   paymentMethod: "transfer" | "cash" | "card" | "other";
   currency: string;
   /** Optional buyer name printed on the receipt. */

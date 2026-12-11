@@ -4,7 +4,8 @@
 // (client) and the submit path (server). The rules are the ones create_receipt /
 // validateReceiptInput already enforce (lib/receipts/service.ts), nothing new:
 // VAT rates are exactly VAT_RATES (lib/invoices/vat.ts), prices are NET, a total is
-// GROSS. No AAM/TAM/FAD here. No DB, no React.
+// GROSS; a total of a VAT-registered company also carries its VAT rate (the NAV daily
+// receipt report needs one). No AAM/TAM/FAD here. No DB, no React.
 import type { ReceiptFormCardData, ReceiptFormLine, ReceiptFormValues } from "@/lib/assistant/cards";
 import type { FormError } from "@/lib/assistant/forms/invoice-form";
 import { isCurrencyCode } from "@/lib/currency/currencies";
@@ -23,6 +24,7 @@ export function receiptSummary(input: {
   clientName?: string;
   paymentMethod?: string;
   totalAmount?: number;
+  vatRate?: number;
   lineItems?: { description: string; quantity: number; unitPrice: number; vatRate: number }[];
 }) {
   const hasLines = !!input.lineItems && input.lineItems.length > 0;
@@ -34,6 +36,7 @@ export function receiptSummary(input: {
     willSubmitToNav: false,
     ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
     ...(hasLines ? { lines: input.lineItems!.map((l) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })) } : {}),
+    ...(!hasLines && input.vatRate !== undefined ? { vatRate: input.vatRate } : {}),
   };
 }
 
@@ -46,6 +49,12 @@ export function validateReceiptForm(values: ReceiptFormValues): FormError[] {
     if (n === null || n === undefined) out.push({ path: "totalAmount", code: "required" });
     else if (!Number.isFinite(n)) out.push({ path: "totalAmount", code: "invalid" });
     else if (n <= 0) out.push({ path: "totalAmount", code: "mustBePositive" });
+    // Asked only of a VAT-registered company (the key is then present, see ReceiptFormValues).
+    if ("vatRate" in values) {
+      const r = values.vatRate;
+      if (r === null || r === undefined) out.push({ path: "vatRate", code: "required" });
+      else if (!(VAT_RATES as number[]).includes(r)) out.push({ path: "vatRate", code: "notAllowed" });
+    }
   } else {
     const rows = values.lineItems;
     if (rows.length === 0) out.push({ path: "lineItems", code: "required" });
@@ -91,11 +100,12 @@ export type ReceiptFormPrefill = {
   currency?: string;
   paymentMethod?: ReceiptFormValues["paymentMethod"];
   totalAmount?: number;
+  vatRate?: number;
   lineItems?: { description: string; quantity: number; unitPrice: number; vatRate: number; unit?: string }[];
 };
 
 /** The form card for a receipt that has neither a total nor items. `missing` = the error paths (focus order). */
-export function buildReceiptForm(input: ReceiptFormPrefill): ReceiptFormCardData {
+export function buildReceiptForm(input: ReceiptFormPrefill, opts: { askVatRate?: boolean } = {}): ReceiptFormCardData {
   const hasLines = !!input.lineItems && input.lineItems.length > 0;
   // Receipts are HUF only (see validateReceiptForm), whatever the model asked for.
   const currency = "HUF";
@@ -104,6 +114,7 @@ export function buildReceiptForm(input: ReceiptFormPrefill): ReceiptFormCardData
     mode: hasLines ? "lines" : "total",
     lineItems: hasLines ? input.lineItems!.map((l): ReceiptFormLine => ({ description: l.description, quantity: l.quantity, unit: l.unit ?? "db", unitPrice: l.unitPrice, vatRate: l.vatRate })) : [],
     totalAmount: !hasLines && input.totalAmount !== undefined ? input.totalAmount : null,
+    ...(opts.askVatRate ? { vatRate: input.vatRate ?? null } : {}),
     paymentMethod: input.paymentMethod ?? "cash",
     currency,
     ...(clientName ? { clientName } : {}),
@@ -117,7 +128,7 @@ export function buildReceiptForm(input: ReceiptFormPrefill): ReceiptFormCardData
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const numOrNull = (v: unknown) => v === null || typeof v === "number";
-const KEYS = ["mode", "lineItems", "totalAmount", "paymentMethod", "currency", "clientName"];
+const KEYS = ["mode", "lineItems", "totalAmount", "vatRate", "paymentMethod", "currency", "clientName"];
 const LINE_KEYS = ["description", "quantity", "unit", "unitPrice", "vatRate"];
 
 export function strictParseReceiptFormValues(raw: unknown): { ok: true; value: ReceiptFormValues } | { ok: false } {
@@ -130,6 +141,7 @@ export function strictParseReceiptFormValues(raw: unknown): { ok: true; value: R
     if (!numOrNull(l.quantity) || !numOrNull(l.unitPrice) || !numOrNull(l.vatRate)) return { ok: false };
   }
   if (!numOrNull(raw.totalAmount)) return { ok: false };
+  if (raw.vatRate !== undefined && !numOrNull(raw.vatRate)) return { ok: false };
   if (typeof raw.paymentMethod !== "string" || typeof raw.currency !== "string" || raw.currency.length > 10) return { ok: false };
   if (raw.clientName !== undefined && !(typeof raw.clientName === "string" && raw.clientName.length <= 300)) return { ok: false };
   return { ok: true, value: raw as unknown as ReceiptFormValues };

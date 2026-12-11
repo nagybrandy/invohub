@@ -99,6 +99,9 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
   const [formMode, setFormMode] = useKeptState<ReceiptFormValues["mode"]>(`${keep}:formMode`, card.values.mode);
   const [rows, setRows] = useKeptState<Row[]>(`${keep}:rows`, () => (card.values.lineItems.length > 0 ? card.values.lineItems : [emptyLine]).map(toRow));
   const [total, setTotal] = useKeptState(`${keep}:total`, numText(card.values.totalAmount));
+  // Asked only when the server put the key on the card (VAT-registered company).
+  const askVatRate = "vatRate" in card.values;
+  const [totalVat, setTotalVat] = useKeptState<number | null>(`${keep}:totalVat`, card.values.vatRate ?? null);
   const [method, setMethod] = useKeptState(`${keep}:method`, card.values.paymentMethod);
   const [currency, setCurrency] = useKeptState(`${keep}:currency`, card.values.currency);
   const [clientName, setClientName] = useKeptState(`${keep}:clientName`, card.values.clientName ?? "");
@@ -112,11 +115,12 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
       // Only the active mode is sent; the other one's entries stay in the card for toggling back.
       lineItems: formMode === "lines" ? rows.map((r) => ({ description: r.description, quantity: textNum(r.quantity), unit: r.unit, unitPrice: textNum(r.unitPrice), vatRate: r.vatRate })) : [],
       totalAmount: formMode === "total" ? textNum(total) : null,
+      ...(formMode === "total" && askVatRate ? { vatRate: totalVat } : {}),
       paymentMethod: method,
       currency,
       ...(clientName.trim() ? { clientName: clientName.trim() } : {}),
     }),
-    [formMode, rows, total, method, currency, clientName],
+    [formMode, rows, total, totalVat, askVatRate, method, currency, clientName],
   );
   const localErrors = React.useMemo(() => (attempted ? validateReceiptForm(values) : []), [attempted, values]);
   // Server errors stay until the user edits anything.
@@ -203,6 +207,20 @@ function LiveForm({ card, busy = false, serverErrors, onSubmit, onInvalid, onCan
         <VStack className="gap-1">
           {field(`${ID}total`, t("assistant.form.receipt.totalAmount"), total, (v) => { touch(); setTotal(v); }, { keyboardType: "decimal-pad" })}
           <ErrorLine path="totalAmount" />
+          {askVatRate ? (
+            <VStack className="gap-1">
+              <Text className="text-[13px] text-muted-ink">{t("assistant.form.lines.vat")}</Text>
+              <Chips
+                options={vatOptions}
+                value={totalVat === null ? null : String(totalVat)}
+                onChange={(v) => { touch(); setTotalVat(Number(v)); }}
+                label={t("assistant.form.lines.vat")}
+                testPrefix={`${ID}total-vat`}
+                disabled={lock}
+              />
+              <ErrorLine path="vatRate" />
+            </VStack>
+          ) : null}
         </VStack>
       ) : (
         <VStack className="gap-2.5">

@@ -21,6 +21,15 @@ describe("validateReceiptForm", () => {
     expect(codes({ ...total, lineItems: [{ ...line, description: "" }] })).toEqual([]);
   });
 
+  it("total mode of a VAT-registered company (vatRate key present): a known VAT rate is required", () => {
+    expect(codes({ ...total, vatRate: 27 })).toEqual([]);
+    expect(codes({ ...total, vatRate: 0 })).toEqual([]);
+    expect(codes({ ...total, vatRate: null })).toEqual(["vatRate:required"]);
+    expect(codes({ ...total, vatRate: 20 })).toEqual(["vatRate:notAllowed"]);
+    // Without the key (AAM company) nothing is asked.
+    expect(codes(total)).toEqual([]);
+  });
+
   it("lines mode: at least one item, at most 30; the total is ignored", () => {
     expect(codes({ ...lines, lineItems: [] })).toEqual(["lineItems:required"]);
     expect(codes({ ...lines, lineItems: Array.from({ length: RECEIPT_FORM_MAX_LINES + 1 }, () => line) })).toEqual(["lineItems:tooMany"]);
@@ -100,12 +109,28 @@ describe("buildReceiptForm", () => {
   it("a given total opens in total mode", () => {
     expect(buildReceiptForm({ totalAmount: 1000 }).values).toMatchObject({ mode: "total", totalAmount: 1000 });
   });
+
+  it("askVatRate puts an empty VAT rate on the card and marks it missing; without it there is no key", () => {
+    const asked = buildReceiptForm({ totalAmount: 1000 }, { askVatRate: true });
+    expect(asked.values.vatRate).toBeNull();
+    expect(asked.missing).toEqual(["vatRate"]);
+    expect(buildReceiptForm({ totalAmount: 1000, vatRate: 5 }, { askVatRate: true }).missing).toEqual([]);
+    expect("vatRate" in buildReceiptForm({ totalAmount: 1000 }).values).toBe(false);
+  });
+
+  it("the confirm summary of a total receipt shows its VAT rate", () => {
+    expect(receiptSummary({ totalAmount: 5000, vatRate: 27 })).toMatchObject({ gross: 5000, vatRate: 27 });
+    expect(receiptSummary({ totalAmount: 5000 }).vatRate).toBeUndefined();
+  });
 });
 
 describe("strictParseReceiptFormValues", () => {
   it("accepts a well-formed body and refuses unknown keys anywhere", () => {
     expect(strictParseReceiptFormValues(lines)).toEqual({ ok: true, value: lines });
     expect(strictParseReceiptFormValues(total).ok).toBe(true);
+    expect(strictParseReceiptFormValues({ ...total, vatRate: 27 }).ok).toBe(true);
+    expect(strictParseReceiptFormValues({ ...total, vatRate: null }).ok).toBe(true);
+    expect(strictParseReceiptFormValues({ ...total, vatRate: "27" }).ok).toBe(false);
     expect(strictParseReceiptFormValues({ ...total, userId: "x" }).ok).toBe(false);
     expect(strictParseReceiptFormValues({ ...lines, lineItems: [{ ...line, vatCategory: "AAM" }] }).ok).toBe(false);
   });
