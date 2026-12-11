@@ -26,6 +26,7 @@ import { company, navReceiptSubmission } from "@/db/schema";
 import { addBudapestDays, budapestDateKey, budapestDayRange } from "@/lib/dates/budapest";
 import { createId } from "@/lib/id";
 import { decryptNavSecretOrPassthrough } from "@/lib/nav/credentials";
+import { correctSubmittedDay, dayCorrectionNeed, isReplacedSubmissionStatus } from "@/lib/nav-receipt/day-correction";
 import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
 import type {
   NavReceiptCredentials,
@@ -63,6 +64,12 @@ export type DailyReceiptReportResultStatus =
   | "submitted"
   | "failed"
   | "already_submitted"
+  /** A submitted day changed since; NAV accepted the replacement report (/receipt/modify). */
+  | "modified"
+  /** A submitted day has nothing reportable any more; its report was invalidated at NAV. */
+  | "invalidated"
+  /** A submitted day changed since, but replacing its report at NAV failed (the old one stands). */
+  | "correction_failed"
   | "in_flight"
   | "skipped_no_receipts"
   | "missing_credentials"
@@ -88,6 +95,8 @@ export type DailyReceiptReportRunResult = {
   submitted: number;
   failed: number;
   skipped: number;
+  /** Submitted days whose report was replaced or invalidated at NAV. */
+  corrected: number;
   /** (company, date) pairs holding receipts that could not be reported (non-HUF, or total-only without a VAT rate). */
   blocked: number;
   truncated: boolean;
@@ -110,7 +119,10 @@ function isBlockedRow(row: NavReceiptSubmissionRow): boolean {
 }
 
 function newestRowFor(rows: NavReceiptSubmissionRow[], reportDate: string): NavReceiptSubmissionRow | undefined {
-  const forDate = rows.filter((r) => r.reportDate === reportDate && !isBlockedRow(r));
+  // Rows replaced at NAV (superseded / invalidated) are history, never retried in place.
+  const forDate = rows.filter(
+    (r) => r.reportDate === reportDate && !isBlockedRow(r) && !isReplacedSubmissionStatus(r.status)
+  );
   if (forDate.length === 0) return undefined;
   return forDate.reduce((newest, row) =>
     new Date(row.updatedAt).getTime() > new Date(newest.updatedAt).getTime() ? row : newest
@@ -129,8 +141,29 @@ function blockedRowFor(rows: NavReceiptSubmissionRow[], reportDate: string): Nav
  * db/schema.ts's nav_receipt_sub_company_date_idx comment), which would
  * otherwise be newer than an earlier "submitted" row and hide it from
  * newestRowFor. */
-function hasSubmittedRow(rows: NavReceiptSubmissionRow[], reportDate: string): boolean {
-  return rows.some((r) => r.reportDate === reportDate && r.status === "submitted");
+function submittedRowFor(rows: NavReceiptSubmissionRow[], reportDate: string): NavReceiptSubmissionRow | undefined {
+  const submitted = rows.filter((r) => r.reportDate === reportDate && r.status === "submitted");
+  if (submitted.length === 0) return undefined;
+  return submitted.reduce((newest, row) =>
+    new Date(row.updatedAt).getTime() > new Date(newest.updatedAt).getTime() ? row : newest
+  );
+}
+
+function openCredentials(comp: CompanyRow): NavReceiptCredentials {
+  return {
+    technicalUser: comp.navTechnicalUser!,
+    technicalPassword: decryptNavSecretOrPassthrough(comp.navTechnicalPassword) ?? comp.navTechnicalPassword!,
+    signingKey: decryptNavSecretOrPassthrough(comp.navXmlSignKey) ?? comp.navXmlSignKey!,
+    taxNumber: comp.taxNumber!,
+  };
+}
+
+function hufRange(dayReceipts: { currency: string; receiptNumber: string }[]) {
+  const numbers = dayReceipts
+    .filter((r) => r.currency === REPORTABLE_CURRENCY)
+    .map((r) => r.receiptNumber)
+    .sort(compareReceiptNumbers);
+  return { startReceiptNumber: numbers[0] ?? "", endReceiptNumber: numbers[numbers.length - 1] ?? "" };
 }
 
 export async function runDailyReceiptReports(options?: {
@@ -157,6 +190,7 @@ export async function runDailyReceiptReports(options?: {
   let submitted = 0;
   let failed = 0;
   let skipped = 0;
+  let corrected = 0;
   let blockedCount = 0;
   let submissionsAttempted = 0;
   let truncated = false;
@@ -175,8 +209,73 @@ export async function runDailyReceiptReports(options?: {
 
       const newest = newestRowFor(existingRows, reportDate);
 
-      if (hasSubmittedRow(existingRows, reportDate)) {
-        results.push({ companyId: comp.id, reportDate, status: "already_submitted" });
+      const submittedRow = submittedRowFor(existingRows, reportDate);
+      if (submittedRow) {
+        // A day goes out once; afterwards it is only ever corrected, and only
+        // when it changed (e.g. receipts issued after a manual submit that day).
+        const canCall =
+          comp.navEnvironment === "test" && hasCredentials(comp) && !!submittedRow.transactionId && !!submittedRow.vatBreakdown;
+        if (!canCall) {
+          results.push({ companyId: comp.id, reportDate, status: "already_submitted" });
+          continue;
+        }
+        const { start, end } = budapestDayRange(reportDate);
+        const dayReceipts = await getReceiptsByDateRange(comp.userId, start, end);
+        const { reports } = buildDailyReceiptReports(dayReceipts, {
+          taxPayerId: comp.taxNumber!,
+          issuingSoftwareName: comp.navReceiptSoftwareId ?? "InvoHub",
+          applicableDate: reportDate,
+          vatExempt: comp.vatExempt,
+        });
+        const report = reports.find((r) => r.currency === REPORTABLE_CURRENCY);
+        const need = dayCorrectionNeed(submittedRow, report);
+        if (need === "same" || need === "unknown") {
+          results.push({ companyId: comp.id, reportDate, status: "already_submitted" });
+          continue;
+        }
+
+        submissionsAttempted += 1;
+        let correction;
+        try {
+          correction = await correctSubmittedDay({
+            row: submittedRow,
+            need,
+            report,
+            userId: comp.userId,
+            companyId: comp.id,
+            reportDate,
+            ...hufRange(dayReceipts),
+            credentials: openCredentials(comp),
+            env: "test",
+          });
+        } catch (e) {
+          correction = { status: "failed" as const, error: e instanceof Error ? e.message : "Unknown error" };
+        }
+
+        if (correction.status === "failed") {
+          failed += 1;
+          results.push({ companyId: comp.id, reportDate, status: "correction_failed", error: correction.error });
+          continue;
+        }
+        corrected += 1;
+        if (correction.status === "invalidated") {
+          results.push({ companyId: comp.id, reportDate, status: "invalidated" });
+          continue;
+        }
+        let error = correction.error;
+        try {
+          await markReceiptsSubmittedForRange(comp.userId, start, end, REPORTABLE_CURRENCY);
+        } catch (markError) {
+          const msg = markError instanceof Error ? markError.message : "Unknown error";
+          error = [error, `Modified at NAV but failed to flag receipts as submitted: ${msg}`].filter(Boolean).join(" ");
+        }
+        results.push({
+          companyId: comp.id,
+          reportDate,
+          status: "modified",
+          transactionId: correction.transactionId,
+          ...(error ? { error } : {}),
+        });
         continue;
       }
 
@@ -477,6 +576,7 @@ export async function runDailyReceiptReports(options?: {
     submitted,
     failed,
     skipped,
+    corrected,
     blocked: blockedCount,
     truncated,
     results,

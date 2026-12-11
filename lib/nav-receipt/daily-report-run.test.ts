@@ -16,7 +16,11 @@ jest.mock("@/db/schema", () => ({
 }));
 
 jest.mock("@/lib/id", () => ({ createId: jest.fn(() => "sub-new") }));
-jest.mock("@/lib/nav-receipt/report", () => ({ submitReceiptDataReport: jest.fn() }));
+jest.mock("@/lib/nav-receipt/report", () => ({
+  submitReceiptDataReport: jest.fn(),
+  modifyReceiptDataReport: jest.fn(),
+  invalidateReceiptDataReport: jest.fn(),
+}));
 jest.mock("@/lib/nav/credentials", () => ({
   decryptNavSecretOrPassthrough: jest.fn((v: string | null | undefined) => v ?? undefined),
 }));
@@ -27,7 +31,11 @@ jest.mock("@/lib/receipts/service", () => ({
 
 import { runDailyReceiptReports } from "@/lib/nav-receipt/daily-report-run";
 import { decryptNavSecretOrPassthrough } from "@/lib/nav/credentials";
-import { submitReceiptDataReport } from "@/lib/nav-receipt/report";
+import {
+  invalidateReceiptDataReport,
+  modifyReceiptDataReport,
+  submitReceiptDataReport,
+} from "@/lib/nav-receipt/report";
 import { MISSING_EXCHANGE_RATE } from "@/lib/receipts/nav-error-code";
 import {
   getReceiptsByDateRange,
@@ -166,6 +174,129 @@ describe("runDailyReceiptReports", () => {
     expect(mockSubmit).not.toHaveBeenCalled();
     expect(db.insert).not.toHaveBeenCalled();
     expect(db.update).not.toHaveBeenCalled();
+  });
+
+  describe("a submitted day that changed since (spec v1.3 /receipt/modify, /receipt/invalidate)", () => {
+    const mockModify = modifyReceiptDataReport as jest.MockedFunction<typeof modifyReceiptDataReport>;
+    const mockInvalidate = invalidateReceiptDataReport as jest.MockedFunction<typeof invalidateReceiptDataReport>;
+    // What went out: one 27% receipt of 635 (net 500).
+    const sentRow = {
+      id: "sub-1",
+      companyId: "comp-1",
+      reportDate: "2026-07-07",
+      status: "submitted",
+      attemptCount: 1,
+      transactionId: "12345678_20260707_1",
+      vatBreakdown: JSON.stringify([{ vat: "27%", saleDocument: 635, modifyingDocument: 0 }]),
+      receiptCount: 1,
+      cancelledCount: 0,
+      updatedAt: new Date("2026-07-07T05:00:00.000Z"),
+    };
+
+    it("modifies the report at NAV with the day's figures now; new row submitted, old row superseded", async () => {
+      db.select
+        .mockReturnValueOnce(companiesSelect([makeCompany()]))
+        .mockReturnValueOnce(submissionsSelect([sentRow]));
+      mockModify.mockResolvedValue({ ok: true, reportId: "12345678_20260707_2" });
+      const values = jest.fn().mockResolvedValue(undefined);
+      db.insert.mockReturnValue({ values });
+      const set = jest.fn().mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) });
+      db.update.mockReturnValue({ set });
+
+      const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+      expect(mockSubmit).not.toHaveBeenCalled();
+      expect(mockModify).toHaveBeenCalledWith(
+        "12345678_20260707_1",
+        expect.objectContaining({ total: 1270, numberOfSaleDocument: 2 }),
+        expect.anything(),
+        "test"
+      );
+      expect(values).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "submitted", transactionId: "12345678_20260707_2", receiptCount: 2, startReceiptNumber: "NYG-001", endReceiptNumber: "NYG-002" })
+      );
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: "superseded" }));
+      expect(mockMark).toHaveBeenCalled();
+      expect(result.results).toEqual([
+        { companyId: "comp-1", reportDate: "2026-07-07", status: "modified", transactionId: "12345678_20260707_2" },
+      ]);
+      expect(result.corrected).toBe(1);
+    });
+
+    it("an unchanged day is left alone", async () => {
+      const same = { ...sentRow, vatBreakdown: JSON.stringify([{ vat: "27%", saleDocument: 1270, modifyingDocument: 0 }]), receiptCount: 2 };
+      db.select
+        .mockReturnValueOnce(companiesSelect([makeCompany()]))
+        .mockReturnValueOnce(submissionsSelect([same]));
+
+      const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+      expect(result.results).toEqual([{ companyId: "comp-1", reportDate: "2026-07-07", status: "already_submitted" }]);
+      expect(mockModify).not.toHaveBeenCalled();
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(db.update).not.toHaveBeenCalled();
+    });
+
+    it("a refused modification keeps the old report and row; reported as correction_failed", async () => {
+      db.select
+        .mockReturnValueOnce(companiesSelect([makeCompany()]))
+        .mockReturnValueOnce(submissionsSelect([sentRow]));
+      mockModify.mockResolvedValue({ ok: false, error: "INVALID_REQUEST already invalidated" });
+
+      const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+      expect(result.results[0]).toMatchObject({ status: "correction_failed", error: "INVALID_REQUEST already invalidated" });
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(db.update).not.toHaveBeenCalled();
+      expect(mockMark).not.toHaveBeenCalled();
+    });
+
+    it("a day with nothing reportable any more is invalidated at NAV", async () => {
+      db.select
+        .mockReturnValueOnce(companiesSelect([makeCompany()]))
+        .mockReturnValueOnce(submissionsSelect([sentRow]));
+      mockRange.mockResolvedValue([dayReceipt("NYG-001", "EUR")]);
+      mockInvalidate.mockResolvedValue({ ok: true });
+      const set = jest.fn().mockReturnValue({ where: jest.fn().mockResolvedValue(undefined) });
+      db.update.mockReturnValue({ set });
+
+      const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+      expect(mockInvalidate).toHaveBeenCalledWith("12345678_20260707_1", expect.anything(), "test");
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: "invalidated" }));
+      expect(result.results[0]).toMatchObject({ status: "invalidated" });
+    });
+
+    it("never corrects outside the test environment, or a row without NAV id / stored figures", async () => {
+      for (const [comp, row] of [
+        [makeCompany({ navEnvironment: "production" }), sentRow],
+        [makeCompany({ navEnvironment: "demo" }), sentRow],
+        [makeCompany(), { ...sentRow, transactionId: null }],
+        [makeCompany(), { ...sentRow, vatBreakdown: null }],
+      ] as const) {
+        db.select
+          .mockReturnValueOnce(companiesSelect([comp]))
+          .mockReturnValueOnce(submissionsSelect([row]));
+        const result = await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+        expect(result.results[0].status).toBe("already_submitted");
+      }
+      expect(mockModify).not.toHaveBeenCalled();
+      expect(mockInvalidate).not.toHaveBeenCalled();
+    });
+
+    it("superseded / invalidated rows are history: never retried in place", async () => {
+      const old = { ...sentRow, status: "superseded" };
+      db.select
+        .mockReturnValueOnce(companiesSelect([makeCompany()]))
+        .mockReturnValueOnce(submissionsSelect([old]));
+      const values = jest.fn().mockResolvedValue(undefined);
+      db.insert.mockReturnValue({ values });
+
+      await runDailyReceiptReports({ now: NOW, backfillDays: 1 });
+
+      // A fresh row is written for the day, the superseded one is not reused.
+      expect(values).toHaveBeenCalledWith(expect.objectContaining({ id: "sub-new", status: "pending" }));
+    });
   });
 
   it("failed row is retried in place: update not insert, attemptCount incremented (AC3)", async () => {
